@@ -1,0 +1,75 @@
+# A10 · Decisiones para revisar
+
+> **Tipo:** explicación · **Lector:** estudiante
+> Cumple el punto 14 de la sección 14.2 de los requerimientos y la regla 5 de la sección 14.1: **ninguna regla de negocio ni estado se cambió en silencio.** Aquí está todo lo que podrías querer cambiar: lo que en los requerimientos me parece mal planteado (§1), los supuestos que tomé (§2) y las decisiones técnicas con una alternativa razonable (§3). Cada fila dice qué hice, cuál es la alternativa y qué habría que tocar para cambiarlo.
+
+**Cómo cambiar algo sin romper el diseño:** (1) decide; (2) actualiza primero el documento de `especificacion/` indicado en "Impacto"; (3) actualiza los criterios de V02 afectados; (4) avisa a las dos IA. Si cambias una regla de negocio, cambia también la línea base de requerimientos.
+
+## 1. Reglas de negocio y estados que conviene replantear
+
+| ID | Lo que dicen los requerimientos | El problema | Lo que hice (sin cambiar la regla) | Lo que propongo | Impacto si lo cambias |
+|---|---|---|---|---|---|
+| DR-01 | RN-12: el apartado dura 8 min y **no se extiende** | Si el pago se envía en el minuto 7:55 y la pasarela tarda 30 s, cumplir la regla al pie de la letra obliga a liberar los asientos y luego reembolsar a un cliente que hizo todo bien | Gracia de hasta 120 s **solo** para un pago ya enviado; el cliente no puede extender nada (S-11) | Reescribir RN-12: "…no se extiende a pedido del cliente; un pago en curso congela la liberación hasta su resultado, con un tope" | Ninguno si aceptas la gracia. Para quitarla: `pago_gracia_seg = 0` (habrá más reembolsos) |
+| DR-02 | 7.3: `iniciada → fallida (pago rechazado)` y 7.1: una compra fallida libera los asientos | Un solo rechazo por fondos insuficientes haría perder los asientos y volver a la fila en una preventa | Un rechazo reintentable deja la compra `iniciada`; pasa a `fallida` con un rechazo definitivo o al tercer intento (S-10) | Aclarar en 7.3: "pago rechazado de forma definitiva" | Para la lectura literal: `pago_max_intentos = 1` |
+| DR-03 | 7.3: `completada → reembolsada` es directa | Entre pedir el reembolso y que la pasarela lo confirme, la compra figura `completada` aunque sus entradas ya están anuladas. Es confuso para finanzas y para el cliente | El avance vive en la entidad `reembolso`; la compra cambia al confirmarse (S-23) | Permitir `completada → reembolsando → reembolsada`. Es más claro y reutiliza un estado que ya existe | E05 §2.3, E09 §7 y §8, V02 (7.3). Cambio pequeño |
+| DR-04 | 7.3 no tiene un estado para "el apartado venció pero hay un pago sin resolver" | Sin cuidado, la compra pasaría a `expirada` y luego aparecería un cobro fuera de la máquina de estados | Regla: una compra no sale de `iniciada` mientras tenga un intento `en_proceso` (E05 §2.3) | Mantenerlo así, o añadir el estado `en_verificacion` para hacerlo visible | Añadir un estado toca E02, E05, E06, E07, V02 |
+| DR-05 | 7.4: una función pasa de `programada` a `en_venta` **o** `en_preventa` | No dice qué pasa cuando la preventa termina y empieza la venta normal de esa semana | La función sigue `en_preventa` hasta iniciar; al cerrarse la preventa usa la fila general (S-18) | Añadir la transición `en_preventa → en_venta` al cerrar la preventa | E05 §2.4, `actualizar_estados_funcion`, V02 (7.4) |
+| DR-06 | RF-OPE-02 pide "reprogramar", pero 7.4 no tiene ese estado | No se puede representar una función reprogramada sin inventar un estado | Reprogramar = cancelar + crear una función nueva enlazada (S-20) | Mantenerlo: es simple y el cliente conserva sus dos opciones de RN-29 | — |
+| DR-07 | RN-20: cupo de cortesías del **5 % de la sala por función** y doble aprobación al superar **20 en una operación** | Con salas de 60 a 180 butacas el cupo es de 3 a 9: una operación sobre una función **nunca** puede superar 20. La regla de doble aprobación sería letra muerta | Una operación puede abarcar varias funciones; el umbral se aplica al total (E09 §16) | Confirmar esa lectura, o cambiar el umbral a algo relativo ("más de la mitad del cupo" o "más de 5 por función") | Solo el parámetro `cortesia_umbral_masiva`; si la operación fuera por función, simplificar `cortesia_asiento` |
+| DR-08 | RN-27 (reembolso del 100 % hasta 2 h antes) y RN-32 (reventa a lo sumo al precio pagado, con 10 % de comisión al vendedor) | Antes de las 2 h, cancelar siempre conviene más que revender: la reventa solo tiene sentido en las últimas 2 h, cuando ya es difícil encontrar comprador. Y el vendedor pierde al menos 10 % siempre | Implementado tal cual | Opciones: cobrar la comisión al comprador; permitir reventa solo cuando ya no hay reembolso; o reembolso con una pequeña penalidad para dar sentido a la reventa | E09 §11, E07 §9, política de A06 §4.2 |
+| DR-09 | RN-35: nota de crédito al vendedor y boleta al comprador | Tributariamente también podría tratarse como un servicio de intermediación (Kuntur solo factura su comisión) | Lo que dice el caso, aislado en el finalizador de reventa | Verificar con un contador (AV-05) antes de afirmarlo | E09 §11.3, §17.1 |
+| DR-10 | RN-10: máximo 6 asientos **por cuenta** en preventa | Crear varias cuentas con correos distintos es trivial: el límite frena al comprador casual, no al acaparador | Límite por cuenta + reglas antifraude R3 a R6 (alertas) | Si importa de verdad: límite por documento de identidad o por medio de pago (pide más datos: choca con la minimización de RN-44) | E09 §3 y §13; privacidad |
+| DR-11 | RN-11: no dejar un asiento aislado "salvo que no exista otra combinación posible" | "Otra combinación posible" no está definida y la versión literal es costosa de calcular | Definición precisa y barata (S-13; E09 §3.1) | Validarla con usuarios: es la regla que más rechazos "raros" producirá. Alternativa: aplicarla solo en preventas | E09 §3.1, mensajes de E12 §6 |
+| DR-12 | RN-08: los espacios para silla de ruedas "se reservan" | Si nadie los compra, quedan vacíos en una función agotada (y sus butacas de acompañante también) | Solo se venden con tarifa `discapacidad`; el acompañante, solo con su par (S-14) | Liberar la butaca de acompañante a la venta general X minutos antes de la función; el espacio de silla de ruedas no | E09 §3; un parámetro nuevo |
+| DR-13 | RN-41 (pase de 10 min) + RN-12 (apartado de 8 min) + RNF-REN-06 (máximo 2 000 a la vez) + RNF-ESP-02 (500 por minuto ± 10 %) | Los cuatro números solo son compatibles si cada persona permanece **4 min en promedio** (2 000 = 500 × 4). Si usan todo su tiempo (hasta 20 min), el cupo se llena y la admisión real cae a ≈ 100 por minuto: el "± 10 %" deja de cumplirse sin que nada falle | El cupo manda sobre el ritmo; el ± 10 % se verifica **mientras hay cupo** (V01 §4.2) | Declararlo en el requerimiento: "el ritmo se cumple mientras no se alcance el cupo" | Ninguno en el diseño; aclara el criterio de la prueba |
+| DR-14 | RNF-REN-07 menciona la fila entre los "eventos en vivo" y RNF-ESP-03 pide actualizar la posición cada ≤ 30 s | 20 000 conexiones abiertas no caben en planes gratuitos | La fila usa sondeo de un estado compartido cada 6 s; los eventos en vivo son para los admitidos (S-15) | Mantenerlo; cumple RNF-ESP-03 con holgura | Para una conexión en vivo también en la fila: E08 §3 y capacidad (A04) |
+| DR-15 | RF-ING-03 es alcance D, pero RN-39 exige "registrar el conflicto al sincronizar" | No se puede sincronizar (C) sin decidir qué hacer con un duplicado | El **registro** del conflicto es C; el **orden causal y el informe** son D | Confirmar esa división | — |
+| DR-16 | RN-43: hay que ser mayor de 18 para tener cuenta | No dice cómo comprobarlo; pedir fecha de nacimiento o DNI va contra RN-44 (datos mínimos) | Declaración con fecha (S-28) | Mantenerlo; es lo proporcional para comprar entradas de cine | E10 §2.1 |
+| DR-17 | RN-29: cambio de función "sin costo adicional" | No dice qué pasa si la función destino es más barata | No se cobra ni se devuelve la diferencia (S-21) | Devolver la diferencia si es más barata (más justo, más complejo: reembolso parcial y nota de crédito) | E09 §8 |
+| DR-18 | RF-FIN-02: reembolso manual con motivo y auditoría | Un solo rol puede sacar dinero; todos los demás movimientos sensibles exigen dos personas | Motivo obligatorio, tope en el saldo del pago, auditoría | Doble aprobación sobre un monto (reutiliza `aprobaciones`) | E07 §14, E10 §4 y §5; un tipo nuevo de solicitud |
+| DR-19 | Sección 8: la matriz de permisos no dice quién atiende reclamos ni quién ve el pronóstico | Sin dueño, nadie responde en el plazo legal | Reclamos: `supervisor_sede` y `finanzas`; pronóstico: `operaciones` y `gerencia_comercial` (S-27) | Confirmar con el curso; quizá un rol `cumplimiento` | E10 §4 |
+| DR-20 | RN-14 y RF-GER-03: piso y techo "de la sede" | Un solo piso por sede no sirve a la vez para una entrada de S/ 18 y una Prime de S/ 35; y aplicado después del descuento de niño lo anularía | Piso y techo por (sede, formato, clase), sobre la tarifa adulto (S-05) | Confirmar | E06 §4, E09 §2 |
+
+## 2. Supuestos que tomé y podrías cambiar
+
+Los supuestos completos están en E01 §4. Estos son los que más cambian el comportamiento visible:
+
+| Supuesto | Alternativa | Cuándo conviene la alternativa | Impacto |
+|---|---|---|---|
+| S-04 Redondeo con empate hacia arriba | Redondeo al par, o siempre hacia abajo (a favor del cliente) | Si el curso o el negocio lo prefieren | `plataforma/dinero.py`; precios esperados de V03 §3.4 |
+| S-06 Las reglas se multiplican | Sumar los porcentajes | Si gerencia piensa "−30 % y −20 % es −50 %" | E09 §2.3; propiedades P1 a P7; ejemplos |
+| S-07 Qué es un "cambio mayor al 30 %" | Medirlo sobre el precio final simulado promedio | Si importa el efecto real y no cada parámetro | E09 §2.6 |
+| S-12 Liberación del apartado en ≤ 10 s | Liberación "exacta": tratar como libre todo apartado vencido en la consulta de apartar | Si 10 s de asientos retenidos importan | E09 §4; consulta Q2 más compleja |
+| S-19 Publicación de la cartelera: martes 10:00 | Otra hora | Dato del negocio | Valor por defecto de `venta_desde` |
+| S-22 Cancelación de la compra completa | Cancelar entradas sueltas | Si los clientes lo piden | E09 §7; reembolsos parciales y notas de crédito por entrada |
+| S-24 Una oferta por compra de reventa | Carrito con varias ofertas | Grupos que compran reventa | E09 §11; compra con varios finalizadores |
+| S-30 En la puerta decide el servidor si responde en 700 ms | Decidir siempre en el lector y sincronizar en segundo plano | Red de sede lenta o inestable | E09 §10; más conflictos con dos puertas |
+| S-34 Historial sintético de 104 semanas | 52 semanas (el mínimo pedido) | Si el tamaño de la base gratuita aprieta | Sin estacionalidad anual evaluable |
+| S-39 Disponibilidad medida durante las pruebas | Una sonda externa contra `demo` durante un mes | Si se quiere un número mensual, aunque sea de un servicio que se duerme | E11 §6.4 |
+| S-41 La taquilla no pasa por la fila | Que cuente en el cupo | Si taquilla vende mucho durante una preventa | E09 §6 |
+
+## 3. Decisiones técnicas con una alternativa razonable
+
+| ID | Decisión tomada | Alternativa | Qué ganarías | Qué perderías | Impacto del cambio |
+|---|---|---|---|---|---|
+| DT-01 | Nube gratuita: Cloudflare Pages + Render + Neon (ADR-18) | Una máquina virtual gratuita grande con Docker Compose, igual que en la PC | Un entorno idéntico al de laboratorio, sin servicios que se duermen, con `worker` aparte | Exige tarjeta de crédito; la disponibilidad de esas máquinas no está garantizada; se aprende menos de servicios administrados | E11 §3; T-055 |
+| DT-02 | Llaves de acceso (WebAuthn) como alcance C | Dejar solo el código por correo | Una tarea compleja menos (T-015) | Parte del aprendizaje de "autenticación" de RF-CLI-17 | Recorte limpio: el código por correo ya cumple el requerimiento |
+| DT-03 | 24 módulos | Fusionar los pequeños (`cortesias` + `aprobaciones`; `reportes` + `pronostico`; `caja` dentro de `compras`) | Menos fronteras que vigilar | Fronteras menos claras; tareas más grandes | E02 §2, E03 §4, E04 |
+| DT-04 | Bandeja de salida y `worker` propios (ADR-05) | Una librería de colas sobre PostgreSQL (por ejemplo, Procrastinate) | Menos código propio que probar | Entender cómo funciona por dentro, que es parte del objetivo | `plataforma/outbox.py`, T-003 |
+| DT-05 | El QR lleva un JSON (≈ 300 caracteres) | Carga binaria compacta (≈ 160 caracteres) | QR más pequeño y más fácil de leer | Depuración más difícil; más código en servidor y navegador | E09 §9; T-022, T-034 |
+| DT-06 | QR estático + uso único | QR dinámico (A07 §3.1) | Casi elimina el reenvío de capturas | No se puede imprimir; validación sin conexión más compleja | Alto: E09 §9 y §10 |
+| DT-07 | Emisión de entradas dentro de la petición de pago | Emitir en el `worker` y avisar por evento en vivo | La petición de pago responde antes | El cliente espera un evento para ver sus entradas; más estados visibles | E09 §5 |
+| DT-08 | Apartados en PostgreSQL (ADR-03, ADR-04) | Apartados en Redis (A07 §3.2) | Más rendimiento del necesario | Dos fuentes de verdad para el mismo asiento | Alto: E09 §4, invariantes |
+| DT-09 | SSE (ADR-07) | WebSocket | Un solo canal para todo | Reconexión y protocolo propios; peor por proxies | E08 §3; T-004 |
+| DT-10 | Generador de carga propio en Python (ADR-17) | k6 con una extensión de SSE, en una máquina con mucha memoria | Herramienta estándar y sus informes | Hay que conseguir esa máquina; depende de una extensión de terceros | V01 §4 |
+| DT-11 | Nombres del dominio en español (ADR-20) | Inglés | Convención habitual | Traducir y mantener el glosario en dos idiomas | Todo E02: decidirlo **antes** de la primera línea de código |
+| DT-12 | Un solo `worker`; la elección de líder queda en diseño | Implementar el arrendamiento con cercado ahora | Tolerar la caída del `worker` sin esperar su reinicio | Complejidad en un punto que no la necesita a esta escala | A07 §2.10 pasaría a E09 |
+| DT-13 | React con Tailwind y Radix | Una alternativa más ligera (Svelte, o HTML generado en el servidor con mejoras) | Paquete más pequeño en celulares modestos | Ecosistema, componentes accesibles ya hechos, familiaridad de las IA | Toda la carpeta `web/` |
+| DT-14 | ASVS 4.0.3 como referencia | ASVS 5.0 | Estar al día con la versión vigente | Reasignar los capítulos de E10 §12 | Solo el mapeo |
+| DT-15 | ISO/IEC 25010:2023 en la matriz | Edición de 2011 | Coincidir con el material del curso, si usa esa edición | — | Cambiar dos nombres en G04 §2 |
+
+## 4. Mis tres recomendaciones, si solo vas a cambiar algo
+
+1. **Acepta DR-01 y DR-03 en la línea base de requerimientos.** Son cambios pequeños que dejan el modelo de estados diciendo exactamente lo que el sistema hace.
+2. **Resuelve DR-07 y DR-13 con tu docente.** Son incoherencias numéricas de los propios requerimientos; es mejor que las encuentres tú a que aparezcan en la defensa.
+3. **Verifica los puntos tributarios de A06 §2.2 antes de PC4.** Son los que más pueden cambiar el diseño de comprobantes y reventa.
