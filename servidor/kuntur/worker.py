@@ -27,6 +27,7 @@ from zoneinfo import ZoneInfo
 import structlog
 from sqlalchemy import text
 
+from kuntur.auditoria import fachada as auditoria
 from kuntur.plataforma import outbox, registros, telemetria
 from kuntur.plataforma import redis as kc_redis
 from kuntur.plataforma.bd import BaseDatos
@@ -188,9 +189,23 @@ async def despachar_outbox(ctx: ContextoTrabajo) -> bool:
     return await despachador.ciclo()
 
 
+HORA_ANCLA = Diaria(time(0, 5))  # E02 §9
+
+
+async def ancla_auditoria(ctx: ContextoTrabajo) -> None:
+    """Ancla el dia que cerro (hora de Lima). El envio por correo a ``admin_ti`` llega con
+    ``notificaciones``; hasta entonces ``publicada_en`` queda nulo."""
+    programada = HORA_ANCLA.ultima_hasta(ctx.reloj.ahora()).astimezone(ZONA)
+    async with ctx.bd.transaccion() as sesion:
+        await auditoria.anclar_dia(sesion, programada.date() - timedelta(days=1))
+
+
 def trabajos_del_sistema() -> list[Trabajo]:
     # Los demas trabajos de E02 §9 se suman en la tarea que los implementa.
-    return [Trabajo("despachar_outbox", despachar_outbox, cada_seg=1.0)]
+    return [
+        Trabajo("despachar_outbox", despachar_outbox, cada_seg=1.0),
+        Trabajo("ancla_auditoria", ancla_auditoria, programacion=HORA_ANCLA),
+    ]
 
 
 def crear_contexto(config: Config) -> ContextoTrabajo:

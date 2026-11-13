@@ -5,6 +5,7 @@
 | Tarea | Fecha | Rama | Resultado |
 |---|---|---|---|
 | T-001 Repositorio y herramientas | 2026-11-12 | `t-001-repositorio` (fusionada) | `make preparar && make levantar` deja `GET https://localhost:8443/api/v1/salud/vivo` en `200`; `make revisar` pasa |
+| T-006 Parámetros y auditoría | 2026-11-12 | `t-006-parametros-auditoria` (fusionada) | Migración `0002` (`parametro` con los 32 valores de E02 §10, `auditoria`, `auditoria_ancla`, disparador `auditoria_inmutable`, privilegios); roles `kuntur_app` y `kuntur_migraciones`; `auditoria.registrar` y `verificar_cadena`; `parametros.valor` (caché 5 s) y `establecer`; trabajo `ancla_auditoria`. 133 unitarias y 51 de integración pasan |
 | T-005 Integración continua | 2026-11-12 | `t-005-integracion-continua` (fusionada) | `.github/workflows/ci.yml` con `estatico`, `unitarias` (cobertura ≥ 70 % en `compras`, `pagos`, `inventario`, `precios`), `integracion`, `contrato` y `construir` (paquete inicial ≤ 200 KB). **No se ha ejecutado en GitHub:** las ramas no se han publicado (ver abajo) |
 | T-004 Eventos en vivo | 2026-11-12 | `t-004-eventos-en-vivo` (fusionada) | `GET /eventos` (SSE), `vivo.publicar` por Redis Pub/Sub, agrupación de 500 ms, cola de 256 con `resincronizar`, latido, `fin`. Prueba con 2 procesos `api` reales: el mensaje llega en < 1 s |
 | T-003 Bandeja de salida, `worker`, puntos de falla, cortacircuitos | 2026-11-12 | `t-003-outbox-worker` (fusionada) | Alembic con la migración `0001`; `outbox`, `fallas`, `cortacircuitos`, `worker`; servicios `migrar` y `worker` en compose. 101 unitarias y 23 de integración pasan; `make revisar` pasa |
@@ -56,6 +57,21 @@ T-002 y T-003 no tienen criterios CA de V02. Su "hecho cuando" son pruebas de ca
 - `plataforma.dinero`: `redondear_050`, `redondear_centimo`, `separar_igv`, `a_texto`, `desde_texto`.
 - `uvicorn` arranca con `--factory kuntur.principal:crear_app` (ya no hay `app` global: crearla exige la configuración).
 
+## Qué dejó T-006 (para quien siga)
+
+- **Usuarios de base de datos (E06 §1.6):**
+  - `api` y `worker` entran como **`kuntur_app`** (`KC_BD_URL`), que no es dueño de nada.
+  - Las tablas son de **`kuntur_migraciones`** (sin inicio de sesión).
+  - El servicio `migrar` usa el superusuario (`POSTGRES_PASSWORD`) solo para crear o sincronizar esos roles. Después aplica las migraciones con `SET ROLE kuntur_migraciones` ([servidor/migraciones/env.py](servidor/migraciones/env.py)).
+  - Toda tabla nueva recibe sola los privilegios de `kuntur_app` (`ALTER DEFAULT PRIVILEGES`).
+  - `kuntur_app` tiene `statement_timeout = 5s` (E11 §2.3).
+  - En el `.env` local, `KC_BD_URL` pasó a `kuntur_app` con una contraseña nueva; `generar_llaves.sh` ya genera una distinta de la del superusuario.
+- **`auditoria.fachada.registrar(sesion, actor, accion, entidad, entidad_id, datos, ahora=...)`:** va dentro de la transacción del cambio. `Actor(id, rol, sede_id)` valida el rol con E02 §5; `SISTEMA` es el actor del sistema. `datos` no admite `float` (el hash se recalcula desde `jsonb`).
+- **`auditoria.fachada.verificar_cadena(sesion)`:** devuelve el primer `seq` que no cuadra (registro alterado, hueco o final borrado frente a un ancla) o `None`.
+- **`parametros.fachada.valor(sesion, clave)`:** entero, con caché de 5 s por proceso. `establecer(sesion, clave, valor, actor, ahora=...)` valida el rango (`VALIDACION`), audita `parametro.modificado` con antes y después, y vacía la caché del proceso.
+- **Pendiente para T-010:** las rutas `GET /admin/parametros` y `PUT /admin/parametros/{clave}` (E07 §13) no están: exigen el permiso `parametro.administrar`, que vive en `cuentas/permisos.py`. La lógica ya está en la fachada; T-010 solo tiene que exponerla. Ver la duda 17 sobre el nivel.
+- **Para T-007:** vaciar la base en `POST /reinicio` choca con la auditoría inmutable. Solo un superusuario con `session_replication_role = replica` puede vaciarla, como hacen las pruebas de integración. En `local`/`prueba`, `api` ya recibe `POSTGRES_PASSWORD` por `env_file`.
+
 ## Qué dejó T-005 (para quien siga)
 
 - `ci.yml` usa los mismos comandos que el `Makefile` (`make revisar`, `make probar-integracion`, `make openapi`), así que lo que pasa en local pasa en CI.
@@ -78,7 +94,7 @@ T-002 y T-003 no tienen criterios CA de V02. Su "hecho cuando" son pruebas de ca
 - **`fallas.PuntosDeFalla`:** `await app.state.fallas.punto("despues_de_cobrar")` en la API y `ctx.fallas` en el `worker`. Lee `KC_FALLAS` y el HASH `kc:prueba:fallas` (campo = punto, valor = `accion[:arg][:una_vez]`); en `demo` no hace nada.
 - **`cortacircuitos.Cortacircuitos("pasarela", redis, reloj)`:** `permitir()` lanza `PASARELA_NO_DISPONIBLE` con `Retry-After`. Después, el llamador informa `exito()` o `falla()`; un rechazo de negocio cuenta como éxito (T-021).
 - **`kuntur/worker.py`:** `Trabajo(nombre, fn, cada_seg=…)` o `Trabajo(nombre, fn, programacion=Diaria(time(3)))` / `Semanal(0, time(3))`. Cada tarea que implemente un trabajo de E02 §9 lo agrega en `trabajos_del_sistema()`. Si una función devuelve `True`, se repite sin esperar.
-- **Roles `kuntur_app` y `kuntur_migraciones` (E06 §1.6):** no existen todavía; todo corre como `kuntur`. T-006 los necesita para probar que `kuntur_app` no puede hacer `UPDATE` en `auditoria`.
+- Los roles `kuntur_app` y `kuntur_migraciones` llegaron con T-006.
 
 ## Cambios de entorno hechos en T-002
 
@@ -120,3 +136,13 @@ T-002 y T-003 no tienen criterios CA de V02. Su "hecho cuando" son pruebas de ca
 13. **E08 §3.1 — "3 conexiones simultáneas por sesión".** Se cuenta por proceso `api`, no en todo el sistema: E02 §13 no tiene una clave de Redis para eso y no se inventó una. Con 2 réplicas y 2 procesos cada una, una sesión podría abrir hasta 12. Si se quiere un límite global, hace falta una clave nueva en E02 §13.
 14. **E08 §3.2 — `resincronizar` por cola llena.** Se envía uno por cada canal de la conexión, porque los mensajes descartados podían ser de cualquiera. Lo mismo si se corta la suscripción a Redis: todas las conexiones del proceso reciben `mensajes_perdidos`.
 15. **E08 §3.2 — `fin` al apagar una réplica.** E08 no tiene un motivo para ese caso (§3.4 regla 4). Se cierra la conexión sin `fin` y el cliente reconecta según §3.3.4.
+16. **E02 §10 — mínimo y máximo de cada parámetro.** E06 §4 tiene las columnas `minimo` y `maximo`, pero E02 no da los valores; CA-RF-GER-16-2 solo fija que `max_asientos_por_compra: 0` es inválido. Regla usada (tabla en [0002_parametros_auditoria.py](servidor/migraciones/versiones/0002_parametros_auditoria.py)):
+    - Mínimo 1 para conteos, plazos y montos máximos.
+    - Mínimo 0 para márgenes que pueden no existir: gracia, publicidad, limpieza, ventanas de venta, reembolso e ingreso, y `boleta_monto_dni_centimos`.
+    - Porcentajes entre 0 y 100; `aforo_alerta_pct` entre 1 y 100.
+    - Sin máximo en lo demás.
+    - Pido confirmar o completar E02 §10.
+17. **E03 §4 y E10 §3 — rutas de un módulo de nivel bajo con permiso.** `parametros` (N1) no puede importar `cuentas` (que está por encima en los subniveles de la duda 1), pero su ruta exige un permiso de `cuentas`. Propuesta para T-010: los routers reciben la dependencia de permiso por inversión (la registra `principal`), o las rutas `/admin/parametros` se definen en `cuentas`. Que E03 decida.
+18. **E06 §1.6 frente a E09 §12 — `auditoria_ancla.publicada_en`.** `kuntur_app` solo tiene `SELECT, INSERT` en `auditoria_ancla`, pero el trabajo `ancla_auditoria` debe marcar `publicada_en` al enviar el correo. Hoy no se envía correo (llega con `notificaciones`) y `publicada_en` queda nulo. Cuando se envíe, hará falta `GRANT UPDATE (publicada_en)` o un cambio en E06.
+19. **Superusuario dentro de `api`.** Con `env_file: .env`, `api` y `worker` también reciben `POSTGRES_PASSWORD`. Se deja así en `local`/`prueba` porque T-007 lo necesita para vaciar la auditoría. En `demo` (T-055) no debe llegarles.
+20. **`ancla_auditoria` con cadena vacía.** Se ancla con `seq_hasta = 0` y el hash inicial (ceros), para que el día quede registrado.
