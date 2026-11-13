@@ -47,6 +47,10 @@ class Config(BaseSettings):
     fallas: str = ""
     clave_prueba: SecretStr = SecretStr("")
 
+    # Pasarela (E02 §4, §12). Vacia = sin pasarela configurada (pruebas de caja blanca).
+    pasarela: Literal["simulada", "mercadopago"] = "simulada"
+    pasarela_url: str = ""
+
     # Superusuario de la imagen de PostgreSQL. Solo lo usan migrar (para crear los roles) y, en
     # local/prueba, POST /api/prueba/reinicio (para vaciar la auditoria inmutable). No son KC_*:
     # son las variables de la imagen oficial, que ya estan en .env.

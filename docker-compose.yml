@@ -1,5 +1,5 @@
-# Entorno local (E11 §2.1). db, redis, correo, migrar, api-1, api-2, worker, proxy.
-# simulador (T-008) y observabilidad (T-052) se agregan en sus tareas.
+# Entorno local (E11 §2.1). db, redis, correo, simulador, migrar, api-1, api-2, worker, proxy.
+# observabilidad (T-052) se agrega en su tarea.
 name: kuntur
 
 x-api: &api
@@ -53,6 +53,26 @@ services:
     image: axllent/mailpit:latest
     ports: ["127.0.0.1:8025:8025"]
 
+  simulador:
+    build: ./simulador
+    image: kuntur-simulador:local
+    env_file: .env
+    environment:
+      # Estado en Redis base 1 (E11 §2.1): el servidor usa la 0.
+      KC_REDIS_URL: redis://redis:6379/1
+      # Los avisos van al proxy por la red interna (puerto 8000 sin publicar): desde el contenedor,
+      # https://localhost:8443 seria el propio simulador. Ver la duda 28.
+      KC_URL_PUBLICA: http://proxy:8000
+    ports: ["127.0.0.1:9000:9000"]
+    restart: unless-stopped
+    depends_on:
+      redis: { condition: service_healthy }
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request as u; u.urlopen('http://127.0.0.1:9000/salud', timeout=2)"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+
   migrar:
     image: kuntur-servidor:local
     env_file: .env
@@ -85,6 +105,7 @@ services:
     depends_on:
       api-1: { condition: service_healthy }
       api-2: { condition: service_healthy }
+      simulador: { condition: service_healthy }
     restart: unless-stopped
 
 volumes:
