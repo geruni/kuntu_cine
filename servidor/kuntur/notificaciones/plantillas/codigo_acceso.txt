@@ -1,0 +1,11 @@
+Hola:
+
+Tu código de acceso a Kuntur Cines es:
+
+    $codigo
+
+Vence en $minutos minutos y sirve una sola vez.
+
+Si no lo pediste, ignora este correo: nadie puede entrar a tu cuenta sin el código.
+
+Kuntur Cines

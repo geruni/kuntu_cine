@@ -3,10 +3,12 @@
 Solo existe en ``local`` y ``prueba``: ``principal`` no monta el router en ``demo`` (CS-35).
 """
 
+import re
 import time
 from collections.abc import Awaitable, Callable
 from datetime import datetime
 from typing import Any, Literal
+from urllib.parse import urlsplit
 from zoneinfo import ZoneInfo
 
 import httpx
@@ -16,6 +18,7 @@ from sqlalchemy.ext.asyncio import AsyncSession, create_async_engine
 
 from kuntur import worker
 from kuntur.auditoria import fachada as auditoria
+from kuntur.cuentas import fachada as cuentas
 from kuntur.parametros import fachada as parametros
 from kuntur.plataforma import outbox
 from kuntur.plataforma.bd import BaseDatos
@@ -24,17 +27,23 @@ from kuntur.plataforma.errores import ErrorDeNegocio
 from kuntur.plataforma.fallas import CLAVE_FALLAS, NOMBRES, PuntosDeFalla, interpretar_accion
 from kuntur.plataforma.reloj import CLAVE_DESFASE, Reloj
 from kuntur.soporte_pruebas.invariantes import INVARIANTES
+from semilla import cuentas as semilla_cuentas
 
 Escenario = Literal["base", "carga", "vacio"]
 ZONA = ZoneInfo("America/Lima")
 
-# Tablas que el reinicio no vacia: el historial de migraciones y los parametros (se restablecen).
-NO_SE_VACIAN = frozenset({"alembic_version", "parametro"})
+# Tablas que el reinicio no vacia: el historial de migraciones y los datos de referencia que pone
+# una migracion (parametros, que luego se restablecen, y documentos legales).
+NO_SE_VACIAN = frozenset({"alembic_version", "parametro", "documento_legal"})
 _TABLAS = "SELECT tablename FROM pg_tables WHERE schemaname = 'public'"
 
 # Cada tarea que agregue datos semilla (T-011 y siguientes) registra aqui su sembrador.
 Sembrador = Callable[[AsyncSession, datetime], Awaitable[None]]
-SEMBRADORES: dict[str, list[Sembrador]] = {"base": [], "carga": [], "vacio": []}
+SEMBRADORES: dict[str, list[Sembrador]] = {
+    "base": [semilla_cuentas.sembrar_clientes],
+    "carga": [],
+    "vacio": [],
+}
 
 # Acciones extra del reinicio: hoy, reiniciar el simulador (T-008).
 AlReiniciar = Callable[[Config], Awaitable[None]]
@@ -99,9 +108,15 @@ async def _vaciar_base(config: Config) -> None:
                 ).scalars()
                 if t not in NO_SE_VACIAN
             ]
-            if tablas:
-                lista = ", ".join(f'public."{t}"' for t in sorted(tablas))
-                await c.execute(text(f"TRUNCATE {lista} CASCADE"))
+            # parametro.actualizado_por referencia a cuenta: TRUNCATE ... CASCADE la vaciaria. Se
+            # copia, se vacia junto con las demas y se repone sin autor.
+            await c.execute(
+                text("CREATE TEMP TABLE parametro_copia ON COMMIT DROP AS SELECT * FROM parametro")
+            )
+            lista = ", ".join(f'public."{t}"' for t in sorted([*tablas, "parametro"]))
+            await c.execute(text(f"TRUNCATE {lista} CASCADE"))
+            await c.execute(text("UPDATE parametro_copia SET actualizado_por = NULL"))
+            await c.execute(text("INSERT INTO parametro SELECT * FROM parametro_copia"))
     finally:
         await motor.dispose()
 
@@ -134,6 +149,55 @@ def semilla() -> dict[str, Any]:
         "cuentas": {},
         "version_precios_id": None,
     }
+
+
+# --- sesiones y codigos de acceso ----------------------------------------------------------
+
+MAX_SESIONES = 25_000  # V03 §2
+
+
+def correos_de_prueba(cantidad: int, prefijo: str) -> list[str]:
+    """``carga00001@prueba.kuntur`` … (V03 §3.7)."""
+    return [f"{prefijo}{i:05d}@prueba.kuntur" for i in range(1, cantidad + 1)]
+
+
+async def sesiones(bd: BaseDatos, entorno: cuentas.Entorno, correos: list[str]) -> dict[str, Any]:
+    async with bd.transaccion() as sesion:
+        return {"items": await cuentas.sesiones_de_clientes(entorno, sesion, correos)}
+
+
+def _url_mailpit(config: Config) -> str:
+    """La interfaz HTTP de Mailpit, en el mismo servidor que su SMTP y en su puerto por omision.
+
+    Sin variable nueva: ``smtp://correo:1025`` → ``http://correo:8025`` (duda 35).
+    """
+    host = urlsplit(config.correo_smtp_url).hostname
+    if not host:
+        raise ErrorDeNegocio("NO_ENCONTRADO", "No hay correo SMTP configurado.")
+    return f"http://{host}:8025"
+
+
+async def ultimo_codigo(config: Config, correo: str) -> dict[str, str]:
+    """El ultimo codigo de acceso enviado a ``correo``, leido de Mailpit.
+
+    En la base solo hay su HMAC (E10 §2.1): el codigo en claro solo existe en el correo enviado.
+    """
+    base = _url_mailpit(config)
+    async with httpx.AsyncClient(timeout=10) as cliente:
+        busqueda = await cliente.get(
+            f"{base}/api/v1/search",
+            params={"query": f'to:"{correo}" subject:"acceso"', "limit": 1},
+        )
+        busqueda.raise_for_status()
+        mensajes = busqueda.json().get("messages") or []
+        if not mensajes:
+            raise ErrorDeNegocio("NO_ENCONTRADO", "No hay codigos enviados a ese correo.")
+        mensaje = await cliente.get(f"{base}/api/v1/message/{mensajes[0]['ID']}")
+        mensaje.raise_for_status()
+    hallado = re.search(r"\b(\d{6})\b", mensaje.json().get("Text", ""))
+    if hallado is None:
+        raise ErrorDeNegocio("NO_ENCONTRADO", "El ultimo correo no trae un codigo.")
+    return {"correo": correo, "codigo": hallado.group(1), "enviado_en": str(mensajes[0]["Created"])}
 
 
 # --- reloj ---------------------------------------------------------------------------------

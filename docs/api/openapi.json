@@ -99,10 +99,451 @@
           }
         }
       }
+    },
+    "/api/v1/autenticacion/codigos": {
+      "post": {
+        "tags": [
+          "cuentas"
+        ],
+        "summary": "Pedir Codigo",
+        "operationId": "pedir_codigo_api_v1_autenticacion_codigos_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PedidoCodigo"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "type": "object",
+                  "title": "Response Pedir Codigo Api V1 Autenticacion Codigos Post"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/autenticacion/sesiones": {
+      "post": {
+        "tags": [
+          "cuentas"
+        ],
+        "summary": "Ingresar",
+        "operationId": "ingresar_api_v1_autenticacion_sesiones_post",
+        "parameters": [
+          {
+            "name": "User-Agent",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "User-Agent"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PedidoSesion"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true,
+                  "title": "Response Ingresar Api V1 Autenticacion Sesiones Post"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/cuentas": {
+      "post": {
+        "tags": [
+          "cuentas"
+        ],
+        "summary": "Registrar",
+        "operationId": "registrar_api_v1_cuentas_post",
+        "parameters": [
+          {
+            "name": "User-Agent",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "User-Agent"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PedidoRegistro"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true,
+                  "title": "Response Registrar Api V1 Cuentas Post"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/autenticacion/sesiones/actual": {
+      "delete": {
+        "tags": [
+          "cuentas"
+        ],
+        "summary": "Salir",
+        "operationId": "salir_api_v1_autenticacion_sesiones_actual_delete",
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          }
+        }
+      }
+    },
+    "/api/v1/yo": {
+      "get": {
+        "tags": [
+          "cuentas"
+        ],
+        "summary": "Yo",
+        "operationId": "yo_api_v1_yo_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "type": "object",
+                  "title": "Response Yo Api V1 Yo Get"
+                }
+              }
+            }
+          }
+        }
+      },
+      "patch": {
+        "tags": [
+          "cuentas"
+        ],
+        "summary": "Cambiar Yo",
+        "operationId": "cambiar_yo_api_v1_yo_patch",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PedidoCambioCuenta"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "type": "object",
+                  "title": "Response Cambiar Yo Api V1 Yo Patch"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/yo/sesiones": {
+      "get": {
+        "tags": [
+          "cuentas"
+        ],
+        "summary": "Mis Sesiones",
+        "operationId": "mis_sesiones_api_v1_yo_sesiones_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "type": "object",
+                  "title": "Response Mis Sesiones Api V1 Yo Sesiones Get"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/yo/sesiones/{sesion_id}": {
+      "delete": {
+        "tags": [
+          "cuentas"
+        ],
+        "summary": "Cerrar Otra",
+        "operationId": "cerrar_otra_api_v1_yo_sesiones__sesion_id__delete",
+        "parameters": [
+          {
+            "name": "sesion_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Sesion Id"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/yo/consentimientos": {
+      "get": {
+        "tags": [
+          "cuentas"
+        ],
+        "summary": "Mis Consentimientos",
+        "operationId": "mis_consentimientos_api_v1_yo_consentimientos_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "type": "object",
+                  "title": "Response Mis Consentimientos Api V1 Yo Consentimientos Get"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/yo/consentimientos/marketing": {
+      "put": {
+        "tags": [
+          "cuentas"
+        ],
+        "summary": "Cambiar Marketing",
+        "operationId": "cambiar_marketing_api_v1_yo_consentimientos_marketing_put",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PedidoMarketing"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "type": "object",
+                  "title": "Response Cambiar Marketing Api V1 Yo Consentimientos Marketing Put"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/documentos-legales/{tipo}": {
+      "get": {
+        "tags": [
+          "cuentas"
+        ],
+        "summary": "Documento Legal",
+        "operationId": "documento_legal_api_v1_documentos_legales__tipo__get",
+        "parameters": [
+          {
+            "name": "tipo",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "maxLength": 40,
+              "title": "Tipo"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true,
+                  "title": "Response Documento Legal Api V1 Documentos Legales  Tipo  Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
     "schemas": {
+      "Consentimientos": {
+        "properties": {
+          "terminos": {
+            "type": "string",
+            "maxLength": 40,
+            "minLength": 1,
+            "title": "Terminos"
+          },
+          "privacidad": {
+            "type": "string",
+            "maxLength": 40,
+            "minLength": 1,
+            "title": "Privacidad"
+          },
+          "marketing": {
+            "type": "boolean",
+            "title": "Marketing",
+            "default": false
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "terminos",
+          "privacidad"
+        ],
+        "title": "Consentimientos"
+      },
       "EstadoListo": {
         "properties": {
           "estado": {
@@ -156,6 +597,121 @@
         },
         "type": "object",
         "title": "HTTPValidationError"
+      },
+      "PedidoCambioCuenta": {
+        "properties": {
+          "nombre": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 100,
+                "minLength": 1
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Nombre"
+          },
+          "telefono": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 20
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Telefono"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "title": "PedidoCambioCuenta"
+      },
+      "PedidoCodigo": {
+        "properties": {
+          "correo": {
+            "type": "string",
+            "maxLength": 254,
+            "title": "Correo"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "correo"
+        ],
+        "title": "PedidoCodigo"
+      },
+      "PedidoMarketing": {
+        "properties": {
+          "otorgado": {
+            "type": "boolean",
+            "title": "Otorgado"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "otorgado"
+        ],
+        "title": "PedidoMarketing"
+      },
+      "PedidoRegistro": {
+        "properties": {
+          "token_registro": {
+            "type": "string",
+            "maxLength": 1000,
+            "minLength": 1,
+            "title": "Token Registro"
+          },
+          "nombre": {
+            "type": "string",
+            "maxLength": 100,
+            "minLength": 1,
+            "title": "Nombre"
+          },
+          "declara_mayor_edad": {
+            "type": "boolean",
+            "const": true,
+            "title": "Declara Mayor Edad"
+          },
+          "consentimientos": {
+            "$ref": "#/components/schemas/Consentimientos"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "token_registro",
+          "nombre",
+          "declara_mayor_edad",
+          "consentimientos"
+        ],
+        "title": "PedidoRegistro"
+      },
+      "PedidoSesion": {
+        "properties": {
+          "correo": {
+            "type": "string",
+            "maxLength": 254,
+            "title": "Correo"
+          },
+          "codigo": {
+            "type": "string",
+            "pattern": "^\\d{6}$",
+            "title": "Codigo"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "correo",
+          "codigo"
+        ],
+        "title": "PedidoSesion"
       },
       "ValidationError": {
         "properties": {

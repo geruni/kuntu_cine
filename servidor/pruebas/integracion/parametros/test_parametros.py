@@ -6,6 +6,7 @@ from datetime import UTC, datetime
 
 import pytest
 from sqlalchemy import text
+from sqlalchemy.ext.asyncio import AsyncSession
 
 from kuntur.auditoria.fachada import Actor
 from kuntur.parametros import fachada as parametros
@@ -44,8 +45,20 @@ async def test_semilla_con_los_valores_de_E02(app: BaseDatos) -> None:
             await parametros.valor(s, "no_existe")
 
 
+async def crear_cuenta(s: AsyncSession, actor: Actor) -> None:
+    """``parametro.actualizado_por`` referencia a ``cuenta`` (desde la migracion 0003)."""
+    await s.execute(
+        text(
+            "INSERT INTO cuenta (id, tipo, correo, nombre, creado_en) "
+            "VALUES (:id, 'personal', :correo, 'Gerente', :ahora) ON CONFLICT DO NOTHING"
+        ),
+        {"id": actor.id, "correo": f"{actor.id}@prueba.kuntur", "ahora": AHORA},
+    )
+
+
 async def test_establecer_cambia_al_instante_y_se_audita(app: BaseDatos) -> None:
     async with app.transaccion() as s:
+        await crear_cuenta(s, GERENTE)
         assert await parametros.valor(s, "apartado_duracion_seg") == 480  # llena la cache
         p = await parametros.establecer(s, "apartado_duracion_seg", 120, GERENTE, ahora=AHORA)
         assert p.valor == 120

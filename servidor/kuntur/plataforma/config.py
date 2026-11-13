@@ -51,6 +51,11 @@ class Config(BaseSettings):
     pasarela: Literal["simulada", "mercadopago"] = "simulada"
     pasarela_url: str = ""
 
+    # Correo (E02 §4, §12). Vacio = sin envio (pruebas de caja blanca).
+    correo: Literal["smtp", "http"] = "smtp"
+    correo_smtp_url: str = ""
+    correo_remitente: str = "no-responder@kuntur.local"
+
     # Superusuario de la imagen de PostgreSQL. Solo lo usan migrar (para crear los roles) y, en
     # local/prueba, POST /api/prueba/reinicio (para vaciar la auditoria inmutable). No son KC_*:
     # son las variables de la imagen oficial, que ya estan en .env.

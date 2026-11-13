@@ -1,16 +1,17 @@
 """Rutas ``/api/prueba/*`` (V03 §2). Todas exigen ``X-KC-Clave-Prueba``.
 
-Rutas de V03 §2 que aun no estan porque dependen de modulos que no existen todavia: ``/sesiones``,
-``/sesiones-personal``, ``/codigos-acceso`` (cuentas), ``/funciones`` (catalogo), ``/pases`` y
+Rutas de V03 §2 que aun no estan porque dependen de modulos que no existen todavia:
+``/sesiones-personal`` (cuentas de personal), ``/funciones`` (catalogo), ``/pases`` y
 ``/fila/{ambito}`` (fila), ``/compras-completadas`` (compras) y ``/cuadre-dinero`` (pagos y
 simulador). Responden ``404`` hasta que llegue su tarea.
 """
 
 from typing import Annotated, Any, Literal
 
-from fastapi import APIRouter, Depends, Header, Request
-from pydantic import Field, model_validator
+from fastapi import APIRouter, Depends, Header, Query, Request
+from pydantic import Field, field_validator, model_validator
 
+from kuntur.cuentas import fachada as cuentas
 from kuntur.plataforma.cripto import iguales
 from kuntur.plataforma.errores import ErrorDeNegocio
 from kuntur.plataforma.esquemas import EsquemaEntrada
@@ -46,6 +47,34 @@ class PedidoReloj(EsquemaEntrada):
         return self
 
 
+class PedidoSesiones(EsquemaEntrada):
+    correos: list[str] | None = Field(default=None, min_length=1, max_length=servicio.MAX_SESIONES)
+    cantidad: int | None = Field(default=None, ge=1, le=servicio.MAX_SESIONES)
+    prefijo: str = Field(default="", pattern=r"^[a-z0-9._-]{0,40}$")
+
+    @field_validator("correos")
+    @classmethod
+    def _correos(cls, valores: list[str] | None) -> list[str] | None:
+        if valores is None:
+            return None
+        normales = [cuentas.normalizar_correo(v) for v in valores]
+        if any(n is None for n in normales):
+            raise ValueError("Hay correos invalidos")
+        return [n for n in normales if n is not None]
+
+    @model_validator(mode="after")
+    def _uno_de_los_dos(self) -> "PedidoSesiones":
+        if (self.correos is None) == (self.cantidad is None):
+            raise ValueError("Envie correos o cantidad (uno de los dos)")
+        return self
+
+    def lista(self) -> list[str]:
+        if self.correos is not None:
+            return self.correos
+        assert self.cantidad is not None  # noqa: S101  (lo garantiza el validador)
+        return servicio.correos_de_prueba(self.cantidad, self.prefijo)
+
+
 class PedidoFallas(EsquemaEntrada):
     puntos: dict[str, str]
 
@@ -65,6 +94,22 @@ async def reinicio(pedido: PedidoReinicio, request: Request) -> dict[str, str]:
 @router.get("/semilla")
 async def semilla() -> dict[str, Any]:
     return servicio.semilla()
+
+
+@router.post("/sesiones")
+async def sesiones(pedido: PedidoSesiones, request: Request) -> dict[str, Any]:
+    e = _estado(request)
+    return await servicio.sesiones(e.bd, e.cuentas, pedido.lista())
+
+
+@router.get("/codigos-acceso")
+async def codigos_acceso(
+    request: Request, correo: Annotated[str, Query(max_length=254)]
+) -> dict[str, str]:
+    normal = cuentas.normalizar_correo(correo)
+    if normal is None:
+        raise ErrorDeNegocio("VALIDACION", "Correo invalido.")
+    return await servicio.ultimo_codigo(_estado(request).config, normal)
 
 
 @router.get("/reloj")

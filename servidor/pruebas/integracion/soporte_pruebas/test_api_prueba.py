@@ -19,6 +19,7 @@ from kuntur.plataforma.config import obtener_config
 from kuntur.plataforma.fallas import CLAVE_FALLAS
 from kuntur.plataforma.reloj import CLAVE_DESFASE
 from kuntur.principal import crear_app
+from pruebas.integracion.parametros.test_parametros import crear_cuenta
 
 CLAVE = "clave-integracion"
 GERENTE = Actor(id=uuid.UUID("0193a000-0000-7000-8000-0000000000cc"), rol="gerencia_comercial")
@@ -61,6 +62,7 @@ async def test_reinicio_vacia_todo_y_restablece(cliente: httpx.AsyncClient) -> N
     redis = app.state.redis  # type: ignore[attr-defined]
     ahora = datetime.now(UTC)
     async with bd.transaccion() as s:
+        await crear_cuenta(s, GERENTE)
         await parametros.establecer(s, "apartado_duracion_seg", 120, GERENTE, ahora=ahora)
         await outbox.publicar(s, "compra.completada", "c", {}, ahora=ahora)
     await redis.set(CLAVE_DESFASE, "3600")
