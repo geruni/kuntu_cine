@@ -29,6 +29,7 @@ dev = [
     "pytest-asyncio",
     "httpx",
     "testcontainers[postgres,redis]>=4.15.0",
+    "pytest-cov>=7.1.0",
 ]
 
 [build-system]

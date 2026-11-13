@@ -1,0 +1,96 @@
+# Integracion continua (E11 §5.1, RNF-OPE-02). Corre en cada solicitud de integracion y en cada
+# cambio a main. El trabajo `aceptacion` de E11 §5.1 se suma cuando el entorno `prueba` tenga
+# semilla y API de apoyo completas (ver avance/implementadora.md).
+name: ci
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  UV_VERSION: "0.13.8"
+  PNPM_VERSION: "11.18.0"
+  NODE_VERSION: "26"
+
+jobs:
+  estatico:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+        with: { version: "${{ env.UV_VERSION }}" }
+      - uses: pnpm/action-setup@v4
+        with: { version: "${{ env.PNPM_VERSION }}" }
+      - uses: actions/setup-node@v4
+        with: { node-version: "${{ env.NODE_VERSION }}", cache: pnpm, cache-dependency-path: web/pnpm-lock.yaml }
+      - run: cd servidor && uv sync --frozen
+      - run: cd web && pnpm install --frozen-lockfile
+      # Los mismos pasos que `make revisar`; import-linter falla si un modulo viola E03 §4 o §5.
+      - run: make revisar
+
+  unitarias:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+        with: { version: "${{ env.UV_VERSION }}" }
+      - uses: pnpm/action-setup@v4
+        with: { version: "${{ env.PNPM_VERSION }}" }
+      - uses: actions/setup-node@v4
+        with: { node-version: "${{ env.NODE_VERSION }}", cache: pnpm, cache-dependency-path: web/pnpm-lock.yaml }
+      - run: cd servidor && uv sync --frozen
+      - run: cd web && pnpm install --frozen-lockfile
+      - name: pytest con cobertura
+        run: |
+          cd servidor
+          uv run pytest -q pruebas/unitarias --cov=kuntur --cov-branch --cov-report=json --cov-report=term
+      - name: Cobertura >= 70 % en compras, pagos, inventario y precios (RNF-MAN-01)
+        run: cd servidor && uv run python ../guiones/cobertura_modulos.py coverage.json
+      - run: cd web && pnpm test
+
+  integracion:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+        with: { version: "${{ env.UV_VERSION }}" }
+      - run: cd servidor && uv sync --frozen
+      # testcontainers usa el Docker del ejecutor.
+      - run: make probar-integracion
+
+  contrato:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+        with: { version: "${{ env.UV_VERSION }}" }
+      - run: cd servidor && uv sync --frozen
+      - run: make openapi
+      - name: openapi.json versionado coincide con el generado
+        run: git diff --exit-code -- docs/api/openapi.json
+
+  construir:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with: { version: "${{ env.PNPM_VERSION }}" }
+      - uses: actions/setup-node@v4
+        with: { node-version: "${{ env.NODE_VERSION }}", cache: pnpm, cache-dependency-path: web/pnpm-lock.yaml }
+      - run: docker build -t kuntur-servidor:ci servidor
+      - run: cd web && pnpm install --frozen-lockfile && pnpm build
+      - name: Paquete inicial del area cliente <= 200 KB comprimido
+        run: python3 guiones/tamano_paquete.py web/dist

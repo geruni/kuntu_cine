@@ -7,3 +7,7 @@ infra/nginx/certs/
 .pytest_cache/
 web/node_modules/
 web/dist/
+
+# Cobertura (CI, T-005)
+coverage.json
+.coverage
