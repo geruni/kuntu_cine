@@ -4,7 +4,7 @@ set -eu
 case "${KC_PROCESO:-api}" in
   api)
     # 2 procesos Uvicorn por contenedor (E03 §9).
-    exec uvicorn kuntur.principal:app --host 0.0.0.0 --port 8000 \
+    exec uvicorn --factory kuntur.principal:crear_app --host 0.0.0.0 --port 8000 \
       --workers 2 --loop uvloop --http httptools --proxy-headers --forwarded-allow-ips='*' \
       --no-access-log
     ;;

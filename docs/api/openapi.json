@@ -25,10 +25,68 @@
           }
         }
       }
+    },
+    "/api/v1/salud/listo": {
+      "get": {
+        "tags": [
+          "salud"
+        ],
+        "summary": "PostgreSQL y Redis responden (publica)",
+        "operationId": "listo_api_v1_salud_listo_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EstadoListo"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Alguna dependencia no responde",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EstadoListo"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
     "schemas": {
+      "EstadoListo": {
+        "properties": {
+          "estado": {
+            "type": "string",
+            "enum": [
+              "ok",
+              "no_listo"
+            ],
+            "title": "Estado"
+          },
+          "bd": {
+            "type": "boolean",
+            "title": "Bd"
+          },
+          "redis": {
+            "type": "boolean",
+            "title": "Redis"
+          }
+        },
+        "type": "object",
+        "required": [
+          "estado",
+          "bd",
+          "redis"
+        ],
+        "title": "EstadoListo"
+      },
       "EstadoVivo": {
         "properties": {
           "estado": {

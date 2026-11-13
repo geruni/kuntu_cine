@@ -1,0 +1,73 @@
+"""Configuracion del proceso a partir de las variables ``KC_*`` (E02 §12).
+
+Se lee una sola vez por proceso (``obtener_config``). Las llaves se guardan como ``SecretStr``
+para que nunca aparezcan en un ``repr`` ni en un registro por accidente.
+"""
+
+import base64
+import binascii
+from functools import lru_cache
+from typing import Literal
+
+from pydantic import SecretStr, ValidationInfo, field_validator
+from pydantic_settings import BaseSettings, SettingsConfigDict
+
+Entorno = Literal["local", "prueba", "demo"]
+
+# Las llaves de E10 §6 son de 32 bytes (AES-256 y HMAC-SHA-256).
+LARGO_LLAVE = 32
+
+
+def _decodificar_llave(valor: SecretStr, nombre: str) -> bytes:
+    try:
+        crudo = base64.b64decode(valor.get_secret_value(), validate=True)
+    except (binascii.Error, ValueError) as exc:
+        raise ValueError(f"{nombre} no es base64 valido") from exc
+    if len(crudo) != LARGO_LLAVE:
+        raise ValueError(f"{nombre} debe tener {LARGO_LLAVE} bytes")
+    return crudo
+
+
+class Config(BaseSettings):
+    model_config = SettingsConfigDict(env_prefix="KC_", extra="ignore", frozen=True)
+
+    entorno: Entorno = "local"
+    proceso: Literal["api", "worker", "todo"] = "api"
+    url_publica: str = "https://localhost:8443"
+
+    bd_url: SecretStr
+    redis_url: str = "redis://redis:6379/0"
+
+    clave_datos: SecretStr
+    clave_indice: SecretStr
+    clave_sesion: SecretStr
+
+    # Vacio = sin exportador OTLP (la observabilidad llega en T-052).
+    otel_endpoint: str = ""
+    fallas: str = ""
+    clave_prueba: SecretStr = SecretStr("")
+
+    @field_validator("clave_datos", "clave_indice", "clave_sesion")
+    @classmethod
+    def _llave_de_32_bytes(cls, valor: SecretStr, info: ValidationInfo) -> SecretStr:
+        _decodificar_llave(valor, info.field_name or "llave")
+        return valor
+
+    @property
+    def es_entorno_de_prueba(self) -> bool:
+        """``local`` y ``prueba`` habilitan el reloj con desfase y las fallas (E03 §7.4)."""
+        return self.entorno in ("local", "prueba")
+
+    def llave_datos(self) -> bytes:
+        return _decodificar_llave(self.clave_datos, "KC_CLAVE_DATOS")
+
+    def llave_indice(self) -> bytes:
+        return _decodificar_llave(self.clave_indice, "KC_CLAVE_INDICE")
+
+    def llave_sesion(self) -> bytes:
+        return _decodificar_llave(self.clave_sesion, "KC_CLAVE_SESION")
+
+
+@lru_cache(maxsize=1)
+def obtener_config() -> Config:
+    return Config()  # type: ignore[call-arg]  # los campos obligatorios llegan del entorno
