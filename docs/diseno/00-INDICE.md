@@ -26,12 +26,12 @@ Reglas de lectura:
 | ID | Documento | Para qué sirve |
 |---|---|---|
 | **Especificación** | | |
-| E01 | [Alcance y supuestos](especificacion/E01-alcance-y-supuestos.md) | Qué se construye (C), qué solo se diseña (D), qué no (F); 42 supuestos; 22 datos por verificar |
+| E01 | [Alcance y supuestos](especificacion/E01-alcance-y-supuestos.md) | Qué se construye (C), qué solo se diseña (D), qué no (F); 43 supuestos; 22 datos por verificar |
 | E02 | [Nombres canónicos](especificacion/E02-nombres-canonicos.md) | Módulos, roles, permisos, estados, tablas, eventos, trabajos, parámetros, códigos de error, variables |
 | E03 | [Arquitectura](especificacion/E03-arquitectura.md) | Estilo, tecnología, componentes, niveles de dependencia, puertos, mecanismos transversales |
 | E04 | [Estructura del repositorio](especificacion/E04-estructura-del-repositorio.md) | Árbol de carpetas, quién escribe qué, comandos |
 | E05 | [Modelo de dominio y estados](especificacion/E05-modelo-de-dominio-y-estados.md) | Diagrama de clases, las cinco máquinas de estado, 18 invariantes |
-| E06 | [Modelo de datos](especificacion/E06-modelo-de-datos.md) | 56 tablas con restricciones, consultas críticas, qué vive fuera de la base |
+| E06 | [Modelo de datos](especificacion/E06-modelo-de-datos.md) | 57 tablas con restricciones, consultas críticas, qué vive fuera de la base |
 | E07 | [Contratos de la API](especificacion/E07-contratos-api.md) | Todas las rutas con entradas, respuestas y errores |
 | E08 | [Contratos de eventos](especificacion/E08-contratos-eventos.md) | Eventos de dominio, notificaciones, eventos en vivo, contrato del simulador |
 | E09 | [Reglas y algoritmos](especificacion/E09-reglas-y-algoritmos.md) | Precios, asientos, compra y pago, fila, QR, validación sin conexión, reventa, auditoría, pronóstico |
@@ -43,7 +43,7 @@ Reglas de lectura:
 | E15 | [Secuencias](especificacion/E15-secuencias.md) | 7 diagramas de secuencia de los flujos críticos |
 | **Verificación** | | |
 | V01 | [Plan de pruebas](verificacion/V01-plan-de-pruebas.md) | Estrategia y las seis pruebas de la sección 10 de los requerimientos |
-| V02 | [Criterios de aceptación](verificacion/V02-criterios-de-aceptacion.md) | 206 criterios comprobables, por requerimiento |
+| V02 | [Criterios de aceptación](verificacion/V02-criterios-de-aceptacion.md) | 208 criterios comprobables, por requerimiento |
 | V03 | [Entorno y soporte de pruebas](verificacion/V03-entorno-y-soporte-de-pruebas.md) | API de apoyo, datos semilla, recetas, invariantes en SQL |
 | **Gestión** | | |
 | G01 | [Plan de implementación](gestion/G01-plan-de-implementacion.md) | 60 tareas en 9 fases, con criterio de "hecho" y modelo sugerido |
@@ -160,7 +160,7 @@ La revisión se hizo con dos guiones de comprobación automática sobre todos lo
 |---|---|---|
 | 1. Cada requerimiento Must con alcance C tiene su diseño y su forma de probarse | **Cumplido** | Los **62** Must de alcance C (y los 110 de alcance C en total) tienen fila en G03 con sus elementos de diseño, al menos un criterio en V02 y una tarea en G01 |
 | 2. Se cumple la sección 14 de los requerimientos | **Cumplido, con dos cambios pedidos por el encargo** | Los 15 puntos de 14.2 están en §4. Cambios: el formato (archivos en lugar de una sola respuesta) y la restricción de equipo. El resto de 14.1 se respeta: supuestos declarados (E01 §4), alcance D breve y F ausente (A07), reglas y estados sin cambios silenciosos (A10 §1), trazabilidad por identificador, datos por verificar marcados, diagramas en UML con su código PlantUML |
-| 3. Los nombres son consistentes entre documentos | **Cumplido** | Coinciden entre documentos: 56 tablas (E02 ↔ E06), 17 conjuntos de estados (E02 ↔ E06), 27 eventos de dominio y 9 tipos de evento en vivo (E02 ↔ E08), 23 permisos (E02 ↔ E10), 37 códigos de error, 33 parámetros y 14 trabajos. No hay identificadores citados sin definir: 72 casos borde, 42 supuestos, 22 datos por verificar, 37 controles, 20 decisiones, 60 tareas, 18 invariantes, 49 amenazas, 44 casos de uso, 206 criterios. No hay secciones ni enlaces citados que no existan |
+| 3. Los nombres son consistentes entre documentos | **Cumplido** | Coinciden entre documentos: 57 tablas (E02 ↔ E06), 17 conjuntos de estados (E02 ↔ E06), 27 eventos de dominio y 9 tipos de evento en vivo (E02 ↔ E08), 24 permisos (E02 ↔ E10), 37 códigos de error, 32 parámetros y 16 trabajos. No hay identificadores citados sin definir: 72 casos borde, 43 supuestos, 22 datos por verificar, 37 controles, 20 decisiones, 60 tareas, 18 invariantes, 49 amenazas, 44 casos de uso, 208 criterios. No hay secciones ni enlaces citados que no existan |
 | 4. No quedan partes incompletas | **Cumplido** | Los 16 requerimientos de alcance D tienen su ficha; las 47 reglas de negocio y las 5 máquinas de estado están trazadas; no quedan marcadores de pendiente |
 
 ### 6.2 Lo que la revisión encontró y se corrigió
@@ -194,6 +194,36 @@ La revisión se hizo con dos guiones de comprobación automática sobre todos lo
 2. **Confirmar el idioma de los nombres** (español, ADR-20): es lo más caro de cambiar después.
 3. **Ubicación del archivo de requerimientos:** estaba en la raíz del proyecto y se copió a `docs/entrada/` sin modificarlo; el original sigue en la raíz (se puede borrar para no tener dos copias).
 
+### 6.5 Segunda revisión (12-11-2026): correcciones aplicadas
+
+Revisión del diseño contra los requerimientos. Las decisiones de pago **no** cambiaron: la pasarela sigue siendo el `simulador` (S-32) y Mercado Pago sigue siendo opcional (T-059).
+
+| # | Hallazgo | Corrección | Dónde |
+|---|---|---|---|
+| 1 | Un cargo aprobado que el sistema no conoce quedaba como diferencia sin reembolso posible (RNF-FIA-06): `reembolso` exigía compra e intento | Reembolso automático del total (`registrar_pago_sin_compra`); `reembolso` admite el motivo `pago_sin_compra` sin compra | E09 §5.7.1, E06 §7, E02 §6, E14 CB-24, V01 F21, V02 CA-RF-FIN-01-1, V03 §5.2 |
+| 2 | La fila de preventa abría con hasta 60 s de retraso (dependía de `actualizar_estados_funcion`) y quien llegaba tarde entraba al sorteo (RN-40) | Subrutina `abrir_si_corresponde` al comienzo de todo script de la fila; PostgreSQL se pone al día en `admitir_fila` (1 s) | E09 §6.1–6.4, E02 §9, E05 §2.4, E07 §5, V02 CA-RF-CLI-06-2 |
+| 3 | La bandeja de salida (50 eventos/s) no alcanzaba los ≈ 55 eventos/s de 500 compras/min, y sus suscriptores llamaban al proveedor y al correo | Despacho continuo, 10 en paralelo; los suscriptores solo encolan; trabajos nuevos `emitir_comprobantes` y `enviar_correos` | E03 §7.2, E09 §17.1, E08 §1.2 y §2, E06 §9 y §11, E02 §9, A04 §3.1 |
+| 4 | El pago al vendedor de una reventa dejaba su compra `reembolsada` (contradice 7.3) | Tabla de efectos por motivo de reembolso; `pago_a_vendedor_reventa` no cambia la compra | E09 §5.8, E05 §2.3, E08 §1.2, V02 CA-RF-CLI-15-2 |
+| 5 | Tras un cambio de función (RN-29), la cancelación usaba la función original de la compra | Regla: la función de una entrada es siempre `entrada.funcion_id` | E06 §7, E09 §7 y §8, V02 CA-RF-OPE-02-2 |
+| 6 | La prueba "mismo asiento" podía quedar sin ganador (reglas evaluadas tras el bloqueo) | Preparación obligatoria de cada repetición | V01 §4.3, E09 §4.1 |
+| 7 | G01 permitía recortar T-049, que cubre un Must | T-049 sale de la lista de recorte | G01 §2 |
+| 8 | No había forma de administrar sedes (RF-OPE-01) | `/admin/sedes`, permiso `sede.administrar` (S-43) | E07 §12, E02 §5, E10 §4, E01 S-43, V02 CA-RF-OPE-01-5 |
+| 9 | Solo se podían editar los 4 tipos de entrada, no crear otros (RF-GER-15) | `POST /admin/tipos-entrada`; abreviatura en el QR | E06 §4, E07 §13, E09 §9.1, E02 §6, V02 CA-RF-GER-15-2 |
+| 10 | La regularización de tarifa (RN-17) no tenía algoritmo, pago ni comprobante | Compra de taquilla de origen `regularizacion` | E09 §17.3, E06 §7, E07 §6, E02 §6, V02 (RN-17) |
+| 11 | Las cortesías no llegaban a su destinatario | Correo `cortesia_emitida`; `token_qr` para imprimir | E09 §16, E08 §2, E07 §14, V02 CA-RF-GER-09-1 |
+| 12 | Tope de descuento con dos fuentes de verdad | Solo `version_precios.tope_descuento_pct`; sale de los parámetros | E02 §10, G03 |
+| 13 | E01 decía 7 fases; G01 tiene 9 | Corregido | E01 §3 |
+| 14 | S-05 no decía que una tarifa reducida puede quedar bajo el piso | Explícito en S-05 y DR-20 | E01 S-05, A10 DR-20 |
+| 15 | `UPDATE oferta` en E15; acciones de auditoría sin lista canónica | `oferta_reventa`; lista en E02 §15 | E15, E02 §15, E09 §12 |
+| 16 | El SQL de E06 crea claves foráneas hacia tablas aún no creadas | Regla 7 de E06 §1 (orden de creación) | E06 §1 |
+| 17 | El reloj lógico híbrido se ordenaba mal como texto | Formato de ancho fijo | E02 §14, E06 §8, E09 §10.2, E07 §8 |
+| 18 | Agrupador de Neon con `asyncpg` | Sin caché de sentencias preparadas; migraciones por conexión directa | E11 §3 |
+| 19 | División entre cero en `ocupacion_actual`; aviso `pase_vencido` tras comprar | Corregidos | E09 §2.1, E08 §3.3 |
+| 20 | En Render gratuito, los trabajos de hora fija nunca corrían (el servicio duerme) | Tabla `ejecucion_trabajo`: se ponen al día al despertar; pronóstico reducido en `demo` | E02 §9, E06 §11, E11 §3 |
+| 21 | Riesgos de la Pages Function (SSE, API de caché, cupo) | Qué hacer si falla cada uno; AV-16 ampliado | E11 §3 y §8, E01 AV-16 |
+| 22 | El flujo `aceptacion` con 3 navegadores en cada solicitud de integración | Solo Chromium en solicitudes; los 3 en `main` y semanal | E11 §5.1, E01 AV-19 |
+| 23 | Tamaño del diseño frente a "no compliques de más" | Registrado como DR-21 con su recorte | A10 DR-21 |
+
 ## 7. El diseño en números
 
 | | |
@@ -201,8 +231,8 @@ La revisión se hizo con dos guiones de comprobación automática sobre todos lo
 | Documentos | 33 (más este índice): ≈ 9 300 líneas |
 | Requerimientos cubiertos | 130 (110 de alcance C, 16 D, 4 F) y 47 reglas de negocio |
 | Módulos del servidor | 24 |
-| Tablas | 56 |
-| Criterios de aceptación | 206, más 13 de reglas de negocio |
+| Tablas | 57 |
+| Criterios de aceptación | 208, más 13 de reglas de negocio |
 | Casos borde resueltos | 72 |
 | Invariantes verificables por SQL | 18 |
 | Amenazas analizadas / controles | 49 / 37 |

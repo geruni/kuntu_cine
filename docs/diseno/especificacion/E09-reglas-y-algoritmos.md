@@ -20,7 +20,7 @@
 |---|---|
 | `funcion` (sede, formato, `inicia_en`) | `catalogo` |
 | `clase_precio` del asiento | `asiento.clase_precio` |
-| `ocupacion_actual` ∈ [0, 1] | `(vendidos + apartados) / (capacidad − bloqueados)` de la función, en este instante |
+| `ocupacion_actual` ∈ [0, 1] | `(vendidos + apartados) / (capacidad − bloqueados)` de la función, en este instante. Si `capacidad − bloqueados = 0`, vale 1 |
 | `ocupacion_esperada` ∈ [0, 1] o `None` | Último `pronostico_funcion` de la función; `None` si no hay |
 | Versión de precios | La vigente en `ahora` (E06 §4) |
 | Tipos de entrada activos | `tipo_entrada` |
@@ -172,6 +172,8 @@ Por qué gana exactamente uno (RNF-FIA-01): el bloqueo de fila hace que dos tran
 
 Consecuencia aceptada: si la transacción que tenía el bloqueo termina revirtiendo, quien fue rechazado pudo haber obtenido el asiento. El cliente lo ve libre de nuevo en ≤ 2 s y puede reintentar.
 
+Las reglas 5 (asiento aislado) y 6 (un apartado por función) se comprueban **después** de bloquear. Si rechazan a quien tenía el bloqueo, nadie obtiene esa butaca en esa ronda: es correcto (no hay doble venta), pero una prueba de "gana exactamente 1" debe usar una butaca y unos usuarios que no puedan activar esas reglas (V01 §4.3).
+
 ### 4.2 Liberar
 
 `inventario.liberar_apartado(apartado_id, motivo)`: `T:` apartado `activo → cancelado | vencido | fallido`; `UPDATE asiento_funcion SET estado = 'libre', apartado_id = NULL, version = version + 1 WHERE apartado_id = :a AND estado = 'apartado'`; outbox `apartado.liberado`. Después: evento en vivo.
@@ -195,7 +197,7 @@ para cada candidato (una transacción por apartado; orden de bloqueo: compra →
   COMMIT → eventos en vivo
 ```
 
-El mismo trabajo expira las compras de **reventa** `iniciada` con `vence_en ≤ ahora` y sin intento en proceso (libera la reserva de la oferta).
+El mismo trabajo expira las compras de **reventa** y de **regularización** `iniciada` con `vence_en ≤ ahora` y sin intento en proceso (en reventa, libera la reserva de la oferta).
 
 ## 5. Compra y pago (RF-CLI-08, RF-SIS-01 a 03, RNF-FIA-02, RNF-FIA-06)
 
@@ -272,6 +274,7 @@ T3:
           si apartado.estado = 'activo': liberar_apartado('fallido')
           outbox compra.reembolsando
   origen 'reventa': finalizador de §11.3
+  origen 'regularizacion': cuerpo de §17.3
   punto de falla: durante_emision                                   -- dentro de T3: provoca ROLLBACK
 COMMIT
 punto de falla: despues_de_emitir
@@ -304,7 +307,7 @@ según aviso.tipo:
    cargo.aprobado / cargo.rechazado:
        intento = intento_pago con id = aviso.cargo.clave_idempotencia
        si existe: procesar_resultado_pago(intento.id, resultado, origen = 'aviso')
-       si no existe y está aprobado: crear diferencia 'pago_sin_compra'
+       si no existe y está aprobado: pagos.registrar_pago_sin_compra(cargo)                (§5.7.1)
    reembolso.completado: pagos.confirmar_reembolso(clave_idempotencia)
 marcar procesado_en ; responder 200
 ```
@@ -335,9 +338,27 @@ A. Intentos 'en_proceso' con creado_en < ahora − 20 s:
      r 'pendiente' o pasarela caída    → se reintenta en el siguiente ciclo
 B. Compras 'cobrada' con cobrada_en < ahora − 30 s → compras.emitir(compra.id)
 C. Cargos aprobados de los últimos 15 min (pasarela.listar_cargos):
-     sin intento_pago correspondiente  → diferencia 'pago_sin_compra' ; outbox conciliacion.diferencia_detectada
+     sin intento_pago correspondiente  → pagos.registrar_pago_sin_compra(cargo)                  (§5.7.1)
      con intento 'en_proceso'          → procesar_resultado_pago (cubre avisos perdidos)
 ```
+
+#### 5.7.1 `pagos.registrar_pago_sin_compra(cargo)` — idempotente (RNF-FIA-06, CB-24)
+
+Un cargo aprobado sin `intento_pago` no tiene compra a la que entregarle entradas, así que se **devuelve completo, de forma automática**:
+
+```
+T:
+  INSERT diferencia_conciliacion (tipo 'pago_sin_compra', pasarela, referencia_pasarela = cargo.id,
+                                  monto_pasarela_centimos = cargo.monto, estado 'abierta')
+      ON CONFLICT (diferencia_abierta_uq) DO NOTHING ; si ya existía: terminar
+  INSERT reembolso (motivo 'pago_sin_compra', compra_id NULL, intento_pago_id NULL, pasarela,
+                    cargo_referencia = cargo.id, medio = cargo.medio, monto = cargo.monto,
+                    diferencia_conciliacion_id, clave_idempotencia 'sin_compra:<pasarela>:<cargo.id>')
+      ON CONFLICT (clave_idempotencia) DO NOTHING
+  auditoria 'reembolso.creado' ; outbox conciliacion.diferencia_detectada, reembolso.solicitado
+```
+
+El reembolso lo envía `procesar_reembolsos` como cualquier otro. Al completarse, en la misma transacción, la diferencia pasa a `resuelta` con `resolucion = 'reembolsado automáticamente'` y `resuelta_por = NULL`. Finanzas lo ve en su bandeja, pero no tiene que hacer nada. No se emite nota de crédito: nunca hubo comprobante.
 
 Tiempo máximo hasta detectar un pago aprobado sin entrada: 20 s + 60 s (ciclo) ≈ 80 s; con la pasarela caída, hasta que se recupere. Meta: ≤ 5 min.
 
@@ -345,7 +366,7 @@ Tiempo máximo hasta detectar un pago aprobado sin entrada: 20 s + 60 s (ciclo) 
 
 ### 5.8 Reembolsos
 
-`pagos.solicitar_reembolso(intento, monto, motivo, entradas, clave)`: `T:` bloquea el `intento_pago`; verifica `Σ reembolsos previos + monto ≤ intento.monto_centimos` (INV-07); `INSERT reembolso … ON CONFLICT (clave_idempotencia) DO NOTHING`; `auditoria.registrar('reembolso.creado')`; outbox `reembolso.solicitado`.
+`pagos.solicitar_reembolso(intento, monto, motivo, entradas, clave)`: `T:` bloquea el `intento_pago`; verifica `Σ reembolsos previos + monto ≤ intento.monto_centimos` (INV-07); `INSERT reembolso (…, pasarela = intento.pasarela, cargo_referencia = intento.referencia_pasarela) ON CONFLICT (clave_idempotencia) DO NOTHING`; `auditoria.registrar('reembolso.creado')`; outbox `reembolso.solicitado`.
 
 Trabajo `procesar_reembolsos` (cada 30 s), por cada reembolso `pendiente` con `proximo_intento_en ≤ ahora`:
 
@@ -353,16 +374,23 @@ Trabajo `procesar_reembolsos` (cada 30 s), por cada reembolso `pendiente` con `p
 medio 'efectivo': estado → 'pendiente_en_taquilla' ; terminar (lo completa un cajero: E07 §6)
 T: estado → 'en_proceso' ; intentos += 1
 punto de falla: antes_de_reembolsar
-r = pasarela.crear_reembolso(clave_idempotencia = reembolso.id, referencia_pasarela, monto)
+r = pasarela.crear_reembolso(clave_idempotencia = reembolso.id, referencia_pasarela = reembolso.cargo_referencia, monto)
 punto de falla: despues_de_reembolsar
-éxito: T: estado → 'completado' ; outbox reembolso.completado
+éxito: T: estado → 'completado' ; si motivo 'pago_sin_compra': diferencia → 'resuelta' (§5.7.1) ; outbox reembolso.completado
 falla reintentable: estado → 'pendiente' ; proximo_intento_en = ahora + min(30 s × 2^intentos, 1 h)
 intentos ≥ 10: estado → 'requiere_revision' ; notificar a finanzas
 ```
 
 Los reembolsos `en_proceso` con más de 2 min (el proceso cayó a mitad) se consultan con `pasarela.consultar_reembolso(clave)`: si existe, se completan; si no, vuelven a `pendiente`.
 
-Suscriptor de `reembolso.completado` en `compras`: compra `reembolsando` → `reembolsada`; compra `completada` sin entradas `vigente` ni `en_reventa` → `reembolsada`. Publica `compra.reembolsada`.
+Suscriptor de `reembolso.completado` en `compras` (publica `compra.reembolsada` cuando cambia el estado):
+
+| Motivo del reembolso | Efecto en la compra |
+|---|---|
+| `pago_sin_compra` | Ninguno (no hay compra) |
+| `pago_a_vendedor_reventa` | **Ninguno.** La compra del vendedor sigue `completada`: su entrada se vendió, no se le devolvió (7.3 solo pasa a `reembolsada` por cancelación o falla) |
+| `falla_post_cobro` | `reembolsando` → `reembolsada` |
+| `cancelacion_cliente`, `cancelacion_funcion`, `manual_reclamo` | `completada` → `reembolsada` **solo si** todas las entradas de la compra están `anulada` con motivo `reembolso` o `funcion_cancelada` (ninguna `vigente`, `en_reventa`, `usada`, `vencida` ni `revendida`). Si queda alguna de otra clase, la compra sigue `completada`. Una compra de origen `regularizacion` (sin entradas propias) pasa a `reembolsada` cuando su reembolso cubre el total |
 
 ## 6. Fila virtual (RF-CLI-06, RNF-ESP-01 a 05, RNF-REN-06, RN-40 a RN-42)
 
@@ -370,13 +398,14 @@ Todo el estado está en Redis (E02 §13). Cada operación es **un script Lua** (
 
 ### 6.1 Ámbitos
 
-- `fila.ambito_de(funcion)`: si la función tiene preventa en estado `abierta` o `agotada` → `preventa-<id>`; en otro caso → `general`.
+- `fila.ambito_de(funcion)`: si la función tiene preventa en estado `programada`, `abierta` o `agotada` → `preventa-<id>`; en otro caso (`cerrada` o sin preventa) → `general`.
 - `general`: siempre `abierta`, `ritmo = fila_ritmo_general_por_min`, `max_activos = fila_max_activos`.
 - **Entre todos los ámbitos** nunca hay más de `fila_max_activos` activos: el cupo de un ámbito es `min(su max_activos, fila_max_activos − activos de los demás ámbitos)`.
 
 ### 6.2 `unirse(ambito, cuenta, ahora_ms)` — `POST /filas/{ambito}/turnos`
 
 ```
+abrir_si_corresponde(ahora_ms)              -- §6.3
 est = HGETALL estado
 est.estado = 'agotada'                      → devolver AGOTADA           (API: 409 FILA_AGOTADA)
 ord = HGET turnos cuenta
@@ -393,19 +422,25 @@ ZADD espera ord cuenta
 devolver EN_ESPERA(ord)
 ```
 
-### 6.3 `abrir(ambito, ahora_ms)` — lo ejecuta `actualizar_estados_funcion` cuando `preventa.inicia_en ≤ ahora`
+### 6.3 `abrir_si_corresponde(ambito, ahora_ms)` — subrutina común
+
+La apertura **no** depende de un trabajo periódico: la ejecuta, al comienzo, **todo** script de la fila (`unirse`, la consulta de `GET …/turnos/mio` y `tick`). Así, la primera operación con `ahora_ms ≥ abre_en_ms` abre la fila de forma atómica, y nadie que llegue después de la hora de apertura entra al sorteo.
 
 ```
+si estado ≠ 'programada' o ahora_ms < abre_en_ms: terminar
 mientras SPOP previa devuelva una cuenta (SPOP extrae al azar):          -- RN-40: orden aleatorio
     ord = INCR seq ; HSET turnos cuenta ord ; ZADD espera ord cuenta
 HSET estado: estado = 'abierta', fichas = 0, ultimo_tick_ms = ahora_ms
 ```
 
-Quien llega después de abrir recibe `INCR seq` directamente: orden de llegada estricto.
+Quien llega después de abrir recibe `INCR seq` directamente: orden de llegada estricto. Con 20 000 cuentas en `previa`, el sorteo es un solo script de unos milisegundos.
+
+PostgreSQL se pone al día en el trabajo `admitir_fila` (cada 1 s), **antes** del `tick` de esa preventa: `T:` `preventa` `programada → abierta`; sus funciones `programada → en_preventa`. Como la apertura deja `fichas = 0` y solo `tick` admite, nadie recibe un pase antes de que sus funciones estén `en_preventa` en PostgreSQL.
 
 ### 6.4 `tick(ambito, ahora_ms, ritmo_por_min, cupo, en_pausa)` — trabajo `admitir_fila`, cada 1 s
 
 ```
+abrir_si_corresponde(ahora_ms)                                           -- §6.3
 si estado ≠ 'abierta': terminar
 ZREMRANGEBYSCORE activos −inf ahora_ms                                   -- vencen los pases
 dt = min(ahora_ms − ultimo_tick_ms, 5000)
@@ -449,8 +484,10 @@ Si Redis no responde: en un ámbito de **preventa** se responde `503` con `Retry
 
 ```
 POST /compras/{id}/cancelacion:
-  compra.estado ≠ 'completada'                                    → ESTADO_INVALIDO
-  ahora > funcion.inicia_en − reembolso_plazo_min                 → FUERA_DE_PLAZO
+  compra.estado ≠ 'completada' o compra.origen = 'regularizacion' → ESTADO_INVALIDO
+  f = función de las entradas 'vigente' de la compra (entrada.funcion_id; tras un cambio de función,
+      §8, es la función destino, no compra.funcion_id)
+  ahora > f.inicia_en − reembolso_plazo_min                       → FUERA_DE_PLAZO
   alguna entrada de la compra está 'en_reventa'                   → ESTADO_INVALIDO (retire la oferta primero)
   ninguna entrada 'vigente'                                       → ESTADO_INVALIDO
   T:
@@ -479,7 +516,7 @@ Suscriptores de `funcion.cancelada` (cada uno idempotente; procesan en lotes de 
 | Módulo | Efecto |
 |---|---|
 | `reventa` | Ofertas `publicada` de la función → `retirada` (motivo `funcion_cancelada`) |
-| `compras` | (a) Apartados `activo` → liberados; compras `iniciada` sin intento en proceso → `expirada`. (b) Por cada compra `completada` con entradas `vigente` o `en_reventa` en la función: anula esas entradas (una `en_reventa` recorre `en_reventa → vigente → anulada`) y crea `opcion_cancelacion` `pendiente` con `vence_en = ahora + cancelacion_plazo_eleccion_h` |
+| `compras` | (a) Apartados `activo` → liberados; compras `iniciada` sin intento en proceso → `expirada`. (b) Por cada compra `completada` que tenga entradas `vigente` o `en_reventa` **en la función** (buscadas por `entrada.funcion_id`, porque tras un cambio de función una compra tiene entradas en otra función): anula esas entradas (una `en_reventa` recorre `en_reventa → vigente → anulada`) y crea `opcion_cancelacion` `pendiente` con `vence_en = ahora + cancelacion_plazo_eleccion_h`. (c) Compras `completada` de origen `regularizacion` cuyas entradas regularizadas son de la función: reembolso total automático (`cancelacion_funcion`, clave `funcion:<compra_id>`), sin opción de cambio |
 | `entradas` | Cortesías de la función → `anulada` |
 | `notificaciones` | Aviso a cada comprador con sus opciones |
 
@@ -488,7 +525,7 @@ Las compras con un pago en vuelo no necesitan tratamiento especial: cuando el pa
 Elección del comprador (`POST /opciones-cancelacion/{id}/eleccion`):
 
 - `reembolso` → `pagos.solicitar_reembolso(…, 'cancelacion_funcion', clave 'funcion:<opcion_id>')`; opción → `reembolso_elegido`.
-- `cambio` → valida: misma película, venta web abierta en la función destino, misma cantidad de asientos, reglas §3 (sin exigir pase). `T:` apartado `interno`; asientos `libre → apartado → vendido`; emite entradas nuevas bajo la misma compra con el precio original y `entrada_origen_id`; opción → `cambio_elegido` (S-21).
+- `cambio` → valida: misma película, venta web abierta en la función destino, misma cantidad de asientos, reglas §3 (sin exigir pase). `T:` apartado `interno`; asientos `libre → apartado → vendido`; emite entradas nuevas bajo la misma compra (`compra_id` igual; `funcion_id` = destino; `compra_item_id` = el de la entrada que reemplaza; mismo `tipo_entrada` y `precio_centimos`; `entrada_origen_id` = la anulada); opción → `cambio_elegido` (S-21). `compra.funcion_id` **no** cambia: toda regla posterior sobre esas entradas (cancelación §7, reventa §11, ingreso §10, nueva cancelación de función) usa `entrada.funcion_id`.
 
 Trabajo `resolver_opciones_cancelacion`: opciones `pendiente` con `vence_en ≤ ahora` → reembolso; estado `reembolso_automatico`.
 
@@ -509,7 +546,7 @@ KC1.<kid>.<carga>.<firma>
 | `s` | Código de sede | `"LOL"` |
 | `l` | Número de sala | `3` |
 | `a` | Etiqueta del asiento | `"F-12"` |
-| `t` | Tipo: `AD` adulto, `NI` niño, `AM` adulto mayor, `DI` discapacidad, `CO` cortesía | `"AM"` |
+| `t` | `tipo_entrada.abreviatura` (semilla: `AD` adulto, `NI` niño, `AM` adulto mayor, `DI` discapacidad); `CO` = cortesía | `"AM"` |
 | `d` | Banderas: 1 = verificar documento de tarifa reducida; 2 = película `M18` (se suman) | `3` |
 | `i` | Inicio de la función (segundos Unix) | `1795300200` |
 | `m` | Emisión de la entrada (segundos Unix) | `1795290000` |
@@ -590,7 +627,7 @@ Mantenimiento del lector:
 
 - Con red: descarga el manifiesto de sus funciones activas cada 30 s; envía `latido` cada 20 s con el número de `pendientes`.
 - Al recuperar la red: `POST /ingreso/sincronizaciones` en lotes de hasta 500, en orden de `hlc`; borra de `pendientes` lo confirmado.
-- `hlc` (reloj lógico híbrido): `ms = max(reloj local, último ms visto del servidor, último ms propio)`; si `ms` no avanzó, sube el contador. Formato `<ms>-<contador>-<dispositivo_id>`.
+- `hlc` (reloj lógico híbrido): `ms = max(reloj local, último ms visto del servidor, último ms propio)`; si `ms` no avanzó, sube el contador; si avanzó, el contador vuelve a 0. Formato de ancho fijo de E02 §14: `<ms, 13 dígitos>-<contador, 6 dígitos con ceros>-<dispositivo_id>`, para que ordenar como texto sea ordenar por el reloj.
 - La sesión del personal dura 12 h: el lector sigue validando sin conexión con la sesión ya iniciada.
 
 ### 10.3 Sincronización en el servidor (`POST /ingreso/sincronizaciones`) — RF-ING-02, RN-39
@@ -683,7 +720,7 @@ auditoria.registrar(actor, accion, entidad, entidad_id, datos)      -- dentro de
 
 - `verificar_cadena()`: recorre por `seq`, exige consecutivos sin huecos, recalcula cada hash y compara; compara además con `auditoria_ancla`. Devuelve el primer `seq` que no cuadra.
 - Trabajo `ancla_auditoria`: guarda `(fecha, seq_hasta, hash)` y lo envía por correo a los `admin_ti`. El ancla fuera de la base permite detectar que alguien **borró el final** de la cadena o la reescribió completa.
-- Acciones auditadas: `precio.version_publicada`, `precio.version_aprobada`, `precio.version_rechazada`, `precio.tipo_entrada_modificado`, `parametro.modificado`, `preventa.creada`, `preventa.modificada`, `preventa.ritmo_cambiado`, `preventa.cerrada`, `cortesia.solicitada`, `cortesia.emitida`, `cortesia.rechazada`, `reembolso.creado`, `reembolso.pagado_en_taquilla`, `funcion.creada`, `funcion.cancelada`, `asiento.bloqueado`, `asiento.desbloqueado`, `personal.creado`, `personal.modificado`, `personal.mfa_restablecido`, `caja.turno_abierto`, `caja.turno_cerrado`, `conciliacion.diferencia_resuelta`, `reclamo.respondido`, `cuenta.eliminada`.
+- Acciones auditadas (lista canónica en E02 §15): `precio.version_publicada`, `precio.version_aprobada`, `precio.version_rechazada`, `precio.tipo_entrada_creado`, `precio.tipo_entrada_modificado`, `parametro.modificado`, `sede.creada`, `sede.modificada`, `preventa.creada`, `preventa.modificada`, `preventa.ritmo_cambiado`, `preventa.cerrada`, `cortesia.solicitada`, `cortesia.emitida`, `cortesia.rechazada`, `reembolso.creado`, `reembolso.pagado_en_taquilla`, `funcion.creada`, `funcion.cancelada`, `asiento.bloqueado`, `asiento.desbloqueado`, `personal.creado`, `personal.modificado`, `personal.mfa_restablecido`, `caja.turno_abierto`, `caja.turno_cerrado`, `conciliacion.diferencia_resuelta`, `reclamo.respondido`, `cuenta.eliminada`.
 - `datos` lleva el antes y el después con identificadores y montos; **nunca** datos personales.
 
 ## 13. Antifraude y límites (RF-ADM-04, RNF-SEG-09)
@@ -783,13 +820,15 @@ POST /admin/cortesias {motivo, items: [{funcion_id, asiento_ids}], destinatario_
     cantidad ≤ cortesia_umbral_masiva:
         por cada función: apartado 'interno' ; asientos 'libre → apartado → vendido' ; entradas (es_cortesia, precio 0)
         cortesia → 'emitida' ; auditoria 'cortesia.emitida' ; comprobante gratuito (AV-04)
+        si destinatario_correo: notificaciones.enviar_correo(destinatario_correo, 'cortesia_emitida',
+                                {entradas con su QR}, clave 'cortesia:<id>')        -- encola; lo envía enviar_correos
     cantidad > cortesia_umbral_masiva:
         asientos 'libre → bloqueado' (motivo 'cortesia_pendiente')      -- S-25
         cortesia → 'pendiente_aprobacion' ; aprobaciones.solicitar('cortesia_masiva') ; auditoria 'cortesia.solicitada'
         → 202 REQUIERE_APROBACION
 ```
 
-Resolutor de `cortesia_masiva`: aprobar → `bloqueado → libre → apartado → vendido` y emisión; rechazar → `bloqueado → libre`, cortesía `rechazada`. El aprobador debe tener `aprobacion.resolver` y ser distinto del solicitante (`AUTOAPROBACION_PROHIBIDA`).
+Resolutor de `cortesia_masiva`: aprobar → `bloqueado → libre → apartado → vendido`, emisión y el mismo correo `cortesia_emitida`; rechazar → `bloqueado → libre`, cortesía `rechazada`. Sin `destinatario_correo`, las entradas se imprimen desde la gestión (`GET /admin/cortesias` devuelve cada entrada con su `token_qr`). El aprobador debe tener `aprobacion.resolver` y ser distinto del solicitante (`AUTOAPROBACION_PROHIBIDA`).
 
 Las cortesías no pasan por el motor de precios (que nunca produce 0), no se revenden y no se reembolsan.
 
@@ -797,17 +836,28 @@ Las cortesías no pasan por el motor de precios (que nunca produce 0), no se rev
 
 ### 17.1 Emisión de comprobantes (RF-CLI-10, RN-25)
 
-Suscriptor de `compra.completada` (y de `reembolso.completado` para notas de crédito):
+En dos pasos, para que el suscriptor no llame a un sistema externo (E03 §7.2).
+
+**1. Suscriptor** de `compra.completada` (y de `reembolso.completado` para notas de crédito, salvo motivo `pago_sin_compra`):
 
 ```
-T: INSERT comprobante (estado 'pendiente', clave 'compra:<id>') ON CONFLICT DO NOTHING
-   si no tiene número: UPDATE serie_comprobante SET ultimo_numero = ultimo_numero + 1 … RETURNING → serie y número
-COMMIT
-r = proveedor.emitir(documento)            -- idempotente por (serie, numero)
-T: 'aceptado' → estado 'emitido' ; outbox comprobante.emitido
-   'rechazado' → estado 'rechazado' ; notificar a finanzas
-   error del proveedor → el evento se reintenta (E03 §7.2)
+T: INSERT comprobante (estado 'pendiente', clave 'compra:<id>', proximo_intento_en = ahora) ON CONFLICT DO NOTHING
 ```
+
+**2. Trabajo `emitir_comprobantes`** (cada 2 s):
+
+```
+pendientes = SELECT … FROM comprobante WHERE estado = 'pendiente' AND proximo_intento_en ≤ ahora
+             ORDER BY proximo_intento_en LIMIT 20 FOR UPDATE SKIP LOCKED
+por cada uno:
+   si no tiene número: T: UPDATE serie_comprobante SET ultimo_numero = ultimo_numero + 1 … RETURNING → serie y número
+   r = proveedor.emitir(documento)            -- idempotente por (serie, numero); hasta 5 en paralelo
+   T: 'aceptado'  → estado 'emitido' ; outbox comprobante.emitido
+      'rechazado' → estado 'rechazado' ; notificar a finanzas
+      error del proveedor → intentos += 1 ; proximo_intento_en = ahora + min(2^intentos s, 5 min)
+```
+
+El trabajo `enviar_correos` (cada 2 s) funciona igual sobre `correo_saliente`: lotes de 20 con `SKIP LOCKED`, hasta 5 envíos en paralelo, espera exponencial y `fallido` tras 10 intentos.
 
 | Caso | Tipo y serie | Total |
 |---|---|---|
@@ -830,3 +880,36 @@ al cerrar: turno → 'cerrado' ; auditoria 'caja.turno_cerrado' ; si diferencia 
 ```
 
 No se puede cerrar un turno con apartados `activo` del turno.
+
+### 17.3 Regularización de tarifa en taquilla (RN-17)
+
+Una persona con tarifa reducida que no muestra su documento paga en taquilla la diferencia hasta la tarifa adulto. Se modela como una **compra de taquilla de origen `regularizacion`**, para reutilizar sin cambios el pago (§5), la caja y el comprobante.
+
+```
+POST /taquilla/entradas/{id}/regularizacion     (taquilla.vender, turno abierto, sede de la función):
+  entrada.estado ≠ 'vigente', es cortesía o tipo 'adulto'          → ESTADO_INVALIDO
+  ahora > funcion.inicia_en + ingreso_cierra_min_despues           → VENTA_CERRADA
+  adulto = compra_item.precio_adulto_centimos de la entrada        -- precio adulto congelado al apartar (RN-16)
+  diferencia = adulto − entrada.precio_centimos                    -- ambos múltiplos de 50: la diferencia también
+  si diferencia = 0: T: entrada.tipo_entrada = 'adulto', requiere_documento = false → 200 entrada (sin compra)
+  T: INSERT compra (canal 'taquilla', origen 'regularizacion', turno_caja_id, entrada_regularizada_id = entrada.id,
+                    funcion_id = entrada.funcion_id, total = diferencia, comprobante boleta,
+                    vence_en = ahora + apartado_duracion_seg,
+                    1 ítem: asiento de la entrada, tipo 'adulto', precio = diferencia, precio_adulto = adulto)
+  → 201 compra ; se paga con POST /compras/{id}/pagos (efectivo, Yape o tarjeta), igual que una venta
+```
+
+Cuerpo de T3 (§5.3) cuando `origen = 'regularizacion'`:
+
+```
+entrada = SELECT … FOR UPDATE
+ok = entrada.estado = 'vigente' y entrada.tipo_entrada ≠ 'adulto'
+si ok:  entradas.regularizar(entrada): tipo_entrada = 'adulto' ; requiere_documento = false
+        -- precio_centimos NO cambia: es lo que pagó la compra original (cuenta para RN-27 y RN-32)
+        caja.registrar_movimiento(turno, 'diferencia_tarifa', medio, total) ; compra → 'completada'
+si no:  compra → 'reembolsando' ; reembolso total ('falla_post_cobro')
+```
+
+- El comprobante (boleta por la diferencia) lo emite el suscriptor normal de `compra.completada`.
+- `token_qr` se genera desde los datos actuales de la entrada: tras regularizar, la bandera `d & 1` desaparece del QR, y el manifiesto del lector la recoge en su siguiente descarga (≤ 30 s).
+- Una compra de regularización no se cancela (§7) ni se revende. Si la función se cancela, se reembolsa sola (§8, fila `compras` (c)).

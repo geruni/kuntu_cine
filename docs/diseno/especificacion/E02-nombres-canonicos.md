@@ -82,7 +82,7 @@ Roles **con sede obligatoria** (`personal.sede_id NOT NULL`): `cajero`, `persona
 
 Permisos (la matriz permiso × rol está en [E10](E10-seguridad-y-control-de-acceso.md) §4):
 
-`taquilla.vender` · `caja.operar` · `ingreso.validar` · `aforo.ver` · `lectores.ver` · `catalogo.administrar` · `pelicula.administrar` · `funcion.cancelar` · `asiento.bloquear` · `precio.administrar` · `preventa.administrar` · `parametro.administrar` · `panel.ver` · `pronostico.ver` · `cortesia.emitir` · `aprobacion.resolver` · `reembolso.manual` · `conciliacion.gestionar` · `reporte.exportar` · `auditoria.ver` · `personal.administrar` · `reclamo.gestionar` · `antifraude.ver`
+`taquilla.vender` · `caja.operar` · `ingreso.validar` · `aforo.ver` · `lectores.ver` · `catalogo.administrar` · `sede.administrar` · `pelicula.administrar` · `funcion.cancelar` · `asiento.bloquear` · `precio.administrar` · `preventa.administrar` · `parametro.administrar` · `panel.ver` · `pronostico.ver` · `cortesia.emitir` · `aprobacion.resolver` · `reembolso.manual` · `conciliacion.gestionar` · `reporte.exportar` · `auditoria.ver` · `personal.administrar` · `reclamo.gestionar` · `antifraude.ver`
 
 ## 6. Estados
 
@@ -112,7 +112,7 @@ Otros valores enumerados:
 
 | Concepto | Valores |
 |---|---|
-| Tipo de entrada (`tipo_entrada.codigo`) | `adulto` · `nino` · `adulto_mayor` · `discapacidad` |
+| Tipo de entrada (`tipo_entrada.codigo`) | Semilla: `adulto` (`AD`) · `nino` (`NI`) · `adulto_mayor` (`AM`) · `discapacidad` (`DI`). Gerencia puede crear otros (RF-GER-15). `adulto` y `discapacidad` son códigos que el sistema usa por nombre (RN-31, S-14): no se borran ni se renombran. La abreviatura `CO` está reservada para cortesías |
 | Tipo de asiento (`asiento.tipo`) | `regular` · `prime` · `silla_ruedas` · `acompanante` |
 | Clase de precio (`asiento.clase_precio`) | `regular` · `prime` |
 | Tipo de sala (`sala.tipo`) | `regular` · `3d` · `prime` |
@@ -122,13 +122,13 @@ Otros valores enumerados:
 | Zona de precio (`sede.zona_precio`) | `lima` · `provincia` |
 | Canal de venta (`compra.canal`) | `web` · `taquilla` |
 | Canal del apartado (`apartado.canal`) | `web` · `taquilla` · `interno` (apartado técnico de cortesías y cambios de función) |
-| Origen de la compra | `venta` · `reventa` |
+| Origen de la compra (`compra.origen`) | `venta` · `reventa` · `regularizacion` (diferencia de tarifa cobrada en taquilla, RN-17) |
 | Medio de pago | `yape` · `tarjeta` · `efectivo` |
 | Tipo de comprobante | `boleta` · `factura` · `nota_credito` |
 | Tipo de validación | `ingreso` · `salida` · `reingreso` |
 | Modo de validación | `en_linea` · `sin_conexion` |
 | Conflicto de validación | `ninguno` · `duplicada` · `entrada_no_vigente` |
-| Motivo de reembolso | `falla_post_cobro` · `cancelacion_cliente` · `cancelacion_funcion` · `manual_reclamo` · `pago_a_vendedor_reventa` |
+| Motivo de reembolso | `falla_post_cobro` · `cancelacion_cliente` · `cancelacion_funcion` · `manual_reclamo` · `pago_a_vendedor_reventa` · `pago_sin_compra` (cargo aprobado que el sistema no conoce; E09 §5.7) |
 | Tipo de solicitud de aprobación | `cambio_precio` · `cortesia_masiva` |
 | Ámbito de fila | `general` · `preventa-<uuid de la preventa>` |
 
@@ -136,7 +136,7 @@ Otros valores enumerados:
 
 | Módulo | Tablas |
 |---|---|
-| `plataforma` | `outbox_evento` |
+| `plataforma` | `outbox_evento`, `ejecucion_trabajo` |
 | `parametros` | `parametro` |
 | `auditoria` | `auditoria`, `auditoria_ancla` |
 | `cuentas` | `cuenta`, `personal`, `credencial_passkey`, `codigo_acceso`, `sesion`, `consentimiento`, `documento_legal` |
@@ -170,12 +170,14 @@ Tipos de evento en vivo: `asientos.cambiados` · `funcion.agotada` · `funcion.c
 
 | Nombre | Cada | Qué hace |
 |---|---|---|
-| `despachar_outbox` | 1 s | Entrega los eventos de `outbox_evento` a sus suscriptores |
-| `admitir_fila` | 1 s | Admite turnos de cada fila abierta según su ritmo y su cupo |
+| `despachar_outbox` | 1 s (si quedan pendientes, sigue sin esperar) | Entrega los eventos de `outbox_evento` a sus suscriptores (E03 §7.2) |
+| `admitir_fila` | 1 s | Abre las preventas que llegaron a su hora (PostgreSQL y Redis) y admite turnos de cada fila abierta según su ritmo y su cupo (E09 §6) |
+| `emitir_comprobantes` | 2 s | Envía al proveedor los comprobantes `pendiente` (E09 §17.1) |
+| `enviar_correos` | 2 s | Envía los `correo_saliente` `pendiente` por `ServicioCorreo` |
 | `expirar_apartados` | 5 s | Libera apartados vencidos (respetando S-11) y expira sus compras |
 | `procesar_reembolsos` | 30 s | Envía a la pasarela los reembolsos `pendiente` y reintenta los fallidos |
 | `conciliar_pagos` | 60 s | Resuelve intentos `en_proceso` y compras `cobrada` atascadas; detecta pagos sin compra |
-| `actualizar_estados_funcion` | 60 s | Avanza `programada → en_venta/en_preventa → en_curso → finalizada`; abre y cierra preventas |
+| `actualizar_estados_funcion` | 60 s | Avanza `programada → en_venta → en_curso → finalizada` y `en_preventa → en_curso`; cierra las preventas cuyas funciones ya empezaron. La apertura de preventas (`programada → en_preventa`) la hace `admitir_fila` |
 | `expirar_ofertas_reventa` | 60 s | `publicada → expirada` al inicio de la función; libera reservas vencidas |
 | `vencer_entradas` | 5 min | `vigente → vencida` cuando la función terminó |
 | `resolver_opciones_cancelacion` | 10 min | Reembolso automático a las 48 h (RN-29) |
@@ -184,6 +186,8 @@ Tipos de evento en vivo: `asientos.cambiados` · `funcion.agotada` · `funcion.c
 | `ancla_auditoria` | 00:05 | Guarda y publica el hash de cierre diario de la auditoría |
 | `vigilar_reclamos` | 08:00 | Avisa de reclamos próximos a vencer |
 | `pronostico_semanal` | lunes 03:00 | Entrena, evalúa y guarda el pronóstico de la semana de cine siguiente |
+
+Los trabajos con hora fija (`conciliacion_diaria`, `ancla_auditoria`, `vigilar_reclamos`, `pronostico_semanal`) guardan su última ejecución en `ejecucion_trabajo`. En cada ciclo, el `worker` ejecuta el que tenga una hora programada posterior a su última ejecución: si el proceso estaba detenido o dormido (nube gratuita), el trabajo corre al despertar en vez de perderse.
 
 ## 10. Parámetros de negocio (`parametro.clave`)
 
@@ -199,7 +203,6 @@ Editables por `gerencia_comercial` (RF-GER-16). Valor por defecto = dato del cas
 | `publicidad_min` | 15 | min | RN-01 |
 | `limpieza_min` | 20 | min | RN-02 |
 | `taquilla_venta_hasta_min` | 20 | min después del inicio | RN-06 |
-| `tope_descuento_pct` | 50 | % | RN-14 |
 | `cambio_precio_umbral_aprobacion_pct` | 30 | % | RN-21 |
 | `cortesia_cupo_pct` | 5 | % de la sala | RN-20 |
 | `cortesia_umbral_masiva` | 20 | cortesías | RN-20 |
@@ -224,6 +227,8 @@ Editables por `gerencia_comercial` (RF-GER-16). Valor por defecto = dato del cas
 | `limite_cuenta_por_seg` | 5 | peticiones/s por cuenta (el límite de 10/s por origen es fijo en `proxy`) | RNF-SEG-09 |
 | `reclamo_plazo_dias_habiles` | 15 | días hábiles | AV-09 |
 | `cuenta_inactividad_dias` | 1095 | días | RN-45 (D) |
+
+El **tope de descuento** de RN-14 y RF-GER-04 no es un parámetro: es la columna `version_precios.tope_descuento_pct` (valor del caso: 50), porque se versiona, se simula y se publica junto con las reglas que limita.
 
 ## 11. Códigos de error de la API
 
@@ -320,4 +325,11 @@ Motivos de rechazo en la puerta (`validacion.motivo_rechazo`): `QR_ILEGIBLE` · 
 | Código de sede | 3 letras | `LOL`, `SMG`, `SUR`, `AQP`, `TRU`, `CUS` |
 | Serie de comprobante | `B001` boleta · `F001` factura · `BC01` nota de crédito de boleta · `FC01` nota de crédito de factura | `B001-00000123` |
 | Número de reclamo | `LR-<año>-<6 dígitos>` | `LR-2026-000017` |
+| Reloj lógico híbrido (`validacion.hlc`) | `<ms, 13 dígitos>-<contador, 6 dígitos con ceros>-<dispositivo_id>`. Con ancho fijo, el orden de texto es el orden del reloj | `1795300364000-000003-0193…` |
 | Token del QR | `KC1.<kid>.<carga>.<firma>` (E09 §9) | — |
+
+## 15. Acciones de auditoría (`auditoria.accion`)
+
+Tienen la misma forma `<entidad>.<hecho>` que los eventos de dominio, pero son **otra lista**: una acción de auditoría no se publica en la bandeja de salida (salvo que figure también en §8, como `cuenta.eliminada`). Algoritmo en E09 §12.
+
+`precio.version_publicada` · `precio.version_aprobada` · `precio.version_rechazada` · `precio.tipo_entrada_creado` · `precio.tipo_entrada_modificado` · `parametro.modificado` · `preventa.creada` · `preventa.modificada` · `preventa.ritmo_cambiado` · `preventa.cerrada` · `cortesia.solicitada` · `cortesia.emitida` · `cortesia.rechazada` · `reembolso.creado` · `reembolso.pagado_en_taquilla` · `sede.creada` · `sede.modificada` · `funcion.creada` · `funcion.cancelada` · `asiento.bloqueado` · `asiento.desbloqueado` · `personal.creado` · `personal.modificado` · `personal.mfa_restablecido` · `caja.turno_abierto` · `caja.turno_cerrado` · `conciliacion.diferencia_resuelta` · `reclamo.respondido` · `cuenta.eliminada`

@@ -29,7 +29,7 @@
 | CA-RF-CLI-05-4 | Dado un apartado → cuando se intenta extenderlo (repetir `POST /apartados` con los mismos asientos) → entonces `APARTADO_ACTIVO_EXISTENTE` y `vence_en` no cambia | API | CB-11 |
 | CA-RF-CLI-05-5 | Cuando pide 3 asientos y 1 no está libre → entonces `ASIENTO_NO_DISPONIBLE` con ese asiento en `datos` y **ninguno** queda apartado | API | CB-09 |
 | CA-RF-CLI-06-1 | Dada `fn_preventa` (ritmo 60/min) y 30 clientes que piden turno uno tras otro → entonces sus ordinales son crecientes en orden de llegada y `posicion` baja con el tiempo | API | RN-40 |
-| CA-RF-CLI-06-2 | Dada `fn_preventa_futura` y 200 clientes que piden turno antes de abrir → entonces todos reciben `antes_de_apertura`; al abrir, reciben ordinales 1 a 200 en un orden distinto al de llegada (no idéntico; \|ρ\| < 0,3) | API | CB-32 |
+| CA-RF-CLI-06-2 | Dada `fn_preventa_futura` y 200 clientes que piden turno antes de abrir → entonces todos reciben `antes_de_apertura`; al abrir, reciben ordinales 1 a 200 en un orden distinto al de llegada (no idéntico; \|ρ\| < 0,3). Un cliente que pide turno 1 s después de `abre_en` (sin forzar ningún trabajo) recibe un ordinal mayor que 200: no entra al sorteo | API | CB-32, RN-40 |
 | CA-RF-CLI-06-3 | Cuando un cliente repite `POST …/turnos` (o desde otra sesión de la misma cuenta) → entonces recibe el mismo `ordinal` | API | CB-33, RN-41 |
 | CA-RF-CLI-06-4 | Dado un cliente admitido → cuando pasan 601 s sin apartar → entonces mapa y apartar responden `PASE_REQUERIDO`, y un nuevo `POST …/turnos` le da un ordinal mayor que todos los entregados | API | CB-34 |
 | CA-RF-CLI-06-5 | En la aplicación web, la pantalla de fila muestra posición y espera estimada, y pasa sola al mapa al ser admitido | E2E | |
@@ -48,7 +48,7 @@
 | CA-RF-CLI-13-1 | Dada una compra `completada` → entonces en ≤ 30 s Mailpit tiene un correo a la cuenta con las entradas, y otro con el comprobante en PDF | API | |
 | CA-RF-CLI-14-1 | Entonces `GET /yo/notificaciones` contiene un aviso por cada situación de E08 §2 que le corresponde (compra completada, función cancelada, reventa vendida) y llega `notificacion.nueva` por SSE | API | |
 | CA-RF-CLI-15-1 | Dada una entrada `adulto` `vigente` pagada a 18,00 → cuando la publica a 18,00 → `201` con `comision: 1.80`, `neto: 16.20`; la entrada queda `en_reventa` y su `token_qr` es `null` | API | RN-32, INV-13 |
-| CA-RF-CLI-15-2 | Cuando otro cliente compra la oferta y paga → entonces la oferta está `vendida`; la entrada original, `anulada`; el comprador tiene una entrada nueva `vigente` del mismo asiento; hay un reembolso de 16,20 al pago del vendedor | API | RN-34, INV-01 |
+| CA-RF-CLI-15-2 | Cuando otro cliente compra la oferta y paga → entonces la oferta está `vendida`; la entrada original, `anulada`; el comprador tiene una entrada nueva `vigente` del mismo asiento; hay un reembolso de 16,20 al pago del vendedor; cuando ese reembolso se completa, la compra del vendedor **sigue `completada`** (no pasa a `reembolsada`) | API | RN-34, INV-01, 7.3 |
 | CA-RF-CLI-15-3 | Cuando se valida la entrada original → `ENTRADA_EN_REVENTA` mientras está publicada y `ENTRADA_ANULADA` tras la venta; la nueva es `aceptada` | API | CB-53 |
 | CA-RF-CLI-15-4 | `NO_REVENDIBLE` al publicar: una tarifa `nino`; una cortesía; a 18,50 (más de lo pagado); una entrada de `fn_empezada`; una quinta oferta en la misma función | API | CB-55, RN-31 |
 | CA-RF-CLI-15-5 | Dos clientes hacen `POST /reventas/{id}/compras` a la vez → uno `201`, el otro `OFERTA_NO_DISPONIBLE`. Con reserva vigente, el vendedor no puede retirar | API | CB-51, CB-52 |
@@ -127,7 +127,7 @@
 | CA-RF-GER-08-1 | Cuando `gerente1` publica un precio base de 18,00 a 24,00 (+33 %) → `202 REQUIERE_APROBACION`; el precio vigente no cambia; `gerente2` recibe notificación | API | RN-21 |
 | CA-RF-GER-08-2 | `gerente1` intenta aprobarla → `AUTOAPROBACION_PROHIBIDA`. `gerente2` la aprueba → la versión rige desde su fecha; hay registros de auditoría de la solicitud y de la aprobación | API | CB-63, INV-15 |
 | CA-RF-GER-08-3 | Un cambio de 18,00 a 23,00 (+27,8 %) se publica sin aprobación. Una regla nueva de −35 % exige aprobación; una de −25 % no | API | S-07 |
-| CA-RF-GER-09-1 | Cuando el supervisor de LOL emite 2 cortesías de `fn_normal` con motivo → `201`; 2 entradas con `es_cortesia`, precio 0, válidas en puerta; registro en auditoría | API | RN-20 |
+| CA-RF-GER-09-1 | Cuando el supervisor de LOL emite 2 cortesías de `fn_normal` con motivo y `destinatario_correo` → `201`; 2 entradas con `es_cortesia`, precio 0, válidas en puerta; registro en auditoría; en ≤ 30 s llega a Mailpit el correo `cortesia_emitida` con las 2 entradas | API | RN-20 |
 | CA-RF-GER-09-2 | Sin motivo o con menos de 10 caracteres → `VALIDACION`. La octava cortesía de una sala de 150 (cupo 7) → `CUPO_CORTESIA_EXCEDIDO`. Un cajero → `SIN_PERMISO`. El supervisor de LOL sobre `fn_cusco` → `SIN_PERMISO` | API | CB-64, INV-14 |
 | CA-RF-GER-09-3 | Una operación de 21 cortesías repartidas en 3 funciones → `202`; los asientos quedan `bloqueado`; al aprobar `gerente2` se emiten las 21 entradas; al rechazar vuelven a `libre` | API | S-25 |
 | CA-RF-GER-09-4 | Una cortesía no se puede revender (`NO_REVENDIBLE`) y no tiene compra que cancelar | API | RN-20 |
@@ -135,6 +135,7 @@
 | CA-RF-GER-10-2 | En `fn_preventa` (máx. 6 por cuenta): comprar 4 y luego intentar 3 → `LIMITE_ASIENTOS` con `disponibles: 2` | API | CB-39, RN-10 |
 | CA-RF-GER-12-1 | `GET /admin/panel` devuelve ventas por día, ocupación por sede y pronóstico frente a lo real, coherentes con las compras hechas en la prueba | API | |
 | CA-RF-GER-15-1 | Cuando gerencia cambia `nino` a 40 % → un apartado nuevo en `fn_normal` da niño 11,00 (10,80 redondeado). Quitar el descuento 0 de `adulto` o desactivarlo → `VALIDACION` | API | |
+| CA-RF-GER-15-2 | Cuando gerencia crea el tipo `estudiante` (abreviatura `ES`, −20 %, con `documento_texto`) → `201`; un apartado nuevo en `fn_normal` trae `estudiante: "14.50"` (14,40 redondeado) en `precios_por_tipo`; una entrada `estudiante` no es revendible (`NO_REVENDIBLE`) y en la puerta trae `verificar.documento: true`. Crear un tipo con descuento y sin `documento_texto`, con abreviatura `CO` o con un código repetido → `VALIDACION` | API | RN-17, RN-31 |
 | CA-RF-GER-16-1 | Cuando gerencia cambia `apartado_duracion_seg` a 120 → el siguiente apartado vence en 120 s, sin reiniciar nada; el cambio queda en auditoría | API | |
 | CA-RF-GER-16-2 | Un valor fuera de rango (por ejemplo, `max_asientos_por_compra: 0`) → `VALIDACION`. Un cajero → `SIN_PERMISO` | API | |
 
@@ -146,8 +147,9 @@
 | CA-RF-OPE-01-2 | Una función que empieza antes de que termine la limpieza de otra (menos de 20 min después del fin) → `FUNCION_SE_CRUZA`; a exactamente 20 min → `201` | API | CB-57, RN-02, INV-12 |
 | CA-RF-OPE-01-3 | Función 3D en sala `regular` → `SALA_SIN_3D`. Operaciones de LOL sobre una sala de CUS → `SIN_PERMISO` | API | CB-58, RN-03 |
 | CA-RF-OPE-01-4 | 20 peticiones simultáneas que crean funciones solapadas en la misma sala → exactamente 1 `201` | API | CB-57 |
+| CA-RF-OPE-01-5 | Operaciones crea la sede `PIU` (provincia) → `201`; crear una función en una sala de `PIU` → `VALIDACION` mientras la versión vigente no tenga sus precios base; tras publicar una versión con ellos → `201`. Un código de sede repetido → `VALIDACION`. Un cajero → `SIN_PERMISO` | API | S-43 |
 | CA-RF-OPE-02-1 | Dada `fn_normal` con 3 compras completadas, 1 oferta publicada y 1 apartado activo → cuando operaciones la cancela → entonces en ≤ 30 s: las entradas están `anulada`, la oferta `retirada`, el apartado liberado, hay 3 `opcion_cancelacion` `pendiente` con `vence_en` a 48 h y cada comprador tiene notificación y correo | API | CB-06, RN-29 |
-| CA-RF-OPE-02-2 | El comprador elige `reembolso` → reembolso por el 100 % y compra `reembolsada`. Otro elige `cambio` a `fn_segunda` con sus asientos → entradas nuevas `vigente` sin cobro; la compra sigue `completada` | API | S-21 |
+| CA-RF-OPE-02-2 | El comprador elige `reembolso` → reembolso por el 100 % y compra `reembolsada`. Otro elige `cambio` a `fn_segunda` con sus asientos → entradas nuevas `vigente` sin cobro, con `funcion_id` de `fn_segunda`; la compra sigue `completada`. Después, ese comprador cancela (RN-27): el plazo se calcula con el inicio de `fn_segunda` (a más de 2 h → reembolso; a menos → `FUERA_DE_PLAZO`) | API | S-21, RN-27 |
 | CA-RF-OPE-02-3 | El tercero no elige → tras 48 h y `resolver_opciones_cancelacion` → `reembolso_automatico` y reembolso creado | API | CB-60 |
 | CA-RF-OPE-02-4 | Reprogramación → se crea una función nueva enlazada y la opción trae `funcion_sugerida_id`. Cancelar `fn_empezada` → `ESTADO_INVALIDO` | API | S-20 |
 | CA-RF-OPE-02-5 | Con un punto de falla que interrumpe el proceso a la mitad → al reanudar, cada compra tiene exactamente 1 opción y 1 notificación | API | CB-61 |
@@ -158,7 +160,7 @@
 
 | ID | Criterio | Tipo | Cubre |
 |---|---|---|---|
-| CA-RF-FIN-01-1 | Dado un cargo creado en el simulador que el sistema no conoce → tras `conciliar_pagos` existe una diferencia `pago_sin_compra` y finanzas recibe notificación; al resolverla queda `resuelta` con auditoría | API | CB-24 |
+| CA-RF-FIN-01-1 | Dado un cargo creado en el simulador que el sistema no conoce → tras `conciliar_pagos` existe una diferencia `pago_sin_compra`, finanzas recibe notificación y existe un reembolso `pago_sin_compra` por el monto total; tras `procesar_reembolsos`, el simulador muestra el cargo reembolsado por completo y la diferencia queda `resuelta` sin intervención humana. Repetir `conciliar_pagos` no crea otra diferencia ni otro reembolso | API | CB-24, RNF-FIA-06 |
 | CA-RF-FIN-01-2 | Tras un día de compras sin fallas → `conciliacion_diaria` no crea diferencias | API | |
 | CA-RF-FIN-02-1 | Finanzas crea un reembolso manual con `motivo_texto` → `201`; la entrada indicada queda `anulada`; hay registro de auditoría con el actor. Sin motivo → `VALIDACION`. Por un monto mayor al saldo → `VALIDACION` | API | INV-07 |
 | CA-RF-FIN-03-1 | `GET /admin/reportes/ventas.csv` del rango de la prueba tiene una fila por compra completada, y los totales cuadran con la suma de las compras. Una celda que empieza con `=` sale con `'` delante | API | |
@@ -276,7 +278,7 @@
 | RN-11 | En `fn_normal`, con `F-8` vendido: apartar `F-5` y `F-6` (dejaría `F-7` solo entre la selección y un asiento ocupado) → `ASIENTO_AISLADO` con `F-7` en `datos`; apartar `F-6` y `F-7` (dejaría `F-5` solo junto al pasillo) → `ASIENTO_AISLADO`; apartar `F-5`, `F-6` y `F-7` → `201`. Excepción: en una función donde el único tramo libre es de 3 asientos, apartar 2 de ellos → `201` | API |
 | RN-12 | Con un apartado activo en `fn_normal`, un apartado en `fn_segunda` responde `201` | API |
 | RN-15 | El precio mostrado es el total que se cobra: el cargo en el simulador es igual a la suma de los precios de los ítems | API |
-| RN-17 | Regularización en taquilla: una entrada `nino` de 12,50 con adulto 18,00 cobra 5,50, pasa a tipo `adulto` y deja de exigir documento | API |
+| RN-17 | Regularización en taquilla: para una entrada `nino` de 12,50 con adulto 18,00, `POST /taquilla/entradas/{id}/regularizacion` crea una compra `regularizacion` de 5,50; al pagarla en efectivo la entrada pasa a tipo `adulto` y deja de exigir documento (también en su `token_qr`), su `precio` sigue en 12,50, se emite una boleta de 5,50 y el turno muestra un movimiento `diferencia_tarifa` de 5,50. Regularizar una entrada `adulto`, una cortesía o una `usada` → `ESTADO_INVALIDO` | API |
 | RN-18 | La ficha de una película `APT` trae `aviso_menores`; una `M14` no | API |
 | RN-23 | Tras toda prueba, ninguna compra queda fuera de los estados finales por más de 15 min (INV-09) | API |
 | RN-35 | En una reventa vendida existen: boleta al comprador por el precio y nota de crédito sobre el comprobante del vendedor por el neto | API |

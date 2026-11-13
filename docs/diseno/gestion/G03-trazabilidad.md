@@ -63,7 +63,7 @@ Abreviaturas: módulos de E02 §2; `E09 §4` = documento y sección; `CA-…` = 
 | RF-GER-01 | Must | C | `precio_base`; E06 §4 | CA-RF-GER-01-1 | T-017, T-045 |
 | RF-GER-02 | Must | C | `regla_precio`, motor; E09 §2.2, §2.3 | CA-RF-GER-02-1 a 3 | T-016, T-017 |
 | RF-GER-03 | Must | C | Validación de E09 §2.5; restricciones de `precio_base` y `compra_item` | CA-RF-GER-03-1 a 3 | T-016, T-017 |
-| RF-GER-04 | Must | C | `tope_descuento_pct`; E09 §2.3 | CA-RF-GER-04-1, 2 | T-016 |
+| RF-GER-04 | Must | C | Columna `version_precios.tope_descuento_pct` (no es un parámetro: E02 §10); E09 §2.3 | CA-RF-GER-04-1, 2 | T-016 |
 | RF-GER-05 | Should | C | Simulación; E07 §13.2 | CA-RF-GER-05-1 | T-017, T-045 |
 | RF-GER-06 | Should | C | `version_precios` inmutable con vigencia; E06 §4 | CA-RF-GER-06-1, 2 | T-017 |
 | RF-GER-07 | Must | C | Cálculo al consultar; `apartado_asiento`; E09 §2.7 | CA-RF-GER-07-1 | T-017, T-018 |
@@ -74,9 +74,9 @@ Abreviaturas: módulos de E02 §2; `E09 §4` = documento y sección; `CA-…` = 
 | RF-GER-12 | Could | C | `reportes`; E07 §14 | CA-RF-GER-12-1 | T-050 |
 | RF-GER-13 | Could | D | A07 §2.5 | — | — |
 | RF-GER-14 | Could | F | Sin diseño | — | — |
-| RF-GER-15 | Must | C | `tipo_entrada`; E07 §13 | CA-RF-GER-15-1 | T-017 |
+| RF-GER-15 | Must | C | `tipo_entrada` (crear y editar); E07 §13; E06 §4 | CA-RF-GER-15-1, 2 | T-017 |
 | RF-GER-16 | Should | C | `parametros`; E02 §10 | CA-RF-GER-16-1, 2 | T-006, T-045 |
-| RF-OPE-01 | Must | C | `catalogo`; restricción `funcion_sin_cruce`; E06 §3 | CA-RF-OPE-01-1 a 4 | T-011, T-045 |
+| RF-OPE-01 | Must | C | `catalogo` (sedes con `sede.administrar`, S-43); restricción `funcion_sin_cruce`; E06 §3; E07 §12 | CA-RF-OPE-01-1 a 5 | T-011, T-045 |
 | RF-OPE-02 | Must | C | Evento `funcion.cancelada` y sus suscriptores; `opcion_cancelacion`; E09 §8; E15 §7 | CA-RF-OPE-02-1 a 5 | T-041 |
 | RF-OPE-03 | Should | C | Estado `bloqueado`; E07 §12 | CA-RF-OPE-03-1 | T-042 |
 | RF-OPE-04 | Should | C | `pronostico`; E09 §15 | CA-RF-OPE-04-1 | T-049 |
@@ -126,7 +126,7 @@ Abreviaturas: módulos de E02 §2; `E09 §4` = documento y sección; `CA-…` = 
 | RNF-FIA-03 | Must | C | Fila en lugar de caída; réplicas; SLO-4; E11 §6.4 | CA-RNF-FIA-03-1, 2 | T-036, T-053 |
 | RNF-FIA-04 | Should | C | Archivado de WAL y restauración a un instante; E11 §7 | CA-RNF-FIA-04-1 | T-056 |
 | RNF-FIA-05 | Should | C | Puntos de falla; guiones de caos; V01 §4.5, §5 | CA-RNF-FIA-05-1 | T-003, T-053 |
-| RNF-FIA-06 | Must | C | Trabajo `conciliar_pagos`; métrica `kc_compras_atascadas`; E09 §5.7 | CA-RNF-FIA-06-1 | T-024 |
+| RNF-FIA-06 | Must | C | Trabajo `conciliar_pagos`; reembolso automático de cargos sin compra (E09 §5.7.1); métrica `kc_compras_atascadas`; E09 §5.7 | CA-RNF-FIA-06-1; CA-RF-FIN-01-1 | T-024 |
 | RNF-FIA-07 | Should | C | Réplicas sin estado; `synchronous_commit = on`; reconexión SSE | CA-RNF-FIA-07-1 | T-039, T-053 |
 | RNF-FIA-08 | Could | D | A07 §2.13 | — | — |
 | RNF-SEG-01 | Must | C | A05 (STRIDE) | CA-RNF-SEG-01-1 | T-054 |
@@ -181,7 +181,7 @@ Abreviaturas: módulos de E02 §2; `E09 §4` = documento y sección; `CA-…` = 
 | RN-13, RN-14 | E09 §2.3 | Motor: producto de factores, tope, piso y techo, redondeo | CA-RF-GER-02-1 a 3; CA-RF-GER-04-1 |
 | RN-15 | E09 §1 | IGV incluido; sin cargos adicionales | V02 §11 (RN-15) |
 | RN-16 | E09 §2.7 | Precios congelados en `apartado_asiento` | CA-RF-GER-07-1 |
-| RN-17 | E09 §9; E07 §6 | `requiere_documento`; regularización en taquilla | CA-RF-ING-05-1; V02 §11 (RN-17) |
+| RN-17 | E09 §9, §17.3; E07 §6 | `requiere_documento`; regularización en taquilla como compra de origen `regularizacion` | CA-RF-ING-05-1; V02 §11 (RN-17) |
 | RN-18 | E07 §4.1 | `aviso_menores` (S-36) | V02 §11 (RN-18) |
 | RN-19 | A07 §2.4 | Cupones: alcance D | — |
 | RN-20 | E09 §16 | Cupo, motivo, umbral de masivas, no revendibles | CA-RF-GER-09-1 a 4 |
@@ -202,7 +202,7 @@ Abreviaturas: módulos de E02 §2; `E09 §4` = documento y sección; `CA-…` = 
 | RN-37 | E09 §10.1 | `usada` de un solo uso; `fuera` para el reingreso | CA-RF-ING-04-1 |
 | RN-38 | E09 §10.4 | `aforo_funcion`; alerta | CA-RF-SUP-01-1, 2 |
 | RN-39 | E09 §10.2, §10.3 | Aceptar sin conexión y registrar el conflicto | CA-RF-ING-02-3, 4 |
-| RN-40 | E09 §6.3 | Sala previa con extracción al azar; contador para los demás | CA-RF-CLI-06-1, 2 |
+| RN-40 | E09 §6.3 | Sala previa con extracción al azar; contador para los demás; apertura atómica en el primer script de la fila tras `abre_en` | CA-RF-CLI-06-1, 2 |
 | RN-41 | E09 §6.2 | Un turno por cuenta; pase de 10 min | CA-RF-CLI-06-3, 4 |
 | RN-42 | E09 §6.5 | Estado `agotada` | CA-RNF-ESP-04-1 |
 | RN-43 | E10 §2.1 | Declaración de mayoría de edad (S-28) | CA-RF-CLI-21-1 |

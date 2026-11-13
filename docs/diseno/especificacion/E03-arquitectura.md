@@ -189,7 +189,7 @@ La "fachada" es la lista de funciones públicas (`<modulo>/fachada.py`). Los dem
 | `auditoria` | `registrar(actor, accion, entidad, entidad_id, datos)`, `verificar_cadena()` | — | — |
 | `cuentas` | `obtener_cuenta(id)`, `usuario_actual(peticion)`, `exigir_permiso(usuario, permiso, sede_id)`, `correo_de(cuenta_id)` | `cuenta.eliminada` | — |
 | `catalogo` | `obtener_funcion(id)`, `obtener_sala(id)`, `asientos_de_sala(sala_id)`, `funciones_de_pelicula(...)`, `cancelar_funcion(id, motivo, actor)` | `funcion.cancelada` | — |
-| `notificaciones` | `notificar(cuenta_id, tipo, datos, canales)`, `enviar_correo(destino, plantilla, datos, clave_idempotencia)` | — | Casi todos los eventos (tabla de E08 §2) |
+| `notificaciones` | `notificar(cuenta_id, tipo, datos, canales)`, `enviar_correo(destino, plantilla, datos, clave_idempotencia)` (encola en `correo_saliente`; no envía) | — | Casi todos los eventos (tabla de E08 §2) |
 | `antifraude` | `verificar_limite(alcance, sujeto)`, `registrar_fallo(tipo, sujeto)`, `esta_bloqueado(tipo, sujeto)`, `evaluar_compra(compra)` | `antifraude.alerta_creada` | `compra.completada`, `compra.fallida` |
 | `aprobaciones` | `solicitar(tipo, referencia_id, solicitante, resumen)`, `registrar_resolutor(tipo, fn)` | `aprobacion.solicitada`, `aprobacion.resuelta` | — |
 | `pronostico` | `ocupacion_esperada(funcion_id)`, `ejecutar_corrida(semana)` | — | — |
@@ -198,8 +198,8 @@ La "fachada" es la lista de funciones públicas (`<modulo>/fachada.py`). Los dem
 | `comprobantes` | `solicitar_comprobante(compra)`, `solicitar_nota_credito(reembolso)`, `comprobantes_de(compra_id)` | `comprobante.emitido` | `compra.completada`, `reembolso.completado` |
 | `caja` | `turno_abierto(cajero_id)`, `registrar_movimiento(turno_id, tipo, medio, monto, referencia)` | `caja.diferencia_registrada` | — |
 | `fila` | `ambito_de(funcion)`, `verificar_pase(ambito, cuenta_id)`, `extender_cupo(ambito, cuenta_id, hasta)`, `liberar_cupo(ambito, cuenta_id)`, `limites_de_preventa(funcion)` | `preventa.agotada` | — |
-| `entradas` | `emitir(compra_o_cortesia, items)`, `anular(entrada_ids, motivo)`, `marcar_en_reventa/retirar_de_reventa(entrada_id)`, `token_qr(entrada)`, `entradas_de_cuenta(cuenta_id)`, `entradas_de_funcion(funcion_id)` | `entrada.emitida`, `entrada.anulada` | `funcion.cancelada` |
-| `pagos` | `cobrar(compra_ref, monto, medio, token, clave_idempotencia)`, `registrar_efectivo(...)`, `solicitar_reembolso(intento_pago_id, monto, motivo, entradas, clave)`, `registrar_receptor(fn)` | `reembolso.solicitado`, `reembolso.completado`, `conciliacion.diferencia_detectada` | — |
+| `entradas` | `emitir(compra_o_cortesia, items)`, `anular(entrada_ids, motivo)`, `regularizar(entrada_id)`, `marcar_en_reventa/retirar_de_reventa(entrada_id)`, `token_qr(entrada)`, `entradas_de_cuenta(cuenta_id)`, `entradas_de_funcion(funcion_id)` | `entrada.emitida`, `entrada.anulada` | `funcion.cancelada` |
+| `pagos` | `cobrar(compra_ref, monto, medio, token, clave_idempotencia)`, `registrar_efectivo(...)`, `solicitar_reembolso(intento_pago_id, monto, motivo, entradas, clave)`, `registrar_pago_sin_compra(cargo)`, `registrar_receptor(fn)` | `reembolso.solicitado`, `reembolso.completado`, `conciliacion.diferencia_detectada` | — |
 | `compras` | `crear_compra(...)`, `procesar_resultado_pago(intento)`, `cancelar_compra(id, actor)`, `registrar_finalizador(origen, fn)`, `compras_de_funcion(funcion_id)` | `compra.cobrada`, `compra.completada`, `compra.fallida`, `compra.expirada`, `compra.reembolsando`, `compra.reembolsada` | `funcion.cancelada`, `reembolso.completado`, `apartado.liberado` |
 | `ingreso` | (solo HTTP) | `aforo.umbral_alcanzado` | — |
 | `cortesias` | (solo HTTP) | — | — |
@@ -265,7 +265,9 @@ Reglas para todo adaptador:
 ### 7.2 Bandeja de salida (outbox)
 
 - `outbox.publicar(evento)` inserta en `outbox_evento` **dentro de la transacción del cambio de estado**. Si la transacción se revierte, el evento no existe.
-- El trabajo `despachar_outbox` lee con `FOR UPDATE SKIP LOCKED` en lotes de 50, llama a todos los suscriptores del tipo de evento y marca `procesado_en`. Si un suscriptor falla, el evento se reintenta con espera exponencial (2, 4, 8… s, máximo 5 min; tras 10 intentos queda con `ultimo_error` y se alerta).
+- El trabajo `despachar_outbox` lee con `FOR UPDATE SKIP LOCKED` en lotes de 100, procesa hasta 10 eventos en paralelo (cada uno en su propia transacción y conexión), llama a todos los suscriptores del tipo de evento y marca `procesado_en`. **Si el lote vino lleno, lee el siguiente sin esperar;** solo duerme 1 s cuando no quedan pendientes. Si un suscriptor falla, el evento se reintenta con espera exponencial (2, 4, 8… s, máximo 5 min; tras 10 intentos queda con `ultimo_error` y se alerta).
+- **Capacidad necesaria:** a 500 compras/min se generan ≈ 55 eventos/s (por compra: `apartado.creado`, `compra.cobrada`, `compra.completada`, una `entrada.emitida` por entrada y `comprobante.emitido`). Por eso el despacho no puede ser "un lote de 50 por segundo".
+- **Ningún suscriptor llama a un sistema externo** (pasarela, proveedor de comprobantes, correo). Deja el trabajo pendiente en su tabla (`comprobante` o `correo_saliente` con estado `pendiente`) y lo envían los trabajos `emitir_comprobantes` y `enviar_correos` (E02 §9). Así, un proveedor lento no frena la entrega de los demás eventos.
 - Entrega **al menos una vez**: todo suscriptor debe ser **idempotente** (usa `evento.id` o la clave natural como clave de idempotencia).
 
 ### 7.3 Inversión de dependencias dentro del monolito

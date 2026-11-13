@@ -300,7 +300,7 @@ reembolsada --> [*]
 | `iniciada` | `fallida` | Rechazo no reintentable, o rechazo número `pago_max_intentos` (S-10) | — |
 | `iniciada` | `expirada` | Trabajo `expirar_apartados`, o el cliente cancela el apartado | **Ningún** intento de pago `en_proceso` |
 | `reembolsando` | `reembolsada` | Evento `reembolso.completado` | El reembolso cubre el total cobrado |
-| `completada` | `reembolsada` | Evento `reembolso.completado` | Tras ese reembolso no queda ninguna entrada `vigente` o `en_reventa` de la compra |
+| `completada` | `reembolsada` | Evento `reembolso.completado` de motivo `cancelacion_cliente`, `cancelacion_funcion` o `manual_reclamo` (**nunca** `pago_a_vendedor_reventa`) | Todas las entradas de la compra quedaron `anulada` por reembolso o por cancelación de la función (tabla de E09 §5.8). Una compra de origen `regularizacion` no tiene entradas propias: basta con que el reembolso cubra el total |
 
 Reglas derivadas (obligatorias):
 
@@ -329,7 +329,7 @@ cancelada --> [*]
 | De | A | Disparador |
 |---|---|---|
 | `programada` | `en_venta` | Trabajo `actualizar_estados_funcion`: `venta_desde ≤ ahora` y `preventa_id IS NULL` |
-| `programada` | `en_preventa` | Mismo trabajo: tiene preventa y `preventa.inicia_en ≤ ahora` |
+| `programada` | `en_preventa` | Trabajo `admitir_fila` (cada 1 s, no `actualizar_estados_funcion`): tiene preventa y `preventa.inicia_en ≤ ahora` (E09 §6.3) |
 | `en_venta`, `en_preventa` | `en_curso` | `inicia_en ≤ ahora` |
 | `en_curso` | `finalizada` | `termina_en ≤ ahora`. El aforo vuelve a 0 al pasar `ocupa_sala_hasta` (RN-38) |
 | `programada`, `en_venta`, `en_preventa` | `cancelada` | `POST /admin/funciones/{id}/cancelacion` o `/reprogramacion` (S-20). Publica `funcion.cancelada` |

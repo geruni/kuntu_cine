@@ -182,7 +182,7 @@ Reglas del cliente (obligatorias para la aplicación web y para las pruebas):
 1. `posicion = max(0, ordinal − admitidos_hasta)`; `espera_estimada_seg = posicion / ritmo_por_min × 60`.
 2. Mientras `estado_turno ≠ "admitido"`, consulta `GET …/estado` cada `sondeo_seg` ± 1 s (con aleatoriedad).
 3. Cuando `admitidos_hasta ≥ ordinal`, llama `GET …/turnos/mio`; si responde `admitido`, pasa al mapa.
-4. Si llegó antes de la apertura (`antes_de_apertura`), al llegar `abre_en` espera un tiempo aleatorio de 0 a 10 s y llama `GET …/turnos/mio` para conocer su `ordinal`.
+4. Si llegó antes de la apertura (`antes_de_apertura`), al llegar `abre_en` espera un tiempo aleatorio de 0 a 10 s y llama `GET …/turnos/mio` para conocer su `ordinal` (esa misma llamada abre la fila si nadie la abrió antes: E09 §6.3). Si aún responde `antes_de_apertura` (el reloj del celular va adelantado), reintenta a los 2 s.
 5. Si `estado = "agotada"`, muestra el aviso de agotado y deja de consultar (RNF-ESP-04).
 6. El ámbito `general` siempre responde `estado: "abierta"`; normalmente `POST …/turnos` responde `admitido` de inmediato.
 
@@ -202,7 +202,7 @@ Reglas del cliente (obligatorias para la aplicación web y para las pruebas):
 | `POST /opciones-cancelacion/{id}/eleccion` | dueño | `{eleccion: "reembolso"}` o `{eleccion: "cambio", funcion_destino_id, asiento_ids}` | `200 opcion` | `FUERA_DE_PLAZO`, `ESTADO_INVALIDO`, `ASIENTO_NO_DISPONIBLE`, `VALIDACION` (otra película o distinta cantidad) | RN-29 |
 | `GET /taquilla/compras?codigo=KC-…` | `taquilla.vender` (sede) | — | `200 compra` | `NO_ENCONTRADO` | RF-TAQ-03 |
 | `POST /taquilla/reembolsos/{id}/pago-en-efectivo` | `taquilla.vender` con turno | — | `200 reembolso` (`completado`); registra la salida de caja | `ESTADO_INVALIDO` | RN-27 |
-| `POST /taquilla/entradas/{id}/regularizacion` | `taquilla.vender` con turno | `{medio, token?}` | `200 entrada` (pasa a tipo `adulto`, `requiere_documento: false`); cobra la diferencia | `ESTADO_INVALIDO` | RN-17 |
+| `POST /taquilla/entradas/{id}/regularizacion` | `taquilla.vender` (sede) con turno | — | `201 compra` con `origen: "regularizacion"` y `total` = diferencia hasta la tarifa adulto; se paga con `POST /compras/{id}/pagos` como cualquier venta de taquilla. Al completarse, la entrada pasa a tipo `adulto` con `requiere_documento: false`. Si la diferencia es 0: `200 entrada` ya regularizada, sin compra (E09 §17.3) | `ESTADO_INVALIDO` (no `vigente`, cortesía o ya `adulto`), `VENTA_CERRADA` (pasó el cierre del ingreso), `TURNO_CAJA_REQUERIDO` | RN-17 |
 
 ### 6.1 `apartado`
 
@@ -358,7 +358,7 @@ Incluye **todas** las entradas de cada función en cualquier estado. No contiene
   "token_qr": "KC1.k1.eyJ…​.Xk9…",
   "funciones_activas": ["…"],          // funciones que controla esta puerta
   "ocurrida_en": "2026-11-19T19:12:44-05:00",
-  "hlc": "1795300364000-0-0193…"
+  "hlc": "1795300364000-000000-0193…"
 }
 
 // 200 resultado_validacion
@@ -384,7 +384,7 @@ Incluye **todas** las entradas de cada función en cualquier estado. No contiene
   "validaciones": [
     { "id": "0193…", "tipo": "ingreso", "entrada_id": "…", "funcion_id": "…",
       "resultado": "aceptada", "motivo_rechazo": null,
-      "ocurrida_en": "2026-11-19T19:12:44-05:00", "hlc": "1795300364000-3-0193…" }
+      "ocurrida_en": "2026-11-19T19:12:44-05:00", "hlc": "1795300364000-000003-0193…" }
   ]
 }
 
@@ -476,10 +476,11 @@ La venta en taquilla usa los mismos `POST /apartados`, `POST /compras` y `POST /
 
 | Método y ruta | Quién | Entrada | Errores propios | Req. |
 |---|---|---|---|---|
+| `GET/POST /admin/sedes` · `PATCH /admin/sedes/{id}` | `sede.administrar` (S-43) | `{codigo, nombre, ciudad, zona_precio, direccion, activa?}` (`codigo`: 3 letras mayúsculas, único). Una sede nueva no vende hasta que se publique una versión de precios con sus precios base (E09 §2.5 regla 2). No se desactiva una sede con funciones futuras no canceladas | `VALIDACION`, `ESTADO_INVALIDO` | RF-OPE-01 |
 | `GET/POST /admin/peliculas` · `PATCH /admin/peliculas/{id}` | `pelicula.administrar` | `{titulo, sinopsis, duracion_min, clasificacion, generos, poster_url, estreno_en, popularidad_estimada}` | — | RF-OPE-01 |
 | `GET/POST /admin/salas` · `PATCH /admin/salas/{id}` | `catalogo.administrar` (sede) | `{sede_id, numero, tipo}` | — | RF-OPE-01 |
 | `PUT /admin/salas/{id}/asientos` | `catalogo.administrar` (sede) | `{asientos: [{fila, numero, columna, tipo, pareja: "<fila>-<numero>"?}]}`; reemplaza la distribución si la sala no tiene funciones futuras | `ESTADO_INVALIDO` | RF-OPE-01 |
-| `GET /admin/funciones?sede_id&fecha` · `POST /admin/funciones` | `catalogo.administrar` (sede) | `{pelicula_id, sala_id, inicia_en, formato, idioma, venta_desde?}` | `FUNCION_SE_CRUZA` (`datos.funcion_id`), `SALA_SIN_3D`, `VALIDACION` (inicio en el pasado, fuera de 11:00–23:30) | RF-OPE-01, RN-01 a 03 |
+| `GET /admin/funciones?sede_id&fecha` · `POST /admin/funciones` | `catalogo.administrar` (sede) | `{pelicula_id, sala_id, inicia_en, formato, idioma, venta_desde?}` | `FUNCION_SE_CRUZA` (`datos.funcion_id`), `SALA_SIN_3D`, `VALIDACION` (inicio en el pasado, fuera de 11:00–23:30, o la versión de precios vigente no tiene precio base para esa sede, formato y clase) | RF-OPE-01, RN-01 a 03 |
 | `PATCH /admin/funciones/{id}` | `catalogo.administrar` (sede) | Igual; solo si `programada` y sin ventas | `ESTADO_INVALIDO`, `FUNCION_SE_CRUZA` | RF-OPE-01 |
 | `POST /admin/funciones/{id}/cancelacion` | `funcion.cancelar` (sede) | `{motivo}` | `ESTADO_INVALIDO` (`en_curso`, `finalizada` o ya `cancelada`) | RF-OPE-02 |
 | `POST /admin/funciones/{id}/reprogramacion` | `funcion.cancelar` (sede) | `{inicia_en, sala_id?, motivo}` → `201` con la función nueva | `FUNCION_SE_CRUZA`, `ESTADO_INVALIDO` | RF-OPE-02, S-20 |
@@ -492,7 +493,7 @@ La respuesta de cancelación es `202 {funcion_id, estado: "cancelada", compras_a
 
 | Método y ruta | Quién | Entrada | Respuesta / errores | Req. |
 |---|---|---|---|---|
-| `GET /admin/tipos-entrada` · `PUT /admin/tipos-entrada/{codigo}` | `precio.administrar` | `{nombre, descuento_pct, requiere_documento, documento_texto, activo}` | `adulto` no admite descuento ni desactivarse → `VALIDACION` | RF-GER-15 |
+| `GET /admin/tipos-entrada` · `POST /admin/tipos-entrada` · `PUT /admin/tipos-entrada/{codigo}` | `precio.administrar` | `POST`: `{codigo, abreviatura, nombre, descuento_pct, documento_texto}` (un tipo nuevo nunca es revendible; si tiene descuento, exige documento). `PUT`: `{nombre, descuento_pct, requiere_documento, documento_texto, activo}` (el código y la abreviatura no cambian) | `VALIDACION`: código o abreviatura repetidos o con formato inválido (E06 §4), `CO` como abreviatura, descuento sin `documento_texto`, `adulto` con descuento o desactivado, `discapacidad` desactivado. Queda en auditoría (`precio.tipo_entrada_creado`, `precio.tipo_entrada_modificado`) | RF-GER-15 |
 | `GET /admin/versiones-precios` | `precio.administrar` | — | `{items: [version_resumen], vigente_id}` | RF-GER-06 |
 | `POST /admin/versiones-precios` | `precio.administrar` | `{basada_en_id?, nota}` | `201 version` en `borrador` (copia de la base, o de la vigente) | RF-GER-06 |
 | `GET /admin/versiones-precios/{id}` | `precio.administrar` | — | `version` (§13.1) | RF-GER-01, 02 |
@@ -555,7 +556,7 @@ Semántica exacta de `condiciones` en E09 §2.2. Días: 1 = lunes … 7 = doming
 | Método y ruta | Quién | Entrada | Respuesta / errores | Req. |
 |---|---|---|---|---|
 | `POST /admin/cortesias` | `cortesia.emitir` (sede) | `{motivo, destinatario_correo?, items: [{funcion_id, asiento_ids}]}` (una operación puede abarcar varias funciones) | `201 cortesia` (`emitida`, con `entradas`) o `202 {codigo: "REQUIERE_APROBACION", solicitud_aprobacion_id, cortesia_id}` si la operación suma más de `cortesia_umbral_masiva`; `CUPO_CORTESIA_EXCEDIDO`, `ASIENTO_NO_DISPONIBLE`, `VALIDACION` (motivo < 10 caracteres) | RF-GER-09, RN-20 |
-| `GET /admin/cortesias?funcion_id&desde&hasta` | `cortesia.emitir` (sede) | — | `{items: [cortesia]}` | RF-GER-09 |
+| `GET /admin/cortesias?funcion_id&desde&hasta` | `cortesia.emitir` (sede) | — | `{items: [cortesia]}`; cada cortesía `emitida` trae sus `entradas` con `token_qr`, para imprimirlas si no se envió correo | RF-GER-09 |
 | `POST /admin/reembolsos-manuales` **[idem]** | `reembolso.manual` | `{compra_id, entrada_ids?, monto?, motivo_texto}` | `201 reembolso`; `VALIDACION` (motivo < 10 caracteres; monto mayor al saldo reembolsable) | RF-FIN-02 |
 | `GET /admin/reembolsos?estado&desde&hasta` | `reembolso.manual` | — | `{items: [reembolso]}` | RF-FIN-02 |
 | `GET /admin/conciliacion/diferencias?estado=` | `conciliacion.gestionar` | — | `{items: [diferencia]}` | RF-FIN-01 |

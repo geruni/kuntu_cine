@@ -95,6 +95,7 @@ Criterios de aprobación:
 | Elemento | Definición |
 |---|---|
 | Modelo (k6) | 1 000 usuarios con pase esperan una barrera y envían **a la vez** `POST /apartados` por la misma butaca de `fn_normal`. Se repite 20 veces con butacas distintas. Variante: 1 000 usuarios piden 3 butacas que se solapan en distinto orden |
+| Preparación de cada repetición (obligatoria) | Las reglas de asiento aislado y de un apartado por función se comprueban después de bloquear (E09 §4.1); si rechazan al que tiene el bloqueo, la ronda queda sin ganador y la prueba falla sin que haya un error. Para evitarlo: (1) la butaca de cada repetición es el **primer asiento de un segmento** de una fila **sin ningún asiento ocupado** (una fila distinta en cada repetición), así no puede dejar un asiento aislado; (2) al terminar cada repetición, el ganador cancela su apartado (`DELETE /apartados/{id}`), así ninguno de los 1 000 usuarios llega a la siguiente con un apartado activo en `fn_normal`. En la variante, las 3 butacas son las 3 primeras de una fila vacía |
 | Criterios | En cada repetición: **exactamente 1** respuesta `201` y 999 `409 ASIENTO_NO_DISPONIBLE`; ningún `5xx`; ningún interbloqueo en el registro de PostgreSQL; p99 < 1 s. En la variante: a lo sumo 1 ganador por butaca y nunca dos apartados con una butaca en común. Invariantes INV-01, INV-03 e INV-11 sin filas |
 
 Además, la versión de integración (200 corrutinas contra PostgreSQL real) corre en cada cambio.
@@ -125,7 +126,7 @@ Para **cada fila** de la matriz: preparar un apartado y una compra, activar la f
 | F18 | Reembolso con punto `despues_de_reembolsar: matar` | Reembolso `completado`; **no** se reembolsa dos veces | 1 reembolso |
 | F19 | Punto `outbox_antes_de_marcar: abortar` (una vez) al completar una compra | Un solo comprobante, una sola notificación, un solo correo | — |
 | F20 | `docker compose restart db` durante el pago | Estado final correcto; ninguna venta confirmada se pierde | ≤ 1 |
-| F21 | Cargo creado con `POST <simulador>/control/cargos` (el sistema no lo conoce) | Diferencia `pago_sin_compra` en ≤ 5 min y notificación a finanzas | 1 |
+| F21 | Cargo creado con `POST <simulador>/control/cargos` (el sistema no lo conoce) | Diferencia `pago_sin_compra` en ≤ 5 min, notificación a finanzas y reembolso automático del monto total; la diferencia queda `resuelta` (E09 §5.7.1) | 1 |
 
 Criterio global tras cada fila y al final: **cuadre de dinero correcto** (V03 §5.2) e invariantes INV-04 a INV-09 sin filas. Resultado esperado del conjunto: **0 cobros sin entrada ni reembolso**.
 

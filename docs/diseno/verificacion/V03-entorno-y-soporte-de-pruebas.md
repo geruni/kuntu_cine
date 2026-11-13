@@ -310,7 +310,7 @@ INV-17 (auditoría íntegra) se verifica con `GET /api/v1/admin/auditoria/verifi
 
 Además de los invariantes, tras cada prueba de fallas se compara el simulador con el sistema. Debe cumplirse, para **cada** cargo `aprobado` de `GET <simulador>/control/cargos`:
 
-1. Existe un `intento_pago` cuyo `id` es la `clave_idempotencia` del cargo (o existe una `diferencia_conciliacion` abierta de tipo `pago_sin_compra`).
+1. Existe un `intento_pago` cuyo `id` es la `clave_idempotencia` del cargo, **o** existe una `diferencia_conciliacion` de tipo `pago_sin_compra` para ese cargo con su reembolso `pago_sin_compra` (que, una vez completado, devuelve el monto total del cargo).
 2. Su compra está `completada` con todas sus entradas emitidas, **o** la suma de reembolsos del simulador para ese cargo es igual al monto del cargo (compra `reembolsada`), **o** la compra está `completada` y los reembolsos parciales corresponden a entradas anuladas o a pagos a vendedores de reventa.
 3. Ninguna `clave_idempotencia` aparece en más de un cargo, y ningún reembolso del sistema aparece dos veces en el simulador.
 

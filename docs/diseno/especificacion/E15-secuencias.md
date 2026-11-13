@@ -240,7 +240,7 @@ note over Vendedor : El QR de E1 deja de mostrarse (RN-33)
 
 Comprador -> Web : elige la oferta
 Web -> api : POST /reventas/{id}/compras
-api -> db : T: UPDATE oferta SET reserva…\nWHERE publicada y sin reserva vigente
+api -> db : T: UPDATE oferta_reventa SET reserva…\nWHERE publicada y sin reserva vigente
 note right: Dos compradores a la vez:\nel UPDATE afecta 1 fila solo para uno
 api -> db : crear compra (origen 'reventa') 'iniciada'
 api --> Web : 201 compra (vence en 8 min)

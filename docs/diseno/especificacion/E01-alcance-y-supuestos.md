@@ -28,7 +28,7 @@ Todos los requerimientos con alcance C de las secciones 4 y 5 de los requerimien
 | Módulo (ver E02) | Requerimientos C que cubre |
 |---|---|
 | `cuentas` | RF-CLI-17, 19, 20, 21 · RF-ADM-01, 02 · RNF-SEG-05 · RNF-LEG-01 |
-| `catalogo`, `cartelera` | RF-CLI-01, 02 · RF-OPE-01, 02 (parte), 03 · RN-01 a RN-07 |
+| `catalogo`, `cartelera` | RF-CLI-01, 02 · RF-OPE-01 (sedes, salas, asientos, películas, funciones), 02 (parte), 03 · RN-01 a RN-07 |
 | `precios`, `parametros`, `aprobaciones` | RF-GER-01 a 08, 15, 16 · RN-13 a RN-17, RN-21 |
 | `inventario` | RF-CLI-03, 04, 05 · RF-TAQ-01 · RN-08 a RN-12 · RNF-FIA-01 |
 | `fila` | RF-CLI-06 · RF-GER-10 · RNF-ESP-01 a 05 · RNF-REN-06 · RN-40 a RN-42 |
@@ -86,7 +86,7 @@ El plan de [G01](../gestion/G01-plan-de-implementacion.md) ya respeta este orden
 | Planes gratuitos | Todo corre en la PC con Docker Compose; la demo en la nube usa Render + Neon + Cloudflare Pages + Grafana Cloud en sus planes gratuitos (E11) |
 | Sin dinero real | La pasarela por defecto es el servicio `simulador`; Mercado Pago en modo de prueba es un adaptador opcional (S-32) |
 | Nivel de laboratorio | Las pruebas de carga se ejecutan en la PC (E11 §2, V01 §4). La nube gratuita es solo para demostrar el despliegue |
-| Semana 15 | El plan G01 tiene 7 fases alineadas con PC3, PC4 y entrega final |
+| Semana 15 | El plan G01 tiene 9 fases (0 a 8) alineadas con los hitos: PC3 al terminar la fase 3, PC4 al terminar la 6 y la entrega final al terminar la 8 |
 | Equipo | **Cambiada por el encargo:** implementa una IA, verifica otra IA, supervisa un estudiante. El diseño cierra todas las decisiones |
 | Python preferido | Servidor, simulador y pronóstico en Python 3.13 (ADR-02) |
 | Pasarela y proveedor de comprobantes intercambiables | Puertos `PasarelaPagos` y `ProveedorComprobantes` (E03 §6) |
@@ -101,7 +101,7 @@ Cada supuesto resuelve una ambigüedad de los requerimientos. Los que afectan un
 | S-02 | PC de referencia: 12 hilos de CPU, 12 GB de RAM, Linux con Docker | Medido en la PC del estudiante | RNF-REN-* |
 | S-03 | El dinero se guarda en **céntimos enteros** (`*_centimos`); en la API viaja como texto con exactamente 2 decimales (`"18.50"`) | Evita errores de coma flotante y cumple "exactamente 2 decimales" | RF-GER-03 |
 | S-04 | El redondeo a S/ 0,50 es "mitad hacia arriba" (12,25 → 12,50) | RN-14 no dice qué hacer en el empate | RN-14 |
-| S-05 | Piso y techo se definen por (sede, formato, clase de butaca) y aplican a la **tarifa adulto** después de las reglas dinámicas; las tarifas reducidas se calculan sobre ese valor ya acotado | Un piso único por sede no sirve a la vez para S/ 18 y S/ 35; aplicar el piso después del descuento de niño anularía el descuento | RN-13, RN-14, RF-GER-03 |
+| S-05 | Piso y techo se definen por (sede, formato, clase de butaca) y aplican a la **tarifa adulto** después de las reglas dinámicas; las tarifas reducidas se calculan sobre ese valor ya acotado. **Consecuencia:** una tarifa reducida puede quedar por debajo del piso (ejemplo de E09 §2.3: piso 9,00, niño 6,50). La validación de piso y techo de RF-GER-03 se aplica a la tarifa adulto; a las reducidas se les garantiza > 0 y múltiplo de 0,50 | Un piso único por sede no sirve a la vez para S/ 18 y S/ 35; aplicar el piso después del descuento de niño anularía el descuento | RN-13, RN-14, RF-GER-03 (ver DR-20) |
 | S-06 | Las reglas dinámicas se combinan **multiplicando** factores `(1 + ajuste/100)`. El tope (50 %) limita solo el descuento acumulado; los recargos los limita el techo | RN-13 dice "× ajustes"; RN-14 habla de descuento | RF-GER-04 |
 | S-07 | "Cambio mayor al 30 %" (RN-21) significa: un precio base cambia más de 30 % respecto de la versión vigente, **o** el `ajuste_pct` de una regla cambia en más de 30 puntos (una regla nueva se compara contra 0) | RN-21 no define la medida | RF-GER-08 |
 | S-08 | IGV 18 % incluido: `base imponible = total / 1,18`, redondeado al céntimo | RN-15; tratamiento real [A VERIFICAR] AV-03 | RNF-LEG-02 |
@@ -139,6 +139,7 @@ Cada supuesto resuelve una ambigüedad de los requerimientos. Los que afectan un
 | S-40 | El pase de la fila se consume al completar la compra; para comprar otra vez hay que pedir un turno nuevo | Justicia de la fila | RN-41 |
 | S-41 | La venta en taquilla no pasa por la fila (los cajeros son pocos y tienen sesión de personal) | RNF-ESP-05 habla de la web | RF-TAQ-01 |
 | S-42 | Las películas son un catálogo global: cualquier usuario `operaciones` puede crearlas; salas y funciones quedan limitadas a su sede | La matriz de la sección 8 dice "sede" | RF-OPE-01 |
+| S-43 | Las sedes también son catálogo global: cualquier usuario `operaciones` puede crearlas y editarlas (permiso `sede.administrar`). Una sede nueva no vende hasta tener precios base en una versión publicada | RF-OPE-01 pide administrar sedes y la sección 8 no dice quién; una sede no puede pertenecer a "su sede" antes de existir | RF-OPE-01 |
 
 ## 5. Datos por verificar
 
@@ -161,10 +162,10 @@ Todo lo marcado **[A VERIFICAR]** en el diseño remite a esta lista. El estudian
 | AV-13 | Proveedor de comprobantes con modo demo (por ejemplo, Nubefact) | No se integra; solo simulador | RNF-LEG-02 |
 | AV-14 | Render plan gratuito: 512 MB, 0,1 CPU, se duerme a los 15 min, 750 h/mes, sin procesos de fondo gratuitos, almacén clave-valor gratuito de 25 MB | Consultado en noviembre de 2026 | E11 §3 |
 | AV-15 | Neon plan gratuito: 1 GB por proyecto, 100 horas-CU/mes, suspensión a los 5 min, restauración de las últimas 6 h | Consultado en noviembre de 2026 | E11 §3 |
-| AV-16 | Cloudflare Pages y Pages Functions gratuitos (100 000 invocaciones/día) | Sin confirmar | E11 §3 |
+| AV-16 | Cloudflare Pages y Pages Functions gratuitos (100 000 invocaciones/día); que una Pages Function pueda reenviar un flujo SSE largo; que la API de caché funcione en un dominio `*.pages.dev` | Sin confirmar. E11 §3 define qué hacer si alguno falla | E11 §3 |
 | AV-17 | Grafana Cloud gratuito (métricas, registros y trazas por OTLP) | Sin confirmar | E11 §6 |
 | AV-18 | Proveedor de correo con plan gratuito y API HTTP (por ejemplo, Resend); Render gratuito puede bloquear SMTP saliente | Sin confirmar | `ServicioCorreo` |
-| AV-19 | GitHub Actions gratuito en repositorios públicos | Sin confirmar | E11 §5 |
+| AV-19 | GitHub Actions gratuito sin límite de minutos en repositorios públicos; en privados, un cupo mensual de minutos | Sin confirmar. E11 §5.1 reduce el flujo en las solicitudes de integración por si el repositorio es privado | E11 §5 |
 | AV-20 | Descuentos de niño, adulto mayor y CONADIS | Son datos del caso, no obligación legal confirmada | RN-17 |
 | AV-21 | Flujo transfronterizo de datos personales (los servicios de nube gratuitos alojan datos fuera del Perú) | Se informa en la política de privacidad | RNF-LEG-01 |
 | AV-22 | Documentos de identidad aceptados (DNI, carné de extranjería, pasaporte) y formato del RUC | DNI 8 dígitos; RUC 11 dígitos con dígito verificador | RN-25 |

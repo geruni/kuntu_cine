@@ -75,6 +75,7 @@ Reglas:
 | `aforo.ver` | | | sede | sede | ✓ | | |
 | `lectores.ver` | | | sede | | | | |
 | `catalogo.administrar` | | | | sede | | | |
+| `sede.administrar` | | | | ✓ (S-43) | | | |
 | `pelicula.administrar` | | | | ✓ (S-42) | | | |
 | `funcion.cancelar` | | | | sede | | | |
 | `asiento.bloquear` | | | | sede | | | |

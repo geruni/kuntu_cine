@@ -135,10 +135,10 @@ gha --> render : despliega api y simulador
 | Pieza | Servicio | Límite relevante | Consecuencia y adaptación |
 |---|---|---|---|
 | Aplicación web | Cloudflare Pages | Ancho de banda generoso; dominio `*.pages.dev` | CDN real para estáticos (RNF-OPE-06) |
-| Mismo origen para la API | Pages Function `web/functions/api/[[ruta]].ts` que reenvía `/api/*` a Render (incluido el flujo SSE) | 100 000 invocaciones/día | La cookie de sesión es de primera parte (evita el bloqueo de cookies de terceros). No hace falta comprar un dominio |
-| Servidor | Render, servicio web gratuito | 512 MB, 0,1 CPU, se duerme a los 15 min sin tráfico, 750 h/mes, **sin** procesos de fondo gratuitos | Un solo contenedor con `KC_PROCESO=todo` (el `worker` corre como tareas dentro del proceso `api`). Primer acceso tras dormir: ≈ 1 min. El pronóstico usa menos iteraciones para caber en memoria |
+| Mismo origen para la API | Pages Function `web/functions/api/[[ruta]].ts` que reenvía `/api/*` a Render (incluido el flujo SSE) | 100 000 invocaciones/día | La cookie de sesión es de primera parte (evita el bloqueo de cookies de terceros). No hace falta comprar un dominio. **Presupuesto:** cada petición a `/api/*` es una invocación; una demo con 10 personas durante 1 h usa ≈ 10 000. **Si la función corta el flujo SSE** [AV-16], la web ya se corrige sola: reconecta y pide la instantánea del mapa cada 30 s (E08 §3.3, regla 5); no hace falta otro cambio |
+| Servidor | Render, servicio web gratuito | 512 MB, 0,1 CPU, se duerme a los 15 min sin tráfico, 750 h/mes, **sin** procesos de fondo gratuitos | Un solo contenedor con `KC_PROCESO=todo` (el `worker` corre como tareas dentro del proceso `api`). Primer acceso tras dormir: ≈ 1 min. **Mientras duerme no corre ningún trabajo:** los de hora fija (`conciliacion_diaria`, `ancla_auditoria`, `vigilar_reclamos`, `pronostico_semanal`) se ponen al día al despertar gracias a `ejecucion_trabajo` (E02 §9). Para caber en 512 MB, con `KC_ENTORNO=demo` el pronóstico entrena con las últimas 26 semanas del historial y 100 iteraciones; la semilla de la nube siembra solo esas 26 semanas |
 | Redis | Render Key Value gratuito | 25 MB, sin persistencia | Suficiente para la demo (la fila de 20 000 solo se prueba en la PC) |
-| Base de datos | Neon | 1 GB, 100 horas-CU/mes, se suspende a los 5 min, restauración de 6 h | Sembrar solo 2 semanas de cartelera (E06 §15). La conexión usa el punto de acceso con agrupador de Neon |
+| Base de datos | Neon | 1 GB, 100 horas-CU/mes, se suspende a los 5 min, restauración de 6 h | Sembrar solo 2 semanas de cartelera (E06 §15). La conexión usa el punto de acceso con agrupador de Neon (PgBouncer en modo transacción): con `asyncpg` hay que desactivar la caché de sentencias preparadas (`statement_cache_size=0` en `asyncpg` y `prepared_statement_cache_size=0` en SQLAlchemy) [A VERIFICAR AV-15]. Las migraciones de Alembic usan el punto de acceso **directo**, sin agrupador. Los bloqueos consultivos de E09 §12 son de transacción (`pg_advisory_xact_lock`) y funcionan con el agrupador |
 | Pasarela | Segundo servicio web de Render con el `simulador` | Mismo plan | Comparte las 750 h/mes; ambos duermen |
 | Correo | Proveedor con API HTTP (adaptador `CorreoHttp`) | Envíos diarios limitados | Solo correos transaccionales de la demo |
 | Observabilidad | Grafana Cloud por OTLP | Cuotas de series, registros y trazas | Muestreo de trazas al 10 % |
@@ -167,7 +167,7 @@ Estrategia de ramas: **desarrollo sobre la rama principal** con ramas cortas (un
 | `integracion` | `pytest servidor/pruebas/integracion` con PostgreSQL y Redis reales (testcontainers) | Alguna prueba falla |
 | `contrato` | Regenera `openapi.json` y lo compara con el versionado | Difieren |
 | `construir` | Construye las imágenes y la aplicación web | No construye, o el paquete inicial del área `cliente` supera 200 KB comprimido |
-| `aceptacion` | Levanta `docker compose` en `prueba`; ejecuta `pruebas/aceptacion`, `pruebas/e2e` (Chromium, Firefox y WebKit) y `make invariantes` | Alguna prueba falla o algún invariante devuelve filas |
+| `aceptacion` | Levanta `docker compose` en `prueba`; ejecuta `pruebas/aceptacion`, `pruebas/e2e` y `make invariantes`. En las solicitudes de integración, `e2e` corre **solo en Chromium**; en cada cambio a `main` y una vez por semana, en Chromium, Firefox y WebKit (RNF-COM-01). Así el flujo cabe en el cupo de minutos si el repositorio es privado (AV-19) | Alguna prueba falla o algún invariante devuelve filas |
 
 ### 5.2 `seguridad.yml` (en cada cambio a `main` y una vez por semana)
 
@@ -293,7 +293,7 @@ Redis no se respalda: todo su contenido se puede reconstruir o perder (E06 §14)
 | `GET /filas/{ambito}/estado` | `public, max-age=1` | `proxy` (absorbe el sondeo de 20 000 personas) |
 | Todo lo demás | `no-store` | Nunca |
 
-Regla: una respuesta marcada `public` **no puede depender de la sesión**. En la nube, la Pages Function aplica la misma micro-caché con la API de caché de Cloudflare.
+Regla: una respuesta marcada `public` **no puede depender de la sesión**. En la nube, la Pages Function aplica la misma micro-caché con la API de caché de Cloudflare. Si esa API no funciona en `*.pages.dev` [AV-16], la función reenvía sin caché: la demo no mide rendimiento y la micro-caché ya se prueba en la PC.
 
 ## 9. Qué hacer ante cada alerta (guía mínima)
 

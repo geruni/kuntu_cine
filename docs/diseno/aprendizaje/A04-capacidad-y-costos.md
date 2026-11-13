@@ -65,7 +65,7 @@ A 8,3 compras/s: **≈ 230 filas/s y ≈ 70 transacciones de escritura/s**, más
 | `db` | ≈ 0,3 ms por consulta simple | ≈ 600 consultas/s → 0,2 núcleos | 2 | × 10 |
 | `proxy` | TLS + caché | 400 a 800 peticiones/s + 2 000 conexiones | 1 | × 5 |
 | `redis` | Microsegundos por operación | < 1 000 operaciones/s | 1 | × 50 |
-| `worker`, `simulador` | — | 8 compras/s | 1 | Holgado |
+| `worker`, `simulador` | ≈ 1 a 2 ms de CPU por evento despachado | 8,3 compras/s → ≈ 55 eventos/s de la bandeja de salida (unos 6 por compra), más comprobantes y correos | 1 | Holgado **solo si** el despacho no espera 1 s entre lotes ni llama a sistemas externos (E03 §7.2): con "un lote de 50 por segundo" la cola crecería sin parar |
 | Generador de carga | Ver §3.4 | — | 2 a 3 | — |
 
 Suma: ≈ 11 a 12 hilos. **La PC queda justa**, y el margen del sistema depende de cuánto consuma el generador.

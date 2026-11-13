@@ -11,6 +11,7 @@
 4. La integridad que protege dinero o asientos se impone **en la base de datos** (restricciones e índices únicos), no solo en el código. Es la última línea de defensa de RNF-FIA-01 y RNF-FIA-02.
 5. Columnas cifradas: sufijo `_cifrado`, tipo `bytea`, formato de E10 §6. Columnas de búsqueda sobre datos cifrados: sufijo `_indice` (HMAC).
 6. El usuario de base de datos de la aplicación (`kuntur_app`) no es dueño de las tablas: tiene `SELECT, INSERT, UPDATE, DELETE` en todas, excepto `auditoria` y `auditoria_ancla` (solo `SELECT, INSERT`). Las migraciones usan otro usuario (`kuntur_migraciones`).
+7. **Orden de creación.** Este documento agrupa las tablas por módulo, no en orden de creación: varias claves foráneas apuntan a tablas que aparecen más abajo (`personal → sede`, `funcion → preventa`, `apartado → turno_caja`, `reembolso → diferencia_conciliacion`, `reembolso_entrada → entrada`, `entrada → cortesia`, `comprobante → cortesia`, `compra → entrada`, `asiento_funcion → entrada`). La migración inicial crea primero **todas las tablas sin esas claves** y al final las añade con `ALTER TABLE … ADD CONSTRAINT`. No copiar los bloques SQL en el orden en que aparecen aquí.
 
 ```sql
 CREATE EXTENSION IF NOT EXISTS pg_trgm;
@@ -201,14 +202,18 @@ Al crear una función, el servicio inserta en la misma transacción una fila de 
 ## 4. Precios y parámetros (`precios`, `parametros`)
 
 ```sql
-CREATE TABLE tipo_entrada (
-  codigo text PRIMARY KEY CHECK (codigo IN ('adulto','nino','adulto_mayor','discapacidad')),
+CREATE TABLE tipo_entrada (         -- semilla: adulto, nino, adulto_mayor, discapacidad (E02 §6); gerencia crea otros (RF-GER-15)
+  codigo text PRIMARY KEY CHECK (codigo ~ '^[a-z][a-z_]{2,19}$'),
+  abreviatura text NOT NULL UNIQUE CHECK (abreviatura ~ '^[A-Z]{2}$' AND abreviatura <> 'CO'), -- va en el QR (E09 §9.1)
   nombre text NOT NULL,
   descuento_pct numeric(5,2) NOT NULL CHECK (descuento_pct >= 0 AND descuento_pct < 100),
   requiere_documento boolean NOT NULL,
-  documento_texto text,             -- nulo: "DNI que acredite 60 años o más", etc.
+  documento_texto text,             -- nulo: tipo sin documento; "DNI que acredite 60 años o más", etc.
   revendible boolean NOT NULL,      -- solo 'adulto' (RN-31)
-  activo boolean NOT NULL DEFAULT true
+  activo boolean NOT NULL DEFAULT true,
+  CHECK (descuento_pct = 0 OR (requiere_documento AND documento_texto IS NOT NULL)),  -- RN-17: toda tarifa reducida exige documento
+  CHECK (NOT revendible OR codigo = 'adulto'),                                       -- RN-31
+  CHECK (codigo <> 'adulto' OR descuento_pct = 0)
 );
 
 CREATE TABLE version_precios (
@@ -344,12 +349,14 @@ CREATE TABLE compra (
   id uuid PRIMARY KEY,
   codigo text NOT NULL UNIQUE,                 -- 'KC-7H2K9QXM'
   canal text NOT NULL CHECK (canal IN ('web','taquilla')),
-  origen text NOT NULL DEFAULT 'venta' CHECK (origen IN ('venta','reventa')),
+  origen text NOT NULL DEFAULT 'venta' CHECK (origen IN ('venta','reventa','regularizacion')),
   cuenta_id uuid REFERENCES cuenta(id),        -- nulo: venta anónima en taquilla (RN-26)
   turno_caja_id uuid REFERENCES turno_caja(id),-- nulo: web
-  funcion_id uuid NOT NULL REFERENCES funcion(id),
-  apartado_id uuid UNIQUE REFERENCES apartado(id), -- nulo: reventa
-  oferta_reventa_id uuid,                      -- nulo: venta
+  funcion_id uuid NOT NULL REFERENCES funcion(id), -- función de la venta original. Tras un cambio de función (RN-29)
+                                               -- las entradas nuevas están en otra: la función de una entrada es SIEMPRE entrada.funcion_id
+  apartado_id uuid UNIQUE REFERENCES apartado(id), -- nulo: reventa o regularización
+  oferta_reventa_id uuid,                      -- nulo: venta o regularización
+  entrada_regularizada_id uuid REFERENCES entrada(id), -- nulo: salvo origen 'regularizacion' (E09 §17.3)
   estado text NOT NULL DEFAULT 'iniciada'
     CHECK (estado IN ('iniciada','cobrada','completada','fallida','expirada','reembolsando','reembolsada')),
   total_centimos integer NOT NULL CHECK (total_centimos > 0),
@@ -369,6 +376,8 @@ CREATE TABLE compra (
   CHECK ((canal = 'taquilla') = (turno_caja_id IS NOT NULL)),
   CHECK ((origen = 'venta') = (apartado_id IS NOT NULL)),
   CHECK ((origen = 'reventa') = (oferta_reventa_id IS NOT NULL)),
+  CHECK ((origen = 'regularizacion') = (entrada_regularizada_id IS NOT NULL)),
+  CHECK (origen <> 'regularizacion' OR canal = 'taquilla'),
   CHECK (comprobante_tipo <> 'factura' OR receptor_doc_tipo = 'ruc')
 );
 CREATE INDEX compra_cuenta_idx ON compra (cuenta_id, creado_en DESC);
@@ -423,10 +432,13 @@ CREATE TABLE webhook_pasarela (
 
 CREATE TABLE reembolso (
   id uuid PRIMARY KEY,
-  compra_id uuid NOT NULL REFERENCES compra(id),
-  intento_pago_id uuid NOT NULL REFERENCES intento_pago(id),
+  compra_id uuid REFERENCES compra(id),               -- nulo: solo motivo 'pago_sin_compra'
+  intento_pago_id uuid REFERENCES intento_pago(id),   -- nulo: solo motivo 'pago_sin_compra'
+  pasarela text NOT NULL,                             -- 'simulada' | 'mercadopago' | 'caja'
+  cargo_referencia text,                              -- nulo: efectivo. Id del cargo en la pasarela que se devuelve
+  diferencia_conciliacion_id uuid REFERENCES diferencia_conciliacion(id), -- nulo: salvo 'pago_sin_compra'
   motivo text NOT NULL CHECK (motivo IN ('falla_post_cobro','cancelacion_cliente','cancelacion_funcion',
-                                         'manual_reclamo','pago_a_vendedor_reventa')),
+                                         'manual_reclamo','pago_a_vendedor_reventa','pago_sin_compra')),
   monto_centimos integer NOT NULL CHECK (monto_centimos > 0),
   medio text NOT NULL CHECK (medio IN ('yape','tarjeta','efectivo')),
   estado text NOT NULL DEFAULT 'pendiente'
@@ -441,7 +453,11 @@ CREATE TABLE reembolso (
   ultimo_error text,
   creado_en timestamptz NOT NULL,
   completado_en timestamptz,
-  CHECK (motivo <> 'manual_reclamo' OR (motivo_texto IS NOT NULL AND solicitado_por IS NOT NULL))
+  CHECK (motivo <> 'manual_reclamo' OR (motivo_texto IS NOT NULL AND solicitado_por IS NOT NULL)),
+  CHECK ((motivo = 'pago_sin_compra') = (compra_id IS NULL)),
+  CHECK ((compra_id IS NULL) = (intento_pago_id IS NULL)),
+  CHECK ((motivo = 'pago_sin_compra') = (diferencia_conciliacion_id IS NOT NULL)),
+  CHECK (medio = 'efectivo' OR cargo_referencia IS NOT NULL)
 );
 CREATE INDEX reembolso_pendiente_idx ON reembolso (proximo_intento_en) WHERE estado IN ('pendiente','en_proceso');
 
@@ -559,7 +575,7 @@ CREATE TABLE validacion (
   conflicto text NOT NULL DEFAULT 'ninguno' CHECK (conflicto IN ('ninguno','duplicada','entrada_no_vigente')),
   conflicto_con_id uuid REFERENCES validacion(id),
   ocurrida_en timestamptz NOT NULL,            -- reloj del lector
-  hlc text NOT NULL,                           -- reloj lógico híbrido '<ms>-<contador>-<dispositivo>'
+  hlc text NOT NULL,                           -- reloj lógico híbrido, ancho fijo (E02 §14): ordenar como texto es correcto
   recibida_en timestamptz NOT NULL             -- reloj del servidor
 );
 CREATE INDEX validacion_entrada_idx ON validacion (entrada_id);
@@ -629,6 +645,7 @@ CREATE TABLE comprobante (
   referencia_proveedor text,
   respuesta_proveedor jsonb,
   intentos integer NOT NULL DEFAULT 0,
+  proximo_intento_en timestamptz NOT NULL,         -- lo usa el trabajo emitir_comprobantes
   creado_en timestamptz NOT NULL,
   emitido_en timestamptz,
   UNIQUE (serie, numero),
@@ -636,6 +653,7 @@ CREATE TABLE comprobante (
   CHECK (total_centimos = base_imponible_centimos + igv_centimos)
 );
 CREATE INDEX comprobante_compra_idx ON comprobante (compra_id);
+CREATE INDEX comprobante_pendiente_idx ON comprobante (proximo_intento_en) WHERE estado = 'pendiente';
 
 CREATE TABLE turno_caja (
   id uuid PRIMARY KEY,
@@ -786,10 +804,12 @@ CREATE TABLE correo_saliente (
   datos jsonb NOT NULL,
   clave_idempotencia text NOT NULL UNIQUE,
   estado text NOT NULL DEFAULT 'pendiente' CHECK (estado IN ('pendiente','enviado','fallido')),
-  intentos integer NOT NULL DEFAULT 0,
+  intentos integer NOT NULL DEFAULT 0,             -- 'fallido' tras 10 intentos
+  proximo_intento_en timestamptz NOT NULL,         -- lo usa el trabajo enviar_correos
   creado_en timestamptz NOT NULL,
   enviado_en timestamptz
 );
+CREATE INDEX correo_pendiente_idx ON correo_saliente (proximo_intento_en) WHERE estado = 'pendiente';
 
 CREATE TABLE bloqueo (
   id uuid PRIMARY KEY,
@@ -824,6 +844,13 @@ CREATE TABLE outbox_evento (
   procesado_en timestamptz
 );
 CREATE INDEX outbox_pendiente_idx ON outbox_evento (disponible_en) WHERE procesado_en IS NULL;
+
+CREATE TABLE ejecucion_trabajo (                 -- última ejecución de los trabajos con hora fija (E02 §9)
+  nombre text PRIMARY KEY,                       -- 'conciliacion_diaria', 'ancla_auditoria', …
+  ultima_ejecucion_en timestamptz NOT NULL,      -- hora programada que cubrió (no la hora real)
+  ultimo_resultado text NOT NULL CHECK (ultimo_resultado IN ('ok','error')),
+  actualizado_en timestamptz NOT NULL
+);
 ```
 
 ## 12. Pronóstico (`pronostico`)

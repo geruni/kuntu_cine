@@ -29,13 +29,13 @@ Reglas: entrega **al menos una vez** y sin orden garantizado entre eventos disti
 | `apartado.creado` | Se confirma un apartado | `{apartado_id, funcion_id, asiento_ids}` | — (solo métricas) |
 | `apartado.liberado` | Un apartado pasa a `vencido`, `cancelado` o `fallido` | `{apartado_id, funcion_id, asiento_ids, motivo}` | — (solo métricas) |
 | `compra.cobrada` | `iniciada → cobrada` | `{compra_id}` | — (solo métricas; la emisión se hace en línea y la retoma `conciliar_pagos`) |
-| `compra.completada` | `cobrada → completada` | `{compra_id, cuenta_id, funcion_id, canal, origen, total_centimos, entrada_ids}` | `comprobantes`: crea y emite boleta o factura · `notificaciones`: bandeja + correo con las entradas · `antifraude`: evalúa reglas R3 a R5 |
+| `compra.completada` | `cobrada → completada` | `{compra_id, cuenta_id, funcion_id, canal, origen, total_centimos, entrada_ids}` | `comprobantes`: crea la boleta o factura `pendiente` (la envía `emitir_comprobantes`) · `notificaciones`: bandeja + correo con las entradas (en `regularizacion`: sin correo) · `antifraude`: evalúa reglas R3 a R5 |
 | `compra.fallida` | `iniciada → fallida` | `{compra_id, cuenta_id, motivo}` | `notificaciones`: bandeja + correo · `antifraude`: regla R2 |
 | `compra.expirada` | `iniciada → expirada` | `{compra_id, cuenta_id, motivo}` | — (el cliente lo ve en pantalla; no se envía correo) |
 | `compra.reembolsando` | `cobrada → reembolsando` | `{compra_id, cuenta_id, motivo}` | `notificaciones`: bandeja + correo ("te devolveremos tu dinero") |
 | `compra.reembolsada` | `reembolsando → reembolsada` o `completada → reembolsada` | `{compra_id, cuenta_id, monto_centimos}` | `notificaciones`: bandeja + correo |
 | `reembolso.solicitado` | Se crea un `reembolso` | `{reembolso_id, compra_id, motivo, monto_centimos, medio}` | `notificaciones`: si `medio = efectivo`, avisa al cliente que cobre en taquilla |
-| `reembolso.completado` | `reembolso → completado` | `{reembolso_id, compra_id, motivo, monto_centimos}` | `compras`: avanza la compra a `reembolsada` si corresponde (E05 §2.3) · `comprobantes`: emite la nota de crédito · `notificaciones`: en `pago_a_vendedor_reventa`, avisa al vendedor |
+| `reembolso.completado` | `reembolso → completado` | `{reembolso_id, compra_id, motivo, monto_centimos}` (`compra_id` nulo en `pago_sin_compra`) | `compras`: avanza la compra según la tabla de E09 §5.8 (nunca en `pago_a_vendedor_reventa` ni `pago_sin_compra`) · `comprobantes`: crea la nota de crédito `pendiente` (salvo `pago_sin_compra`: no hubo comprobante) · `notificaciones`: en `pago_a_vendedor_reventa`, avisa al vendedor |
 | `entrada.emitida` | Se crea una entrada | `{entrada_id, funcion_id, cuenta_id}` | — (solo métricas) |
 | `entrada.anulada` | Una entrada pasa a `anulada` | `{entrada_id, funcion_id, motivo}` | — (solo métricas) |
 | `funcion.cancelada` | `→ cancelada` | `{funcion_id, motivo, funcion_sugerida_id}` | `reventa`: retira las ofertas publicadas · `compras`: libera apartados, anula entradas y crea las `opcion_cancelacion` (E09 §8) · `entradas`: anula cortesías · `notificaciones`: bandeja + correo a cada comprador |
@@ -69,6 +69,7 @@ Reglas: entrega **al menos una vez** y sin orden garantizado entre eventos disti
 | Alerta antifraude | Admin TI | Sí | No |
 | Tasa de errores alta | Admin TI | No | Alerta de Grafana (E11 §6) |
 | Reclamo registrado / respondido | Reclamante | Sí (si tiene cuenta) | `reclamo_constancia`, `reclamo_respuesta` |
+| Cortesía emitida con `destinatario_correo` | Destinatario | No | `cortesia_emitida` (entradas con su QR; E09 §16) |
 | Código de acceso | Quien lo pide | No | `codigo_acceso` |
 
 Reglas:
@@ -77,6 +78,7 @@ Reglas:
 2. Cada notificación de bandeja publica además el evento en vivo `notificacion.nueva` en el canal `cuenta:<id>`.
 3. Los correos transaccionales no dependen del consentimiento de marketing. No existe correo de marketing en esta versión.
 4. Las plantillas viven en `servidor/kuntur/notificaciones/plantillas/` (HTML + texto plano), en español, sin datos sensibles (nunca DNI ni tokens de sesión).
+5. Enviar un correo = insertar en `correo_saliente` (estado `pendiente`) dentro de la transacción del suscriptor. Lo envía el trabajo `enviar_correos` (E09 §17.1). Ningún suscriptor llama al servicio de correo directamente (E03 §7.2).
 
 ## 3. Eventos en vivo (SSE)
 
@@ -130,7 +132,7 @@ El canal es de **mejor esfuerzo**: puede perder mensajes. La corrección la da l
 3. `asientos.cambiados` es **idempotente**: se aplica un cambio solo si su `version` es mayor que la `version` local de ese asiento.
 4. Si la conexión se corta, reconectar con espera exponencial (1, 2, 4… s, máximo 15 s, con aleatoriedad). Al reconectar llega `resincronizar` otra vez.
 5. Como red de seguridad, pedir la instantánea del mapa cada 30 s mientras la pantalla está visible.
-6. Con `fin` de motivo `duracion_maxima`, reconectar de inmediato; con `pase_vencido`, volver a la fila.
+6. Con `fin` de motivo `duracion_maxima`, reconectar de inmediato; con `pase_vencido`, volver a la fila **salvo** que la compra en curso ya esté en estado final (al completarse la compra se consume el pase, S-40): en ese caso, cerrar el canal `funcion` y quedarse en la pantalla de confirmación.
 
 ### 3.4 Reglas del servidor
 
