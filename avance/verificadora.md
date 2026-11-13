@@ -145,7 +145,8 @@ Rama `pruebas-fase-2` (fusionada en `main`). Solo se tocaron `pruebas/` y este a
   - **Fallan porque aún no está implementado (65):** 31 por `POST /api/prueba/pases` o el mapa (`404`, T-018); 27 por versiones y tipos de entrada (`404`) o por los precios provisionales, sin descuentos por tipo (T-017); 1 porque en PIU se crea una función sin precios (OPE-01-5, T-017); los demás, por las mismas rutas en la preparación.
   - **Fallan porque el código está mal:** ninguno con seguridad. A revisar en T-018: hoy el canal SSE sin pase responde `SIN_PERMISO`, y E08 §3.1 pide `PASE_REQUERIDO` (duda 15).
 - E2E de la fase 2: las 2 fallan en la preparación (`/pases` da `404`, T-018). TypeScript compila.
-- Suite completa e invariantes: ver la línea "Ejecución completa" al final de esta sección.
+- Ejecución completa (`make probar-aceptacion`): 76 pasan, 1 se omite, 71 fallan. Son los mismos 5 de las fases 0 y 1 que reportó la implementadora (GER-16-1, RN-04, 7.4 y ADM-01-2 esperan T-018 u otras posteriores; USA-04-1, por el historial) más los 66 de la fase 2 descritos arriba.
+- `make invariantes`: pasa (las de tablas que aún no existen se omiten).
 
 ### Dudas y notas de la fase 2
 
