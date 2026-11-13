@@ -15,7 +15,8 @@ else
   while IFS= read -r linea; do
     case "$linea" in
       POSTGRES_PASSWORD=*) echo "POSTGRES_PASSWORD=${clave_bd}" ;;
-      KC_BD_URL=*) echo "${linea/__GENERAR__/${clave_bd}}" ;;
+      # Contrasena propia para kuntur_app: distinta de la del superusuario.
+      KC_BD_URL=*) echo "${linea/__GENERAR__/$(aleatorio_hex)}" ;;
       KC_CLAVE_DATOS=*|KC_CLAVE_INDICE=*|KC_CLAVE_SESION=*) echo "${linea%%=*}=$(aleatorio_b64)" ;;
       *=__GENERAR__) echo "${linea%%=*}=$(aleatorio_hex)" ;;
       *) echo "$linea" ;;

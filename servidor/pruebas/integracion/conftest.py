@@ -11,23 +11,47 @@ from collections.abc import Iterator
 from pathlib import Path
 
 import pytest
+from sqlalchemy.engine import make_url
 from testcontainers.community.postgres import PostgresContainer
 from testcontainers.community.redis import RedisContainer
 
 SERVIDOR = Path(__file__).resolve().parents[2]
 
 
+CLAVE_APP = "clave-de-prueba-app"
+
+
 @pytest.fixture(scope="session")
-def url_bd() -> Iterator[str]:
+def _postgres() -> Iterator[tuple[str, str]]:
+    """Devuelve (URL del superusuario, URL de ``kuntur_app``) con las migraciones aplicadas."""
     with PostgresContainer("postgres:17", driver="asyncpg") as pg:
-        url = pg.get_connection_url()
+        admin = make_url(pg.get_connection_url())
+        app = admin.set(username="kuntur_app", password=CLAVE_APP)
+        # Igual que el servicio migrar: KC_BD_URL es la de la app y el superusuario prepara roles.
         subprocess.run(
             [sys.executable, "-m", "alembic", "upgrade", "head"],
             cwd=SERVIDOR,
-            env={**os.environ, "KC_BD_URL": url},
+            env={
+                **os.environ,
+                "KC_BD_URL": app.render_as_string(hide_password=False),
+                "POSTGRES_USER": str(admin.username),
+                "POSTGRES_PASSWORD": str(admin.password),
+            },
             check=True,
         )
-        yield url
+        yield admin.render_as_string(hide_password=False), app.render_as_string(hide_password=False)
+
+
+@pytest.fixture(scope="session")
+def url_bd(_postgres: tuple[str, str]) -> str:
+    """Superusuario: para preparar y espiar datos en las pruebas."""
+    return _postgres[0]
+
+
+@pytest.fixture(scope="session")
+def url_bd_app(_postgres: tuple[str, str]) -> str:
+    """``kuntur_app``: con los privilegios reales de ``api`` y ``worker`` (E06 §1.6)."""
+    return _postgres[1]
 
 
 @pytest.fixture(scope="session")
