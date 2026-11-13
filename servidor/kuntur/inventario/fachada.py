@@ -1,7 +1,7 @@
-"""Inventario: lo unico que otros modulos (y ``principal``) importan de aqui.
+"""Inventario: lo unico que otros modulos (y ``principal``) importan de aqui (E03 §5).
 
-Por ahora solo el alta de ``asiento_funcion`` al crear funciones (E06 §3, T-011); apartados,
-regla del asiento aislado y sugerencias llegan con sus tareas (T-018 y siguientes).
+Alta de ``asiento_funcion`` (T-011), apartar, liberar, expirar y el mapa (T-018). Las sugerencias
+llegan con T-019; ``marcar_vendidos`` con las compras (T-023); los bloqueos con T-042.
 """
 
 from collections.abc import Sequence
@@ -12,7 +12,33 @@ from uuid import UUID
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from kuntur.inventario import repositorio
+from kuntur.inventario import dominio, repositorio
+from kuntur.inventario.servicio import (
+    Cambio,
+    Resultado,
+    Titular,
+    apartado_de,
+    apartar,
+    liberar_apartado,
+    mapa,
+    vista_apartado,
+)
+from kuntur.inventario.trabajos import expirar_apartados
+
+__all__ = [
+    "Cambio",
+    "Resultado",
+    "Titular",
+    "apartado_de",
+    "apartar",
+    "crear_asientos_de_funciones",
+    "dominio",
+    "expirar_apartados",
+    "liberar_apartado",
+    "mapa",
+    "ocupaciones",
+    "vista_apartado",
+]
 
 
 async def crear_asientos_de_funciones(

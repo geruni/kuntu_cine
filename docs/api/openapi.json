@@ -2275,6 +2275,53 @@
         "x-kc-acceso": "publico"
       }
     },
+    "/api/v1/funciones/{funcion_id}/mapa": {
+      "get": {
+        "tags": [
+          "cartelera"
+        ],
+        "summary": "Mapa",
+        "description": "Sin cache: cada lectura es el estado de este instante (E07 §4.2).",
+        "operationId": "mapa_api_v1_funciones__funcion_id__mapa_get",
+        "parameters": [
+          {
+            "name": "funcion_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Funcion Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true,
+                  "title": "Response Mapa Api V1 Funciones  Funcion Id  Mapa Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "x-kc-acceso": "sesion"
+      }
+    },
     "/api/v1/admin/tipos-entrada": {
       "get": {
         "tags": [
@@ -2671,6 +2718,131 @@
           }
         },
         "x-kc-acceso": "permiso:precio.administrar"
+      }
+    },
+    "/api/v1/apartados": {
+      "post": {
+        "tags": [
+          "compras"
+        ],
+        "summary": "Apartar",
+        "operationId": "apartar_api_v1_apartados_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PedidoApartado"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "type": "object",
+                  "title": "Response Apartar Api V1 Apartados Post"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "x-kc-acceso": "sesion"
+      }
+    },
+    "/api/v1/apartados/{apartado_id}": {
+      "get": {
+        "tags": [
+          "compras"
+        ],
+        "summary": "Obtener",
+        "operationId": "obtener_api_v1_apartados__apartado_id__get",
+        "parameters": [
+          {
+            "name": "apartado_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Apartado Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true,
+                  "title": "Response Obtener Api V1 Apartados  Apartado Id  Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "x-kc-acceso": "sesion"
+      },
+      "delete": {
+        "tags": [
+          "compras"
+        ],
+        "summary": "Cancelar",
+        "operationId": "cancelar_api_v1_apartados__apartado_id__delete",
+        "parameters": [
+          {
+            "name": "apartado_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Apartado Id"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "x-kc-acceso": "sesion"
       }
     },
     "/api/v1/admin/aprobaciones": {
@@ -3508,6 +3680,31 @@
           "response"
         ],
         "title": "PedidoAccesoPasskey"
+      },
+      "PedidoApartado": {
+        "properties": {
+          "funcion_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Funcion Id"
+          },
+          "asiento_ids": {
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "type": "array",
+            "maxItems": 100,
+            "title": "Asiento Ids"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "funcion_id",
+          "asiento_ids"
+        ],
+        "title": "PedidoApartado"
       },
       "PedidoAprobacion": {
         "properties": {

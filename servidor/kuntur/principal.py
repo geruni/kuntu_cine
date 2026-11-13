@@ -9,9 +9,11 @@ from starlette.types import ASGIApp, Receive, Scope, Send
 
 from kuntur.aprobaciones import fachada as aprobaciones
 from kuntur.aprobaciones.router import router as router_aprobaciones
+from kuntur.cartelera.mapa import autorizador_funcion
 from kuntur.cartelera.router import router as router_cartelera
 from kuntur.catalogo import fachada as catalogo
 from kuntur.catalogo.router import router as router_catalogo
+from kuntur.compras.router import router as router_compras
 from kuntur.cuentas import fachada as cuentas
 from kuntur.cuentas.router import router as router_cuentas
 from kuntur.ingreso import fachada as ingreso
@@ -81,7 +83,11 @@ def crear_app(config: Config | None = None) -> FastAPI:
     precios.registrar_fuente_ocupacion(inventario.ocupaciones)
     aprobaciones.registrar_resolutor(precios.TIPO_SOLICITUD, precios.resolver_cambio_precio)
     canal_vivo.configurar_acceso(
-        cuentas.identificar_vivo, {"cuenta": cuentas.autorizar_canal_cuenta}
+        cuentas.identificar_vivo,
+        {
+            "cuenta": cuentas.autorizar_canal_cuenta,
+            "funcion": autorizador_funcion(bd, cliente_redis, reloj),
+        },
     )
 
     @asynccontextmanager
@@ -121,6 +127,7 @@ def crear_app(config: Config | None = None) -> FastAPI:
     app.include_router(router_catalogo, prefix=PREFIJO_API)
     app.include_router(router_cartelera, prefix=PREFIJO_API)
     app.include_router(router_precios, prefix=PREFIJO_API)
+    app.include_router(router_compras, prefix=PREFIJO_API)
     app.include_router(router_aprobaciones, prefix=PREFIJO_API)
     # parametros esta por debajo de cuentas (E03 §4): el permiso se lo pone principal (duda 17).
     app.include_router(

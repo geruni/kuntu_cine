@@ -703,6 +703,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/funciones/{funcion_id}/mapa": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Mapa
+         * @description Sin cache: cada lectura es el estado de este instante (E07 §4.2).
+         */
+        get: operations["mapa_api_v1_funciones__funcion_id__mapa_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/admin/tipos-entrada": {
         parameters: {
             query?: never;
@@ -803,6 +823,41 @@ export interface paths {
         /** Publicar */
         post: operations["publicar_api_v1_admin_versiones_precios__version_id__publicacion_post"];
         delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/apartados": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Apartar */
+        post: operations["apartar_api_v1_apartados_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/apartados/{apartado_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Obtener */
+        get: operations["obtener_api_v1_apartados__apartado_id__get"];
+        put?: never;
+        post?: never;
+        /** Cancelar */
+        delete: operations["cancelar_api_v1_apartados__apartado_id__delete"];
         options?: never;
         head?: never;
         patch?: never;
@@ -1044,6 +1099,16 @@ export interface components {
             };
             /** Authenticatorattachment */
             authenticatorAttachment?: string | null;
+        };
+        /** PedidoApartado */
+        PedidoApartado: {
+            /**
+             * Funcion Id
+             * Format: uuid
+             */
+            funcion_id: string;
+            /** Asiento Ids */
+            asiento_ids: string[];
         };
         /** PedidoAprobacion */
         PedidoAprobacion: {
@@ -2898,6 +2963,39 @@ export interface operations {
             };
         };
     };
+    mapa_api_v1_funciones__funcion_id__mapa_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                funcion_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     listar_tipos_api_v1_admin_tipos_entrada_get: {
         parameters: {
             query?: never;
@@ -3182,6 +3280,103 @@ export interface operations {
             };
             /** @description REQUIERE_APROBACION: queda pendiente de otro gerente */
             202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    apartar_api_v1_apartados_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PedidoApartado"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    obtener_api_v1_apartados__apartado_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                apartado_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    cancelar_api_v1_apartados__apartado_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                apartado_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
                 headers: {
                     [name: string]: unknown;
                 };

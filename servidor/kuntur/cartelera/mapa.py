@@ -1,0 +1,54 @@
+"""Mapa de una funcion y acceso a su canal en vivo (E07 §4.2; E08 §3.1).
+
+Quien puede verlo: un cliente con pase vigente para el ambito de la funcion, o el personal con
+``taquilla.vender`` de la sede de la funcion (la sede se lee de la base, E10 §3).
+"""
+
+from datetime import datetime
+from typing import Any
+from uuid import UUID
+
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from kuntur.catalogo import fachada as catalogo
+from kuntur.cuentas.fachada import Usuario, exigir_permiso
+from kuntur.fila import fachada as fila
+from kuntur.inventario import fachada as inventario
+from kuntur.plataforma.bd import BaseDatos
+from kuntur.plataforma.errores import ErrorDeNegocio
+from kuntur.plataforma.reloj import Reloj
+from kuntur.plataforma.vivo import Autorizador, IdentidadVivo
+
+
+async def _exigir_acceso(redis: Any, usuario: Usuario, funcion: Any, ahora: datetime) -> None:
+    if usuario.es_cliente:
+        await fila.exigir_pase(redis, fila.ambito_de(funcion.preventa_id), usuario.cuenta_id, ahora)
+    else:
+        exigir_permiso(usuario, "taquilla.vender", funcion.sede_id)
+
+
+async def mapa(
+    sesion: AsyncSession, redis: Any, usuario: Usuario, funcion_id: UUID, ahora: datetime
+) -> dict[str, Any]:
+    funcion = await catalogo.obtener_funcion(sesion, funcion_id)
+    if funcion is None:
+        raise ErrorDeNegocio("NO_ENCONTRADO", "No existe esa funcion.")
+    await _exigir_acceso(redis, usuario, funcion, ahora)
+    cuenta = usuario.cuenta_id if usuario.es_cliente else None
+    return await inventario.mapa(sesion, funcion, cuenta, ahora)
+
+
+def autorizador_funcion(bd: BaseDatos, redis: Any, reloj: Reloj) -> Autorizador:
+    """``funcion:<id>`` (E08 §3.1): ``PASE_REQUERIDO`` o ``SIN_PERMISO``."""
+
+    async def autorizar(identidad: IdentidadVivo, funcion_id: str) -> None:
+        usuario = identidad.datos
+        if not isinstance(usuario, Usuario):
+            raise ErrorDeNegocio("SIN_PERMISO")
+        async with bd.transaccion() as sesion:
+            funcion = await catalogo.obtener_funcion(sesion, UUID(funcion_id))
+        if funcion is None:
+            raise ErrorDeNegocio("NO_ENCONTRADO", "No existe esa funcion.")
+        await _exigir_acceso(redis, usuario, funcion, reloj.ahora())
+
+    return autorizar
