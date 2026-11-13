@@ -163,5 +163,7 @@ async def sistema(url_bd: str, url_bd_app: str, url_redis: str) -> AsyncIterator
         s = Sistema(app, http, buzon)
         await s.reinicio("vacio")
         yield s
+        # La base es compartida con los demas modulos de prueba: se deja como al empezar.
+        await s.reinicio("vacio")
     await app.state.bd.cerrar()
     await app.state.redis.aclose()

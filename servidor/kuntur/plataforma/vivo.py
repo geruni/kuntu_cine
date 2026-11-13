@@ -382,6 +382,8 @@ router = APIRouter(tags=["eventos"])
     summary="Flujo SSE de eventos en vivo (con sesion; E08 §3)",
     response_class=StreamingResponse,
     responses={200: {"content": {"text/event-stream": {}}}},
+    # La sesion la valida ``identificar`` (lo registra principal con cuentas), no una dependencia.
+    openapi_extra={"x-kc-acceso": "sesion"},
 )
 async def eventos(
     request: Request,

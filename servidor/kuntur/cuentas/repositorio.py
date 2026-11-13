@@ -377,3 +377,151 @@ async def insertar_sesiones_masivo(
             "vence": vence_en,
         },
     )
+
+
+# --- personal (T-010) --------------------------------------------------------------------
+
+_COLUMNAS_PERSONAL = (
+    "c.id, c.correo::text AS correo, c.nombre, c.estado, c.bloqueada_hasta, c.creado_en, "
+    "c.ultimo_acceso_en, p.rol, p.sede_id, p.contrasena_hash, p.debe_cambiar_contrasena, "
+    "p.totp_secreto_cifrado, p.totp_confirmado_en, p.totp_ultimo_paso, p.activo"
+)
+
+
+async def personal_por_correo(sesion: AsyncSession, correo: str) -> Row[Any] | None:
+    return (
+        await sesion.execute(
+            text(
+                f"SELECT {_COLUMNAS_PERSONAL} FROM cuenta c JOIN personal p ON p.cuenta_id = c.id "  # noqa: S608
+                "WHERE c.tipo = 'personal' AND c.correo = :correo AND c.estado <> 'eliminada'"
+            ),
+            {"correo": correo},
+        )
+    ).one_or_none()
+
+
+async def personal_bloqueado(sesion: AsyncSession, cuenta_id: UUID) -> Row[Any] | None:
+    """La fila de personal, bloqueada para cambiarla (``FOR UPDATE``)."""
+    return (
+        await sesion.execute(
+            text(
+                f"SELECT {_COLUMNAS_PERSONAL} FROM cuenta c JOIN personal p ON p.cuenta_id = c.id "  # noqa: S608
+                "WHERE c.id = :id AND c.tipo = 'personal' AND c.estado <> 'eliminada' "
+                "FOR UPDATE OF p"
+            ),
+            {"id": cuenta_id},
+        )
+    ).one_or_none()
+
+
+async def guardar_secreto_totp(sesion: AsyncSession, cuenta_id: UUID, cifrado: bytes) -> None:
+    await sesion.execute(
+        text(
+            "UPDATE personal SET totp_secreto_cifrado = :s, totp_confirmado_en = NULL, "
+            "totp_ultimo_paso = NULL WHERE cuenta_id = :id"
+        ),
+        {"id": cuenta_id, "s": cifrado},
+    )
+
+
+async def usar_paso_totp(sesion: AsyncSession, cuenta_id: UUID, paso: int, ahora: datetime) -> None:
+    await sesion.execute(
+        text(
+            "UPDATE personal SET totp_ultimo_paso = :paso, "
+            "totp_confirmado_en = COALESCE(totp_confirmado_en, :ahora) WHERE cuenta_id = :id"
+        ),
+        {"id": cuenta_id, "paso": paso, "ahora": ahora},
+    )
+
+
+async def cambiar_contrasena(sesion: AsyncSession, cuenta_id: UUID, nuevo_hash: str) -> None:
+    await sesion.execute(
+        text(
+            "UPDATE personal SET contrasena_hash = :h, debe_cambiar_contrasena = false "
+            "WHERE cuenta_id = :id"
+        ),
+        {"id": cuenta_id, "h": nuevo_hash},
+    )
+
+
+async def insertar_personal(
+    sesion: AsyncSession,
+    *,
+    cuenta_id: UUID,
+    correo: str,
+    nombre: str,
+    rol: str,
+    sede_id: UUID | None,
+    contrasena_hash: str,
+    debe_cambiar_contrasena: bool,
+    totp_secreto_cifrado: bytes | None,
+    ahora: datetime,
+) -> None:
+    await sesion.execute(
+        text(
+            "INSERT INTO cuenta (id, tipo, correo, nombre, estado, creado_en) "
+            "VALUES (:id, 'personal', :correo, :nombre, 'activa', :ahora)"
+        ),
+        {"id": cuenta_id, "correo": correo, "nombre": nombre, "ahora": ahora},
+    )
+    await sesion.execute(
+        text(
+            "INSERT INTO personal (cuenta_id, rol, sede_id, contrasena_hash, "
+            "debe_cambiar_contrasena, totp_secreto_cifrado, totp_confirmado_en) "
+            "VALUES (:id, :rol, :sede, :h, :debe, :secreto, :confirmado)"
+        ),
+        {
+            "id": cuenta_id,
+            "rol": rol,
+            "sede": sede_id,
+            "h": contrasena_hash,
+            "debe": debe_cambiar_contrasena,
+            "secreto": totp_secreto_cifrado,
+            "confirmado": None if totp_secreto_cifrado is None else ahora,
+        },
+    )
+
+
+async def listar_personal(
+    sesion: AsyncSession, limite: int, despues_de: UUID | None
+) -> list[Row[Any]]:
+    filas = await sesion.execute(
+        text(
+            f"SELECT {_COLUMNAS_PERSONAL} FROM cuenta c JOIN personal p ON p.cuenta_id = c.id "  # noqa: S608
+            "WHERE c.tipo = 'personal' AND c.estado <> 'eliminada' "
+            "AND (CAST(:despues AS uuid) IS NULL OR c.id > :despues) ORDER BY c.id LIMIT :limite"
+        ),
+        {"despues": despues_de, "limite": limite},
+    )
+    return list(filas)
+
+
+async def actualizar_personal(
+    sesion: AsyncSession, cuenta_id: UUID, rol: str, sede_id: UUID | None, activo: bool
+) -> None:
+    await sesion.execute(
+        text(
+            "UPDATE personal SET rol = :rol, sede_id = :sede, activo = :activo "
+            "WHERE cuenta_id = :id"
+        ),
+        {"id": cuenta_id, "rol": rol, "sede": sede_id, "activo": activo},
+    )
+
+
+async def restablecer_mfa(sesion: AsyncSession, cuenta_id: UUID) -> None:
+    await sesion.execute(
+        text(
+            "UPDATE personal SET totp_secreto_cifrado = NULL, totp_confirmado_en = NULL, "
+            "totp_ultimo_paso = NULL WHERE cuenta_id = :id"
+        ),
+        {"id": cuenta_id},
+    )
+
+
+async def hash_de_sesion(sesion: AsyncSession, sesion_id: UUID) -> bytes | None:
+    fila = (
+        await sesion.execute(
+            text("SELECT token_hash FROM sesion WHERE id = :id"), {"id": sesion_id}
+        )
+    ).one_or_none()
+    return None if fila is None else bytes(fila.token_hash)
