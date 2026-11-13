@@ -4,6 +4,7 @@
 
 | Tarea | Fecha | Rama | Resultado |
 |---|---|---|---|
+| T-014 Web: base | 2026-11-13 | `t-014-web-base` (fusionada) | PWA instalable (manifiesto, iconos, service worker `injectManifest` con las estrategias de E12 §7), rutas por área y pantallas bajo demanda (paquete inicial 103 KB de 200), cliente tipado generado de `openapi.json`, cliente SSE de E08 §3.3, formatos y mensajes de E12 §6; pantallas de cartelera, búsqueda, ficha, ingreso con código, registro y documentos legales. Pasan CA-RNF-USA-01-1, CA-RNF-USA-05-1 y la E2E "registrarse e ingresar con código" (6 de 6 seguidas). 55 pruebas Vitest |
 | T-013 Bocetos y evaluación heurística (estudiante, con apoyo) | 2026-11-13 | `t-013-heuristica` (fusionada) | `docs/evidencias/usabilidad/heuristica.md` (formato de E12 §9, método, escala, lista de pantallas, riesgos de §9) y `bocetos/index.html` (C1–C11, M1, T3, P3–P6). **Los hallazgos los completan los tres evaluadores** (duda 60). Pasa 1 de las 2 de `test_fase1_documentos.py` (duda 59) |
 | T-012 Cartelera y búsqueda | 2026-11-13 | `t-012-cartelera` (fusionada) | `GET /sedes`, `/cartelera`, `/peliculas` (trigramas con umbral 0,3), `/peliculas/{id}`, `/funciones` (filtros, hora de Lima, paginación con cursor) y `/funciones/{id}` (`funcion_detalle` con precio base provisional); caché en Redis y `Cache-Control` según E07 §4. Pasan las 13 de `test_fase1_cartelera.py` |
 | T-011 Catálogo y semilla | 2026-11-13 | `t-011-catalogo-semilla` (fusionada) | Migración `0004` (catálogo, `asiento_funcion`, `aforo_funcion`, restricción de exclusión y disparador `funcion_valida_formato`, FK `personal.sede_id`); `/admin/{sedes,peliculas,salas,funciones}` con RN-01 a 03 y permisos de sede; trabajo `actualizar_estados_funcion`; semilla `base`, `carga` y `vacio`; `GET /api/prueba/semilla` con los alias de V03 §3.6 y `POST /api/prueba/funciones`. Reinicio `base`: 7,2 s (2 738 funciones, 410 700 asientos por función) |
@@ -20,11 +21,13 @@
 
 ## Tarea siguiente
 
-T-014 (web: base) y después T-015 (llaves de acceso). Con T-015 termina la fase 1.
+T-015 (llaves de acceso). Con ella termina la fase 1. Espera el nombre de la clave de Redis del desafío (E02 §13 no la tiene).
 
-## Estado de las pruebas de `pruebas/` (2026-11-13, tras T-012)
+## Estado de las pruebas de `pruebas/` (2026-11-13, tras T-014)
 
-`make probar-aceptacion`: **74 pasan, 6 fallan, 1 omitida.** Pasan todas las de fase 0 y fase 1 que dependen solo de T-001 a T-012. Las 6 que fallan esperan tareas posteriores:
+`make probar-e2e`: **3 de 4 pasan** (CA-RNF-USA-01-1, CA-RNF-USA-05-1, "registrarse e ingresar con código"). Falla CA-RF-CLI-17-4: las rutas `/autenticacion/passkeys/*` llegan con T-015.
+
+`make probar-aceptacion`: **75 pasan, 5 fallan, 1 omitida.** Las 5 que fallan:
 
 | Prueba | Llega hasta | Falla en | Tarea |
 |---|---|---|---|
@@ -68,11 +71,26 @@ T-002 a T-007 no tienen criterios CA propios que ya se puedan probar por API. Su
 | T-006: alterar un registro con un usuario dueño hace fallar la verificación en el `seq` correcto; `kuntur_app` no puede hacer `UPDATE` | `test_auditoria.py::test_alterar_un_registro_falla_en_el_seq_correcto`, `test_kuntur_app_no_puede_alterar_la_auditoria` |
 | T-006: CA-RF-GER-16-1 y 2 por API | Pendiente de T-010 (rutas y permisos). En caja blanca: `test_parametros.py` (rango, auditoría, caché) |
 | T-007: las rutas responden según V03 §2; con `KC_ENTORNO=demo` responden `404` | 7 pruebas de aceptación `test_T007_*` + `test_api_prueba.py` + `test_acceso.py` |
+| T-014: CA-RNF-USA-01-1, CA-RNF-USA-05-1; E2E "registrarse e ingresar con código" | **Pasan las tres E2E** (`fase1-pwa.spec.ts`, `fase1-cuentas.spec.ts`). Caja blanca (Vitest, `web/src/pruebas/`): formatos de moneda y fecha (frente a `Intl`, horas de Lima), los mensajes de E12 §6, el cliente HTTP (CSRF, `problem+json`, sin conexión), el protocolo SSE completo (instantánea y mensajes guardados, espera 1–15 s, `fin`, sondeo de 30 s, versiones), las estrategias del service worker, `acceso.ts` al día con `openapi.json`, `?volver=` seguro y el lector de documentos. Paquete inicial: 103,3 KB (`guiones/tamano_paquete.py`) |
 | T-012: CA-RF-CLI-01-1 a 3; CA-RF-CLI-02-1 (sin `precio_desde` definitivo) | **Pasan por API** (13 de `test_fase1_cartelera.py`, RN-18 incluida). Caja blanca: `servidor/pruebas/integracion/cartelera/test_cartelera.py` (filtros, horas de Lima, búsqueda con errores, ficha, detalle y precios por zona, formato y clase, paginación, caché) y `pruebas/unitarias/cartelera/test_dominio.py` |
 | T-011: CA-RF-OPE-01-1 a 4; RN-04 y 7.4; 42 salas y 6 300 butacas | **Por API:** CA-RF-OPE-01-2, 3 y 4 y parte del 1; RN-04 y 7.4 esperan T-012, T-018 y T-041 (ver arriba). **Caja blanca:** `servidor/pruebas/integracion/catalogo/test_catalogo.py` (vacío: 6 sedes, 42 salas, 6 300 asientos y parejas; base: alias, filas por función, invariantes; fin de RN-01, cruce con limpieza al minuto, 3D en servicio y disparador, sede ajena, 20 creaciones simultáneas → un 201, estados por reloj, sedes, películas, salas y asientos) y `pruebas/unitarias/catalogo/test_dominio.py` |
 | T-010: CA-RF-ADM-01-2, 3; CA-RF-ADM-02-1, 2; la prueba de rutas | **Caja blanca completa:** `servidor/pruebas/integracion/cuentas/test_personal.py` (TOTP, token nuevo, código reutilizado, restablecimiento, cambio de rol, sede y estado revoca al instante, validaciones de creación, primer ingreso, parámetros) y `pruebas/unitarias/cuentas/test_personal.py` (matriz, RFC 6238, Argon2id). **Prueba de rutas:** `pruebas/unitarias/cuentas/test_rutas_protegidas.py` recorre la app (`prueba` y `demo`) y `docs/api/openapi.json`. **Por API:** parcial; el resto espera la semilla con sedes (T-011) |
 | T-009: CA-RF-CLI-17-1 a 3, CA-RF-CLI-19-1, CA-RF-CLI-20-1, CA-RF-CLI-21-1 | **Pasan por API** (`test_fase1_cuentas_cliente.py`). En caja blanca: `servidor/pruebas/integracion/cuentas/test_clientes.py` (28) y `test_correo.py` (Mailpit real); unitarias en `pruebas/unitarias/cuentas/test_dominio.py` |
 | T-008: pruebas propias del simulador para cada valor de prueba y cada modo de falla | `simulador/pruebas/unitarias/test_reglas.py` (tabla de valores, firma, reglas de comprobantes) y `simulador/pruebas/integracion/` (cada tarjeta y código de Yape con su aviso firmado; `…0119`, `…0135` y `caida` con Uvicorn real; los 7 modos, `duracion_seg`, reintentos y abandono de avisos; idempotencia concurrente; reembolsos; comprobantes) |
+
+## Qué dejó T-014 (para quien siga)
+
+- **Llamar a la API:** `import { api } from '../../api/cliente'` y `api.get('/api/v1/...', { ruta, consulta, cuerpo, senal })`. La ruta, sus parámetros y el cuerpo salen de `esquema.d.ts`; la respuesta, de la tabla `Respuestas` de `api/tipos.ts` (duda 61): **cada pantalla nueva agrega ahí la forma de lo que usa**. Los errores llegan como `ErrorApi` (`codigo`, `trazaId`, `datos`) o `SinConexion`; se muestran con `mensajeDeError(e, contexto)` de `componentes/errores.ts`.
+- **Regenerar el cliente:** `make openapi` (o `cd web && pnpm api`) escribe `esquema.d.ts` y `acceso.ts`. Una prueba Vitest falla si `acceso.ts` no coincide con `openapi.json`.
+- **Eventos en vivo:** `new CanalesEnVivo({canales, instantanea, alMensaje, alFin})` de `api/sse.ts`, y `aplicarCambiosAsientos` para el mapa (T-020). Ninguna pantalla lo usa todavía.
+- **Sesión:** `useSesion()` (`componentes/contextoSesion.ts`) da `cuenta`, `establecer`, `recargar` y `salir`. `salir` borra las cachés de datos, IndexedDB y `sessionStorage`.
+- **Pantallas:** `areas/cliente/` (`Diseno`, `Cartelera`, `Busqueda`, `Ficha`, `Ingresar`, `Documento`, `NoEncontrada`). `taquilla`, `puerta` y `gestion` tienen solo un `Area.tsx` que avisa que no están disponibles. Los estados de E12 §3 están en `componentes/Estados.tsx`, y los datos se cargan con `useDatos` (`componentes/datos.ts`).
+- **Para T-015:** el paso del correo en `Ingresar.tsx` tiene `autoComplete="email webauthn"`. El botón "Ingresar con llave de acceso" va **después** de "Enviarme un código", y el paso del código no debe tener otro botón que diga "ingresar" antes del de enviar: la E2E toma el primero.
+- **Para T-020:** el botón "Elegir asientos" de la ficha está desactivado con una nota. Hay que llevarlo a `/funcion/:id/asientos`.
+- **Service worker:** `sin_conexion/sw.ts` y `caches.ts`. Cualquier ruta nueva que deba funcionar sin red se agrega a `caches.ts` con su prueba; lo demás sigue solo por red.
+- **Desarrollo:** `cd web && pnpm dev` (http://localhost:5173) usa el entorno levantado; el proxy de Vite reescribe `Origin` (duda 63). `make levantar` sigue sirviendo `web/dist`.
+- **Datos de la semilla:** las sinopsis y los géneros de T-011 no llevan tildes ("Un guia de montana", "accion"), y se ven así en pantalla. Conviene corregir `servidor/semilla/catalogo.py`.
+- **Entorno de E2E:** Playwright 1.49.1 no logra descomprimir el *headless shell* con Node 26 (se queda colgado). Se instaló a mano: el zip oficial de `chromium-headless-shell-linux.zip` (build 1148) descomprimido en `~/.cache/ms-playwright/chromium_headless_shell-1148/`.
 
 ## Qué dejó T-013 (para quien siga)
 
@@ -385,6 +403,18 @@ T-002 a T-007 no tienen criterios CA propios que ya se puedan probar por API. Su
 
 59. **CA-RNF-USA-04-1 frente a T-001 — orden del informe y las pantallas.** `test_fase1_documentos.py::…el_informe_es_anterior_a_las_pantallas` compara el primer commit del informe con el primero de `web/src/areas/{cliente,taquilla,puerta}`. T-001 (`d07a58c`, 2026-11-12) ya había confirmado `web/src/areas/cliente/Inicio.tsx`, un marcador "Plataforma en construcción" que no es una pantalla bocetada. Decidido con la persona responsable: **no** se reescribe el historial ni se cambian fechas; la prueba seguirá fallando por ese motivo. Se pide a la verificadora que excluya ese archivo o compare con el primer commit posterior a T-001 (G01: T-013 precede a T-014, no a T-001).
 60. **E12 §9 — informe confirmado sin hallazgos.** El informe se confirmó con el formato, el método y los bocetos, pero sin hallazgos: los ponen los tres evaluadores (G01: "lo hace el estudiante"). La prueba de formato pasa igual porque la tabla de resumen ya tiene celdas `| 4 |`. Los hallazgos deben agregarse antes de dar por cumplido CA-RNF-USA-04-1 en sustancia; si alguno de severidad 3 o 4 afecta a C1, C9 o C10, T-014 lo corrige después.
+
+61. **E07 frente a `openapi.json` — respuestas sin forma.** El servidor no declara modelos de respuesta: `openapi.json` describe rutas, parámetros y cuerpos de entrada, pero cada respuesta es `{[clave]: unknown}`. El cliente tipado toma lo primero del esquema y las respuestas de una tabla escrita a mano a partir de E07 (`web/src/api/tipos.ts`). Además, en `GET /cartelera` la película viene en forma corta (`id`, `titulo`, `clasificacion`, `duracion_min`, `poster_url`), sin `generos` ni `sinopsis`; E07 §4 no lo precisa. Si se quiere que todo salga de `openapi.json`, el servidor debe declarar `response_model`.
+62. **E12 §6 — códigos sin mensaje.** E12 §6 no redacta `CODIGO_INVALIDO`, `VALIDACION`, `NO_AUTENTICADO`, `SIN_PERMISO` ni `NO_ENCONTRADO`, que T-014 necesita. Se escribieron siguiendo su plantilla (`componentes/errores.ts`). Cualquier otro código recibe un mensaje genérico: "No pudimos completar lo que pediste. No se hizo ningún cobro nuevo. Inténtalo otra vez."
+63. **E11 §2.1 — el `proxy` reenvía `/` a `pnpm dev`.** No se hizo. El `proxy` sigue sirviendo `web/dist`: lo necesitan las E2E y CI, y para llegar al Vite del anfitrión desde el contenedor habría que cambiar `nginx.conf` y compose. En su lugar, `pnpm dev` (http://localhost:5173) usa el proxy de Vite hacia `KC_URL_PUBLICA` y reescribe `Origin` para que pase la verificación de E10 §2.3. Si se quiere tal cual dice E11, falta una variante de `nginx.conf` para desarrollo.
+64. **V03 §2 — `GET /api/prueba/codigos-acceso` y un código ya usado.** La E2E "registrarse e ingresar con código" pide el código a esta ruta justo después de pulsar "Enviarme un código". En 2 de cada 5 corridas leía el correo **anterior**, con el código ya usado del primer ingreso, y fallaba. Decisión: la ruta solo entrega el último código enviado **si todavía sirve** (no se usó, no venció, no agotó intentos y no lo reemplazó otro). Si no, responde `404 NO_ENCONTRADO` y quien lo pide reintenta hasta que llega el nuevo. Para quien lo lee después del `202` (las pruebas de aceptación) no cambia nada. Se implementó en `cuentas.codigo_de_acceso_vigente`. Se sugiere a la verificadora que `pedirYEscribirCodigo` espere un código distinto del anterior.
+65. **T-014 — detalles de las pantallas.**
+    - La ficha deja "Elegir asientos" desactivado, con la nota "estarán disponibles muy pronto", hasta T-020.
+    - El enlace al Libro de Reclamaciones del pie (E12 §11) no se puso: su pantalla todavía no existe y sería un callejón sin salida. Lo agrega la tarea del Libro.
+    - Sede por omisión: la última elegida en el dispositivo (`localStorage` `kc:sede`, solo una comodidad del navegador) o la primera de `GET /sedes`.
+    - Montos: `S/ 18.50`, con punto, como piden E12 §1 y CA-RNF-USA-05-1. El pedido de la sesión decía "S/ 18,50": se siguió el diseño.
+    - El registro dice "No te pedimos DNI…", como se acordó en los bocetos (T-013).
+    - `test_catalogo.py::test_api_de_prueba_crea_funciones_a_cualquier_hora` (T-011) fallaba a ciertas horas: la función de prueba chocaba con la semilla de las 11:00. Ahora mueve el reloj a las 7:00 de Lima antes de crearla.
 
 ## Resumen de la sesión T-008 a T-012 (2026-11-12 y 13)
 
