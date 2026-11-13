@@ -50,11 +50,15 @@ export function Diseno() {
         <div className="cuenta">
           {cuenta ? (
             <>
-              <span>Hola, {cuenta.nombre.split(' ')[0]}</span>
+              <Link to="/cuenta" aria-label={`Mi cuenta, ${cuenta.nombre}`}>
+                Hola, {cuenta.nombre.split(' ')[0]}
+              </Link>
               <button
                 type="button"
                 className="boton-enlace"
-                onClick={() => void salir().then(() => navegar('/'))}
+                // Primero se sale de la pantalla actual: si esta exige sesión, al quedar sin
+                // cuenta mandaría a "ingresar" en lugar de a la cartelera.
+                onClick={() => void Promise.resolve(navegar('/')).then(salir)}
               >
                 Salir
               </button>

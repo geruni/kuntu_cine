@@ -271,6 +271,275 @@
         "x-kc-acceso": "publico"
       }
     },
+    "/api/v1/autenticacion/passkeys/registro/opciones": {
+      "post": {
+        "tags": [
+          "cuentas"
+        ],
+        "summary": "Opciones Registro Passkey",
+        "operationId": "opciones_registro_passkey_api_v1_autenticacion_passkeys_registro_opciones_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "anyOf": [
+                  {
+                    "$ref": "#/components/schemas/PedidoVacio"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "title": "Pedido"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "type": "object",
+                  "title": "Response Opciones Registro Passkey Api V1 Autenticacion Passkeys Registro Opciones Post"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "x-kc-acceso": "cliente"
+      }
+    },
+    "/api/v1/autenticacion/passkeys/registro": {
+      "post": {
+        "tags": [
+          "cuentas"
+        ],
+        "summary": "Registrar Passkey",
+        "operationId": "registrar_passkey_api_v1_autenticacion_passkeys_registro_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PedidoRegistroPasskey"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "type": "object",
+                  "title": "Response Registrar Passkey Api V1 Autenticacion Passkeys Registro Post"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "x-kc-acceso": "cliente"
+      }
+    },
+    "/api/v1/autenticacion/passkeys/acceso/opciones": {
+      "post": {
+        "tags": [
+          "cuentas"
+        ],
+        "summary": "Opciones Acceso Passkey",
+        "operationId": "opciones_acceso_passkey_api_v1_autenticacion_passkeys_acceso_opciones_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "anyOf": [
+                  {
+                    "$ref": "#/components/schemas/PedidoVacio"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "title": "Pedido"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "type": "object",
+                  "title": "Response Opciones Acceso Passkey Api V1 Autenticacion Passkeys Acceso Opciones Post"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "x-kc-acceso": "publico"
+      }
+    },
+    "/api/v1/autenticacion/passkeys/acceso": {
+      "post": {
+        "tags": [
+          "cuentas"
+        ],
+        "summary": "Acceder Con Passkey",
+        "operationId": "acceder_con_passkey_api_v1_autenticacion_passkeys_acceso_post",
+        "parameters": [
+          {
+            "name": "User-Agent",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "User-Agent"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PedidoAccesoPasskey"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true,
+                  "title": "Response Acceder Con Passkey Api V1 Autenticacion Passkeys Acceso Post"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "x-kc-acceso": "publico"
+      }
+    },
+    "/api/v1/yo/passkeys": {
+      "get": {
+        "tags": [
+          "cuentas"
+        ],
+        "summary": "Mis Passkeys",
+        "operationId": "mis_passkeys_api_v1_yo_passkeys_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "type": "object",
+                  "title": "Response Mis Passkeys Api V1 Yo Passkeys Get"
+                }
+              }
+            }
+          }
+        },
+        "x-kc-acceso": "cliente"
+      }
+    },
+    "/api/v1/yo/passkeys/{passkey_id}": {
+      "delete": {
+        "tags": [
+          "cuentas"
+        ],
+        "summary": "Borrar Passkey",
+        "operationId": "borrar_passkey_api_v1_yo_passkeys__passkey_id__delete",
+        "parameters": [
+          {
+            "name": "passkey_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Passkey Id"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "x-kc-acceso": "cliente"
+      }
+    },
     "/api/v1/autenticacion/sesiones/actual": {
       "delete": {
         "tags": [
@@ -2567,6 +2836,58 @@
         "type": "object",
         "title": "HTTPValidationError"
       },
+      "PedidoAccesoPasskey": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "maxLength": 1024,
+            "minLength": 1,
+            "title": "Id"
+          },
+          "rawId": {
+            "type": "string",
+            "maxLength": 1024,
+            "minLength": 1,
+            "title": "Rawid"
+          },
+          "type": {
+            "type": "string",
+            "const": "public-key",
+            "title": "Type"
+          },
+          "response": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Response"
+          },
+          "clientExtensionResults": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Clientextensionresults"
+          },
+          "authenticatorAttachment": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 40
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Authenticatorattachment"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "id",
+          "rawId",
+          "type",
+          "response"
+        ],
+        "title": "PedidoAccesoPasskey"
+      },
       "PedidoAsientos": {
         "properties": {
           "asientos": {
@@ -2947,6 +3268,65 @@
         ],
         "title": "PedidoRegistro"
       },
+      "PedidoRegistroPasskey": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "maxLength": 1024,
+            "minLength": 1,
+            "title": "Id"
+          },
+          "rawId": {
+            "type": "string",
+            "maxLength": 1024,
+            "minLength": 1,
+            "title": "Rawid"
+          },
+          "type": {
+            "type": "string",
+            "const": "public-key",
+            "title": "Type"
+          },
+          "response": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Response"
+          },
+          "clientExtensionResults": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Clientextensionresults"
+          },
+          "authenticatorAttachment": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 40
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Authenticatorattachment"
+          },
+          "nombre": {
+            "type": "string",
+            "maxLength": 60,
+            "minLength": 1,
+            "title": "Nombre"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "id",
+          "rawId",
+          "type",
+          "response",
+          "nombre"
+        ],
+        "title": "PedidoRegistroPasskey"
+      },
       "PedidoSala": {
         "properties": {
           "sede_id": {
@@ -3070,6 +3450,12 @@
           "codigo"
         ],
         "title": "PedidoTotp"
+      },
+      "PedidoVacio": {
+        "properties": {},
+        "additionalProperties": false,
+        "type": "object",
+        "title": "PedidoVacio"
       },
       "PedidoValor": {
         "properties": {
