@@ -4,6 +4,7 @@
 
 | Tarea | Fecha | Rama | Resultado |
 |---|---|---|---|
+| T-016 Motor de precios (dominio puro) | 2026-11-13 | `t-016-motor-precios` (fusionada) | `kuntur/precios/dominio.py`: `calcular_precios` (E09 §2.3) con `detalle_precio` (§2.4), condiciones de §2.2, `ocupacion_actual` (§2.1), validación de versiones (§2.5) y `cambios_grandes` (§2.6). Sin base de datos. 76 unitarias (los 8 casos de V03 §3.4 y el ejemplo de E09) y 4 de propiedades P1 a P7 con `hypothesis`; cobertura de líneas y ramas del módulo: **100 %** |
 | T-015 Llaves de acceso (WebAuthn) | 2026-11-13 | `t-015-passkeys` (fusionada) | Rutas `/autenticacion/passkeys/*` y `/yo/passkeys` con `webauthn` 3.0.1. Desafío de 5 min en `kc:webauthn:desafio:<desafío>` (nombre acordado con la persona responsable), contador de firmas y sesión con `metodo = passkey`. En la web, con `@simplewebauthn/browser` 14.0.0: ingresar con llave, ofrecerla tras el código y Mi cuenta → Llaves de acceso. Pasa CA-RF-CLI-17-4 (Chromium, autenticador virtual) |
 | T-014 Web: base | 2026-11-13 | `t-014-web-base` (fusionada) | PWA instalable (manifiesto, iconos, service worker `injectManifest` con las estrategias de E12 §7), rutas por área y pantallas bajo demanda (paquete inicial 103 KB de 200), cliente tipado generado de `openapi.json`, cliente SSE de E08 §3.3, formatos y mensajes de E12 §6; pantallas de cartelera, búsqueda, ficha, ingreso con código, registro y documentos legales. Pasan CA-RNF-USA-01-1, CA-RNF-USA-05-1 y la E2E "registrarse e ingresar con código" (6 de 6 seguidas). 55 pruebas Vitest |
 | T-013 Bocetos y evaluación heurística (estudiante, con apoyo) | 2026-11-13 | `t-013-heuristica` (fusionada) | `docs/evidencias/usabilidad/heuristica.md` (formato de E12 §9, método, escala, lista de pantallas, riesgos de §9) y `bocetos/index.html` (C1–C11, M1, T3, P3–P6). **Los hallazgos los completan los tres evaluadores** (duda 60). Pasa 1 de las 2 de `test_fase1_documentos.py` (duda 59) |
@@ -22,7 +23,27 @@
 
 ## Tarea siguiente
 
-**Fase 1 terminada** (T-001 a T-015). La siguiente es la fase 2 de G01; esta sesión se detuvo aquí, como se pidió.
+**T-017** (versiones de precios y aprobaciones). Usa el dominio de T-016 (ver "Qué dejó T-016").
+
+## Estado de las pruebas de la fase 2 (2026-11-13, tras T-016)
+
+T-016 es dominio puro: no agrega rutas ni cambia la API (`make openapi` no hace falta). Su "hecho cuando" es de caja blanca y **se cumple**:
+
+| Criterio de G01 | Prueba |
+|---|---|
+| Unitarias con los ejemplos de V03 §3.4 | `servidor/pruebas/unitarias/precios/test_dominio.py::test_precios_de_la_semilla` (los 8 casos, adulto y los tres tipos al 30 %), más el ejemplo de E09 §2.3 y el arreglo de la duda 18 de la verificadora (piso 5,00: tope 50 → 9,00; tope 30 → 12,50; sin tope → 7,50) |
+| Propiedades P1 a P7 con `hypothesis` | `test_propiedades.py`: P1–P4 (400 ejemplos), P5, P6 (reglas barajadas) y P7 (300 ejemplos). Las versiones generadas pasan antes la validación de §2.5 |
+| Cobertura de ramas ≥ 95 % | `pytest --cov=kuntur.precios --cov-branch`: 334 sentencias y 122 ramas, **100 %** |
+
+`make probar-aceptacion -m fase2`: **1 pasa, 66 fallan** (81 deseleccionadas). Ninguna depende solo de T-016; todas esperan rutas de tareas posteriores:
+
+| Pruebas | Falla en | Tarea |
+|---|---|---|
+| `test_fase2_precios.py` (37) | `GET /funciones/{id}` aún da el precio base provisional de T-012 a todos los tipos (`nino` 18,00 en lugar de 12,50); `/admin/versiones-precios`, `/admin/tipos-entrada` y `/admin/aprobaciones` dan `404`; CA-RF-GER-07-1 y las que miran el mapa necesitan `POST /api/prueba/pases` | T-017 (y T-018 para el mapa y los apartados) |
+| `test_fase2_apartados.py` (23) | `POST /api/prueba/pases` → `404`; luego `/apartados` y el mapa | T-018 (las de compra, T-023; la de bloqueo, T-042) |
+| `test_fase2_sugerencias.py` (6) | `POST /api/prueba/pases` → `404` y la ruta de sugerencia | T-018, T-019 |
+
+`make invariantes`: todas en `ok`. `make revisar`: pasa. Servidor: 319 unitarias y 118 de integración; simulador: 22 y 47; web: 65 Vitest.
 
 ## Estado de las pruebas de `pruebas/` (2026-11-13, tras T-015: fin de la fase 1)
 
@@ -79,6 +100,17 @@ T-002 a T-007 no tienen criterios CA propios que ya se puedan probar por API. Su
 | T-010: CA-RF-ADM-01-2, 3; CA-RF-ADM-02-1, 2; la prueba de rutas | **Caja blanca completa:** `servidor/pruebas/integracion/cuentas/test_personal.py` (TOTP, token nuevo, código reutilizado, restablecimiento, cambio de rol, sede y estado revoca al instante, validaciones de creación, primer ingreso, parámetros) y `pruebas/unitarias/cuentas/test_personal.py` (matriz, RFC 6238, Argon2id). **Prueba de rutas:** `pruebas/unitarias/cuentas/test_rutas_protegidas.py` recorre la app (`prueba` y `demo`) y `docs/api/openapi.json`. **Por API:** parcial; el resto espera la semilla con sedes (T-011) |
 | T-009: CA-RF-CLI-17-1 a 3, CA-RF-CLI-19-1, CA-RF-CLI-20-1, CA-RF-CLI-21-1 | **Pasan por API** (`test_fase1_cuentas_cliente.py`). En caja blanca: `servidor/pruebas/integracion/cuentas/test_clientes.py` (28) y `test_correo.py` (Mailpit real); unitarias en `pruebas/unitarias/cuentas/test_dominio.py` |
 | T-008: pruebas propias del simulador para cada valor de prueba y cada modo de falla | `simulador/pruebas/unitarias/test_reglas.py` (tabla de valores, firma, reglas de comprobantes) y `simulador/pruebas/integracion/` (cada tarjeta y código de Yape con su aviso firmado; `…0119`, `…0135` y `caida` con Uvicorn real; los 7 modos, `duracion_seg`, reintentos y abandono de avisos; idempotencia concurrente; reembolsos; comprobantes) |
+
+## Qué dejó T-016 (para quien siga)
+
+- **`kuntur/precios/dominio.py`**, sin base de datos ni reloj. Tipos inmutables: `FuncionPrecio(sede_id, formato, inicia_en)`, `PrecioBase` (céntimos), `Regla(id, nombre, prioridad, ajuste_pct, condiciones, activa)`, `TipoEntrada(codigo, descuento_pct, activo)`, `Version(id, tope_descuento_pct, precios_base, reglas)`. Porcentajes y ocupación en `Decimal`.
+- **`calcular_precios(funcion, clase_precio, ocupacion_actual, ocupacion_esperada, version, tipos)`** → `ResultadoPrecios` con `precios` (código → céntimos), `adulto_centimos`, `reglas_aplicadas`, `factor`, `tope_aplicado`, `limite_aplicado` (`"piso"`, `"techo"` o `None`, como pide E07 §13.2) y `detalle()` (el `jsonb` de E09 §2.4). Lanza `PRECIO_INVALIDO` si falta el precio base o un tipo queda en 0. El adulto es un tipo más (descuento 0); los tipos inactivos no se calculan. **Para T-017 (simulación):** atrapar ese `ErrorDeNegocio` y convertirlo en la fila de `errores`.
+- **`Condiciones.desde_json(jsonb)`** valida el formato (E09 §2.5.5) y lanza `CondicionesInvalidas`; `errores_de_condiciones(crudo, "reglas[i].condiciones")` lo devuelve en la forma de `datos.errores`. `a_json()` da la forma de E07 §13.1 (todas las claves; `null` si no restringe). La ocupación se lee por texto, así un `0.80` que llega como `float` del `jsonb` queda exacto.
+- **`errores_de_version(version, requeridas, tipos)`** (puntos 1 a 4 de §2.5) y **`validar_version(..., errores_previos)`**, que junta todo y lanza `PRECIO_INVALIDO` con la lista completa. `combinaciones_requeridas({sede_id: [tipos de sala]})` arma el punto 2. Los campos de los errores son `precios_base[i].monto|piso|techo`, `precios_base` (falta una combinación) y `reglas[i].ajuste_pct`.
+- **`cambios_grandes(borrador, anterior, umbral_pct)`** → lista de `CambioGrande` con `a_json()` en la forma de `cambios_grandes` de E07 §13.2 (`tipo` `"precio_base"` o `"regla"`, `nombre`, `cambio_pct`). `cambio_pct` lleva signo; el umbral se compara con su valor absoluto y con `>` estricto (un +30 % justo no exige aprobación).
+- **`ocupacion_actual(vendidos, apartados, capacidad, bloqueados)`** de E09 §2.1.
+- **Para T-058 (mutación):** `semilla_v1.py` en las pruebas arma la versión 1 de V03 §3.4 con estos tipos.
+- **Dependencia nueva (desarrollo):** `hypothesis` 6.170.15.
 
 ## Qué dejó T-015 (para quien siga)
 
@@ -433,6 +465,14 @@ T-002 a T-007 no tienen criterios CA propios que ya se puedan probar por API. Su
     - **`userHandle`:** si viene, debe ser el id de la cuenta dueña de la credencial.
     - **Ofrecer la llave:** "se ofrece tras el primer ingreso" (E10 §2.1). Se muestra una vez por dispositivo, después de ingresar con código, si la cuenta no tiene llave y el navegador las admite. Se recuerda en `localStorage` (`kc:llave-ofrecida`), que es solo una comodidad del navegador.
     - **Personal:** las rutas de registro son de `cliente`; el personal recibe `SIN_PERMISO`. El acceso con llave solo encuentra cuentas de cliente.
+
+67. **T-016 — lo que E09 §2 no fija del motor de precios.** Decisiones conservadoras, a confirmar:
+   - **Umbral de las reglas (§2.6):** el texto dice "más de 30 puntos". Se usa el mismo parámetro `cambio_precio_umbral_aprobacion_pct` que para los precios base, que vale 30. Si gerencia lo cambia, cambian los dos umbrales.
+   - **Regla desactivada (§2.6):** cuenta como ajuste 0. Desactivar una regla de −45 % exige aprobación; cambiar el ajuste de una regla que sigue inactiva, no (no cambia ningún precio).
+   - **Precio base sin anterior (§2.6):** una combinación nueva (sede o tipo de sala nuevos) no tiene contra qué medirse en valor relativo y **no** se marca como cambio grande. La alternativa conservadora sería exigir aprobación siempre; se pide definirlo.
+   - **Validación (§2.5):** además de los 5 puntos, se rechaza con `PRECIO_INVALIDO` una combinación (sede, formato, clase) repetida y un formato o clase fuera de E02, para que no llegue a la base como error `500`. En las condiciones se rechazan también claves desconocidas, `hora_desde > hora_hasta` (análogo a `min > max`) y horas que no son `HH:MM`. Una lista vacía (`dias_semana: []`) se acepta: la regla nunca aplica.
+   - **`tope_descuento_pct` fuera de [0, 90] (CHECK de E06 §4):** §2.5 no lo lista. Queda para el esquema de entrada de T-017 (`VALIDACION`).
+   - **`detalle_precio`:** `factor` lleva al menos dos decimales sin perder los demás (`"0.50"`, `"0.595"`); la ocupación va con dos decimales, como en el ejemplo de §2.4.
 
 ## Resumen de la sesión de la fase 1 (T-013 a T-015, 2026-11-13)
 
