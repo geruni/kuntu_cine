@@ -9,6 +9,7 @@ import pytest
 
 from kc.apoyo import Apoyo
 from kc.http import Usuario
+from kc.simulador import Simulador
 
 
 @pytest.fixture(scope="session")
@@ -37,3 +38,17 @@ def publico() -> Iterator[Usuario]:
     u = Usuario(etiqueta="publico")
     yield u
     u.cerrar()
+
+
+@pytest.fixture
+def sim(apoyo: Apoyo) -> Iterator[Simulador]:
+    """Simulador (E08 §5). Al terminar la prueba desactiva las fallas del
+    simulador y los puntos de falla de `api` y `worker` (V03 §2 `DELETE /fallas`),
+    para que una prueba que falle a mitad no contamine a las siguientes."""
+    s = Simulador()
+    yield s
+    try:
+        s.sin_fallas()
+    finally:
+        apoyo.http.delete("/fallas")
+        s.cerrar()

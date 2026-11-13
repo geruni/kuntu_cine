@@ -113,15 +113,16 @@ def test_CA_RF_CLI_05_3_delete_libera_de_inmediato(base: Apoyo) -> None:
     fn = base.funcion()
     fid = str(fn["funcion_id"])
     (u,) = con_pase(base, fid)
-    ap = apartar_ok(u, fid, ids(fn, ["E-1", "E-2", "E-3"]))
+    # E-5..E-7: con E-1..E-3 quedaba solo E-4 y el servidor respondia, con razon, ASIENTO_AISLADO.
+    ap = apartar_ok(u, fid, ids(fn, ["E-5", "E-6", "E-7"]))
 
     r = u.delete(f"/apartados/{ap['id']}")
     assert r.status_code == 204, describir(r)
     # "De inmediato": la siguiente lectura del mapa ya los da libres (el mapa no tiene cache).
-    assert estados(u, fid, ["E-1", "E-2", "E-3"]) == {"E-1": "libre", "E-2": "libre", "E-3": "libre"}
+    assert estados(u, fid, ["E-5", "E-6", "E-7"]) == {"E-5": "libre", "E-6": "libre", "E-7": "libre"}
     assert _apartado(u, ap["id"])["estado"] == "cancelado"
     # Ya puede apartar de nuevo en la misma funcion (RN-12 solo cuenta apartados activos).
-    apartar_ok(u, fid, ids(fn, ["E-1"]))
+    apartar_ok(u, fid, ids(fn, ["E-5"]))
 
 
 def test_CA_RF_CLI_05_4_repetir_el_apartado_no_lo_extiende(base: Apoyo) -> None:
