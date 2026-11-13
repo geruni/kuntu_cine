@@ -30,7 +30,9 @@ web-compilar:
 	cd $(WEB) && pnpm build
 
 levantar: web-compilar ## Entorno local completo en https://localhost:8443
-	$(COMPOSE) up -d --build --wait
+	@# api-1 y api-2 comparten imagen: construirla una vez evita que ambas la creen a la vez.
+	$(COMPOSE) build api-1
+	$(COMPOSE) up -d --wait
 	@echo "Listo: $(URL)/api/v1/salud/vivo"
 
 bajar: ## Detiene y borra contenedores y volumenes

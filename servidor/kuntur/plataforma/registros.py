@@ -1,0 +1,188 @@
+"""Registros JSON sin datos personales (E10 §7.3, RNF-SEG-08).
+
+Dos barreras, en este orden:
+
+1. **Lista de campos permitidos.** Un campo llega al registro solo si esta en ``CAMPOS_COMUNES``,
+   termina en ``_id``/``_ids`` (identificadores sin significado) o se permitio para ese evento con
+   ``permitir(evento, ...)``. Lo demas se descarta sin mirar su valor.
+2. **Red de seguridad.** En todo texto que queda se reemplaza lo que parezca un correo, un numero de
+   8 a 16 digitos seguidos o un texto base64 de mas de 40 caracteres. Asi, aun si alguien permite un
+   campo por error o un mensaje de excepcion trae un dato, este no sale.
+"""
+
+import logging
+import re
+import sys
+from collections.abc import Iterable, Mapping, MutableMapping
+from typing import Any
+
+import structlog
+
+RETIRADO = "[retirado]"
+
+CAMPOS_COMUNES: frozenset[str] = frozenset(
+    {
+        # Los que pone structlog
+        "event",
+        "level",
+        "timestamp",
+        "logger",
+        "exception",
+        # Los que E10 §7.3 permite expresamente
+        "traza_id",
+        "cuenta_id",
+        "rol",
+        "ruta",
+        "metodo",
+        "estado",
+        "duracion_ms",
+        "codigo",
+        "tipo",
+        # Contexto del proceso
+        "proceso",
+        "entorno",
+        "trabajo",
+    }
+)
+
+# Campos que jamas se registran aunque alguien los permita (E10 §7.3).
+CAMPOS_PROHIBIDOS: frozenset[str] = frozenset(
+    {
+        "correo",
+        "email",
+        "nombre",
+        "nombres",
+        "apellidos",
+        "documento",
+        "dni",
+        "ruc",
+        "telefono",
+        "cookie",
+        "authorization",
+        "token",
+        "token_qr",
+        "codigo_acceso",
+        "contrasena",
+        "cuerpo",
+        "body",
+    }
+)
+
+_permitidos_por_evento: dict[str, frozenset[str]] = {}
+
+_CORREO = re.compile(r"[\w.+-]+@[\w-]+(?:\.[\w-]+)+")
+_DIGITOS = re.compile(r"(?<!\d)\d{8,16}(?!\d)")
+_BASE64 = re.compile(r"[A-Za-z0-9+/_-]{41,}={0,2}")
+# Valores que son identificadores por forma: un UUID o un traza_id (32 hex) puede contener 8 digitos
+# seguidos por azar y no es un dato personal.
+_UUID = re.compile(r"^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$")
+_HEX32 = re.compile(r"^[0-9a-f]{32}$")
+
+
+def permitir(evento: str, campos: Iterable[str]) -> None:
+    """Agrega campos permitidos para un evento concreto. Los prohibidos nunca se aceptan."""
+    nuevos = frozenset(campos)
+    prohibidos = nuevos & CAMPOS_PROHIBIDOS
+    if prohibidos:
+        raise ValueError(f"campos que no se registran nunca: {sorted(prohibidos)}")
+    _permitidos_por_evento[evento] = _permitidos_por_evento.get(evento, frozenset()) | nuevos
+
+
+def _parece_base64(fragmento: str) -> bool:
+    # Rutas de archivo y nombres largos no mezclan digitos, mayusculas y minusculas como un token.
+    return (
+        any(c.isdigit() for c in fragmento)
+        and any(c.isupper() for c in fragmento)
+        and any(c.islower() for c in fragmento)
+    )
+
+
+def limpiar_texto(texto: str) -> str:
+    if _UUID.match(texto) or _HEX32.match(texto):
+        return texto
+    texto = _CORREO.sub(RETIRADO, texto)
+    texto = _DIGITOS.sub(RETIRADO, texto)
+    return _BASE64.sub(lambda m: RETIRADO if _parece_base64(m.group()) else m.group(), texto)
+
+
+def _limpiar_valor(valor: Any) -> Any:
+    if isinstance(valor, str):
+        return limpiar_texto(valor)
+    if isinstance(valor, bool | int | float) or valor is None:
+        # Un numero suelto de 8+ digitos (un DNI guardado como int) tambien se retira.
+        if isinstance(valor, int) and not isinstance(valor, bool) and len(str(abs(valor))) >= 8:
+            return RETIRADO
+        return valor
+    if isinstance(valor, Mapping):
+        return {str(k): _limpiar_valor(v) for k, v in valor.items()}
+    if isinstance(valor, list | tuple | set | frozenset):
+        return [_limpiar_valor(v) for v in valor]
+    # Objetos arbitrarios: su repr puede contener cualquier cosa.
+    return limpiar_texto(str(valor))
+
+
+def _permitido(evento: str, campo: str) -> bool:
+    if campo in CAMPOS_PROHIBIDOS:
+        return False
+    return (
+        campo in CAMPOS_COMUNES
+        or campo.endswith(("_id", "_ids"))
+        or campo in _permitidos_por_evento.get(evento, frozenset())
+    )
+
+
+def filtrar_campos(evento: str, campos: Mapping[str, Any]) -> dict[str, Any]:
+    """Aplica las dos barreras a un conjunto de campos (registros y atributos de spans)."""
+    return {
+        campo: _limpiar_valor(valor) for campo, valor in campos.items() if _permitido(evento, campo)
+    }
+
+
+def procesador_privacidad(
+    _registrador: Any, _metodo: str, evento: MutableMapping[str, Any]
+) -> MutableMapping[str, Any]:
+    """Procesador final de structlog (va justo antes del renderizador JSON)."""
+    nombre = str(evento.get("event", ""))
+    return filtrar_campos(nombre, evento)
+
+
+def configurar(nivel: str = "INFO", **contexto: str) -> None:
+    """Configura structlog y redirige ``logging`` estandar (uvicorn, sqlalchemy) al mismo filtro."""
+    fijos = dict(contexto)
+
+    def agregar_fijos(
+        _r: Any, _m: str, evento: MutableMapping[str, Any]
+    ) -> MutableMapping[str, Any]:
+        for clave, valor in fijos.items():
+            evento.setdefault(clave, valor)
+        return evento
+
+    previos: list[structlog.types.Processor] = [
+        agregar_fijos,
+        structlog.contextvars.merge_contextvars,
+        structlog.stdlib.add_log_level,
+        structlog.stdlib.add_logger_name,
+        structlog.processors.TimeStamper(fmt="iso", utc=True),
+        structlog.processors.format_exc_info,
+    ]
+    finales: list[structlog.types.Processor] = [
+        procesador_privacidad,
+        structlog.processors.JSONRenderer(),
+    ]
+    structlog.configure(
+        processors=[*previos, structlog.stdlib.ProcessorFormatter.wrap_for_formatter],
+        logger_factory=structlog.stdlib.LoggerFactory(),
+        wrapper_class=structlog.stdlib.BoundLogger,
+        cache_logger_on_first_use=True,
+    )
+    formateador = structlog.stdlib.ProcessorFormatter(
+        foreign_pre_chain=previos,
+        processors=[structlog.stdlib.ProcessorFormatter.remove_processors_meta, *finales],
+    )
+    manejador = logging.StreamHandler(sys.stdout)
+    manejador.setFormatter(formateador)
+    raiz = logging.getLogger()
+    raiz.handlers[:] = [manejador]
+    raiz.setLevel(nivel)
+    # El registro de acceso de uvicorn duplica "peticion" y trae la consulta de la URL.
+    logging.getLogger("uvicorn.access").disabled = True
