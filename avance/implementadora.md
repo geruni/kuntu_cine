@@ -4,6 +4,7 @@
 
 | Tarea | Fecha | Rama | Resultado |
 |---|---|---|---|
+| T-012 Cartelera y búsqueda | 2026-11-13 | `t-012-cartelera` (fusionada) | `GET /sedes`, `/cartelera`, `/peliculas` (trigramas con umbral 0,3), `/peliculas/{id}`, `/funciones` (filtros, hora de Lima, paginación con cursor) y `/funciones/{id}` (`funcion_detalle` con precio base provisional); caché en Redis y `Cache-Control` según E07 §4. Pasan las 13 de `test_fase1_cartelera.py` |
 | T-011 Catálogo y semilla | 2026-11-13 | `t-011-catalogo-semilla` (fusionada) | Migración `0004` (catálogo, `asiento_funcion`, `aforo_funcion`, restricción de exclusión y disparador `funcion_valida_formato`, FK `personal.sede_id`); `/admin/{sedes,peliculas,salas,funciones}` con RN-01 a 03 y permisos de sede; trabajo `actualizar_estados_funcion`; semilla `base`, `carga` y `vacio`; `GET /api/prueba/semilla` con los alias de V03 §3.6 y `POST /api/prueba/funciones`. Reinicio `base`: 7,2 s (2 738 funciones, 410 700 asientos por función) |
 | T-010 Personal, segundo factor y permisos | 2026-11-13 | `t-010-personal-permisos` (fusionada) | `permisos.py` (matriz de E10 §4), `requiere(permiso)`, `exigir_sede`, `exigir_permiso`; ingreso con contraseña Argon2id, enrolamiento y verificación TOTP (token nuevo), cambio de contraseña, administración de personal con revocación de sesiones y auditoría; `/admin/parametros` (duda 17); `POST /api/prueba/sesiones-personal`; semilla del personal global; **prueba que recorre todas las rutas de `openapi.json`** (`x-kc-acceso`) |
 | T-009 Cuentas de cliente | 2026-11-12 | `t-009-cuentas-cliente` (fusionada) | Migración `0003` (tablas de E06 §2, FK `parametro.actualizado_por`, documentos legales 1.0); códigos por correo (`CorreoSmtp` + plantilla `codigo_acceso`), registro, sesiones con cookie, CSRF, caché en Redis, renovación, listar y cerrar; consentimientos; documentos legales; `GET /eventos` acepta el canal `cuenta`; `POST /api/prueba/sesiones` y `GET /api/prueba/codigos-acceso`. Las 21 pruebas de `test_fase1_cuentas_cliente.py` pasan |
@@ -18,22 +19,21 @@
 
 ## Tarea siguiente
 
-T-012 (cartelera y búsqueda).
+T-013 la hace el estudiante (bocetos y evaluación heurística). La siguiente de la IA es T-014 (web: base). Esta sesión se detuvo en T-012, como se pidió.
 
-## Estado de las pruebas de `pruebas/` (2026-11-13, tras T-011)
+## Estado de las pruebas de `pruebas/` (2026-11-13, tras T-012)
 
-`make probar-aceptacion`: **60 pasan, 20 fallan, 1 omitida.**
+`make probar-aceptacion`: **74 pasan, 6 fallan, 1 omitida.** Pasan todas las de fase 0 y fase 1 que dependen solo de T-001 a T-012. Las 6 que fallan esperan tareas posteriores:
 
-- **T-011, pasan:**
-  - CA-RF-OPE-01-1 (inicio en el pasado o fuera de horario), CA-RF-OPE-01-2, CA-RF-OPE-01-3 (las 3) y CA-RF-OPE-01-4.
-  - En fase 0, `semilla_base_trae_los_alias` y `trabajos_ejecuta…`.
-- **T-010:** ahora pasan todas las de personal menos una, CA-RF-ADM-01-2 `cambio_de_rol`, que prueba `POST /apartados` (T-018).
-- **Siguen fallando, con su motivo:**
-  - `test_fase1_cartelera.py` (13): rutas públicas de T-012.
-  - CA-RF-OPE-01-1 `crea_pelicula_y_funcion` y RN-04: leen `GET /funciones/{id}` y la cartelera (T-012). RN-04 además prueba `POST /apartados` (T-018).
-  - 7.4: los cuatro estados se recorren bien; falla al final, en `POST /admin/funciones/{id}/cancelacion` (T-041).
-  - CA-RF-GER-16-1: apartados (T-018) y `GET /admin/auditoria` (T-047).
-  - Documentos (2): T-013.
+| Prueba | Llega hasta | Falla en | Tarea |
+|---|---|---|---|
+| CA-RF-GER-16-1 (`test_fase0_parametros.py`) | Cambiar el parámetro (`200`) | `POST /api/prueba/pases` y `POST /apartados`; después, `GET /admin/auditoria` | T-036, T-018, T-047 |
+| RN-04 (`test_fase1_catalogo.py`) | La función no está en la cartelera ni en `/funciones` | `POST /api/prueba/pases` (y luego `POST /apartados` → `VENTA_CERRADA`) | T-036, T-018 |
+| 7.4 (`test_fase1_catalogo.py`) | Recorre `programada → en_venta → en_curso → finalizada` en sus instantes | `POST /admin/funciones/{id}/cancelacion` | T-041 |
+| CA-RF-ADM-01-2 `cambio_de_rol` (`test_fase1_personal.py`) | Revoca la sesión en < 1 s; la nueva sesión ya trae `personal_ingreso` | `POST /apartados` | T-018 |
+| CA-RNF-USA-04-1 (2, `test_fase1_documentos.py`) | — | Falta `docs/evidencias/usabilidad/heuristica.md` | T-013 (estudiante) |
+
+La omitida es la de `demo` (CS-35), sin `KC_URL_DEMO`.
 
 ### Detalle previo (tras T-007)
 
@@ -67,10 +67,24 @@ T-002 a T-007 no tienen criterios CA propios que ya se puedan probar por API. Su
 | T-006: alterar un registro con un usuario dueño hace fallar la verificación en el `seq` correcto; `kuntur_app` no puede hacer `UPDATE` | `test_auditoria.py::test_alterar_un_registro_falla_en_el_seq_correcto`, `test_kuntur_app_no_puede_alterar_la_auditoria` |
 | T-006: CA-RF-GER-16-1 y 2 por API | Pendiente de T-010 (rutas y permisos). En caja blanca: `test_parametros.py` (rango, auditoría, caché) |
 | T-007: las rutas responden según V03 §2; con `KC_ENTORNO=demo` responden `404` | 7 pruebas de aceptación `test_T007_*` + `test_api_prueba.py` + `test_acceso.py` |
+| T-012: CA-RF-CLI-01-1 a 3; CA-RF-CLI-02-1 (sin `precio_desde` definitivo) | **Pasan por API** (13 de `test_fase1_cartelera.py`, RN-18 incluida). Caja blanca: `servidor/pruebas/integracion/cartelera/test_cartelera.py` (filtros, horas de Lima, búsqueda con errores, ficha, detalle y precios por zona, formato y clase, paginación, caché) y `pruebas/unitarias/cartelera/test_dominio.py` |
 | T-011: CA-RF-OPE-01-1 a 4; RN-04 y 7.4; 42 salas y 6 300 butacas | **Por API:** CA-RF-OPE-01-2, 3 y 4 y parte del 1; RN-04 y 7.4 esperan T-012, T-018 y T-041 (ver arriba). **Caja blanca:** `servidor/pruebas/integracion/catalogo/test_catalogo.py` (vacío: 6 sedes, 42 salas, 6 300 asientos y parejas; base: alias, filas por función, invariantes; fin de RN-01, cruce con limpieza al minuto, 3D en servicio y disparador, sede ajena, 20 creaciones simultáneas → un 201, estados por reloj, sedes, películas, salas y asientos) y `pruebas/unitarias/catalogo/test_dominio.py` |
 | T-010: CA-RF-ADM-01-2, 3; CA-RF-ADM-02-1, 2; la prueba de rutas | **Caja blanca completa:** `servidor/pruebas/integracion/cuentas/test_personal.py` (TOTP, token nuevo, código reutilizado, restablecimiento, cambio de rol, sede y estado revoca al instante, validaciones de creación, primer ingreso, parámetros) y `pruebas/unitarias/cuentas/test_personal.py` (matriz, RFC 6238, Argon2id). **Prueba de rutas:** `pruebas/unitarias/cuentas/test_rutas_protegidas.py` recorre la app (`prueba` y `demo`) y `docs/api/openapi.json`. **Por API:** parcial; el resto espera la semilla con sedes (T-011) |
 | T-009: CA-RF-CLI-17-1 a 3, CA-RF-CLI-19-1, CA-RF-CLI-20-1, CA-RF-CLI-21-1 | **Pasan por API** (`test_fase1_cuentas_cliente.py`). En caja blanca: `servidor/pruebas/integracion/cuentas/test_clientes.py` (28) y `test_correo.py` (Mailpit real); unitarias en `pruebas/unitarias/cuentas/test_dominio.py` |
 | T-008: pruebas propias del simulador para cada valor de prueba y cada modo de falla | `simulador/pruebas/unitarias/test_reglas.py` (tabla de valores, firma, reglas de comprobantes) y `simulador/pruebas/integracion/` (cada tarjeta y código de Yape con su aviso firmado; `…0119`, `…0135` y `caida` con Uvicorn real; los 7 modos, `duracion_seg`, reintentos y abandono de avisos; idempotencia concurrente; reembolsos; comprobantes) |
+
+## Qué dejó T-012 (para quien siga)
+
+- **Rutas públicas** en `kuntur/cartelera/` (`openapi_extra=PUBLICA`). `cartelera` solo lee tablas ajenas con `SELECT`, desde su `repositorio.py` (E04 §4 regla 2).
+- **Precio provisional:** `cartelera/dominio.py::PRECIO_BASE_PROVISIONAL` copia el precio base de la versión 1 (V03 §3.4) y lo usa para todos los tipos de entrada (duda 57). **T-017 debe reemplazarlo** por el motor de precios en `precio_desde` y `precios`, con la ocupación del momento (RF-GER-07), y completar `version_precios_id` en `GET /api/prueba/semilla`.
+- **Caché:**
+  - `servicio.en_cache(redis, nombre, partes, ttl, producir)` usa `kc:cache:<nombre>:<sha256>`, con TTL igual al `max-age`: sedes 300 s; cartelera, películas, ficha y funciones 30 s; detalle 10 s.
+  - Un cambio puede tardar hasta ese tiempo en verse. El reinicio de pruebas vacía Redis.
+  - La microcaché del `proxy` llega con T-039.
+- **Pendiente en `funcion_detalle`:**
+  - `preventa` (T-037) y `limites.max_asientos_por_cuenta` (solo en preventa).
+  - `GET /funciones/{id}/mapa` y `POST /funciones/{id}/sugerencias` (inventario y fila).
+- **Semilla:** desde T-012 toda la cartelera general queda `en_venta`, también la de la semana siguiente (V03 §3.6 la da por publicada; duda 54).
 
 ## Qué dejó T-011 (para quien siga)
 
@@ -341,6 +355,7 @@ T-002 a T-007 no tienen criterios CA propios que ya se puedan probar por API. Su
     - Qué película va en cada alias (`fn_3d` = robotito, `fn_prime` = selva, `fn_lunes` = kuntur, `fn_sabado_noche` = quipu, `fn_pronto` = selva, `fn_empezada` = casona, `fn_tardia` = kuntur, `fn_programada` = quipu).
     - El reparto por rotación de la cartelera general, y el idioma subtitulado en uno de cada tres turnos.
     - Las funciones con alias `en_venta` tienen `venta_desde = min(S-19, ahora)`.
+    - La cartelera general queda **toda** `en_venta`, también la semana siguiente aunque su martes de publicación (S-19) no haya llegado: V03 §3.6 y CA-RF-CLI-01-3 la dan por publicada. Corregido en T-012.
     - La cartelera general salta los turnos pasados y los que pisan un alias.
     - `carga` siembra solo LOL y SMG (sin el personal de otras sedes), 160 funciones en salas regulares entre el día 1 y el 7, y crea de una vez las 25 000 cuentas `carga00001…`.
 55. **V03 §2 — `POST /api/prueba/funciones`.**
@@ -353,4 +368,24 @@ T-002 a T-007 no tienen criterios CA propios que ya se puedan probar por API. Su
     - `GET /admin/funciones`: sin `sede_id` usa la sede del usuario y sin `fecha` el día de hoy en Lima. Devuelve `{items: [{id, pelicula_id, titulo, sede_id, sala_id, sala_numero, formato, idioma, inicia_en, termina_en, ocupa_sala_hasta, venta_desde, estado, capacidad}]}`.
     - `POST /admin/sedes` crea siempre la sede activa (`activa` se cambia con `PATCH`).
     - El horario 11:00–23:30 incluye ambos extremos.
+57. **T-012 — precios antes de T-017.** G01 dice "mientras tanto, precio base". `precio_desde` y `funcion_detalle.precios` muestran el precio base de la versión 1 de la semilla (V03 §3.4) para **todos** los tipos de entrada, sin descuentos (niño, adulto mayor, discapacidad) ni reglas. Una sala `prime` en provincia no tiene precio (la semilla no la tiene): responde `precio_desde: null` y `precios: {}`.
+58. **E07 §4 — detalles de la cartelera.**
+    - **Qué se lista:** `GET /cartelera`, `/funciones` y la ficha de la película solo listan funciones con venta web abierta (`en_venta`/`en_preventa` y antes del inicio). `GET /funciones/{id}` responde en cualquier estado.
+    - **Parámetros:** `GET /cartelera` exige `sede_id`; sin `fecha` usa el día de hoy en Lima. `GET /peliculas` sin `q` lista todas las activas por título.
+    - **Búsqueda:** el puntaje es el mayor entre `similarity` y `word_similarity` de `pg_trgm` sobre `titulo_busqueda`, con umbral 0,3. Así "avdes" encuentra "Los Andes en llamas".
+    - **Paginación:** el cursor de `/funciones` es `base64url("<inicia_en>|<id>")`. Un cursor inválido da `VALIDACION`.
+    - **Forma de `pelicula`:** `{id, titulo, sinopsis, duracion_min, clasificacion, generos, poster_url, estreno_en}`. `preventa` es `null` hasta T-037.
+
+## Resumen de la sesión T-008 a T-012 (2026-11-12 y 13)
+
+- **Hechas:** T-008 (simulador), T-009 (cuentas de cliente), T-010 (personal, TOTP y permisos), T-011 (catálogo y semilla) y T-012 (cartelera). Todas fusionadas en `main` con `--no-ff`.
+- **Aceptación:** de 11 pasan a **74 de 80** (más 1 omitida). Las 6 restantes esperan T-013 (estudiante), T-018, T-036, T-041 y T-047 (tabla de arriba).
+- **Caja blanca:** 234 unitarias y 112 de integración en el servidor; 22 unitarias y 47 de integración en el simulador.
+- **Sin publicar:** ninguna rama se subió a GitHub (`git push` queda a decisión de la persona responsable).
+- **Dudas nuevas:** de la 26 a la 58. Las que más conviene revisar en el diseño:
+  - 17 (resuelta), 32 y 50: inversión de dependencias por capas;
+  - 34: texto de los documentos legales;
+  - 44 y 45: orden y códigos del acceso del personal;
+  - 49: preventas en la semilla;
+  - 57: precios provisionales.
 

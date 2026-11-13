@@ -229,9 +229,9 @@ def _cartelera(
                         continue
                     pelicula = ROTACION[(orden + numero * 3 + i) % len(ROTACION)]
                     idioma = "subtitulada" if (numero + i) % 3 == 0 else "doblada"
-                    venta = catalogo.dominio.venta_desde_por_defecto(inicia)
-                    estado = "en_venta" if venta <= c.ahora else "programada"
-                    f = _nueva(c, sede.codigo, numero, pelicula, inicia, estado, idioma)
+                    # La cartelera semilla ya esta publicada, tambien la de la semana siguiente
+                    # (V03 §3.6: "desde hoy hasta el final de la semana de cine siguiente").
+                    f = _nueva(c, sede.codigo, numero, pelicula, inicia, "en_venta", idioma)
                     if not _se_cruza(f, ocupadas):
                         nuevas.append(f)
         dia += timedelta(days=1)

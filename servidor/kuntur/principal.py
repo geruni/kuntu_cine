@@ -7,6 +7,7 @@ import structlog
 from fastapi import Depends, FastAPI
 from starlette.types import ASGIApp, Receive, Scope, Send
 
+from kuntur.cartelera.router import router as router_cartelera
 from kuntur.catalogo import fachada as catalogo
 from kuntur.catalogo.router import router as router_catalogo
 from kuntur.cuentas import fachada as cuentas
@@ -109,6 +110,7 @@ def crear_app(config: Config | None = None) -> FastAPI:
     app.include_router(vivo.router, prefix=PREFIJO_API)
     app.include_router(router_cuentas, prefix=PREFIJO_API)
     app.include_router(router_catalogo, prefix=PREFIJO_API)
+    app.include_router(router_cartelera, prefix=PREFIJO_API)
     # parametros esta por debajo de cuentas (E03 §4): el permiso se lo pone principal (duda 17).
     app.include_router(
         router_parametros,
