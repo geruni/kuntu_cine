@@ -1,0 +1,73 @@
+/* Pantalla "Asientos" (E12 §4). Va en su propio trozo: solo se descarga con la pantalla. */
+
+.contenedor-mapa {
+  /* E12 §4: con zoom, el mapa se desplaza dentro de su contenedor, no la página. */
+  overflow-x: auto; overscroll-behavior-x: contain;
+  background: var(--superficie); border: 1px solid var(--borde); border-radius: var(--radio);
+  padding: 12px 8px 16px;
+}
+.pantalla-sala {
+  margin: 0 auto 14px; width: min(80%, 520px); text-align: center; font-size: 0.8rem; font-weight: 600;
+  letter-spacing: 0.2em; text-transform: uppercase; color: var(--texto-2);
+  border-top: 4px solid var(--borde-fuerte); border-radius: 50% 50% 0 0 / 12px 12px 0 0; padding-top: 6px;
+}
+.mapa { display: flex; flex-direction: column; gap: 2px; width: max-content; margin: 0 auto; }
+.fila-mapa { display: grid; align-items: center; }
+.letra-fila { grid-column: 1; text-align: center; font-weight: 700; font-size: 0.85rem; color: var(--texto-2); }
+.fila-mapa [role='gridcell'] { display: flex; justify-content: center; }
+
+.asiento {
+  width: 44px; height: 44px; padding: 0; border: 0; border-radius: 8px; background: transparent;
+  display: inline-flex; align-items: center; justify-content: center; cursor: pointer;
+}
+.asiento[aria-disabled='true'] { cursor: not-allowed; }
+.asiento:focus-visible { outline: 3px solid var(--foco); outline-offset: -1px; }
+.asiento.marca-perdido { box-shadow: inset 0 0 0 3px var(--error); background: var(--error-fondo); }
+.asiento.marca-aislado { box-shadow: inset 0 0 0 3px var(--aviso); background: var(--aviso-fondo); }
+
+/* Dibujo: color y forma (contraste de gráficos ≥ 3:1 sobre blanco). */
+.dibujo .cuerpo { fill: var(--superficie); stroke: var(--noche); stroke-width: 2; }
+.dibujo.seleccionado .cuerpo, .dibujo.mio .cuerpo { fill: var(--accion); }
+.dibujo.apartado .cuerpo { fill: url(#kc-rayado); stroke: #5f6779; }
+.dibujo.vendido .cuerpo { fill: #5f6779; stroke: #5f6779; }
+.dibujo.bloqueado .cuerpo { stroke: #5f6779; stroke-dasharray: 3 2; }
+.dibujo .trazo-claro { fill: none; stroke: #fff; stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; }
+.dibujo .trazo { fill: none; stroke: var(--texto); stroke-width: 2.5; stroke-linecap: round; }
+.dibujo .numero { fill: var(--texto); font-size: 11px; font-weight: 600; font-family: var(--fuente); }
+.dibujo .insignia { fill: var(--superficie); stroke: var(--noche); stroke-width: 1.2; }
+.dibujo .punto { fill: var(--noche); }
+.dibujo .linea { fill: none; stroke: var(--noche); stroke-width: 1.2; stroke-linecap: round; }
+
+.leyenda { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 6px 16px; font-size: 0.85rem; }
+.leyenda li { display: inline-flex; align-items: center; gap: 6px; }
+.leyenda .dibujo { width: 22px; height: 22px; }
+
+.cabecera-mapa { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; }
+
+.sugerir { background: var(--superficie); border: 1px solid var(--borde); border-radius: var(--radio); padding: 4px 14px; }
+.sugerir summary { min-height: 44px; display: flex; align-items: center; font-weight: 600; cursor: pointer; }
+.formulario-sugerir { display: flex; flex-direction: column; gap: 14px; padding: 6px 0 14px; max-width: 420px; }
+.formulario-sugerir fieldset { border: 0; padding: 0; margin: 0; }
+.formulario-sugerir legend { font-weight: 600; padding: 0; margin-bottom: 4px; }
+.formulario-sugerir .opcion { display: flex; align-items: center; gap: 10px; min-height: 44px; font-weight: 400; }
+.formulario-sugerir .opcion input { width: 20px; height: 20px; accent-color: var(--accion); }
+
+.barra-seleccion {
+  position: sticky; bottom: 0; z-index: 5;
+  display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap;
+  background: var(--superficie); border: 1px solid var(--borde); border-radius: var(--radio);
+  padding: 10px 14px calc(10px + env(safe-area-inset-bottom, 0px));
+  box-shadow: 0 -4px 12px rgb(20 33 61 / 0.08);
+}
+.barra-seleccion p { flex: 1 1 200px; }
+
+.panel-apartado { background: var(--superficie); border: 1px solid var(--borde); border-radius: var(--radio); padding: 14px; display: flex; flex-direction: column; gap: 10px; }
+.contador { border-radius: var(--radio); padding: 10px 12px; background: var(--seleccion); font-variant-numeric: tabular-nums; }
+.contador strong { font-size: 1.25rem; }
+.contador.urgente { background: var(--aviso-fondo); color: var(--aviso); border-left: 4px solid var(--aviso); }
+.alerta p + .boton, .alerta p + .boton.secundario { margin-top: 10px; }
+
+.lista-asientos { display: flex; flex-direction: column; gap: 12px; }
+.lista-asientos fieldset { border: 1px solid var(--borde); border-radius: var(--radio); background: var(--superficie); padding: 6px 14px 10px; margin: 0; }
+.lista-asientos legend { font-weight: 700; padding: 0 4px; }
+.lista-asientos .casilla { align-items: center; min-height: 44px; padding: 2px 0; }

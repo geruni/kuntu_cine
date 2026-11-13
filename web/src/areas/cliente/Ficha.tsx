@@ -1,5 +1,4 @@
 // Paso 1 del flujo de compra (E12 §2): ficha de la película; se elige sede, día y horario.
-// La elección de asientos (paso 2) llega con T-020.
 import { Link, useParams, useSearchParams } from 'react-router'
 
 import { api } from '../../api/cliente'
@@ -9,6 +8,7 @@ import { ErrorConReintento, Esqueleto, Vacio } from '../../componentes/Estados'
 import { capitalizar, diaDeFecha, diaYHora, duracion, fechaLima, hora, idioma, menorMonto, soles } from '../../componentes/formatos'
 import { Poster } from '../../componentes/Poster'
 import { Titulo } from '../../componentes/Titulo'
+import type { FuncionElegida } from './asientos/Asientos'
 import { recordarSede, sedeRecordada } from './sede'
 
 export function Ficha() {
@@ -163,12 +163,21 @@ export function Ficha() {
                   </>
                 )}
               </dl>
-              <button type="button" className="boton ancho" disabled aria-describedby="nota-asientos">
+              <Link
+                to={`/funcion/${elegida.id}/asientos`}
+                state={
+                  {
+                    pelicula_id: pelicula.id,
+                    titulo: pelicula.titulo,
+                    inicia_en: elegida.inicia_en,
+                    sede: elegida.sede.nombre,
+                    sala: elegida.sala.numero,
+                  } satisfies FuncionElegida
+                }
+                className="boton ancho"
+              >
                 Elegir asientos
-              </button>
-              <p id="nota-asientos" className="meta">
-                La elección de asientos y la compra en línea estarán disponibles muy pronto.
-              </p>
+              </Link>
             </section>
           )}
         </>
