@@ -4,6 +4,7 @@
 
 | Tarea | Fecha | Rama | Resultado |
 |---|---|---|---|
+| T-020 Web: asientos | 2026-11-13 | `t-020-web-asientos` (fusionada) | Pantalla `/funcion/:id/asientos` (bajo demanda): mapa accesible (cuadrícula ARIA, un botón por asiento dibujado en SVG, foco itinerante, color y forma, leyenda, vista de lista), canal `funcion:<id>` con versión por asiento, sugerencia, apartar con contador y liberar, `ASIENTO_NO_DISPONIBLE` y `ASIENTO_AISLADO` resaltados. **Pasan las 2 E2E de `fase2-asientos.spec.ts`** (CA-RF-CLI-03-2 y la parte del mapa de CA-RNF-USA-03-2), 5 veces seguidas sin fallar. 26 Vitest nuevas. Paquete inicial 106,9 KB |
 | T-019 Sugerencia de asientos | 2026-11-13 | `t-019-sugerencia-asientos` (fusionada) | `POST /funciones/{id}/sugerencias` (E07 §4) con la heurística de E09 §14 (`inventario/sugerencia.py`, dominio puro con puntajes exactos en `Fraction`), el acceso del mapa y el precio adulto del motor. Pasan las 6 de `test_fase2_sugerencias.py` (CA-RF-CLI-04-1 y 04-2). 13 unitarias nuevas (una de propiedades con `hypothesis`); cobertura de `inventario` 91,9 % |
 | T-018 Inventario: apartar, liberar, expirar | 2026-11-13 | `t-018-inventario-apartados` (fusionada) | Migración `0006`; `apartar` con `FOR UPDATE SKIP LOCKED`, reglas de E09 §3 (cantidad, restringidos, disponibilidad, aislado con S-13, uno por función), precios congelados, `liberar_apartado`, trabajo `expirar_apartados`, mapa, `asientos.cambiados` en vivo, canal `funcion:<id>` con `PASE_REQUERIDO`, rutas `/apartados`; `fila` mínima y `POST /api/prueba/pases`. **Integración: 200 corrutinas por la misma butaca → 1 ganador; 120 selecciones solapadas → sin interbloqueo ni doble asiento** |
 | T-017 Versiones de precios y aprobaciones | 2026-11-13 | `t-017-versiones-precios` (fusionada) | Migración `0005`; tipos de entrada, versiones (borrador por copia, `PUT` completo, simulación, publicación con vigencia, volver atrás), cambio grande → `202 REQUIERE_APROBACION`; módulo `aprobaciones` con resolutores y `AUTOAPROBACION_PROHIBIDA`; precios reales en la cartelera; S-43 (sede sin precios no crea funciones). Semilla con la versión 1 de V03 §3.4. Pasan 27 de las 38 de `test_fase2_precios.py`; las 11 restantes esperan T-018, T-023, T-027 y T-046 |
@@ -26,7 +27,25 @@
 
 ## Tarea siguiente
 
-La que siga en G01 tras T-019 (fase 2: T-023 compras es la que más criterios desbloquea: 3 de apartados y 1 de precios).
+La que siga en G01 tras T-020 (fase 2: T-023 compras es la que más criterios desbloquea: 3 de apartados y 1 de precios).
+
+## Estado de las pruebas de la fase 2 (2026-11-13, tras T-020)
+
+**Antes de empezar** (`main` tras T-019, entorno recién levantado): `make probar-aceptacion` → **136 pasan, 11 fallan, 1 omitida**, igual que la tabla de T-019. No apareció ninguna falla nueva: no hubo commit de corrección.
+
+**Después de T-020:** `make probar-aceptacion` → **136 pasan, 11 fallan, 1 omitida** (las mismas 11). T-020 no toca el servidor; las 11 fallas son las mismas de la tabla de T-019 y por los mismos motivos.
+
+| Prueba | Resultado |
+|---|---|
+| `make probar-e2e` | **6 de 6** (fase 1: 4; fase 2: 2) |
+| `fase2-asientos.spec.ts`, `--repeat-each 5` | **10 de 10**, sin intermitencias |
+| CA-RF-CLI-03-2 (parte web: `resincronizar` pide la instantánea; versión vieja no cambia el mapa) | pasa |
+| CA-RNF-USA-03-2 (parte del mapa: nombre accesible, flechas, Inicio, Fin, Espacio, Enter, una sola parada de tabulación) | pasa. El resto del criterio (axe en cada pantalla del flujo, recorrido con lector de pantalla en `docs/evidencias/accesibilidad/`) queda para cuando exista el flujo completo (T-028) |
+| Vitest de la web | 91 (26 nuevas en `pruebas/asientos.test.ts`) |
+
+**Totales:** `make revisar` pasa (eslint y tsc incluidos); `make invariantes` sin filas en ninguna (las que esperan tablas futuras, omitidas; T-020 no toca la base); `make openapi` sin cambios (la API no cambió). Paquete inicial **106,9 KB** de 200 (en `main` ya era 106,5 KB, no 103; T-020 suma 0,4 KB al inicial: mensajes nuevos y la ruta). La pantalla es un trozo aparte (`Asientos-*.js` 23 KB, 8 KB comprimido, y `Asientos-*.css` 4 KB).
+
+**Recorrido a mano** (guion de Playwright fuera del repositorio, celular de 360 px, entorno levantado): `ASIENTO_AISLADO` con E-1 a E-3 → mensaje con E-4 resaltado y botón "Incluir E-4" → apartado de E-1 a E-4 con contador 8:00 → recargar conserva el apartado (`mi_apartado`) → liberar; otro cliente aparta un asiento elegido → sale de la selección y se anuncia; `ASIENTO_NO_DISPONIBLE` (con los eventos en vivo cortados) → C-7 y C-8 resaltados y marcados; sugerencia de 4 al centro → G-5 a G-8 con total S/ 50.00; presupuesto de S/ 10 → `PRESUPUESTO_INSUFICIENTE`; sin pase → aviso de `PASE_REQUERIDO`.
 
 ## Estado de las pruebas de la fase 2 (2026-11-13, tras T-019)
 
@@ -179,6 +198,17 @@ T-002 a T-007 no tienen criterios CA propios que ya se puedan probar por API. Su
 | T-010: CA-RF-ADM-01-2, 3; CA-RF-ADM-02-1, 2; la prueba de rutas | **Caja blanca completa:** `servidor/pruebas/integracion/cuentas/test_personal.py` (TOTP, token nuevo, código reutilizado, restablecimiento, cambio de rol, sede y estado revoca al instante, validaciones de creación, primer ingreso, parámetros) y `pruebas/unitarias/cuentas/test_personal.py` (matriz, RFC 6238, Argon2id). **Prueba de rutas:** `pruebas/unitarias/cuentas/test_rutas_protegidas.py` recorre la app (`prueba` y `demo`) y `docs/api/openapi.json`. **Por API:** parcial; el resto espera la semilla con sedes (T-011) |
 | T-009: CA-RF-CLI-17-1 a 3, CA-RF-CLI-19-1, CA-RF-CLI-20-1, CA-RF-CLI-21-1 | **Pasan por API** (`test_fase1_cuentas_cliente.py`). En caja blanca: `servidor/pruebas/integracion/cuentas/test_clientes.py` (28) y `test_correo.py` (Mailpit real); unitarias en `pruebas/unitarias/cuentas/test_dominio.py` |
 | T-008: pruebas propias del simulador para cada valor de prueba y cada modo de falla | `simulador/pruebas/unitarias/test_reglas.py` (tabla de valores, firma, reglas de comprobantes) y `simulador/pruebas/integracion/` (cada tarjeta y código de Yape con su aviso firmado; `…0119`, `…0135` y `caida` con Uvicorn real; los 7 modos, `duracion_seg`, reintentos y abandono de avisos; idempotencia concurrente; reembolsos; comprobantes) |
+
+## Qué dejó T-020 (para quien siga)
+
+- **Pantalla:** `web/src/areas/cliente/asientos/` con `Asientos.tsx` (pantalla), `Mapa.tsx` (cuadrícula, dibujo SVG de cada asiento y leyenda), `logica.ts` (todo lo que se prueba: reductor, nombre accesible, teclado, contador, errores, presupuesto) y `asientos.css`, que viaja con su trozo. Ruta `funcion/:id/asientos` en `rutas.tsx`.
+- **Estado del mapa:** `reducir(estado, accion)` con `instantanea`, `cambios`, `alternar`, `elegir`, `apartado`, `liberado` y `rechazo`. Por asiento gana la `version` más alta, también al aplicar una instantánea (una pedida antes que un cambio en vivo puede llegar después). La selección es local hasta "Apartar" y pierde lo que deja de estar libre; solo eso se anuncia (`anuncio`).
+- **Contador:** usa la hora del servidor (`desfaseMs` sale de `generado_en` del mapa o de `creado_en` del apartado). Aviso a los 60 s (`role="status"`) y, en 0, el mensaje de `APARTADO_VENCIDO` con "Volver a elegir". **Para T-028:** la barra fija de los pasos 3 y 4 puede reutilizar `segundosRestantes`, `formatoContador`, `nivelContador` y `contadorEnPalabras`.
+- **Ficha → asientos:** el botón "Elegir asientos" navega con `state: FuncionElegida` (película, hora, sede, sala) solo para la cabecera. Sin ese estado (recarga o enlace directo), la cabecera vuelve a la cartelera.
+- **Para T-023 y T-028:** el botón "Continuar" del panel del apartado está desactivado con una nota. Debe llevar a `/compra/entradas` con el apartado (`estado.miApartado`).
+- **Para T-036:** sin pase, la pantalla muestra el mensaje de `PASE_REQUERIDO` y "Volver a la película". Cuando exista la fila, ese botón debe llevar a `/fila/:ambito`, y la ficha debería pedir el turno antes de abrir el mapa. **Hasta entonces, una persona real que llega desde la ficha siempre ve ese aviso:** solo las pruebas reciben pases (`POST /api/prueba/pases`).
+- **Mensajes nuevos en `componentes/errores.ts`** (duda 77): `ASIENTO_RESTRINGIDO`, `APARTADO_ACTIVO_EXISTENTE`, `VENTA_CERRADA` y `LIMITE_ASIENTOS` por compra (contexto `porCompra`).
+- **Tipos nuevos en `api/tipos.ts`:** `MapaFuncion`, `AsientoMapa`, `MiApartado`, `Sugerencia` y `Apartado`, con sus filas en `Respuestas`.
 
 ## Qué dejó T-019 (para quien siga)
 
@@ -636,6 +666,20 @@ T-002 a T-007 no tienen criterios CA propios que ya se puedan probar por API. Su
    - Un asiento cuya clase no tiene precio vigente, o sin fila en `asiento_funcion`, no se sugiere (no se podría apartar).
    - La respuesta con `motivo` no lleva `total_adulto`, tal como la escribe E07 §4.
    - No se exige que la función esté en venta: el mapa tampoco lo exige y la sugerencia no aparta (lo valida `POST /apartados`).
+
+77. **T-020 — textos que E12 §6 no redacta.** Se siguen su plantilla (como en la duda 62):
+   - `SIN_BLOQUE`: "No encontramos N asientos libres juntos con esa preferencia. No se apartó nada. Prueba con menos asientos, otra preferencia o elige en el mapa." `PRESUPUESTO_INSUFICIENTE`: "No encontramos N asientos juntos dentro de tu presupuesto. No se apartó nada. Sube el presupuesto o elige en el mapa."
+   - `ASIENTO_RESTRINGIDO`, `APARTADO_ACTIVO_EXISTENTE` y `VENTA_CERRADA`, que puede devolver `POST /apartados`.
+   - `LIMITE_ASIENTOS`: el texto de E12 §6 es el de la preventa ("…de esta película en preventa. Ya tienes 4."). Si el servidor no manda `ya_tiene`, el tope es `max_asientos_por_compra` y se dice "Puedes elegir hasta 10 asientos por compra…".
+   - Avisos propios de la pantalla: apartado hecho ("Apartamos… Los guardamos para ti 8 minutos…"), asientos liberados, función cancelada y el anuncio a los 60 s.
+78. **E12 §4 — "Tecnología: SVG; cada asiento es un botón" frente a `role="grid"`.** Un `<button>` nativo no puede ir dentro de un `<svg>` sin `foreignObject`, que se comporta mal con el foco y el zoom. **Decisión:** la estructura es HTML (`role="grid"`, `role="row"`, `role="gridcell"` y un `<button>` nativo por asiento) y cada asiento se **dibuja** en SVG, igual que la leyenda. Así se cumple todo lo demás de §4, incluida la prueba E2E (`grid` → `button`). Otras decisiones de §4 que no están escritas:
+   - Los asientos no libres también reciben el foco (con `aria-disabled`), para poder recorrerlos con el lector de pantalla.
+   - Arriba y abajo van a la columna más cercana de la otra fila. Izquierda y derecha no pasan a otra fila. `Control` + `Inicio`/`Fin` van al primer o último asiento del mapa, como en el patrón de cuadrícula de ARIA.
+   - Un asiento elegido sigue diciendo "libre" en su nombre: lo marca `aria-pressed="true"`. Los del propio apartado dicen "apartado por ti", con precio.
+   - El precio del nombre es el de adulto de su clase. En un espacio para silla de ruedas es el de `discapacidad`, el único tipo que admite (E07 §6.1).
+   - Selección local de hasta 10 asientos, el máximo de `asiento_ids` en E07 §6. El tope real (`max_asientos_por_compra`) lo aplica el servidor.
+   - En la pantalla no se suma el precio de la selección, porque el apartado puede fijar otro (E07 §4.1). Sí se muestra el `total_adulto` de la sugerencia, tal como llega.
+79. **E12 §6 — `PASE_REQUERIDO` sin haber tenido turno.** El único texto ("Tu turno para comprar venció. Vuelve a la fila…") supone un turno previo. Hasta T-036 la persona nunca tuvo uno. Se muestra igual ese texto, con un botón para volver a la película. También se muestra cuando la instantánea o el canal responden sin pase a mitad de la pantalla (`fin` con `pase_vencido`, E08 §3.3 regla 6). Conviene que T-036 decida si hace falta otro texto.
 
 ## Resumen de la sesión de la fase 1 (T-013 a T-015, 2026-11-13)
 
