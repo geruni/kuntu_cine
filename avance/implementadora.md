@@ -5,6 +5,7 @@
 | Tarea | Fecha | Rama | Resultado |
 |---|---|---|---|
 | T-001 Repositorio y herramientas | 2026-11-12 | `t-001-repositorio` (fusionada) | `make preparar && make levantar` deja `GET https://localhost:8443/api/v1/salud/vivo` en `200`; `make revisar` pasa |
+| T-005 Integración continua | 2026-11-12 | `t-005-integracion-continua` (fusionada) | `.github/workflows/ci.yml` con `estatico`, `unitarias` (cobertura ≥ 70 % en `compras`, `pagos`, `inventario`, `precios`), `integracion`, `contrato` y `construir` (paquete inicial ≤ 200 KB). **No se ha ejecutado en GitHub:** las ramas no se han publicado (ver abajo) |
 | T-004 Eventos en vivo | 2026-11-12 | `t-004-eventos-en-vivo` (fusionada) | `GET /eventos` (SSE), `vivo.publicar` por Redis Pub/Sub, agrupación de 500 ms, cola de 256 con `resincronizar`, latido, `fin`. Prueba con 2 procesos `api` reales: el mensaje llega en < 1 s |
 | T-003 Bandeja de salida, `worker`, puntos de falla, cortacircuitos | 2026-11-12 | `t-003-outbox-worker` (fusionada) | Alembic con la migración `0001`; `outbox`, `fallas`, `cortacircuitos`, `worker`; servicios `migrar` y `worker` en compose. 101 unitarias y 23 de integración pasan; `make revisar` pasa |
 | T-002 Plataforma, núcleo | 2026-11-12 | `t-002-plataforma-nucleo` (fusionada) | `config`, `bd`, `redis`, `reloj`, `errores`, `dinero`, `registros`, `telemetria`, `cripto`, `esquemas`, `/salud/listo`. 81 unitarias y 7 de integración pasan; `make revisar` pasa |
@@ -54,6 +55,15 @@ T-002 y T-003 no tienen criterios CA de V02. Su "hecho cuando" son pruebas de ca
 - `plataforma.cripto`: `Cifrador` (AES-256-GCM, formato de E10 §6, AAD `"<tabla>.<columna>"`), `IndiceCiego`, `Firmador` (HMAC con `KC_CLAVE_SESION`), `iguales`, `token_aleatorio`, `huella`. Argon2id, Ed25519 y TOTP quedan para sus tareas.
 - `plataforma.dinero`: `redondear_050`, `redondear_centimo`, `separar_igv`, `a_texto`, `desde_texto`.
 - `uvicorn` arranca con `--factory kuntur.principal:crear_app` (ya no hay `app` global: crearla exige la configuración).
+
+## Qué dejó T-005 (para quien siga)
+
+- `ci.yml` usa los mismos comandos que el `Makefile` (`make revisar`, `make probar-integracion`, `make openapi`), así que lo que pasa en local pasa en CI.
+- `guiones/cobertura_modulos.py`: un módulo sin código todavía no cuenta. En cuanto `precios` (T-016) o `inventario` tengan código, se exige 70 %.
+- `guiones/tamano_paquete.py`: suma gzip de lo que carga `web/dist/index.html`. Hoy pesa 95,8 KB de 200.
+- **Comprobado en local:** una importación `plataforma → cuentas` hace fallar `make revisar` (código 2), que es lo que corre el trabajo `estatico`.
+- **Sin comprobar:** el "hecho cuando" de G01 pide que el flujo corra en una solicitud de integración real. El remoto `origin` (GitHub) sigue en "Primer commit": publicar las ramas es una acción hacia fuera y queda a decisión de la persona responsable. Tampoco hay `gh` ni `act` en esta máquina.
+- El trabajo `aceptacion` de E11 §5.1 no está todavía: necesita levantar el entorno `prueba` con semilla y API de apoyo completas (T-007, T-011).
 
 ## Qué dejó T-004 (para quien siga)
 
