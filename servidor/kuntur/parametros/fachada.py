@@ -12,10 +12,19 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from kuntur.auditoria.fachada import Actor, registrar
 from kuntur.parametros import repositorio
-from kuntur.parametros.dominio import Parametro, motivo_invalido
+from kuntur.parametros.dominio import VALORES_E02, Parametro, motivo_invalido
 from kuntur.plataforma.errores import ErrorDeNegocio
 
-__all__ = ["CACHE_SEG", "Parametro", "establecer", "listar", "olvidar_cache", "valor"]
+__all__ = [
+    "CACHE_SEG",
+    "VALORES_E02",
+    "Parametro",
+    "establecer",
+    "listar",
+    "olvidar_cache",
+    "restablecer",
+    "valor",
+]
 
 CACHE_SEG = 5.0
 
@@ -72,3 +81,10 @@ async def establecer(
     )
     olvidar_cache()
     return Parametro(clave, nuevo, actual.minimo, actual.maximo, actual.descripcion)
+
+
+async def restablecer(sesion: AsyncSession, *, ahora: datetime) -> None:
+    """Vuelve a los valores de E02 §10 sin auditar. Solo para ``POST /api/prueba/reinicio``."""
+    for clave, inicial in VALORES_E02.items():
+        await repositorio.actualizar(sesion, clave, inicial, None, ahora)
+    olvidar_cache()

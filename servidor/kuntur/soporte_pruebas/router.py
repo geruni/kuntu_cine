@@ -1,0 +1,110 @@
+"""Rutas ``/api/prueba/*`` (V03 §2). Todas exigen ``X-KC-Clave-Prueba``.
+
+Rutas de V03 §2 que aun no estan porque dependen de modulos que no existen todavia: ``/sesiones``,
+``/sesiones-personal``, ``/codigos-acceso`` (cuentas), ``/funciones`` (catalogo), ``/pases`` y
+``/fila/{ambito}`` (fila), ``/compras-completadas`` (compras) y ``/cuadre-dinero`` (pagos y
+simulador). Responden ``404`` hasta que llegue su tarea.
+"""
+
+from typing import Annotated, Any, Literal
+
+from fastapi import APIRouter, Depends, Header, Request
+from pydantic import Field, model_validator
+
+from kuntur.plataforma.cripto import iguales
+from kuntur.plataforma.errores import ErrorDeNegocio
+from kuntur.plataforma.esquemas import EsquemaEntrada
+from kuntur.soporte_pruebas import servicio
+
+PREFIJO = "/api/prueba"
+
+
+async def _exigir_clave(
+    request: Request, x_kc_clave_prueba: Annotated[str | None, Header()] = None
+) -> None:
+    esperada = request.app.state.config.clave_prueba.get_secret_value()
+    # Sin clave configurada no se entra nunca (una cadena vacia no puede ser la clave).
+    if not esperada or not x_kc_clave_prueba or not iguales(x_kc_clave_prueba, esperada):
+        raise ErrorDeNegocio("SIN_PERMISO", "Falta X-KC-Clave-Prueba o no coincide.")
+
+
+router = APIRouter(prefix=PREFIJO, tags=["prueba"], dependencies=[Depends(_exigir_clave)])
+
+
+class PedidoReinicio(EsquemaEntrada):
+    escenario: Literal["base", "carga", "vacio"]
+
+
+class PedidoReloj(EsquemaEntrada):
+    desfase_seg: int | None = Field(default=None, ge=0)
+    avanzar_seg: int | None = Field(default=None, ge=0)
+
+    @model_validator(mode="after")
+    def _uno_de_los_dos(self) -> "PedidoReloj":
+        if (self.desfase_seg is None) == (self.avanzar_seg is None):
+            raise ValueError("Envie desfase_seg o avanzar_seg (uno de los dos)")
+        return self
+
+
+class PedidoFallas(EsquemaEntrada):
+    puntos: dict[str, str]
+
+
+def _estado(request: Request) -> Any:
+    return request.app.state
+
+
+@router.post("/reinicio")
+async def reinicio(pedido: PedidoReinicio, request: Request) -> dict[str, str]:
+    e = _estado(request)
+    return await servicio.reiniciar(
+        pedido.escenario, config=e.config, bd=e.bd, redis=e.redis, reloj=e.reloj
+    )
+
+
+@router.get("/semilla")
+async def semilla() -> dict[str, Any]:
+    return servicio.semilla()
+
+
+@router.get("/reloj")
+async def ver_reloj(request: Request) -> dict[str, Any]:
+    reloj = _estado(request).reloj
+    await reloj.sincronizar()
+    return servicio.estado_reloj(reloj)
+
+
+@router.post("/reloj")
+async def mover_reloj(pedido: PedidoReloj, request: Request) -> dict[str, Any]:
+    e = _estado(request)
+    return await servicio.mover_reloj(
+        e.redis, e.reloj, fijar=pedido.desfase_seg, avanzar=pedido.avanzar_seg
+    )
+
+
+@router.post("/fallas")
+async def activar_fallas(pedido: PedidoFallas, request: Request) -> dict[str, dict[str, str]]:
+    return {"puntos": await servicio.activar_fallas(_estado(request).redis, pedido.puntos)}
+
+
+@router.delete("/fallas")
+async def desactivar_fallas(request: Request) -> dict[str, dict[str, str]]:
+    return {"puntos": await servicio.desactivar_fallas(_estado(request).redis)}
+
+
+@router.post("/trabajos/{nombre}")
+async def ejecutar_trabajo(nombre: str, request: Request) -> dict[str, float]:
+    e = _estado(request)
+    ctx = servicio.contexto_trabajos(e.bd, e.reloj, e.fallas, e.redis, e.config)
+    return await servicio.ejecutar_trabajo(nombre, ctx)
+
+
+@router.get("/invariantes")
+async def invariantes(request: Request) -> dict[str, Any]:
+    e = _estado(request)
+    return await servicio.invariantes(e.bd, e.reloj)
+
+
+@router.get("/outbox")
+async def outbox(request: Request) -> dict[str, int]:
+    return await servicio.resumen_outbox(_estado(request).bd)
