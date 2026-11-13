@@ -4,6 +4,7 @@
 
 | Tarea | Fecha | Rama | Resultado |
 |---|---|---|---|
+| T-015 Llaves de acceso (WebAuthn) | 2026-11-13 | `t-015-passkeys` (fusionada) | Rutas `/autenticacion/passkeys/*` y `/yo/passkeys` con `webauthn` 3.0.1. Desafío de 5 min en `kc:webauthn:desafio:<desafío>` (nombre acordado con la persona responsable), contador de firmas y sesión con `metodo = passkey`. En la web, con `@simplewebauthn/browser` 14.0.0: ingresar con llave, ofrecerla tras el código y Mi cuenta → Llaves de acceso. Pasa CA-RF-CLI-17-4 (Chromium, autenticador virtual) |
 | T-014 Web: base | 2026-11-13 | `t-014-web-base` (fusionada) | PWA instalable (manifiesto, iconos, service worker `injectManifest` con las estrategias de E12 §7), rutas por área y pantallas bajo demanda (paquete inicial 103 KB de 200), cliente tipado generado de `openapi.json`, cliente SSE de E08 §3.3, formatos y mensajes de E12 §6; pantallas de cartelera, búsqueda, ficha, ingreso con código, registro y documentos legales. Pasan CA-RNF-USA-01-1, CA-RNF-USA-05-1 y la E2E "registrarse e ingresar con código" (6 de 6 seguidas). 55 pruebas Vitest |
 | T-013 Bocetos y evaluación heurística (estudiante, con apoyo) | 2026-11-13 | `t-013-heuristica` (fusionada) | `docs/evidencias/usabilidad/heuristica.md` (formato de E12 §9, método, escala, lista de pantallas, riesgos de §9) y `bocetos/index.html` (C1–C11, M1, T3, P3–P6). **Los hallazgos los completan los tres evaluadores** (duda 60). Pasa 1 de las 2 de `test_fase1_documentos.py` (duda 59) |
 | T-012 Cartelera y búsqueda | 2026-11-13 | `t-012-cartelera` (fusionada) | `GET /sedes`, `/cartelera`, `/peliculas` (trigramas con umbral 0,3), `/peliculas/{id}`, `/funciones` (filtros, hora de Lima, paginación con cursor) y `/funciones/{id}` (`funcion_detalle` con precio base provisional); caché en Redis y `Cache-Control` según E07 §4. Pasan las 13 de `test_fase1_cartelera.py` |
@@ -21,11 +22,11 @@
 
 ## Tarea siguiente
 
-T-015 (llaves de acceso). Con ella termina la fase 1. Espera el nombre de la clave de Redis del desafío (E02 §13 no la tiene).
+**Fase 1 terminada** (T-001 a T-015). La siguiente es la fase 2 de G01; esta sesión se detuvo aquí, como se pidió.
 
-## Estado de las pruebas de `pruebas/` (2026-11-13, tras T-014)
+## Estado de las pruebas de `pruebas/` (2026-11-13, tras T-015: fin de la fase 1)
 
-`make probar-e2e`: **3 de 4 pasan** (CA-RNF-USA-01-1, CA-RNF-USA-05-1, "registrarse e ingresar con código"). Falla CA-RF-CLI-17-4: las rutas `/autenticacion/passkeys/*` llegan con T-015.
+`make probar-e2e`: **4 de 4 pasan** (CA-RNF-USA-01-1, CA-RNF-USA-05-1, "registrarse e ingresar con código" y CA-RF-CLI-17-4).
 
 `make probar-aceptacion`: **75 pasan, 5 fallan, 1 omitida.** Las 5 que fallan:
 
@@ -71,12 +72,21 @@ T-002 a T-007 no tienen criterios CA propios que ya se puedan probar por API. Su
 | T-006: alterar un registro con un usuario dueño hace fallar la verificación en el `seq` correcto; `kuntur_app` no puede hacer `UPDATE` | `test_auditoria.py::test_alterar_un_registro_falla_en_el_seq_correcto`, `test_kuntur_app_no_puede_alterar_la_auditoria` |
 | T-006: CA-RF-GER-16-1 y 2 por API | Pendiente de T-010 (rutas y permisos). En caja blanca: `test_parametros.py` (rango, auditoría, caché) |
 | T-007: las rutas responden según V03 §2; con `KC_ENTORNO=demo` responden `404` | 7 pruebas de aceptación `test_T007_*` + `test_api_prueba.py` + `test_acceso.py` |
+| T-015: CA-RF-CLI-17-4 | **Pasa la E2E** en Chromium con autenticador virtual. Caja blanca: `servidor/pruebas/integracion/cuentas/test_passkeys.py`, con un autenticador de software P-256 (`autenticador.py`) contra la verificación real. Cubre opciones de E10 §2.1, TTL del desafío, registro y acceso, `metodo = passkey`, contador, repetición, desafío vencido, contador que no avanza, origen ajeno, llave desconocida, desafío de otra cuenta o de acceso, credencial repetida, acceso de cliente y borrar. También `pruebas/unitarias/cuentas/test_passkeys.py` y Vitest (`llaves.test.ts`, acceso de las rutas, nombre sugerido). Además, se recorrió a mano el flujo por la interfaz: crear la llave en Mi cuenta, salir y entrar con el botón |
 | T-014: CA-RNF-USA-01-1, CA-RNF-USA-05-1; E2E "registrarse e ingresar con código" | **Pasan las tres E2E** (`fase1-pwa.spec.ts`, `fase1-cuentas.spec.ts`). Caja blanca (Vitest, `web/src/pruebas/`): formatos de moneda y fecha (frente a `Intl`, horas de Lima), los mensajes de E12 §6, el cliente HTTP (CSRF, `problem+json`, sin conexión), el protocolo SSE completo (instantánea y mensajes guardados, espera 1–15 s, `fin`, sondeo de 30 s, versiones), las estrategias del service worker, `acceso.ts` al día con `openapi.json`, `?volver=` seguro y el lector de documentos. Paquete inicial: 103,3 KB (`guiones/tamano_paquete.py`) |
 | T-012: CA-RF-CLI-01-1 a 3; CA-RF-CLI-02-1 (sin `precio_desde` definitivo) | **Pasan por API** (13 de `test_fase1_cartelera.py`, RN-18 incluida). Caja blanca: `servidor/pruebas/integracion/cartelera/test_cartelera.py` (filtros, horas de Lima, búsqueda con errores, ficha, detalle y precios por zona, formato y clase, paginación, caché) y `pruebas/unitarias/cartelera/test_dominio.py` |
 | T-011: CA-RF-OPE-01-1 a 4; RN-04 y 7.4; 42 salas y 6 300 butacas | **Por API:** CA-RF-OPE-01-2, 3 y 4 y parte del 1; RN-04 y 7.4 esperan T-012, T-018 y T-041 (ver arriba). **Caja blanca:** `servidor/pruebas/integracion/catalogo/test_catalogo.py` (vacío: 6 sedes, 42 salas, 6 300 asientos y parejas; base: alias, filas por función, invariantes; fin de RN-01, cruce con limpieza al minuto, 3D en servicio y disparador, sede ajena, 20 creaciones simultáneas → un 201, estados por reloj, sedes, películas, salas y asientos) y `pruebas/unitarias/catalogo/test_dominio.py` |
 | T-010: CA-RF-ADM-01-2, 3; CA-RF-ADM-02-1, 2; la prueba de rutas | **Caja blanca completa:** `servidor/pruebas/integracion/cuentas/test_personal.py` (TOTP, token nuevo, código reutilizado, restablecimiento, cambio de rol, sede y estado revoca al instante, validaciones de creación, primer ingreso, parámetros) y `pruebas/unitarias/cuentas/test_personal.py` (matriz, RFC 6238, Argon2id). **Prueba de rutas:** `pruebas/unitarias/cuentas/test_rutas_protegidas.py` recorre la app (`prueba` y `demo`) y `docs/api/openapi.json`. **Por API:** parcial; el resto espera la semilla con sedes (T-011) |
 | T-009: CA-RF-CLI-17-1 a 3, CA-RF-CLI-19-1, CA-RF-CLI-20-1, CA-RF-CLI-21-1 | **Pasan por API** (`test_fase1_cuentas_cliente.py`). En caja blanca: `servidor/pruebas/integracion/cuentas/test_clientes.py` (28) y `test_correo.py` (Mailpit real); unitarias en `pruebas/unitarias/cuentas/test_dominio.py` |
 | T-008: pruebas propias del simulador para cada valor de prueba y cada modo de falla | `simulador/pruebas/unitarias/test_reglas.py` (tabla de valores, firma, reglas de comprobantes) y `simulador/pruebas/integracion/` (cada tarjeta y código de Yape con su aviso firmado; `…0119`, `…0135` y `caida` con Uvicorn real; los 7 modos, `duracion_seg`, reintentos y abandono de avisos; idempotencia concurrente; reembolsos; comprobantes) |
+
+## Qué dejó T-015 (para quien siga)
+
+- **Servidor:** `kuntur/cuentas/passkeys.py` (servicio), con su SQL en `repositorio.py` (`credencial_passkey`). Las funciones puras (`rp_de`, `desafio_de`, `clave_desafio`) tienen pruebas unitarias.
+- **Desafío:** `kc:webauthn:desafio:<desafío en base64url>`, STRING con TTL de 300 s y `{proposito, cuenta_id?}`. El registro también se busca por el desafío y exige que `cuenta_id` sea el de la sesión. **Hay que agregar esta clave a E02 §13.**
+- **Web:** `componentes/llaves.ts` (`admiteLlaves`, `ingresarConLlave`, `crearLlave`, `LlaveCancelada`), `areas/cliente/Cuenta.tsx` (`/cuenta`) y `componentes/ExigeSesion.tsx`, que protege una pantalla según el `x-kc-acceso` de las operaciones que usa. T-048 agrega a Mi cuenta las sesiones y la privacidad.
+- **Para T-043 (bloqueos):** el acceso con llave responde `CUENTA_BLOQUEADA` igual que el código. Los intentos fallidos con llave no se cuentan todavía.
+- **Autenticador de pruebas:** `servidor/pruebas/integracion/cuentas/autenticador.py` sirve para cualquier prueba que necesite ingresar con llave.
 
 ## Qué dejó T-014 (para quien siga)
 
@@ -415,6 +425,35 @@ T-002 a T-007 no tienen criterios CA propios que ya se puedan probar por API. Su
     - Montos: `S/ 18.50`, con punto, como piden E12 §1 y CA-RNF-USA-05-1. El pedido de la sesión decía "S/ 18,50": se siguió el diseño.
     - El registro dice "No te pedimos DNI…", como se acordó en los bocetos (T-013).
     - `test_catalogo.py::test_api_de_prueba_crea_funciones_a_cualquier_hora` (T-011) fallaba a ciertas horas: la función de prueba chocaba con la semilla de las 11:00. Ahora mueve el reloj a las 7:00 de Lima antes de crearla.
+
+66. **T-015 — detalles de las llaves de acceso que el diseño no fija.**
+    - **Formato:** "respuesta del autenticador" es la serialización estándar (`PublicKeyCredential.toJSON`, base64url), con sus nombres en inglés (`rawId`, `clientDataJSON`…), igual que la E2E. `nombre` es obligatorio (1 a 60 caracteres); la web propone algo como "Chrome en Android".
+    - **Errores:** cualquier falla del registro (desafío vencido, usado o de otra cuenta, origen ajeno, firma o credencial repetida) es `VALIDACION`, y cualquier falla del acceso es `CODIGO_INVALIDO`, los únicos que E07 §3 lista. Una cuenta bloqueada o suspendida recibe `CUENTA_BLOQUEADA`, como con el código.
+    - **Contador:** un contador que no avanza, o que otra petición movió a la vez, se rechaza (`UPDATE … WHERE contador = <anterior>`). Las llaves que siempre firman con 0 (comunes en llaves sincronizadas) se aceptan, como hace la librería.
+    - **`userHandle`:** si viene, debe ser el id de la cuenta dueña de la credencial.
+    - **Ofrecer la llave:** "se ofrece tras el primer ingreso" (E10 §2.1). Se muestra una vez por dispositivo, después de ingresar con código, si la cuenta no tiene llave y el navegador las admite. Se recuerda en `localStorage` (`kc:llave-ofrecida`), que es solo una comodidad del navegador.
+    - **Personal:** las rutas de registro son de `cliente`; el personal recibe `SIN_PERMISO`. El acceso con llave solo encuentra cuentas de cliente.
+
+## Resumen de la sesión de la fase 1 (T-013 a T-015, 2026-11-13)
+
+- **Hechas:** T-013 (plantilla del informe y bocetos; los hallazgos los ponen los evaluadores), T-014 (web base) y T-015 (llaves de acceso). Todas fusionadas en `main` con `--no-ff`.
+- **Aceptación:** 75 de 80 pasan (más 1 omitida). Fallan la del orden del informe (duda 59) y 4 de tareas posteriores (T-018, T-036, T-041 y T-047).
+- **E2E:** 4 de 4.
+- **Invariantes:** 17 en `ok`.
+- **Caja blanca:**
+  - servidor: 239 unitarias y 118 de integración;
+  - simulador: 22 unitarias y 47 de integración;
+  - web: 65 pruebas Vitest.
+- **Dependencias nuevas:**
+  - servidor: `webauthn` 3.0.1;
+  - web (ejecución): `@simplewebauthn/browser` 14.0.0;
+  - web (desarrollo): `vite-plugin-pwa` 2.0.0, `workbox-*` 7.4.1 y `openapi-typescript` 7.13.0.
+- **Sin publicar:** nada se subió a GitHub.
+- **Dudas nuevas:** de la 59 a la 66. Las más importantes de revisar:
+  - 59: la prueba del orden del informe frente al marcador de T-001;
+  - 60: el informe sin hallazgos;
+  - 64: el cambio en `codigos-acceso`;
+  - la clave `kc:webauthn:desafio:` que falta en E02 §13.
 
 ## Resumen de la sesión T-008 a T-012 (2026-11-12 y 13)
 
