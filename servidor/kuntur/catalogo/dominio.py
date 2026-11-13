@@ -65,6 +65,11 @@ def distribucion(tipo: str) -> list[AsientoPlano]:
     return asientos
 
 
+def clase_de_sala(tipo_sala: str) -> str:
+    """La clase de precio de los asientos de una sala de ese tipo (V03 §3.2)."""
+    return "prime" if tipo_sala == "prime" else "regular"
+
+
 def normalizar_titulo(texto: str) -> str:
     """Minusculas y sin tildes (``titulo_busqueda``, E06 §3; busqueda de E07 §4)."""
     sin_tildes = "".join(

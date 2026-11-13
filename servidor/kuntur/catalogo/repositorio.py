@@ -383,3 +383,37 @@ async def salas_por_codigo(sesion: AsyncSession) -> dict[str, UUID]:
 
 async def peliculas_por_titulo(sesion: AsyncSession) -> dict[str, UUID]:
     return {f.titulo: f.id for f in await sesion.execute(text("SELECT titulo, id FROM pelicula"))}
+
+
+# --- para precios ------------------------------------------------------------------------
+
+
+async def tipos_sala_por_sede(sesion: AsyncSession) -> dict[UUID, set[str]]:
+    filas = await sesion.execute(
+        text(
+            "SELECT s.sede_id, s.tipo FROM sala s JOIN sede d ON d.id = s.sede_id "
+            "WHERE s.activa GROUP BY s.sede_id, s.tipo"
+        )
+    )
+    resultado: dict[UUID, set[str]] = {}
+    for f in filas:
+        resultado.setdefault(f.sede_id, set()).add(f.tipo)
+    return resultado
+
+
+async def sedes_existentes(sesion: AsyncSession, ids: list[UUID]) -> set[UUID]:
+    filas = await sesion.execute(text("SELECT id FROM sede WHERE id = ANY(:ids)"), {"ids": ids})
+    return set(filas.scalars())
+
+
+async def funciones_entre(sesion: AsyncSession, desde: datetime, hasta: datetime) -> list[Row[Any]]:
+    filas = await sesion.execute(
+        text(
+            "SELECT f.id, f.sede_id, f.formato, f.inicia_en, f.capacidad, s.tipo AS sala_tipo "
+            "FROM funcion f JOIN sala s ON s.id = f.sala_id "
+            "WHERE f.inicia_en >= :desde AND f.inicia_en < :hasta AND f.estado <> 'cancelada' "
+            "ORDER BY f.inicia_en, f.id"
+        ),
+        {"desde": desde, "hasta": hasta},
+    )
+    return list(filas)

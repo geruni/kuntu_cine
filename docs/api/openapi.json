@@ -2275,6 +2275,574 @@
         "x-kc-acceso": "publico"
       }
     },
+    "/api/v1/admin/tipos-entrada": {
+      "get": {
+        "tags": [
+          "precios"
+        ],
+        "summary": "Listar Tipos",
+        "operationId": "listar_tipos_api_v1_admin_tipos_entrada_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "type": "object",
+                  "title": "Response Listar Tipos Api V1 Admin Tipos Entrada Get"
+                }
+              }
+            }
+          }
+        },
+        "x-kc-acceso": "permiso:precio.administrar"
+      },
+      "post": {
+        "tags": [
+          "precios"
+        ],
+        "summary": "Crear Tipo",
+        "operationId": "crear_tipo_api_v1_admin_tipos_entrada_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PedidoTipoEntrada"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "type": "object",
+                  "title": "Response Crear Tipo Api V1 Admin Tipos Entrada Post"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "x-kc-acceso": "permiso:precio.administrar"
+      }
+    },
+    "/api/v1/admin/tipos-entrada/{codigo}": {
+      "put": {
+        "tags": [
+          "precios"
+        ],
+        "summary": "Modificar Tipo",
+        "operationId": "modificar_tipo_api_v1_admin_tipos_entrada__codigo__put",
+        "parameters": [
+          {
+            "name": "codigo",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Codigo"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CambioTipoEntrada"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true,
+                  "title": "Response Modificar Tipo Api V1 Admin Tipos Entrada  Codigo  Put"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "x-kc-acceso": "permiso:precio.administrar"
+      }
+    },
+    "/api/v1/admin/versiones-precios": {
+      "get": {
+        "tags": [
+          "precios"
+        ],
+        "summary": "Listar Versiones",
+        "operationId": "listar_versiones_api_v1_admin_versiones_precios_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "type": "object",
+                  "title": "Response Listar Versiones Api V1 Admin Versiones Precios Get"
+                }
+              }
+            }
+          }
+        },
+        "x-kc-acceso": "permiso:precio.administrar"
+      },
+      "post": {
+        "tags": [
+          "precios"
+        ],
+        "summary": "Crear Borrador",
+        "operationId": "crear_borrador_api_v1_admin_versiones_precios_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PedidoBorrador"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "type": "object",
+                  "title": "Response Crear Borrador Api V1 Admin Versiones Precios Post"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "x-kc-acceso": "permiso:precio.administrar"
+      }
+    },
+    "/api/v1/admin/versiones-precios/{version_id}": {
+      "get": {
+        "tags": [
+          "precios"
+        ],
+        "summary": "Obtener Version",
+        "operationId": "obtener_version_api_v1_admin_versiones_precios__version_id__get",
+        "parameters": [
+          {
+            "name": "version_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Version Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true,
+                  "title": "Response Obtener Version Api V1 Admin Versiones Precios  Version Id  Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "x-kc-acceso": "permiso:precio.administrar"
+      },
+      "put": {
+        "tags": [
+          "precios"
+        ],
+        "summary": "Guardar Version",
+        "operationId": "guardar_version_api_v1_admin_versiones_precios__version_id__put",
+        "parameters": [
+          {
+            "name": "version_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Version Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/VersionEntrada"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true,
+                  "title": "Response Guardar Version Api V1 Admin Versiones Precios  Version Id  Put"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "x-kc-acceso": "permiso:precio.administrar"
+      }
+    },
+    "/api/v1/admin/versiones-precios/{version_id}/simulacion": {
+      "post": {
+        "tags": [
+          "precios"
+        ],
+        "summary": "Simular",
+        "operationId": "simular_api_v1_admin_versiones_precios__version_id__simulacion_post",
+        "parameters": [
+          {
+            "name": "version_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Version Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PedidoSimulacion"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true,
+                  "title": "Response Simular Api V1 Admin Versiones Precios  Version Id  Simulacion Post"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "x-kc-acceso": "permiso:precio.administrar"
+      }
+    },
+    "/api/v1/admin/versiones-precios/{version_id}/publicacion": {
+      "post": {
+        "tags": [
+          "precios"
+        ],
+        "summary": "Publicar",
+        "operationId": "publicar_api_v1_admin_versiones_precios__version_id__publicacion_post",
+        "parameters": [
+          {
+            "name": "version_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Version Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PedidoPublicacion"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "202": {
+            "description": "REQUIERE_APROBACION: queda pendiente de otro gerente"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "x-kc-acceso": "permiso:precio.administrar"
+      }
+    },
+    "/api/v1/admin/aprobaciones": {
+      "get": {
+        "tags": [
+          "aprobaciones"
+        ],
+        "summary": "Listar",
+        "operationId": "listar_api_v1_admin_aprobaciones_get",
+        "parameters": [
+          {
+            "name": "estado",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "pendiente",
+                    "aprobada",
+                    "rechazada",
+                    "cancelada"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Estado"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true,
+                  "title": "Response Listar Api V1 Admin Aprobaciones Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "x-kc-acceso": "permiso:aprobacion.resolver"
+      }
+    },
+    "/api/v1/admin/aprobaciones/{solicitud_id}/aprobacion": {
+      "post": {
+        "tags": [
+          "aprobaciones"
+        ],
+        "summary": "Aprobar",
+        "operationId": "aprobar_api_v1_admin_aprobaciones__solicitud_id__aprobacion_post",
+        "parameters": [
+          {
+            "name": "solicitud_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Solicitud Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PedidoAprobacion"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true,
+                  "title": "Response Aprobar Api V1 Admin Aprobaciones  Solicitud Id  Aprobacion Post"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "x-kc-acceso": "permiso:aprobacion.resolver"
+      }
+    },
+    "/api/v1/admin/aprobaciones/{solicitud_id}/rechazo": {
+      "post": {
+        "tags": [
+          "aprobaciones"
+        ],
+        "summary": "Rechazar",
+        "operationId": "rechazar_api_v1_admin_aprobaciones__solicitud_id__rechazo_post",
+        "parameters": [
+          {
+            "name": "solicitud_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Solicitud Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PedidoRechazo"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true,
+                  "title": "Response Rechazar Api V1 Admin Aprobaciones  Solicitud Id  Rechazo Post"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "x-kc-acceso": "permiso:aprobacion.resolver"
+      }
+    },
     "/api/v1/admin/parametros": {
       "get": {
         "tags": [
@@ -2754,6 +3322,59 @@
         "type": "object",
         "title": "CambioSede"
       },
+      "CambioTipoEntrada": {
+        "properties": {
+          "nombre": {
+            "type": "string",
+            "maxLength": 60,
+            "minLength": 1,
+            "title": "Nombre"
+          },
+          "descuento_pct": {
+            "anyOf": [
+              {
+                "type": "number",
+                "exclusiveMaximum": 100.0,
+                "minimum": 0.0
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "title": "Descuento Pct"
+          },
+          "requiere_documento": {
+            "type": "boolean",
+            "title": "Requiere Documento"
+          },
+          "documento_texto": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 200,
+                "minLength": 1
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Documento Texto"
+          },
+          "activo": {
+            "type": "boolean",
+            "title": "Activo"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "nombre",
+          "descuento_pct",
+          "requiere_documento",
+          "activo"
+        ],
+        "title": "CambioTipoEntrada"
+      },
       "Consentimientos": {
         "properties": {
           "terminos": {
@@ -2888,6 +3509,25 @@
         ],
         "title": "PedidoAccesoPasskey"
       },
+      "PedidoAprobacion": {
+        "properties": {
+          "comentario": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 1000
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Comentario"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "title": "PedidoAprobacion"
+      },
       "PedidoAsientos": {
         "properties": {
           "asientos": {
@@ -2906,6 +3546,31 @@
           "asientos"
         ],
         "title": "PedidoAsientos"
+      },
+      "PedidoBorrador": {
+        "properties": {
+          "basada_en_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Basada En Id"
+          },
+          "nota": {
+            "type": "string",
+            "maxLength": 500,
+            "title": "Nota",
+            "default": ""
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "title": "PedidoBorrador"
       },
       "PedidoCambioCuenta": {
         "properties": {
@@ -3235,6 +3900,49 @@
         ],
         "title": "PedidoPelicula"
       },
+      "PedidoPublicacion": {
+        "properties": {
+          "vigente_desde": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Vigente Desde"
+          },
+          "vigente_hasta": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Vigente Hasta"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "vigente_desde"
+        ],
+        "title": "PedidoPublicacion"
+      },
+      "PedidoRechazo": {
+        "properties": {
+          "comentario": {
+            "type": "string",
+            "maxLength": 1000,
+            "minLength": 1,
+            "title": "Comentario"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "comentario"
+        ],
+        "title": "PedidoRechazo"
+      },
       "PedidoRegistro": {
         "properties": {
           "token_registro": {
@@ -3436,6 +4144,76 @@
         ],
         "title": "PedidoSesion"
       },
+      "PedidoSimulacion": {
+        "properties": {
+          "semana_inicio": {
+            "type": "string",
+            "format": "date",
+            "title": "Semana Inicio"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "semana_inicio"
+        ],
+        "title": "PedidoSimulacion"
+      },
+      "PedidoTipoEntrada": {
+        "properties": {
+          "codigo": {
+            "type": "string",
+            "pattern": "^[a-z][a-z_]{2,19}$",
+            "title": "Codigo"
+          },
+          "abreviatura": {
+            "type": "string",
+            "pattern": "^[A-Z]{2}$",
+            "title": "Abreviatura"
+          },
+          "nombre": {
+            "type": "string",
+            "maxLength": 60,
+            "minLength": 1,
+            "title": "Nombre"
+          },
+          "descuento_pct": {
+            "anyOf": [
+              {
+                "type": "number",
+                "exclusiveMaximum": 100.0,
+                "minimum": 0.0
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "title": "Descuento Pct"
+          },
+          "documento_texto": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 200,
+                "minLength": 1
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Documento Texto"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "codigo",
+          "abreviatura",
+          "nombre",
+          "descuento_pct"
+        ],
+        "title": "PedidoTipoEntrada"
+      },
       "PedidoTotp": {
         "properties": {
           "codigo": {
@@ -3469,6 +4247,114 @@
           "valor"
         ],
         "title": "PedidoValor"
+      },
+      "PrecioBaseEntrada": {
+        "properties": {
+          "sede_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Sede Id"
+          },
+          "formato": {
+            "type": "string",
+            "enum": [
+              "2D",
+              "3D"
+            ],
+            "title": "Formato"
+          },
+          "clase_precio": {
+            "type": "string",
+            "enum": [
+              "regular",
+              "prime"
+            ],
+            "title": "Clase Precio"
+          },
+          "monto": {
+            "type": "string",
+            "pattern": "^\\d{1,7}\\.\\d{2}$",
+            "title": "Monto"
+          },
+          "piso": {
+            "type": "string",
+            "pattern": "^\\d{1,7}\\.\\d{2}$",
+            "title": "Piso"
+          },
+          "techo": {
+            "type": "string",
+            "pattern": "^\\d{1,7}\\.\\d{2}$",
+            "title": "Techo"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "sede_id",
+          "formato",
+          "clase_precio",
+          "monto",
+          "piso",
+          "techo"
+        ],
+        "title": "PrecioBaseEntrada"
+      },
+      "ReglaEntrada": {
+        "properties": {
+          "id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Id"
+          },
+          "nombre": {
+            "type": "string",
+            "maxLength": 100,
+            "minLength": 1,
+            "title": "Nombre"
+          },
+          "prioridad": {
+            "type": "integer",
+            "maximum": 10000.0,
+            "minimum": 0.0,
+            "title": "Prioridad"
+          },
+          "ajuste_pct": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "title": "Ajuste Pct"
+          },
+          "activa": {
+            "type": "boolean",
+            "title": "Activa",
+            "default": true
+          },
+          "condiciones": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Condiciones"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "nombre",
+          "prioridad",
+          "ajuste_pct"
+        ],
+        "title": "ReglaEntrada"
       },
       "ValidationError": {
         "properties": {
@@ -3509,6 +4395,108 @@
           "type"
         ],
         "title": "ValidationError"
+      },
+      "VersionEntrada": {
+        "properties": {
+          "id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Id"
+          },
+          "numero": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Numero"
+          },
+          "estado": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Estado"
+          },
+          "vigente_desde": {
+            "title": "Vigente Desde"
+          },
+          "vigente_hasta": {
+            "title": "Vigente Hasta"
+          },
+          "basada_en_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Basada En Id"
+          },
+          "creado_en": {
+            "title": "Creado En"
+          },
+          "nota": {
+            "type": "string",
+            "maxLength": 500,
+            "title": "Nota",
+            "default": ""
+          },
+          "tope_descuento_pct": {
+            "anyOf": [
+              {
+                "type": "number",
+                "maximum": 90.0,
+                "minimum": 0.0
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "title": "Tope Descuento Pct"
+          },
+          "precios_base": {
+            "items": {
+              "$ref": "#/components/schemas/PrecioBaseEntrada"
+            },
+            "type": "array",
+            "maxItems": 500,
+            "title": "Precios Base"
+          },
+          "reglas": {
+            "items": {
+              "$ref": "#/components/schemas/ReglaEntrada"
+            },
+            "type": "array",
+            "maxItems": 100,
+            "title": "Reglas"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "tope_descuento_pct",
+          "precios_base"
+        ],
+        "title": "VersionEntrada",
+        "description": "``PUT`` con la version completa (E07 §13.1). Los campos de solo lectura que trae el\n``GET`` se aceptan y se ignoran (duda 11 de la verificadora)."
       }
     }
   }

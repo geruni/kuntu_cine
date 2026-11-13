@@ -95,7 +95,7 @@ async def test_escenario_base_con_alias_y_filas_por_funcion(sistema: Sistema) ->
     assert (
         semilla["cuentas"]["admin@prueba.kuntur"] and semilla["cuentas"]["cliente1@prueba.kuntur"]
     )
-    assert semilla["version_precios_id"] is None
+    assert semilla["version_precios_id"]  # la version 1 de precios (T-017)
 
     async with sistema.bd.transaccion() as s:
         fila = (

@@ -17,7 +17,11 @@ SELECT f.id, f.formato, f.idioma, f.inicia_en, f.termina_en, f.estado, f.capacid
        d.id AS sede_id, d.codigo AS sede_codigo, d.nombre AS sede_nombre, d.zona_precio,
        s.id AS sala_id, s.numero AS sala_numero, s.tipo AS sala_tipo,
        (SELECT count(*) FROM asiento_funcion af
-         WHERE af.funcion_id = f.id AND af.estado = 'libre') AS libres
+         WHERE af.funcion_id = f.id AND af.estado = 'libre') AS libres,
+       (SELECT count(*) FROM asiento_funcion af
+         WHERE af.funcion_id = f.id AND af.estado IN ('apartado','vendido')) AS ocupados,
+       (SELECT count(*) FROM asiento_funcion af
+         WHERE af.funcion_id = f.id AND af.estado = 'bloqueado') AS bloqueados
   FROM funcion f
   JOIN pelicula p ON p.id = f.pelicula_id
   JOIN sede d ON d.id = f.sede_id

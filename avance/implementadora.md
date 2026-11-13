@@ -4,6 +4,7 @@
 
 | Tarea | Fecha | Rama | Resultado |
 |---|---|---|---|
+| T-017 Versiones de precios y aprobaciones | 2026-11-13 | `t-017-versiones-precios` (fusionada) | Migración `0005`; tipos de entrada, versiones (borrador por copia, `PUT` completo, simulación, publicación con vigencia, volver atrás), cambio grande → `202 REQUIERE_APROBACION`; módulo `aprobaciones` con resolutores y `AUTOAPROBACION_PROHIBIDA`; precios reales en la cartelera; S-43 (sede sin precios no crea funciones). Semilla con la versión 1 de V03 §3.4. Pasan 27 de las 38 de `test_fase2_precios.py`; las 11 restantes esperan T-018, T-023, T-027 y T-046 |
 | T-016 Motor de precios (dominio puro) | 2026-11-13 | `t-016-motor-precios` (fusionada) | `kuntur/precios/dominio.py`: `calcular_precios` (E09 §2.3) con `detalle_precio` (§2.4), condiciones de §2.2, `ocupacion_actual` (§2.1), validación de versiones (§2.5) y `cambios_grandes` (§2.6). Sin base de datos. 76 unitarias (los 8 casos de V03 §3.4 y el ejemplo de E09) y 4 de propiedades P1 a P7 con `hypothesis`; cobertura de líneas y ramas del módulo: **100 %** |
 | T-015 Llaves de acceso (WebAuthn) | 2026-11-13 | `t-015-passkeys` (fusionada) | Rutas `/autenticacion/passkeys/*` y `/yo/passkeys` con `webauthn` 3.0.1. Desafío de 5 min en `kc:webauthn:desafio:<desafío>` (nombre acordado con la persona responsable), contador de firmas y sesión con `metodo = passkey`. En la web, con `@simplewebauthn/browser` 14.0.0: ingresar con llave, ofrecerla tras el código y Mi cuenta → Llaves de acceso. Pasa CA-RF-CLI-17-4 (Chromium, autenticador virtual) |
 | T-014 Web: base | 2026-11-13 | `t-014-web-base` (fusionada) | PWA instalable (manifiesto, iconos, service worker `injectManifest` con las estrategias de E12 §7), rutas por área y pantallas bajo demanda (paquete inicial 103 KB de 200), cliente tipado generado de `openapi.json`, cliente SSE de E08 §3.3, formatos y mensajes de E12 §6; pantallas de cartelera, búsqueda, ficha, ingreso con código, registro y documentos legales. Pasan CA-RNF-USA-01-1, CA-RNF-USA-05-1 y la E2E "registrarse e ingresar con código" (6 de 6 seguidas). 55 pruebas Vitest |
@@ -23,7 +24,41 @@
 
 ## Tarea siguiente
 
-**T-017** (versiones de precios y aprobaciones). Usa el dominio de T-016 (ver "Qué dejó T-016").
+**T-018** (inventario: apartar, liberar, expirar). Usa `precios.calculadora` para congelar los precios (ver "Qué dejó T-017").
+
+## Estado de las pruebas de la fase 2 (2026-11-13, tras T-017)
+
+`make probar-aceptacion`: **102 pasan, 45 fallan, 1 omitida** (tras T-016: 76 y 71). Fuera de la fase 2 fallan las mismas 5 que tras T-015 (T-018, T-036, T-041, T-047 y la duda 59).
+
+**`test_fase2_precios.py`: pasan 27 de 38.** Pasan, por criterio:
+- CA-RF-GER-01-1 (en parte), 02-1 (los 6 casos de la semilla), 02-3 (piso y techo), 03-1 (los 5), 03-2, 03-3 (los 2), 04-1, 04-2, 06-2;
+- 08-2 (nadie aprueba lo suyo; gerente2 sí; CB-63), 08-3 (umbral de 30 %), 15-1 (el adulto no se descuenta ni se desactiva) y 15-2 (los 3 tipos inválidos);
+- CA-RF-OPE-01-5 (los dos casos).
+
+Las 11 que fallan, todas en rutas de tareas posteriores (la parte de precios de cada una sí avanza):
+
+| Prueba | Llega hasta | Falla en | Tarea |
+|---|---|---|---|
+| CA-RF-GER-01-1, 05-1, 06-1, 08-1 `mas_de_30` | Publica, simula o pide aprobación, y `GET /funciones/{id}` muestra el precio esperado | `_adulto_ahora`: `POST /api/prueba/pases` y el mapa | T-018 |
+| CA-RF-GER-02-2 | — | `ocupar_filas` (apartar) | T-018 |
+| CA-RF-GER-07-1 (2), 15-1 `nino_al_40`, 15-2 `estudiante` | Cambia el tipo o publica 25,00 | `POST /api/prueba/pases` y `POST /apartados` (precios congelados); una espera además `POST /compras` | T-018, T-023 |
+| CA-RF-GER-08-1 `gerente2_recibe_la_notificacion` | `202` y solicitud | `GET /yo/notificaciones` | T-027 |
+| CA-RF-GER-08-2 `quedan_en_auditoria` | Aprueba gerente2 | `GET /admin/auditoria` | T-046 |
+
+`test_fase2_apartados.py` (23) y `test_fase2_sugerencias.py` (6) siguen fallando en `POST /api/prueba/pases` (T-018 y T-019).
+
+**Caja blanca de T-017:** `servidor/pruebas/integracion/precios/test_precios.py`, 10 pruebas. Cubren:
+- la semilla y los permisos;
+- la copia que conserva las reglas y el `PUT` con el objeto del `GET`;
+- la validación con la lista completa de errores;
+- cambio grande → rechazo → edición → reapertura de la misma solicitud → dos aprobaciones a la vez (gana una) → auditoría e invariantes;
+- vigencia con `vigente_desde` y `vigente_hasta` moviendo el reloj;
+- la cartelera con reglas, ocupación del 80 %, tipo nuevo y tipo desactivado;
+- tipos inválidos, la simulación y S-43.
+
+Unitarias: `test_servicio.py`, con repositorio falso, y `inventario/test_fachada.py`.
+
+`make revisar`: pasa. Servidor: 327 unitarias y 128 de integración; simulador: 22 y 47; web: 65 Vitest. `make invariantes`: todas en `ok` (INV-15 ya se ejecuta). `make openapi`: regenerado (61 operaciones).
 
 ## Estado de las pruebas de la fase 2 (2026-11-13, tras T-016)
 
@@ -100,6 +135,23 @@ T-002 a T-007 no tienen criterios CA propios que ya se puedan probar por API. Su
 | T-010: CA-RF-ADM-01-2, 3; CA-RF-ADM-02-1, 2; la prueba de rutas | **Caja blanca completa:** `servidor/pruebas/integracion/cuentas/test_personal.py` (TOTP, token nuevo, código reutilizado, restablecimiento, cambio de rol, sede y estado revoca al instante, validaciones de creación, primer ingreso, parámetros) y `pruebas/unitarias/cuentas/test_personal.py` (matriz, RFC 6238, Argon2id). **Prueba de rutas:** `pruebas/unitarias/cuentas/test_rutas_protegidas.py` recorre la app (`prueba` y `demo`) y `docs/api/openapi.json`. **Por API:** parcial; el resto espera la semilla con sedes (T-011) |
 | T-009: CA-RF-CLI-17-1 a 3, CA-RF-CLI-19-1, CA-RF-CLI-20-1, CA-RF-CLI-21-1 | **Pasan por API** (`test_fase1_cuentas_cliente.py`). En caja blanca: `servidor/pruebas/integracion/cuentas/test_clientes.py` (28) y `test_correo.py` (Mailpit real); unitarias en `pruebas/unitarias/cuentas/test_dominio.py` |
 | T-008: pruebas propias del simulador para cada valor de prueba y cada modo de falla | `simulador/pruebas/unitarias/test_reglas.py` (tabla de valores, firma, reglas de comprobantes) y `simulador/pruebas/integracion/` (cada tarjeta y código de Yape con su aviso firmado; `…0119`, `…0135` y `caida` con Uvicorn real; los 7 modos, `duracion_seg`, reintentos y abandono de avisos; idempotencia concurrente; reembolsos; comprobantes) |
+
+## Qué dejó T-017 (para quien siga)
+
+- **Migración `0005`:** `tipo_entrada` (con los 4 tipos de E02 §6), `version_precios`, `precio_base`, `regla_precio` (clave `(version_id, id)`, duda 68) y `solicitud_aprobacion`. Además, el índice `asiento_funcion (asiento_id)` (duda 69).
+- **`precios`:** rutas de E07 §13 (`/admin/tipos-entrada`, `/admin/versiones-precios` con `simulacion` y `publicacion`). La fachada ofrece:
+  - `calculadora(sesion, ahora)`, que carga **una vez** la versión vigente y los tipos. Después, `calc.calcular(FuncionPrecio, clase, ocupacion)` lanza `PRECIO_INVALIDO` si no hay precio, y `calc.intentar(...)` devuelve `None`.
+  - `calcular_precios(sesion, funcion, clase, ocupacion, ahora)`, como pide E03 §5.
+  - **Para T-018 (apartar):** con `calcular`, guardar `resultado.detalle()` en `apartado_asiento.detalle_precio` y `resultado.precios` (código → céntimos) como precios congelados. La ocupación la da `inventario.ocupaciones(sesion, [funcion_id])`.
+  - `version_vigente`, `tipos_entrada` (el adulto primero), `exigir_precio_base` y `sembrar`.
+- **Registros nuevos en `principal`** (E03 §7.3, duda 70):
+  - `catalogo.registrar_al_validar_funcion(precios.exigir_precio_base)`: S-43, una sede sin precio base vigente no crea funciones (`VALIDACION` en `sala_id`). Solo corre en `POST /admin/funciones`; la semilla y `POST /api/prueba/funciones` no lo usan.
+  - `precios.registrar_fuente_ocupacion(inventario.ocupaciones)`: la simulación necesita la ocupación de inventario, que está por encima de precios.
+  - `aprobaciones.registrar_resolutor("cambio_precio", precios.resolver_cambio_precio)`.
+- **`aprobaciones`:** `solicitar(...)` crea la solicitud (o reabre la rechazada o cancelada de la misma referencia, por el `UNIQUE (tipo, referencia_id)`) y publica `aprobacion.solicitada`; `cancelar_de(...)`; rutas `GET /admin/aprobaciones?estado=`, `POST …/aprobacion` y `POST …/rechazo`. Al resolver: bloqueo de la fila, `ESTADO_INVALIDO` si ya se resolvió, `AUTOAPROBACION_PROHIBIDA` y `aprobacion.resuelta`. **Para T-042:** registrar el resolutor de `cortesia_masiva`. **Para T-027:** los dos eventos ya se publican y por ahora nadie los consume.
+- **Cartelera:** `precio_desde` (el menor precio de la función) y `precios` salen del motor, con la ocupación del momento (apartados y vendidos sobre capacidad menos bloqueados). Sin pronóstico todavía: `ocupacion_esperada = None` hasta T-049.
+- **Semilla:** `semilla/precios.py` siembra los tipos y la versión 1 (autor `gerente1`, vigente desde el reinicio) en los tres escenarios. `GET /api/prueba/semilla` ya trae `version_precios_id`.
+- **Cobertura de las unitarias (regla de E11 §5.1):** `inventario` estaba en 66,7 % desde T-011 y la integración continua nunca corrió para notarlo. Con `pruebas/unitarias/inventario/test_fachada.py` sube a 81,8 %; `precios` queda en 86 %.
 
 ## Qué dejó T-016 (para quien siga)
 
@@ -473,6 +525,24 @@ T-002 a T-007 no tienen criterios CA propios que ya se puedan probar por API. Su
    - **Validación (§2.5):** además de los 5 puntos, se rechaza con `PRECIO_INVALIDO` una combinación (sede, formato, clase) repetida y un formato o clase fuera de E02, para que no llegue a la base como error `500`. En las condiciones se rechazan también claves desconocidas, `hora_desde > hora_hasta` (análogo a `min > max`) y horas que no son `HH:MM`. Una lista vacía (`dias_semana: []`) se acepta: la regla nunca aplica.
    - **`tope_descuento_pct` fuera de [0, 90] (CHECK de E06 §4):** §2.5 no lo lista. Queda para el esquema de entrada de T-017 (`VALIDACION`).
    - **`detalle_precio`:** `factor` lleva al menos dos decimales sin perder los demás (`"0.50"`, `"0.595"`); la ocupación va con dos decimales, como en el ejemplo de §2.4.
+
+68. **E06 §4 frente a E09 §2.6 — `regla_precio.id`.** E09 §2.6 pide que "al copiar una versión se conservan los `id`" de las reglas para emparejarlas al detectar un cambio grande. Pero E06 §4 pone `id uuid PRIMARY KEY` solo, así que una copia con el mismo `id` violaría la clave. **Decisión:** la clave primaria es `(version_id, id)` (ninguna tabla referencia `regla_precio`). Si las reglas se copiaran con un `id` nuevo, toda copia parecería borrar y crear reglas, y cualquier publicación exigiría aprobación (CA-RF-GER-01-1 y 08-3 fallarían). Se pide corregir E06 §4. En el `PUT`, una regla conserva su `id` solo si ya era de esa versión; un `id` ajeno o repetido se trata como regla nueva.
+69. **E06 §5 — índice `asiento_funcion (asiento_id)`.** Sin él, `PUT /admin/salas/{id}/asientos` (borrar asientos) revisa la FK de `asiento_funcion` recorriendo toda la tabla por cada asiento. Con la semilla `base` (≈ 410 000 filas), el `DELETE` supera el `statement_timeout` de 5 s y CA-RF-OPE-01-5 falla a veces con `500`. Se agregó en la migración `0005`. El costo: un índice más en una tabla muy escrita, aunque `asiento_id` nunca cambia. Se pide agregarlo a E06 §5.
+70. **E03 §7.3 — dos registros nuevos.** Ninguno está entre los tres de la tabla:
+   - `catalogo.registrar_al_validar_funcion`: S-43 exige que el catálogo (nivel 2) no cree funciones sin precio, pero no puede importar `precios` (nivel 3).
+   - `precios.registrar_fuente_ocupacion`: la simulación necesita la ocupación de `inventario` (nivel 4).
+
+   Siguen el mismo patrón que `registrar_al_crear_funciones` (duda 50). Se pide agregarlos a la tabla de E03 §7.3.
+71. **T-017 — lo que E07 §13 y E09 §2.5–2.7 no fijan.** Decisiones conservadoras:
+   - **Publicar:** `vigente_desde` en el pasado se acepta (duda 19 de la verificadora): el precio se calcula al consultar, así que solo cambia lo que se calcule desde ahora. `vigente_hasta ≤ vigente_desde` → `VALIDACION`. Solo se publica un `borrador`; una `rechazada` vuelve a `borrador` al editarla (E05 §3).
+   - **Auditoría:** `precio.version_publicada` al pedir la publicación (también cuando queda pendiente) y `precio.version_aprobada` o `precio.version_rechazada` al resolver. La publicación directa, sin cambio grande, registra solo `version_publicada` y deja `aprobado_por` nulo. Para la "auditoría de la solicitud" de CA-RF-GER-08-2 (duda 14 de la verificadora) se usa `version_publicada`, que lleva los `cambios_grandes`.
+   - **Al aprobar se valida otra vez** (E09 §2.5): los tipos o las salas pudieron cambiar mientras esperaba. Si ya no es válida, la aprobación responde `PRECIO_INVALIDO` y nada cambia.
+   - **Tipos de entrada:** crear un tipo, o subirle el descuento, que deje en 0 un precio de una versión aprobada (vigente o futura) o pendiente responde `PRECIO_INVALIDO` (E09 §2.5.4 aplicado al tipo). E07 §13 solo lista `VALIDACION` para esa ruta. `requiere_documento = true` sin `documento_texto` → `VALIDACION`.
+   - **`descuento_pct`, `tope_descuento_pct` y `ajuste_pct`** salen como texto con dos decimales (`"30.00"`); la ocupación de las condiciones, como número (`0.8`), como en el ejemplo de E07 §13.1. De entrada se aceptan texto o número.
+   - **`PUT` de la versión:** los campos de solo lectura del `GET` se aceptan y se ignoran (duda 11 de la verificadora). Una sede inexistente en `precios_base` → `VALIDACION`.
+   - **`GET /admin/aprobaciones`:** `solicitante` es `{id}` (sin nombre: E07 no lo fija y no se exponen datos personales que no hagan falta). Se agregan `referencia_id`, `aprobador`, `comentario` y `resuelta_en`.
+   - **Simulación:** la semana son 7 días desde `semana_inicio`, en hora de Lima, sea el día que sea (duda 13 de la verificadora). "Actual" es la versión vigente ahora. Entran las funciones no canceladas. Sin pronóstico, las entradas esperadas son el 50 % de la capacidad. En `errores`, `tipo_entrada` es `null` si lo que falta es el precio base.
+   - **Versión 1 de la semilla:** el autor es `gerente1`; rige desde el instante del reinicio. Los textos de documento de los tipos ("DNI o partida que acredite menos de 12 años", "Carné del CONADIS") son propuestas: E02 y V03 no los fijan.
 
 ## Resumen de la sesión de la fase 1 (T-013 a T-015, 2026-11-13)
 

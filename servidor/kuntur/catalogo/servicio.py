@@ -43,6 +43,25 @@ def registrar_al_crear_funciones(accion: AlCrearFunciones) -> None:
         _AL_CREAR.append(accion)
 
 
+@dataclass(frozen=True)
+class FuncionPorValidar:
+    sede_id: UUID
+    formato: str
+    clase_precio: str
+    inicia_en: datetime
+
+
+# Validaciones de modulos superiores antes de crear una funcion por la API (S-43: una sede no vende
+# sin precios base; ``precios`` esta por encima de ``catalogo``, E03 §4). Lanzan ErrorDeNegocio.
+AlValidarFuncion = Callable[[AsyncSession, FuncionPorValidar, datetime], Awaitable[None]]
+_AL_VALIDAR: list[AlValidarFuncion] = []
+
+
+def registrar_al_validar_funcion(accion: AlValidarFuncion) -> None:
+    if accion not in _AL_VALIDAR:
+        _AL_VALIDAR.append(accion)
+
+
 def _validacion(campo: str, mensaje: str) -> ErrorDeNegocio:
     return ErrorDeNegocio("VALIDACION", mensaje, errores=[{"campo": campo, "mensaje": mensaje}])
 
@@ -522,6 +541,11 @@ async def crear_funcion(
         idioma=datos["idioma"],
         venta_desde=datos.get("venta_desde"),
     )
+    por_validar = FuncionPorValidar(
+        sala.sede_id, nueva.formato, dominio.clase_de_sala(sala.tipo), inicia_en
+    )
+    for validar in _AL_VALIDAR:
+        await validar(sesion, por_validar, ahora)
     funcion_id = await insertar_una(sesion, nueva, ahora)
     await registrar(
         sesion,
@@ -708,3 +732,27 @@ async def asientos_de_sala(sesion: AsyncSession, sala_id: UUID) -> list[dict[str
         }
         for f in await repositorio.asientos(sesion, sala_id)
     ]
+
+
+# --- para precios ------------------------------------------------------------------------
+
+
+async def tipos_sala_por_sede(sesion: AsyncSession) -> dict[UUID, set[str]]:
+    """Tipos de sala activos de cada sede (combinaciones de precio requeridas, E09 §2.5.2)."""
+    return await repositorio.tipos_sala_por_sede(sesion)
+
+
+async def sedes_existentes(sesion: AsyncSession, ids: Sequence[UUID]) -> set[UUID]:
+    return await repositorio.sedes_existentes(sesion, list(ids))
+
+
+async def sedes_con_zona(sesion: AsyncSession) -> dict[UUID, str]:
+    return {f.id: f.zona_precio for f in await repositorio.sedes(sesion)}
+
+
+async def funciones_entre(sesion: AsyncSession, desde: datetime, hasta: datetime) -> list[Any]:
+    """Funciones no canceladas que inician en [desde, hasta) (simulacion de precios, RF-GER-05).
+
+    Cada fila: ``id, sede_id, formato, inicia_en, capacidad, sala_tipo``.
+    """
+    return await repositorio.funciones_entre(sesion, desde, hasta)

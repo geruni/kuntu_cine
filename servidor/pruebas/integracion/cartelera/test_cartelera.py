@@ -83,7 +83,7 @@ async def test_listados_filtros_y_busqueda(sistema: Sistema) -> None:
     assert len((await n.get("/peliculas")).json()["items"]) == 8
 
 
-async def test_ficha_detalle_y_precios_provisionales(sistema: Sistema) -> None:
+async def test_ficha_detalle_y_precios(sistema: Sistema) -> None:
     n, semilla, dia = await _base(sistema)
     f = semilla["funciones"]
     ahora = datetime.fromisoformat((await sistema.http.get("/api/prueba/reloj")).json()["ahora"])
@@ -111,9 +111,14 @@ async def test_ficha_detalle_y_precios_provisionales(sistema: Sistema) -> None:
     assert detalle.headers["cache-control"] == "public, max-age=10"
     d = detalle.json()
     assert d["ambito_fila"] == "general" and d["limites"]["max_asientos_por_compra"] == 10
+    # V03 §3.4: el dia D a las 17:00 no aplica ninguna regla; los reducidos son el 30 %.
     assert d["precios"] == {
-        "regular": dict.fromkeys(("adulto", "nino", "adulto_mayor", "discapacidad"), "18.00")
+        "regular": {
+            "adulto": "18.00",
+            **dict.fromkeys(("nino", "adulto_mayor", "discapacidad"), "12.50"),
+        }
     }
+    assert d["precio_desde"] == "12.50"
     assert d["aviso_menores"] is None and d["disponibilidad"] == {"libres": 150, "capacidad": 150}
     esperado = {
         "fn_3d": ("regular", "22.00"),
