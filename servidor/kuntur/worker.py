@@ -1,0 +1,229 @@
+"""Proceso ``worker``: una tarea ``asyncio`` por trabajo de E02 §9 (E03 §9).
+
+- **Errores aislados:** cada trabajo captura sus errores, los registra y sigue en el siguiente
+  ciclo; la falla de uno no detiene a los demas.
+- **Trabajos por intervalo:** corren cada ``cada_seg``. Si la funcion devuelve ``True`` (quedo
+  trabajo, como un lote lleno de ``despachar_outbox``) se repite sin esperar.
+- **Trabajos de hora fija** (hora de ``America/Lima``): en cada revision se calcula la ultima hora
+  programada que ya paso; si es posterior a ``ejecucion_trabajo.ultima_ejecucion_en``, el trabajo
+  corre y se guarda esa hora programada (no la real). Asi, si el proceso estuvo detenido, el
+  trabajo corre al despertar, **una sola vez** aunque se hayan perdido varias horas.
+- El reloj de negocio se sincroniza al inicio de cada ciclo (E03 §7.4).
+
+Todos los trabajos son idempotentes: si por error hubiera dos ``worker``, el resultado sigue siendo
+correcto (E03 §9 regla 2). Por eso no se toma un bloqueo mientras corre un trabajo: un trabajo de
+hora fija puede llamar a un sistema externo y no debe hacerlo con una transaccion abierta.
+"""
+
+import asyncio
+import contextlib
+import signal
+from collections.abc import Awaitable, Callable, Sequence
+from dataclasses import dataclass, field
+from datetime import datetime, time, timedelta
+from typing import Any
+from zoneinfo import ZoneInfo
+
+import structlog
+from sqlalchemy import text
+
+from kuntur.plataforma import outbox, registros, telemetria
+from kuntur.plataforma import redis as kc_redis
+from kuntur.plataforma.bd import BaseDatos
+from kuntur.plataforma.config import Config, obtener_config
+from kuntur.plataforma.fallas import PuntosDeFalla
+from kuntur.plataforma.reloj import Reloj
+
+ZONA = ZoneInfo("America/Lima")
+REVISION_HORA_FIJA_SEG = 30.0
+# E03 §9 fija 5 conexiones para el worker; el desborde deja que los 10 eventos en paralelo de
+# despachar_outbox (E03 §7.2) tengan cada uno su conexion sin dejar sin ninguna a otros trabajos.
+CONEXIONES = 5
+CONEXIONES_DESBORDE = 10
+
+_registro = structlog.get_logger("kuntur.worker")
+
+
+@dataclass
+class ContextoTrabajo:
+    bd: BaseDatos
+    reloj: Reloj
+    fallas: PuntosDeFalla
+    redis: Any
+    config: Config | None = None
+    extras: dict[str, Any] = field(default_factory=dict)
+
+
+FuncionTrabajo = Callable[[ContextoTrabajo], Awaitable[bool | None]]
+
+
+@dataclass(frozen=True)
+class Diaria:
+    hora: time
+
+    def ultima_hasta(self, ahora: datetime) -> datetime:
+        """Ultima hora programada ``<= ahora`` (en UTC)."""
+        local = ahora.astimezone(ZONA)
+        candidata = datetime.combine(local.date(), self.hora, ZONA)
+        if candidata > local:
+            candidata -= timedelta(days=1)
+        return candidata.astimezone(ahora.tzinfo)
+
+
+@dataclass(frozen=True)
+class Semanal:
+    dia: int  # 0 = lunes
+    hora: time
+
+    def ultima_hasta(self, ahora: datetime) -> datetime:
+        local = ahora.astimezone(ZONA)
+        dias_atras = (local.weekday() - self.dia) % 7
+        candidata = datetime.combine(local.date() - timedelta(days=dias_atras), self.hora, ZONA)
+        if candidata > local:
+            candidata -= timedelta(days=7)
+        return candidata.astimezone(ahora.tzinfo)
+
+
+Programacion = Diaria | Semanal
+
+
+@dataclass(frozen=True)
+class Trabajo:
+    nombre: str
+    funcion: FuncionTrabajo
+    cada_seg: float | None = None
+    programacion: Programacion | None = None
+
+    def __post_init__(self) -> None:
+        if (self.cada_seg is None) == (self.programacion is None):
+            raise ValueError("un trabajo tiene intervalo o programacion, no ambos")
+
+
+async def ejecutar_hora_fija(trabajo: Trabajo, ctx: ContextoTrabajo) -> bool:
+    """Corre el trabajo si le toca. Devuelve si corrio."""
+    assert trabajo.programacion is not None  # noqa: S101
+    ahora = ctx.reloj.ahora()
+    programada = trabajo.programacion.ultima_hasta(ahora)
+    async with ctx.bd.transaccion() as sesion:
+        ultima = (
+            await sesion.execute(
+                text("SELECT ultima_ejecucion_en FROM ejecucion_trabajo WHERE nombre = :n"),
+                {"n": trabajo.nombre},
+            )
+        ).scalar_one_or_none()
+    if ultima is not None and ultima >= programada:
+        return False
+
+    try:
+        await trabajo.funcion(ctx)
+    except Exception:
+        _registro.exception("trabajo_fallo", trabajo=trabajo.nombre)
+        # No se avanza la hora cubierta: se reintenta en la siguiente revision. Si ya habia fila,
+        # se deja constancia del error para la alerta.
+        async with ctx.bd.transaccion() as sesion:
+            await sesion.execute(
+                text(
+                    "UPDATE ejecucion_trabajo SET ultimo_resultado = 'error', "
+                    "actualizado_en = :ahora WHERE nombre = :n"
+                ),
+                {"n": trabajo.nombre, "ahora": ctx.reloj.ahora()},
+            )
+        return True
+
+    async with ctx.bd.transaccion() as sesion:
+        await sesion.execute(
+            text(
+                "INSERT INTO ejecucion_trabajo "
+                "(nombre, ultima_ejecucion_en, ultimo_resultado, actualizado_en) "
+                "VALUES (:n, :programada, 'ok', :ahora) "
+                "ON CONFLICT (nombre) DO UPDATE SET "
+                "  ultima_ejecucion_en = GREATEST(ejecucion_trabajo.ultima_ejecucion_en, "
+                "                                 EXCLUDED.ultima_ejecucion_en), "
+                "  ultimo_resultado = 'ok', actualizado_en = EXCLUDED.actualizado_en"
+            ),
+            {"n": trabajo.nombre, "programada": programada, "ahora": ctx.reloj.ahora()},
+        )
+    _registro.info("trabajo_hora_fija_ejecutado", trabajo=trabajo.nombre)
+    return True
+
+
+async def _esperar(detener: asyncio.Event, segundos: float) -> None:
+    with contextlib.suppress(TimeoutError):
+        await asyncio.wait_for(detener.wait(), timeout=segundos)
+
+
+async def _bucle(trabajo: Trabajo, ctx: ContextoTrabajo, detener: asyncio.Event) -> None:
+    with structlog.contextvars.bound_contextvars(trabajo=trabajo.nombre):
+        while not detener.is_set():
+            seguir = False
+            try:
+                await ctx.reloj.sincronizar()
+                if trabajo.programacion is not None:
+                    await ejecutar_hora_fija(trabajo, ctx)
+                else:
+                    seguir = bool(await trabajo.funcion(ctx))
+            except Exception:
+                _registro.exception("trabajo_fallo", trabajo=trabajo.nombre)
+            if seguir:
+                await asyncio.sleep(0)  # cede el bucle a los demas trabajos
+            else:
+                espera = trabajo.cada_seg or REVISION_HORA_FIJA_SEG
+                await _esperar(detener, espera)
+
+
+async def correr(trabajos: Sequence[Trabajo], ctx: ContextoTrabajo, detener: asyncio.Event) -> None:
+    """Corre todos los trabajos hasta que se pida detener."""
+    tareas = [asyncio.create_task(_bucle(t, ctx, detener), name=t.nombre) for t in trabajos]
+    await detener.wait()
+    for tarea in tareas:
+        tarea.cancel()
+    await asyncio.gather(*tareas, return_exceptions=True)
+
+
+# --- Trabajos de E02 §9 que ya existen -------------------------------------------------------
+
+
+async def despachar_outbox(ctx: ContextoTrabajo) -> bool:
+    despachador: outbox.Despachador = ctx.extras["despachador"]
+    return await despachador.ciclo()
+
+
+def trabajos_del_sistema() -> list[Trabajo]:
+    # Los demas trabajos de E02 §9 se suman en la tarea que los implementa.
+    return [Trabajo("despachar_outbox", despachar_outbox, cada_seg=1.0)]
+
+
+def crear_contexto(config: Config) -> ContextoTrabajo:
+    bd = BaseDatos(
+        config.bd_url.get_secret_value(), tamano=CONEXIONES, desborde=CONEXIONES_DESBORDE
+    )
+    cliente_redis = kc_redis.crear_cliente(config.redis_url)
+    reloj = Reloj(con_desfase=config.es_entorno_de_prueba, lector=cliente_redis)
+    fallas = PuntosDeFalla(
+        habilitado=config.es_entorno_de_prueba, variable=config.fallas, almacen=cliente_redis
+    )
+    ctx = ContextoTrabajo(bd=bd, reloj=reloj, fallas=fallas, redis=cliente_redis, config=config)
+    ctx.extras["despachador"] = outbox.Despachador(bd, reloj, fallas)
+    return ctx
+
+
+async def principal() -> None:
+    config = obtener_config()
+    registros.configurar(proceso="worker", entorno=config.entorno)
+    telemetria.configurar(config.otel_endpoint, servicio="kuntur-worker")
+    ctx = crear_contexto(config)
+    detener = asyncio.Event()
+    bucle = asyncio.get_running_loop()
+    for senal in (signal.SIGTERM, signal.SIGINT):
+        bucle.add_signal_handler(senal, detener.set)
+    _registro.info("worker_iniciado")
+    try:
+        await correr(trabajos_del_sistema(), ctx, detener)
+    finally:
+        await ctx.bd.cerrar()
+        await ctx.redis.aclose()
+        _registro.info("worker_detenido")
+
+
+if __name__ == "__main__":
+    asyncio.run(principal())
