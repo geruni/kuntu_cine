@@ -723,6 +723,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/funciones/{funcion_id}/sugerencias": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Sugerencias
+         * @description No aparta: el cliente acepta con ``POST /apartados`` (E09 §14).
+         */
+        post: operations["sugerencias_api_v1_funciones__funcion_id__sugerencias_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/admin/tipos-entrada": {
         parameters: {
             query?: never;
@@ -1343,6 +1363,18 @@ export interface components {
              * Format: date
              */
             semana_inicio: string;
+        };
+        /** PedidoSugerencia */
+        PedidoSugerencia: {
+            /** Cantidad */
+            cantidad: number;
+            /**
+             * Preferencia
+             * @enum {string}
+             */
+            preferencia: "centro" | "pasillo";
+            /** Presupuesto */
+            presupuesto?: string | null;
         };
         /** PedidoTipoEntrada */
         PedidoTipoEntrada: {
@@ -2973,6 +3005,43 @@ export interface operations {
             cookie?: never;
         };
         requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    sugerencias_api_v1_funciones__funcion_id__sugerencias_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                funcion_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PedidoSugerencia"];
+            };
+        };
         responses: {
             /** @description Successful Response */
             200: {

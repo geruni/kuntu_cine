@@ -2322,6 +2322,63 @@
         "x-kc-acceso": "sesion"
       }
     },
+    "/api/v1/funciones/{funcion_id}/sugerencias": {
+      "post": {
+        "tags": [
+          "cartelera"
+        ],
+        "summary": "Sugerencias",
+        "description": "No aparta: el cliente acepta con ``POST /apartados`` (E09 §14).",
+        "operationId": "sugerencias_api_v1_funciones__funcion_id__sugerencias_post",
+        "parameters": [
+          {
+            "name": "funcion_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Funcion Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PedidoSugerencia"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true,
+                  "title": "Response Sugerencias Api V1 Funciones  Funcion Id  Sugerencias Post"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "x-kc-acceso": "sesion"
+      }
+    },
     "/api/v1/admin/tipos-entrada": {
       "get": {
         "tags": [
@@ -4355,6 +4412,41 @@
           "semana_inicio"
         ],
         "title": "PedidoSimulacion"
+      },
+      "PedidoSugerencia": {
+        "properties": {
+          "cantidad": {
+            "type": "integer",
+            "maximum": 100.0,
+            "title": "Cantidad"
+          },
+          "preferencia": {
+            "type": "string",
+            "enum": [
+              "centro",
+              "pasillo"
+            ],
+            "title": "Preferencia"
+          },
+          "presupuesto": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Presupuesto"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "cantidad",
+          "preferencia"
+        ],
+        "title": "PedidoSugerencia"
       },
       "PedidoTipoEntrada": {
         "properties": {

@@ -4,6 +4,7 @@
 
 | Tarea | Fecha | Rama | Resultado |
 |---|---|---|---|
+| T-019 Sugerencia de asientos | 2026-11-13 | `t-019-sugerencia-asientos` (fusionada) | `POST /funciones/{id}/sugerencias` (E07 §4) con la heurística de E09 §14 (`inventario/sugerencia.py`, dominio puro con puntajes exactos en `Fraction`), el acceso del mapa y el precio adulto del motor. Pasan las 6 de `test_fase2_sugerencias.py` (CA-RF-CLI-04-1 y 04-2). 13 unitarias nuevas (una de propiedades con `hypothesis`); cobertura de `inventario` 91,9 % |
 | T-018 Inventario: apartar, liberar, expirar | 2026-11-13 | `t-018-inventario-apartados` (fusionada) | Migración `0006`; `apartar` con `FOR UPDATE SKIP LOCKED`, reglas de E09 §3 (cantidad, restringidos, disponibilidad, aislado con S-13, uno por función), precios congelados, `liberar_apartado`, trabajo `expirar_apartados`, mapa, `asientos.cambiados` en vivo, canal `funcion:<id>` con `PASE_REQUERIDO`, rutas `/apartados`; `fila` mínima y `POST /api/prueba/pases`. **Integración: 200 corrutinas por la misma butaca → 1 ganador; 120 selecciones solapadas → sin interbloqueo ni doble asiento** |
 | T-017 Versiones de precios y aprobaciones | 2026-11-13 | `t-017-versiones-precios` (fusionada) | Migración `0005`; tipos de entrada, versiones (borrador por copia, `PUT` completo, simulación, publicación con vigencia, volver atrás), cambio grande → `202 REQUIERE_APROBACION`; módulo `aprobaciones` con resolutores y `AUTOAPROBACION_PROHIBIDA`; precios reales en la cartelera; S-43 (sede sin precios no crea funciones). Semilla con la versión 1 de V03 §3.4. Pasan 27 de las 38 de `test_fase2_precios.py`; las 11 restantes esperan T-018, T-023, T-027 y T-046 |
 | T-016 Motor de precios (dominio puro) | 2026-11-13 | `t-016-motor-precios` (fusionada) | `kuntur/precios/dominio.py`: `calcular_precios` (E09 §2.3) con `detalle_precio` (§2.4), condiciones de §2.2, `ocupacion_actual` (§2.1), validación de versiones (§2.5) y `cambios_grandes` (§2.6). Sin base de datos. 76 unitarias (los 8 casos de V03 §3.4 y el ejemplo de E09) y 4 de propiedades P1 a P7 con `hypothesis`; cobertura de líneas y ramas del módulo: **100 %** |
@@ -25,7 +26,24 @@
 
 ## Tarea siguiente
 
-**T-019** (sugerencia de asientos, E09 §14). Puede usar `inventario.dominio` (segmentos, `aislados`) y `cartelera/mapa.py` para el acceso (ver "Qué dejó T-018").
+La que siga en G01 tras T-019 (fase 2: T-023 compras es la que más criterios desbloquea: 3 de apartados y 1 de precios).
+
+## Estado de las pruebas de la fase 2 (2026-11-13, tras T-019)
+
+**Antes de empezar** (`main` tras T-018, entorno recién levantado): `make probar-aceptacion` → **130 pasan, 17 fallan, 1 omitida**. Las 17 están todas explicadas en la tabla de T-018 (6 de sugerencias con `404`, 5 de apartados, 3 de precios, CA-RF-GER-16-1, 7.4 y CA-RNF-USA-04-1 por la duda 59). No apareció ninguna falla nueva: no hubo commit de corrección.
+
+**Después de T-019:** `make probar-aceptacion` → **136 pasan, 11 fallan, 1 omitida**.
+
+| Archivo | Pasan | Fallan | Por qué fallan |
+|---|---|---|---|
+| `test_fase2_sugerencias.py` | **6 de 6** | 0 | — |
+| `test_fase2_apartados.py` | 18 de 23 | 5 | 3 esperan T-023; 1 espera T-042; `05_3` contradice E09 §3.1 (duda 74) |
+| `test_fase2_precios.py` | 35 de 38 | 3 | T-023, T-027 y T-046 |
+| fases 0 y 1 | — | 3 | CA-RF-GER-16-1 (T-046/T-047), 7.4 (T-041), CA-RNF-USA-04-1 (duda 59) |
+
+Pasan CA-RF-CLI-04-1 (sala vacía, 4 al centro: G-5 a G-8 y se apartan) y CA-RF-CLI-04-2 (pasillo con 2, 3 y 4; presupuesto insuficiente; sala con huecos de 1 a 6 en las dos preferencias; nunca silla de ruedas ni acompañante; `SIN_BLOQUE`).
+
+**Totales:** `make revisar` pasa; servidor 353 unitarias y 134 de integración (más 47 del simulador); `make invariantes` todas en `ok` (INV-18 omitida: faltan `entrada` y `validacion`); `make openapi`: 66 operaciones. Cobertura de las unitarias: `compras` 80,6 %, `inventario` 91,9 %, `precios` 86 %.
 
 ## Estado de las pruebas de la fase 2 (2026-11-13, tras T-018)
 
@@ -40,7 +58,7 @@ Corridas por archivo, con el entorno recién levantado:
 
 Pasan, entre otras: CA-RF-CLI-03-1 (B ve el apartado en ≤ 2 s), 03-2 (parte de la API: `resincronizar` primero; `PASE_REQUERIDO` sin pase), 05-1, 05-2 (sin compra), 05-4 (los dos), 05-5, RN-08/S-14 (2 de 3), RN-11 (los dos), RN-12, CA-RNF-FIA-01-1 (versión reducida de 50) y 01-2 (200 solapadas, sin interbloqueo); 3 de 3 corridas seguidas.
 
-**La suite completa de aceptación no terminó antes del commit:** queda por correr `make probar-aceptacion` al empezar T-019.
+**La suite completa de aceptación no terminó antes del commit;** se corrió al empezar T-019 (ver arriba).
 
 **Caja blanca:**
 - `pruebas/integracion/inventario/test_apartados.py` (6), entre ellas **200 corrutinas por la misma butaca → 1 ganador** y **120 selecciones solapadas → sin interbloqueo ni doble asiento**.
@@ -161,6 +179,13 @@ T-002 a T-007 no tienen criterios CA propios que ya se puedan probar por API. Su
 | T-010: CA-RF-ADM-01-2, 3; CA-RF-ADM-02-1, 2; la prueba de rutas | **Caja blanca completa:** `servidor/pruebas/integracion/cuentas/test_personal.py` (TOTP, token nuevo, código reutilizado, restablecimiento, cambio de rol, sede y estado revoca al instante, validaciones de creación, primer ingreso, parámetros) y `pruebas/unitarias/cuentas/test_personal.py` (matriz, RFC 6238, Argon2id). **Prueba de rutas:** `pruebas/unitarias/cuentas/test_rutas_protegidas.py` recorre la app (`prueba` y `demo`) y `docs/api/openapi.json`. **Por API:** parcial; el resto espera la semilla con sedes (T-011) |
 | T-009: CA-RF-CLI-17-1 a 3, CA-RF-CLI-19-1, CA-RF-CLI-20-1, CA-RF-CLI-21-1 | **Pasan por API** (`test_fase1_cuentas_cliente.py`). En caja blanca: `servidor/pruebas/integracion/cuentas/test_clientes.py` (28) y `test_correo.py` (Mailpit real); unitarias en `pruebas/unitarias/cuentas/test_dominio.py` |
 | T-008: pruebas propias del simulador para cada valor de prueba y cada modo de falla | `simulador/pruebas/unitarias/test_reglas.py` (tabla de valores, firma, reglas de comprobantes) y `simulador/pruebas/integracion/` (cada tarjeta y código de Yape con su aviso firmado; `…0119`, `…0135` y `caida` con Uvicorn real; los 7 modos, `duracion_seg`, reintentos y abandono de avisos; idempotencia concurrente; reembolsos; comprobantes) |
+
+## Qué dejó T-019 (para quien siga)
+
+- **`inventario/sugerencia.py`** (dominio puro): `sugerir(plano, no_libres, n, preferencia, precio_de, presupuesto)` → `Sugerencia(asiento_ids, total_adulto_centimos, motivo)`. `precio_de` es el precio adulto en céntimos por clase de precio. `deja_aislado(segmento, ocupados, i, j)` es la regla de E09 §3.1 **sin** la excepción de S-13, para una ventana.
+- **`inventario.sugerir(sesion, funcion, cantidad, preferencia, presupuesto_centimos, ahora)`** (fachada) arma la respuesta de E07 §4. No bloquea ni escribe nada. El precio adulto sale de `precios.calculadora` con la ocupación del momento, igual que el mapa.
+- **`cartelera`:** `POST /funciones/{id}/sugerencias` en `router.py` y `mapa.sugerencias(...)`, con el mismo `_exigir_acceso` que el mapa (pase de la fila o `taquilla.vender` de la sede).
+- **Para la web (pantalla "Asientos" de E12):** el cliente tipado ya trae la operación. Si la respuesta trae `motivo`, no trae `total_adulto` (E07 §4).
 
 ## Qué dejó T-018 (para quien siga)
 
@@ -602,6 +627,15 @@ T-002 a T-007 no tienen criterios CA propios que ya se puedan probar por API. Su
    - Un asiento agregado a la sala después de crear la función no aparece en el mapa ni se vende: no tiene fila en `asiento_funcion`.
    - Los precios del apartado usan la ocupación previa a la selección (E09 §2.1, "en este instante").
    - El mapa de taquilla trae `mi_apartado: null`: los apartados de taquilla son por turno, no por cuenta.
+
+76. **T-019 — lo que E09 §14 y E07 §4 no fijan.** Decisiones conservadoras:
+   - `cantidad` fuera de 1..`max_asientos_por_compra` → `LIMITE_ASIENTOS` (el mismo tope que al apartar: sugerir más no sirve de nada). `presupuesto` con otro formato que el de E07 §1 → `VALIDACION` (campo `presupuesto`).
+   - "Centro de la sala" = punto medio entre la menor y la mayor `columna` (9 en las salas de V03 §3.2); `columnas` = la mayor `columna`, como `sala.columnas` del mapa. "Redondear" en `fila_ideal` es mitad hacia arriba.
+   - El puntaje del **par** de ventanas en filas contiguas no está definido: se usa la suma de los dos puntajes, con el mismo desempate que un bloque (fila más cercana a la ideal, luego menor columna). Con `n = 1` no hay par.
+   - "Precio adulto de la clase de la sala": si una sala mezclara clases, se usa la más barata para el corte previo de `PRESUPUESTO_INSUFICIENTE`, y luego solo se aceptan bloques cuyo total quepa en el presupuesto. Si hay bloque pero ninguno cabe → `PRESUPUESTO_INSUFICIENTE`; si no hay bloque → `SIN_BLOQUE`. En las salas de V03 cada sala tiene una sola clase y esto coincide con E09 §14.
+   - Un asiento cuya clase no tiene precio vigente, o sin fila en `asiento_funcion`, no se sugiere (no se podría apartar).
+   - La respuesta con `motivo` no lleva `total_adulto`, tal como la escribe E07 §4.
+   - No se exige que la función esté en venta: el mapa tampoco lo exige y la sugerencia no aparta (lo valida `POST /apartados`).
 
 ## Resumen de la sesión de la fase 1 (T-013 a T-015, 2026-11-13)
 

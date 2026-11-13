@@ -1,11 +1,11 @@
-"""Mapa de una funcion y acceso a su canal en vivo (E07 §4.2; E08 §3.1).
+"""Mapa de una funcion, sugerencias y acceso a su canal en vivo (E07 §4, §4.2; E08 §3.1).
 
 Quien puede verlo: un cliente con pase vigente para el ambito de la funcion, o el personal con
 ``taquilla.vender`` de la sede de la funcion (la sede se lee de la base, E10 §3).
 """
 
 from datetime import datetime
-from typing import Any
+from typing import Any, Literal
 from uuid import UUID
 
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -36,6 +36,26 @@ async def mapa(
     await _exigir_acceso(redis, usuario, funcion, ahora)
     cuenta = usuario.cuenta_id if usuario.es_cliente else None
     return await inventario.mapa(sesion, funcion, cuenta, ahora)
+
+
+async def sugerencias(
+    sesion: AsyncSession,
+    redis: Any,
+    usuario: Usuario,
+    funcion_id: UUID,
+    cantidad: int,
+    preferencia: Literal["centro", "pasillo"],
+    presupuesto_centimos: int | None,
+    ahora: datetime,
+) -> dict[str, Any]:
+    """E07 §4: "igual que el mapa" en el acceso."""
+    funcion = await catalogo.obtener_funcion(sesion, funcion_id)
+    if funcion is None:
+        raise ErrorDeNegocio("NO_ENCONTRADO", "No existe esa funcion.")
+    await _exigir_acceso(redis, usuario, funcion, ahora)
+    return await inventario.sugerir(
+        sesion, funcion, cantidad, preferencia, presupuesto_centimos, ahora
+    )
 
 
 def autorizador_funcion(bd: BaseDatos, redis: Any, reloj: Reloj) -> Autorizador:

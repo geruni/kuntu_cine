@@ -1,7 +1,7 @@
 """Inventario: lo unico que otros modulos (y ``principal``) importan de aqui (E03 §5).
 
-Alta de ``asiento_funcion`` (T-011), apartar, liberar, expirar y el mapa (T-018). Las sugerencias
-llegan con T-019; ``marcar_vendidos`` con las compras (T-023); los bloqueos con T-042.
+Alta de ``asiento_funcion`` (T-011), apartar, liberar, expirar y el mapa (T-018). Sugerencias
+(T-019); ``marcar_vendidos`` con las compras (T-023); los bloqueos con T-042.
 """
 
 from collections.abc import Sequence
@@ -21,6 +21,7 @@ from kuntur.inventario.servicio import (
     apartar,
     liberar_apartado,
     mapa,
+    sugerir,
     vista_apartado,
 )
 from kuntur.inventario.trabajos import expirar_apartados
@@ -37,6 +38,7 @@ __all__ = [
     "liberar_apartado",
     "mapa",
     "ocupaciones",
+    "sugerir",
     "vista_apartado",
 ]
 

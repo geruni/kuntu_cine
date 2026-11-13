@@ -1,17 +1,20 @@
-"""Rutas de la cartelera (E07 §4): publicas, salvo el mapa (cliente con pase o taquilla).
-Las sugerencias llegan con T-019."""
+"""Rutas de la cartelera (E07 §4): publicas, salvo el mapa y las sugerencias (cliente con pase o
+taquilla)."""
 
 from datetime import date, time
 from typing import Annotated, Any, Literal
 from uuid import UUID
 
 from fastapi import APIRouter, Query, Request, Response
+from pydantic import Field
 
 from kuntur.cartelera import mapa as mapa_funcion
 from kuntur.cartelera import servicio
 from kuntur.catalogo.fachada import dominio as catalogo
 from kuntur.cuentas.fachada import PUBLICA, ConSesion
 from kuntur.plataforma.bd import SesionBD
+from kuntur.plataforma.dinero import desde_texto
+from kuntur.plataforma.esquemas import EsquemaEntrada
 
 router = APIRouter(tags=["cartelera"])
 
@@ -154,3 +157,36 @@ async def mapa(
     """Sin cache: cada lectura es el estado de este instante (E07 §4.2)."""
     redis, ahora = _contexto(request)
     return await mapa_funcion.mapa(sesion, redis, usuario, funcion_id, ahora)
+
+
+class PedidoSugerencia(EsquemaEntrada):
+    # El tope real es max_asientos_por_compra (LIMITE_ASIENTOS, como al apartar); aqui solo se
+    # corta lo absurdo.
+    cantidad: int = Field(le=100)
+    preferencia: Literal["centro", "pasillo"]
+    presupuesto: str | None = None  # monto de E07 §1, "18.50"
+
+
+@router.post("/funciones/{funcion_id}/sugerencias")
+async def sugerencias(
+    funcion_id: UUID,
+    pedido: PedidoSugerencia,
+    usuario: ConSesion,
+    request: Request,
+    sesion: SesionBD,
+) -> dict[str, Any]:
+    """No aparta: el cliente acepta con ``POST /apartados`` (E09 §14)."""
+    redis, ahora = _contexto(request)
+    presupuesto = (
+        None if pedido.presupuesto is None else desde_texto(pedido.presupuesto, "presupuesto")
+    )
+    return await mapa_funcion.sugerencias(
+        sesion,
+        redis,
+        usuario,
+        funcion_id,
+        pedido.cantidad,
+        pedido.preferencia,
+        presupuesto,
+        ahora,
+    )
