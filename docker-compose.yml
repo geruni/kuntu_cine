@@ -1,0 +1,72 @@
+# Entorno local (E11 §2.1). Servicios de T-001: db, redis, correo, api-1, api-2, proxy.
+# simulador (T-008), worker y migrar (T-002/T-003) y observabilidad (T-052) se agregan en sus tareas.
+name: kuntur
+
+x-api: &api
+  build: ./servidor
+  image: kuntur-servidor:local
+  env_file: .env
+  environment:
+    KC_PROCESO: api
+  ulimits:
+    nofile: { soft: 65536, hard: 65536 }
+  restart: unless-stopped
+  depends_on:
+    db: { condition: service_healthy }
+    redis: { condition: service_healthy }
+  healthcheck:
+    test: ["CMD", "python", "-c", "import urllib.request as u; u.urlopen('http://127.0.0.1:8000/api/v1/salud/vivo', timeout=2)"]
+    interval: 5s
+    timeout: 3s
+    retries: 10
+
+services:
+  db:
+    image: postgres:17
+    environment:
+      POSTGRES_USER: kuntur
+      POSTGRES_DB: kuntur
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?ejecute make preparar}
+    ports: ["127.0.0.1:5432:5432"]
+    volumes:
+      - datos:/var/lib/postgresql/data
+      - respaldos:/respaldos
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U kuntur -d kuntur"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+
+  redis:
+    image: redis:7
+    # Solo estado reconstruible (E03 §1): sin persistencia y sin desalojo.
+    command: ["redis-server", "--maxmemory", "256mb", "--maxmemory-policy", "noeviction", "--save", "", "--appendonly", "no"]
+    ports: ["127.0.0.1:6379:6379"]
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+
+  correo:
+    image: axllent/mailpit:latest
+    ports: ["127.0.0.1:8025:8025"]
+
+  api-1: *api
+  api-2: *api
+
+  proxy:
+    image: nginx:stable
+    ports: ["8443:8443", "8080:8080"]
+    volumes:
+      - ./infra/nginx/nginx.conf:/etc/nginx/nginx.conf:ro
+      - ./infra/nginx/certs:/etc/nginx/certs:ro
+      - ./web/dist:/usr/share/nginx/html:ro
+    depends_on:
+      api-1: { condition: service_healthy }
+      api-2: { condition: service_healthy }
+    restart: unless-stopped
+
+volumes:
+  datos:
+  respaldos:

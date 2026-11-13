@@ -1,0 +1,48 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "Kuntur Cines",
+    "version": "0.1.0"
+  },
+  "paths": {
+    "/api/v1/salud/vivo": {
+      "get": {
+        "tags": [
+          "salud"
+        ],
+        "summary": "El proceso responde (publica)",
+        "operationId": "vivo_api_v1_salud_vivo_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EstadoVivo"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "EstadoVivo": {
+        "properties": {
+          "estado": {
+            "type": "string",
+            "const": "ok",
+            "title": "Estado"
+          }
+        },
+        "type": "object",
+        "required": [
+          "estado"
+        ],
+        "title": "EstadoVivo"
+      }
+    }
+  }
+}

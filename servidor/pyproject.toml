@@ -1,0 +1,92 @@
+[project]
+name = "kuntur"
+version = "0.1.0"
+description = "Servidor de Kuntur Cines: unidades api y worker (monolito modular)"
+requires-python = ">=3.13,<3.14"
+dependencies = [
+    "fastapi",
+    "uvicorn[standard]",
+]
+
+[dependency-groups]
+dev = [
+    "ruff",
+    "mypy",
+    "import-linter",
+    "pytest",
+    "pytest-asyncio",
+    "httpx",
+]
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["kuntur"]
+
+[tool.uv]
+package = true
+
+[tool.ruff]
+line-length = 100
+target-version = "py313"
+extend-exclude = ["migraciones"]
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B", "UP", "S", "ASYNC", "DTZ", "SIM", "RUF"]
+ignore = [
+    # Los comentarios y textos van en español; ruff confunde letras acentuadas con caracteres ambiguos.
+    "RUF001", "RUF002", "RUF003",
+]
+
+[tool.ruff.lint.per-file-ignores]
+# assert es la forma normal de afirmar en pytest.
+"pruebas/**" = ["S101"]
+
+[tool.mypy]
+python_version = "3.13"
+strict = true
+files = ["kuntur", "pruebas", "../guiones/contrato_fachada.py"]
+mypy_path = "."
+explicit_package_bases = true
+
+[tool.pytest.ini_options]
+testpaths = ["pruebas"]
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"
+
+# Fronteras de E03 §4. Ver la nota de niveles en avance/implementadora.md (dudas del diseño).
+[tool.importlinter]
+root_package = "kuntur"
+contract_types = ["solo_fachada: contrato_fachada.ContratoSoloFachada"]
+
+[[tool.importlinter.contracts]]
+id = "niveles"
+name = "Niveles de E03 §4: un modulo solo usa modulos de nivel inferior; los hermanos son independientes"
+type = "layers"
+containers = ["kuntur"]
+exhaustive = true
+exhaustive_ignores = ["principal"]
+layers = [
+    "soporte_pruebas",                                # N8
+    "reventa | cartelera | reclamos | reportes",      # N7
+    "compras | ingreso | cortesias",                  # N6
+    "fila | entradas | pagos",                        # N5
+    "inventario | comprobantes | caja",               # N4
+    "precios",                                        # N3 (usa pronostico, diagrama de E03 §4)
+    "pronostico",                                     # N3
+    "catalogo | notificaciones | antifraude | aprobaciones",  # N2
+    "cuentas",                                        # N1 (usa parametros y auditoria)
+    "parametros",                                     # N1 (usa auditoria)
+    "auditoria",                                      # N1
+    "plataforma",                                     # N0
+]
+
+[[tool.importlinter.contracts]]
+id = "fachadas"
+name = "Entre modulos solo se importa fachada.py (E03 §5); plataforma es compartida"
+type = "solo_fachada"
+contenedor = "kuntur"
+compartidos = ["kuntur.plataforma"]
+integradores = ["kuntur.principal", "kuntur.worker"]
