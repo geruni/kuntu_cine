@@ -8,8 +8,11 @@ case "${KC_PROCESO:-api}" in
       --workers 2 --loop uvloop --http httptools --proxy-headers --forwarded-allow-ips='*' \
       --no-access-log
     ;;
+  worker)
+    exec python -m kuntur.worker
+    ;;
   *)
-    # worker y todo llegan con T-003 y T-055.
+    # todo (api y worker en un proceso, nube gratuita) llega con T-055.
     echo "KC_PROCESO=${KC_PROCESO} aun no implementado" >&2
     exit 64
     ;;

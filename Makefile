@@ -39,7 +39,7 @@ bajar: ## Detiene y borra contenedores y volumenes
 	$(COMPOSE) down -v --remove-orphans
 
 migrar: ## Aplica migraciones de Alembic
-	@echo "Pendiente: Alembic llega con la primera tabla (T-002/T-003)." >&2; exit 1
+	$(COMPOSE) run --rm migrar
 
 sembrar: ## Carga los datos semilla
 	@echo "Pendiente: la semilla llega en T-011." >&2; exit 1

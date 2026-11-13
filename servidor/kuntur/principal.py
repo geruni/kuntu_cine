@@ -11,6 +11,7 @@ from kuntur.plataforma import errores, registros, salud, telemetria
 from kuntur.plataforma import redis as kc_redis
 from kuntur.plataforma.bd import BaseDatos
 from kuntur.plataforma.config import Config, obtener_config
+from kuntur.plataforma.fallas import PuntosDeFalla
 from kuntur.plataforma.reloj import Reloj
 
 PREFIJO_API = "/api/v1"  # E07 §1
@@ -44,6 +45,9 @@ def crear_app(config: Config | None = None) -> FastAPI:
     bd = BaseDatos(config.bd_url.get_secret_value())
     cliente_redis = kc_redis.crear_cliente(config.redis_url)
     reloj = Reloj(con_desfase=config.es_entorno_de_prueba, lector=cliente_redis)
+    fallas = PuntosDeFalla(
+        habilitado=config.es_entorno_de_prueba, variable=config.fallas, almacen=cliente_redis
+    )
 
     @asynccontextmanager
     async def ciclo_de_vida(_: FastAPI) -> AsyncIterator[None]:
@@ -63,6 +67,7 @@ def crear_app(config: Config | None = None) -> FastAPI:
     app.state.bd = bd
     app.state.redis = cliente_redis
     app.state.reloj = reloj
+    app.state.fallas = fallas
 
     errores.instalar(app)
     # El ultimo agregado es el mas externo: la traza envuelve todo, incluso al reloj.

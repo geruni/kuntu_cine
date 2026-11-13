@@ -1,5 +1,5 @@
-# Entorno local (E11 §2.1). Servicios de T-001: db, redis, correo, api-1, api-2, proxy.
-# simulador (T-008), worker y migrar (T-002/T-003) y observabilidad (T-052) se agregan en sus tareas.
+# Entorno local (E11 §2.1). db, redis, correo, migrar, api-1, api-2, worker, proxy.
+# simulador (T-008) y observabilidad (T-052) se agregan en sus tareas.
 name: kuntur
 
 x-api: &api
@@ -14,6 +14,7 @@ x-api: &api
   depends_on:
     db: { condition: service_healthy }
     redis: { condition: service_healthy }
+    migrar: { condition: service_completed_successfully }
   healthcheck:
     test: ["CMD", "python", "-c", "import urllib.request as u; u.urlopen('http://127.0.0.1:8000/api/v1/salud/vivo', timeout=2)"]
     interval: 5s
@@ -52,8 +53,27 @@ services:
     image: axllent/mailpit:latest
     ports: ["127.0.0.1:8025:8025"]
 
+  migrar:
+    image: kuntur-servidor:local
+    env_file: .env
+    command: ["alembic", "upgrade", "head"]
+    restart: "no"
+    depends_on:
+      db: { condition: service_healthy }
+
   api-1: *api
   api-2: *api
+
+  worker:
+    image: kuntur-servidor:local
+    env_file: .env
+    environment:
+      KC_PROCESO: worker
+    restart: unless-stopped
+    depends_on:
+      db: { condition: service_healthy }
+      redis: { condition: service_healthy }
+      migrar: { condition: service_completed_successfully }
 
   proxy:
     image: nginx:stable

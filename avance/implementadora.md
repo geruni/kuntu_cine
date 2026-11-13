@@ -5,15 +5,16 @@
 | Tarea | Fecha | Rama | Resultado |
 |---|---|---|---|
 | T-001 Repositorio y herramientas | 2026-11-12 | `t-001-repositorio` (fusionada) | `make preparar && make levantar` deja `GET https://localhost:8443/api/v1/salud/vivo` en `200`; `make revisar` pasa |
+| T-003 Bandeja de salida, `worker`, puntos de falla, cortacircuitos | 2026-11-12 | `t-003-outbox-worker` (fusionada) | Alembic con la migración `0001`; `outbox`, `fallas`, `cortacircuitos`, `worker`; servicios `migrar` y `worker` en compose. 101 unitarias y 23 de integración pasan; `make revisar` pasa |
 | T-002 Plataforma, núcleo | 2026-11-12 | `t-002-plataforma-nucleo` (fusionada) | `config`, `bd`, `redis`, `reloj`, `errores`, `dinero`, `registros`, `telemetria`, `cripto`, `esquemas`, `/salud/listo`. 81 unitarias y 7 de integración pasan; `make revisar` pasa |
 
 ## Tarea siguiente
 
-**T-003 — Plataforma: bandeja de salida, `worker`, puntos de falla, cortacircuitos.** Lee: E03 §7.2, §7.8, §9; E02 §9; E06 §11; E09 §5.4, §5.6. Modelo según G01: **Opus**. (T-004, T-005 y T-008 también quedan desbloqueadas.)
+Quedan desbloqueadas **T-004** (eventos en vivo, Opus), **T-005** (integración continua, Sonnet), **T-006** (parámetros y auditoría, Opus) y **T-008** (simulador, Sonnet). Para avanzar hacia las pruebas de fase 0, el orden útil es **T-006 → T-007**: casi todas las pruebas de aceptación dependen de `POST /api/prueba/reinicio` (T-007), y T-007 depende de T-006.
 
-## Estado de las pruebas de `pruebas/` (2026-11-12, tras T-002)
+## Estado de las pruebas de `pruebas/` (2026-11-12, tras T-003)
 
-`make probar-aceptacion`: **5 pasan, 13 fallan, 62 con error, 1 omitida.**
+`make probar-aceptacion`: **5 pasan, 13 fallan, 62 con error, 1 omitida** (igual que tras T-002). T-003 no tiene pruebas de caja negra propias: la bandeja de salida se verá desde fuera con `GET /api/prueba/outbox` (T-007).
 
 Pasan (todo lo que toca T-001 y T-002):
 - `test_T001_salud_vivo_responde_ok`
@@ -28,9 +29,18 @@ Siguen fallando, todas por rutas que llegan en tareas posteriores (ninguna por T
 - `test_fase1_*` (58 con error, 1 falla en cartelera) → T-007 más las tareas de fase 1 (cuentas, catálogo, cartelera, personal).
 - `test_fase1_documentos.py` (2 fallan): esperan el informe heurístico de RNF-USA-04, que no es de T-002.
 
-`make invariantes`: las 17 consultas terminan en `ok`; todas se omiten porque aún no existen sus tablas.
+`make invariantes`: las 17 consultas terminan en `ok`; todas se omiten porque aún no existen sus tablas (ninguna mira `outbox_evento` ni `ejecucion_trabajo`).
 
-T-002 no tiene criterios CA de V02: su "hecho cuando" son las unitarias de `dinero`, `cripto` y del filtro de registros, que pasan (`servidor/pruebas/unitarias/plataforma/`).
+T-002 y T-003 no tienen criterios CA de V02. Su "hecho cuando" son pruebas de caja blanca, y todas pasan:
+
+| Criterio de G01 | Prueba |
+|---|---|
+| T-002: unitarias de `dinero`, `cripto` (ida y vuelta; AAD distinto falla) y del filtro de registros | `servidor/pruebas/unitarias/plataforma/test_{dinero,cripto,registros}.py` |
+| T-003: un evento se entrega aunque el `worker` muera a mitad (al menos una vez) | `test_outbox.py::test_un_evento_se_entrega_aunque_el_worker_muera_a_mitad` (proceso aparte que muere con `outbox_antes_de_marcar:matar:una_vez` y se vuelve a lanzar) |
+| T-003: un suscriptor que falla se reintenta con espera | `test_outbox.py::test_suscriptor_que_falla_se_reintenta_con_espera` y `test_tras_10_intentos_queda_con_error` (esperas 2, 4… 256, 300 s) |
+| T-003: 5 000 eventos pendientes se despachan en < 60 s | `test_outbox.py::test_cinco_mil_eventos_en_menos_de_60_s` (≈ 6 s en esta máquina) |
+| T-003: un trabajo diario cuya hora pasó con el `worker` detenido corre al arrancar, una sola vez | `test_worker.py::test_trabajo_diario_atrasado_corre_al_arrancar_una_sola_vez` |
+| T-003: el cortacircuitos recorre cerrado → abierto → semiabierto → cerrado | `test_cortacircuitos.py::test_recorre_cerrado_abierto_semiabierto_cerrado` (con dos instancias que comparten el estado) |
 
 ## Qué dejó T-002 (para quien siga)
 
@@ -44,16 +54,24 @@ T-002 no tiene criterios CA de V02: su "hecho cuando" son las unitarias de `dine
 - `plataforma.dinero`: `redondear_050`, `redondear_centimo`, `separar_igv`, `a_texto`, `desde_texto`.
 - `uvicorn` arranca con `--factory kuntur.principal:crear_app` (ya no hay `app` global: crearla exige la configuración).
 
+## Qué dejó T-003 (para quien siga)
+
+- **Migraciones:** `servidor/alembic.ini` y `servidor/migraciones/`, en SQL explícito (`op.execute`), sin `--autogenerate`. La `0001` crea las extensiones de E06 §1, `outbox_evento` y `ejecucion_trabajo`. El servicio `migrar` corre `alembic upgrade head` antes de `api` y `worker`; `make migrar` lo lanza a mano. Las pruebas de integración aplican las migraciones al contenedor, así que también las prueban.
+- **`outbox.publicar(sesion, tipo, agregado_id, datos, ahora=reloj.ahora())`:** solo acepta tipos de E02 §8. Los suscriptores se registran con `outbox.suscriptores.suscribir(tipo, fn)`, donde `fn(sesion, evento)` corre en la **misma transacción** que marca el evento. `outbox.resumen(sesion)` devuelve `{pendientes, con_error}` (lo usará `GET /api/prueba/outbox`, T-007).
+- **`fallas.PuntosDeFalla`:** `await app.state.fallas.punto("despues_de_cobrar")` en la API y `ctx.fallas` en el `worker`. Lee `KC_FALLAS` y el HASH `kc:prueba:fallas` (campo = punto, valor = `accion[:arg][:una_vez]`); en `demo` no hace nada.
+- **`cortacircuitos.Cortacircuitos("pasarela", redis, reloj)`:** `permitir()` lanza `PASARELA_NO_DISPONIBLE` con `Retry-After`. Después, el llamador informa `exito()` o `falla()`; un rechazo de negocio cuenta como éxito (T-021).
+- **`kuntur/worker.py`:** `Trabajo(nombre, fn, cada_seg=…)` o `Trabajo(nombre, fn, programacion=Diaria(time(3)))` / `Semanal(0, time(3))`. Cada tarea que implemente un trabajo de E02 §9 lo agrega en `trabajos_del_sistema()`. Si una función devuelve `True`, se repite sin esperar.
+- **Roles `kuntur_app` y `kuntur_migraciones` (E06 §1.6):** no existen todavía; todo corre como `kuntur`. T-006 los necesita para probar que `kuntur_app` no puede hacer `UPDATE` en `auditoria`.
+
 ## Cambios de entorno hechos en T-002
 
 - `KC_OTEL_ENDPOINT` queda vacío en `.env.ejemplo` (y se vació en el `.env` local) hasta que exista `observabilidad` (T-052); con valor, el exportador OTLP intentaría enviar a un servicio que no está.
 - `make levantar` construye la imagen una vez (`compose build api-1`) y luego levanta sin `--build`: sin BuildKit, `api-1` y `api-2` construían la misma imagen a la vez y fallaban con `AlreadyExists`.
-- Alembic sigue sin configurar: T-003 trae la primera tabla (`outbox_evento`) y es mejor configurarlo con ella.
 
 ## Lo que quedó fuera de T-001 a propósito
 
-- `docker-compose.yml` trae solo `db`, `redis`, `correo`, `api-1`, `api-2` y `proxy`. Los demás servicios se suman en sus tareas: `simulador` en T-008, `worker` en T-003, `migrar` cuando exista la primera migración y `observabilidad` en T-052.
-- Alembic (`alembic.ini`, `migraciones/env.py`) no está configurado: depende de `config` y `bd` (T-002). `make migrar`, `make sembrar`, `make probar-mutacion` y `make carga-*` fallan con un mensaje "Pendiente: T-xxx".
+- `docker-compose.yml` no trae aún `simulador` (T-008) ni `observabilidad` (T-052). `worker` y `migrar` llegaron con T-003.
+- `make sembrar`, `make probar-mutacion` y `make carga-*` fallan con un mensaje "Pendiente: T-xxx".
 - El `proxy` sirve `web/dist` compilado (`make levantar` ejecuta `pnpm build`). E11 §2.1 dice que en desarrollo `proxy` reenvía `/` a `pnpm dev`; para eso hay que llegar desde el contenedor al Vite del anfitrión, y se deja para T-014 (web base).
 - Las cabeceras de seguridad, la microcaché, el límite por origen y la configuración SSE de Nginx son T-039.
 - `make probar-integracion` termina en 0 sin pruebas: T-001 no tiene nada que probar contra PostgreSQL o Redis.
@@ -76,3 +94,9 @@ T-002 no tiene criterios CA de V02: su "hecho cuando" son las unitarias de `dine
 4. **E02 §11 — método no permitido.** No hay código para un `405`. Decisión conservadora: se responde `404 NO_ENCONTRADO` (E07 §2 exige un código de la lista cerrada).
 5. **E07 §15 — cuerpo de `/salud/listo` con `503`.** E07 no fija el cuerpo. Se responde JSON simple `{"estado": "no_listo", "bd": bool, "redis": bool}` y no `problem+json`: no es un error de negocio y ningún código de E02 §11 lo describe.
 6. **E10 §7.3 — "lista de campos permitidos por evento".** El diseño no da la lista. Se permiten los campos que §7.3 nombra, todo `*_id`/`*_ids` y lo que cada módulo registre con `registros.permitir`. Conviene que E10 lo confirme.
+7. **E03 §9 frente a §7.2 — conexiones del `worker`.** §9 fija "grupo de 5 conexiones", pero §7.2 pide 10 eventos en paralelo, "cada uno en su propia transacción y conexión". Se dejó `pool_size=5` con `max_overflow=10`, para que los 10 en paralelo sean reales sin quitar conexiones a los otros trabajos. Que E03 lo confirme.
+8. **E03 §7.2 — "lee con `FOR UPDATE SKIP LOCKED` en lotes de 100".** Si el lote quedara bloqueado en una transacción, sus eventos no podrían procesarse en otras conexiones. Se lee el lote sin bloquear y cada evento se reclama con `FOR UPDATE SKIP LOCKED` en su propia transacción; dos despachadores a la vez no entregan el mismo evento (hay prueba).
+9. **E02 §9 — trabajo de hora fija que falla.** El diseño no dice si se reintenta. Decisión: no se avanza `ultima_ejecucion_en`, se anota `ultimo_resultado = 'error'` (si ya había fila) y se reintenta en la siguiente revisión (cada 30 s). Las horas se interpretan en `America/Lima`.
+10. **E09 §5.4 — llamada de prueba del semiabierto que nunca informa.** No está previsto. Su turno vence a los 30 s y otra llamada puede probar. Un éxito que llega con el circuito abierto (una llamada que empezó antes de abrirse) no lo cierra.
+11. **V03 §2 / E02 §13 — formato de `kc:prueba:fallas`.** E02 solo dice "HASH". Se usó campo = punto y valor = `accion[:arg][:una_vez]`, la misma sintaxis que `KC_FALLAS`. T-007 debe ajustarlo si V03 §2 dice otra cosa.
+12. **Reloj de la bandeja de salida.** `creado_en`, `disponible_en` y la espera exponencial usan el `Reloj` de negocio (son marcas `*_en` guardadas, E03 §7.4), no el reloj real. Mover el reloj en una prueba adelanta los reintentos.
