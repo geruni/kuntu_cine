@@ -21,6 +21,7 @@ from kuntur import worker
 from kuntur.auditoria import fachada as auditoria
 from kuntur.catalogo import fachada as catalogo
 from kuntur.cuentas import fachada as cuentas
+from kuntur.fila import fachada as fila
 from kuntur.parametros import fachada as parametros
 from kuntur.plataforma import outbox
 from kuntur.plataforma.bd import BaseDatos
@@ -324,6 +325,22 @@ def _decodificar(valor: bytes | str) -> str:
 async def desactivar_fallas(redis: Any) -> dict[str, str]:
     await redis.delete(CLAVE_FALLAS)
     return {}
+
+
+# --- pases de la fila ----------------------------------------------------------------------
+
+
+async def otorgar_pases(
+    bd: BaseDatos, redis: Any, reloj: Reloj, ambito: str, cuenta_ids: list[UUID]
+) -> dict[str, Any]:
+    """``POST /pases`` (V03 §2): pase directo por ``pase_duracion_seg`` desde ahora. Provisional
+    hasta la fila completa (T-036)."""
+    ahora = reloj.ahora()
+    async with bd.transaccion() as sesion:
+        duracion = await parametros.valor(sesion, "pase_duracion_seg")
+    vence = ahora + timedelta(seconds=duracion)
+    await fila.otorgar_pases(redis, ambito, cuenta_ids, vence)
+    return {"ambito": ambito, "otorgados": len(cuenta_ids), "vence_en": en_lima(vence)}
 
 
 # --- trabajos ------------------------------------------------------------------------------

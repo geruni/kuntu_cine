@@ -37,3 +37,158 @@ async def conteos(sesion: AsyncSession, funcion_ids: list[UUID]) -> list[Row[Any
         {"ids": funcion_ids},
     )
     return list(filas)
+
+
+# --- apartados (E06 §5, E09 §4) -----------------------------------------------------------
+
+
+async def estados(sesion: AsyncSession, funcion_id: UUID) -> list[Row[Any]]:
+    filas = await sesion.execute(
+        text(
+            "SELECT asiento_id, estado, version, apartado_id FROM asiento_funcion "
+            "WHERE funcion_id = :f"
+        ),
+        {"f": funcion_id},
+    )
+    return list(filas)
+
+
+async def bloquear_libres(
+    sesion: AsyncSession, funcion_id: UUID, asiento_ids: Sequence[UUID]
+) -> list[UUID]:
+    """Q2 de E09 §4.1: ``SKIP LOCKED`` hace que quien llega segundo no espere; ``ORDER BY``
+    evita interbloqueos entre selecciones solapadas."""
+    filas = await sesion.execute(
+        text(
+            "SELECT asiento_id FROM asiento_funcion "
+            "WHERE funcion_id = :f AND asiento_id = ANY(CAST(:ids AS uuid[])) AND estado = 'libre' "
+            "ORDER BY asiento_id FOR UPDATE SKIP LOCKED"
+        ),
+        {"f": funcion_id, "ids": list(asiento_ids)},
+    )
+    return list(filas.scalars())
+
+
+async def insertar_apartado(sesion: AsyncSession, datos: dict[str, Any]) -> None:
+    await sesion.execute(
+        text(
+            "INSERT INTO apartado (id, funcion_id, canal, cuenta_id, turno_caja_id, estado, "
+            "ambito_fila, version_precios_id, creado_en, vence_en) VALUES (:id, :funcion_id, "
+            ":canal, :cuenta_id, :turno_caja_id, 'activo', :ambito_fila, :version_precios_id, "
+            ":creado_en, :vence_en)"
+        ),
+        datos,
+    )
+
+
+async def insertar_asientos_apartado(sesion: AsyncSession, filas: list[dict[str, Any]]) -> None:
+    await sesion.execute(
+        text(
+            "INSERT INTO apartado_asiento (apartado_id, asiento_id, precio_adulto_centimos, "
+            "precios_por_tipo, detalle_precio) VALUES (:apartado_id, :asiento_id, "
+            ":precio_adulto_centimos, CAST(:precios_por_tipo AS jsonb), "
+            "CAST(:detalle_precio AS jsonb))"
+        ),
+        filas,
+    )
+
+
+async def marcar_apartados(
+    sesion: AsyncSession,
+    funcion_id: UUID,
+    asiento_ids: Sequence[UUID],
+    apartado_id: UUID,
+    ahora: datetime,
+) -> list[Row[Any]]:
+    filas = await sesion.execute(
+        text(
+            "UPDATE asiento_funcion SET estado = 'apartado', apartado_id = :a, "
+            "version = version + 1, actualizado_en = :ahora "
+            "WHERE funcion_id = :f AND asiento_id = ANY(CAST(:ids AS uuid[])) AND estado = 'libre' "
+            "RETURNING asiento_id, version"
+        ),
+        {"f": funcion_id, "ids": list(asiento_ids), "a": apartado_id, "ahora": ahora},
+    )
+    return list(filas)
+
+
+_APARTADO = (
+    "id, funcion_id, canal, cuenta_id, turno_caja_id, estado, ambito_fila, version_precios_id, "
+    "creado_en, vence_en, cerrado_en"
+)
+
+
+async def apartado(
+    sesion: AsyncSession, apartado_id: UUID, *, bloquear: bool = False
+) -> Row[Any] | None:
+    sufijo = " FOR UPDATE" if bloquear else ""
+    return (
+        await sesion.execute(
+            text(f"SELECT {_APARTADO} FROM apartado WHERE id = :id{sufijo}"),  # noqa: S608
+            {"id": apartado_id},
+        )
+    ).one_or_none()
+
+
+async def apartado_activo_de(
+    sesion: AsyncSession, funcion_id: UUID, cuenta_id: UUID
+) -> Row[Any] | None:
+    return (
+        await sesion.execute(
+            text(
+                f"SELECT {_APARTADO} FROM apartado WHERE funcion_id = :f AND cuenta_id = :c "  # noqa: S608
+                "AND estado = 'activo' AND canal = 'web'"
+            ),
+            {"f": funcion_id, "c": cuenta_id},
+        )
+    ).first()
+
+
+async def asientos_de_apartado(sesion: AsyncSession, apartado_id: UUID) -> list[Row[Any]]:
+    filas = await sesion.execute(
+        text(
+            "SELECT asiento_id, precio_adulto_centimos, precios_por_tipo, detalle_precio "
+            "FROM apartado_asiento WHERE apartado_id = :a ORDER BY asiento_id"
+        ),
+        {"a": apartado_id},
+    )
+    return list(filas)
+
+
+async def cerrar_apartado(
+    sesion: AsyncSession, apartado_id: UUID, destino: str, ahora: datetime
+) -> bool:
+    r = await sesion.execute(
+        text(
+            "UPDATE apartado SET estado = :d, cerrado_en = :ahora "
+            "WHERE id = :id AND estado = 'activo'"
+        ),
+        {"id": apartado_id, "d": destino, "ahora": ahora},
+    )
+    return bool(getattr(r, "rowcount", 0))
+
+
+async def liberar_asientos(
+    sesion: AsyncSession, apartado_id: UUID, ahora: datetime
+) -> list[Row[Any]]:
+    filas = await sesion.execute(
+        text(
+            "UPDATE asiento_funcion SET estado = 'libre', apartado_id = NULL, "
+            "version = version + 1, actualizado_en = :ahora "
+            "WHERE apartado_id = :a AND estado = 'apartado' RETURNING asiento_id, version"
+        ),
+        {"a": apartado_id, "ahora": ahora},
+    )
+    return list(filas)
+
+
+async def vencidos(sesion: AsyncSession, ahora: datetime, limite: int) -> list[UUID]:
+    """Q4 de E09 §4.3, sin bloqueo."""
+    filas = await sesion.execute(
+        text(
+            "SELECT id FROM apartado WHERE estado = 'activo' AND vence_en <= :ahora "
+            "ORDER BY vence_en LIMIT :n"
+        ),
+        {"ahora": ahora, "n": limite},
+    )
+    return list(filas.scalars())

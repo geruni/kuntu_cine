@@ -1,0 +1,101 @@
+"""Apartados por la API (E07 §6; E09 §4.1). La compra en si llega con T-023.
+
+Aqui se junta lo que ``inventario`` no puede ver por estar mas abajo (E03 §4): la venta del canal
+(``catalogo``), el pase de la fila (``fila``) y, despues del ``COMMIT``, el aviso en vivo y la
+extension del cupo de la fila.
+"""
+
+from collections.abc import Sequence
+from dataclasses import dataclass, field
+from datetime import datetime, timedelta
+from typing import Any
+from uuid import UUID
+
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from kuntur.catalogo import fachada as catalogo
+from kuntur.cuentas.fachada import Usuario, exigir_permiso
+from kuntur.fila import fachada as fila
+from kuntur.inventario import fachada as inventario
+from kuntur.parametros import fachada as parametros
+from kuntur.plataforma.errores import ErrorDeNegocio
+
+
+@dataclass
+class Posterior:
+    """Lo que se hace despues del ``COMMIT`` (E03 §7.6): avisos en vivo y cupo de la fila."""
+
+    canal: str | None = None
+    cambios: list[dict[str, Any]] = field(default_factory=list)
+    cupo: tuple[str, UUID, datetime] | None = None  # (ambito, cuenta, hasta)
+
+
+async def _funcion(sesion: AsyncSession, funcion_id: UUID) -> Any:
+    funcion = await catalogo.obtener_funcion(sesion, funcion_id)
+    if funcion is None:
+        raise ErrorDeNegocio("NO_ENCONTRADO", "No existe esa funcion.")
+    return funcion
+
+
+def _exigir_taquilla(usuario: Usuario, sede_id: UUID) -> None:
+    """``taquilla.vender`` con turno de caja (E07 §6). Los turnos llegan con ``caja``: hasta
+    entonces ningun cajero tiene turno abierto (duda 73)."""
+    exigir_permiso(usuario, "taquilla.vender", sede_id)
+    raise ErrorDeNegocio("TURNO_CAJA_REQUERIDO")
+
+
+async def apartar(
+    sesion: AsyncSession,
+    redis: Any,
+    usuario: Usuario,
+    funcion_id: UUID,
+    asiento_ids: Sequence[UUID],
+    ahora: datetime,
+) -> tuple[dict[str, Any], Posterior]:
+    funcion = await _funcion(sesion, funcion_id)
+    if not usuario.es_cliente:
+        _exigir_taquilla(usuario, funcion.sede_id)
+    # E09 §4.1: primero la venta del canal, despues el pase.
+    if not catalogo.dominio.venta_web_abierta(funcion.estado, funcion.inicia_en, ahora):
+        raise ErrorDeNegocio("VENTA_CERRADA")
+    ambito = fila.ambito_de(funcion.preventa_id)
+    await fila.exigir_pase(redis, ambito, usuario.cuenta_id, ahora)
+    resultado = await inventario.apartar(
+        sesion,
+        funcion,
+        asiento_ids,
+        inventario.Titular("web", cuenta_id=usuario.cuenta_id),
+        ambito,
+        ahora,
+    )
+    gracia = await parametros.valor(sesion, "pago_gracia_seg")
+    posterior = Posterior(
+        canal=f"funcion:{funcion.id}",
+        cambios=[c.a_json() for c in resultado.cambios],
+        cupo=(ambito, usuario.cuenta_id, resultado.vence_en + timedelta(seconds=gracia)),
+    )
+    return resultado.apartado, posterior
+
+
+async def _propio(sesion: AsyncSession, usuario: Usuario, apartado_id: UUID) -> Any:
+    """Un apartado ajeno no existe para quien lo pide (V01 §5)."""
+    ap = await inventario.apartado_de(sesion, apartado_id)
+    if ap is None or ap.cuenta_id is None or ap.cuenta_id != usuario.cuenta_id:
+        raise ErrorDeNegocio("NO_ENCONTRADO", "No existe ese apartado.")
+    return ap
+
+
+async def obtener(sesion: AsyncSession, usuario: Usuario, apartado_id: UUID) -> dict[str, Any]:
+    return await inventario.vista_apartado(sesion, await _propio(sesion, usuario, apartado_id))
+
+
+async def cancelar(
+    sesion: AsyncSession, usuario: Usuario, apartado_id: UUID, ahora: datetime
+) -> Posterior:
+    """``DELETE /apartados/{id}``: libera de inmediato. La parte de la compra ``iniciada`` (y el
+    ``ESTADO_INVALIDO`` con un pago en proceso) llega con T-023."""
+    ap = await _propio(sesion, usuario, apartado_id)
+    cambios = await inventario.liberar_apartado(sesion, ap.id, "cancelado", ahora)
+    if cambios is None:
+        raise ErrorDeNegocio("ESTADO_INVALIDO", "El apartado ya no esta activo.")
+    return Posterior(canal=f"funcion:{ap.funcion_id}", cambios=[c.a_json() for c in cambios])

@@ -284,14 +284,18 @@ async def test_cartelera_con_reglas_tipos_y_ocupacion(sistema: Sistema) -> None:
     }
     assert r["precio_desde"] == "9.00"
     # 80 % ocupada (120 de 150): el sabado noche sube a 23,00 (CA-RF-GER-02-2).
+    # Un apartado interno (sin cuenta) que ocupa 120 asientos: basta para la ocupacion.
     async with sistema.bd.transaccion() as s:
         await s.execute(
             text(
-                "UPDATE asiento_funcion SET estado = 'apartado', apartado_id = gen_random_uuid() "
+                "WITH a AS (INSERT INTO apartado (id, funcion_id, canal, ambito_fila, "
+                "version_precios_id, creado_en, vence_en) VALUES (gen_random_uuid(), :f, "
+                "'interno', 'general', :v, now(), now() + interval '1 hour') RETURNING id) "
+                "UPDATE asiento_funcion SET estado = 'apartado', apartado_id = (SELECT id FROM a) "
                 "WHERE funcion_id = :f AND asiento_id IN (SELECT asiento_id FROM asiento_funcion "
                 "WHERE funcion_id = :f ORDER BY asiento_id LIMIT 120)"
             ),
-            {"f": f["fn_sabado_noche"]},
+            {"f": f["fn_sabado_noche"], "v": semilla["version_precios_id"]},
         )
     assert await _adulto(n, f["fn_sabado_noche"]) == "23.00"
 

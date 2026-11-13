@@ -6,6 +6,7 @@ simulador). Responden ``404`` hasta que llegue su tarea.
 """
 
 from typing import Annotated, Any, Literal
+from uuid import UUID
 
 from fastapi import APIRouter, Depends, Header, Query, Request
 from fastapi.routing import APIRoute
@@ -149,6 +150,19 @@ async def codigos_acceso(
         )
 
     return await servicio.ultimo_codigo(e.config, normal, vigente)
+
+
+class PedidoPases(EsquemaEntrada):
+    ambito: str = Field(pattern=r"^(general|preventa-[0-9a-f-]{36})$")
+    cuenta_ids: list[UUID] = Field(max_length=servicio.MAX_SESIONES)
+
+
+@router.post("/pases")
+async def pases(pedido: PedidoPases, request: Request) -> dict[str, Any]:
+    estado = _estado(request)
+    return await servicio.otorgar_pases(
+        estado.bd, estado.redis, estado.reloj, pedido.ambito, pedido.cuenta_ids
+    )
 
 
 @router.get("/reloj")

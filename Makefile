@@ -35,6 +35,9 @@ levantar: web-compilar ## Entorno local completo en https://localhost:8443
 	@# api-1 y api-2 comparten imagen: construirla una vez evita que ambas la creen a la vez.
 	$(COMPOSE) build api-1 simulador
 	$(COMPOSE) up -d --wait
+	@# Nginx resuelve api-1 y api-2 al arrancar: si se recrearon con otra IP, la vieja queda en el
+	@# upstream y esa replica no recibe trafico (Connection refused). Reiniciarlo la vuelve a leer.
+	$(COMPOSE) restart proxy
 	@echo "Listo: $(URL)/api/v1/salud/vivo"
 
 bajar: ## Detiene y borra contenedores y volumenes

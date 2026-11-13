@@ -1,0 +1,348 @@
+"""Apartar, liberar y expirar asientos; el mapa de una funcion (E09 §3–4; E07 §4.2, §6.1).
+
+Lo que no puede venderse dos veces se decide aqui, en PostgreSQL: ``FOR UPDATE SKIP LOCKED``
+sobre ``asiento_funcion`` y ``UPDATE … WHERE estado = 'libre'`` (RNF-FIA-01). El pase de la fila y
+el canal en vivo los pone quien llama (``compras``, ``cartelera``): son modulos superiores (E03 §4).
+"""
+
+import json
+from collections.abc import Sequence
+from dataclasses import dataclass
+from datetime import datetime, timedelta
+from decimal import Decimal
+from typing import Any, Literal
+from uuid import UUID
+
+import uuid6
+from sqlalchemy.exc import IntegrityError
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from kuntur.catalogo import fachada as catalogo
+from kuntur.inventario import dominio, repositorio
+from kuntur.parametros import fachada as parametros
+from kuntur.plataforma import outbox
+from kuntur.plataforma.dinero import a_texto
+from kuntur.plataforma.errores import ErrorDeNegocio
+from kuntur.plataforma.reloj import en_lima
+from kuntur.precios import fachada as precios
+
+Canal = Literal["web", "taquilla", "interno"]
+MotivoLiberacion = Literal["vencido", "cancelado", "fallido"]
+LOTE_EXPIRAR = 200  # E09 §4.3
+
+
+@dataclass(frozen=True)
+class Titular:
+    canal: Canal
+    cuenta_id: UUID | None = None
+    turno_caja_id: UUID | None = None
+
+
+@dataclass(frozen=True)
+class Cambio:
+    """Un cambio de estado para ``asientos.cambiados`` (E08 §2)."""
+
+    asiento_id: UUID
+    estado: str
+    version: int
+
+    def a_json(self) -> dict[str, Any]:
+        return {"asiento_id": str(self.asiento_id), "estado": self.estado, "version": self.version}
+
+
+@dataclass(frozen=True)
+class Resultado:
+    apartado: dict[str, Any]
+    funcion_id: UUID
+    cambios: list[Cambio]
+    vence_en: datetime
+
+
+def _plano(filas: Sequence[Any]) -> dict[UUID, dominio.Asiento]:
+    return {
+        f.id: dominio.Asiento(
+            f.id,
+            f.fila,
+            f.numero,
+            f.etiqueta,
+            f.tipo,
+            f.clase_precio,
+            f.columna,
+            f.pareja_asiento_id,
+        )
+        for f in filas
+    }
+
+
+def _jsonb(crudo: Any) -> Any:
+    return json.loads(crudo) if isinstance(crudo, str) else crudo
+
+
+def _ocupacion(estados: Sequence[Any]) -> Decimal:
+    ocupados = sum(1 for e in estados if e.estado in ("apartado", "vendido"))
+    bloqueados = sum(1 for e in estados if e.estado == "bloqueado")
+    return precios.dominio.ocupacion_actual(ocupados, 0, len(estados), bloqueados)
+
+
+# --- vistas ------------------------------------------------------------------------------
+
+
+async def vista_apartado(
+    sesion: AsyncSession, ap: Any, plano: dict[UUID, dominio.Asiento] | None = None
+) -> dict[str, Any]:
+    """``apartado`` de E07 §6.1."""
+    if plano is None:
+        funcion = await catalogo.obtener_funcion(sesion, ap.funcion_id)
+        plano = _plano(await catalogo.plano_de_sala(sesion, funcion.sala_id))
+    asientos = []
+    for fila in await repositorio.asientos_de_apartado(sesion, ap.id):
+        a = plano.get(fila.asiento_id)
+        precios_tipo: dict[str, int] = _jsonb(fila.precios_por_tipo)
+        tipo = a.tipo if a else "regular"
+        asientos.append(
+            {
+                "asiento_id": str(fila.asiento_id),
+                "etiqueta": a.etiqueta if a else None,
+                "tipo": tipo,
+                "precios_por_tipo": {t: a_texto(c) for t, c in precios_tipo.items()},
+                "tipos_permitidos": dominio.tipos_permitidos(tipo, list(precios_tipo)),
+            }
+        )
+    asientos.sort(key=lambda x: (x["etiqueta"] or "", x["asiento_id"]))
+    return {
+        "id": str(ap.id),
+        "funcion_id": str(ap.funcion_id),
+        "estado": ap.estado,
+        "creado_en": en_lima(ap.creado_en),
+        "vence_en": en_lima(ap.vence_en),
+        "asientos": asientos,
+    }
+
+
+# --- apartar (E09 §3, §4.1) ----------------------------------------------------------------
+
+
+def _no_disponibles(ids: Sequence[UUID]) -> ErrorDeNegocio:
+    return ErrorDeNegocio(
+        "ASIENTO_NO_DISPONIBLE",
+        "Uno o mas asientos ya no estan disponibles.",
+        asiento_ids=[str(i) for i in ids],
+    )
+
+
+async def apartar(
+    sesion: AsyncSession,
+    funcion: Any,
+    asiento_ids: Sequence[UUID],
+    titular: Titular,
+    ambito_fila: str,
+    ahora: datetime,
+) -> Resultado:
+    """Todo o nada. Quien llama ya verifico la venta del canal y el pase (E09 §4.1).
+
+    Orden de las reglas (E09 §3): cantidad, restringidos, disponibilidad, aislado, uno por
+    funcion. RN-12 se mira tambien **antes** de bloquear (sin bloqueo): repetir el apartado con
+    los mismos asientos es ``APARTADO_ACTIVO_EXISTENTE`` y no ``ASIENTO_NO_DISPONIBLE``
+    (CA-RF-CLI-05-4, CB-11; duda 72). El indice unico sigue siendo la defensa final.
+    """
+    pedidos = list(dict.fromkeys(asiento_ids))
+    maximo = await parametros.valor(sesion, "max_asientos_por_compra")
+    if not 1 <= len(pedidos) <= maximo or len(pedidos) != len(asiento_ids):
+        raise ErrorDeNegocio(
+            "LIMITE_ASIENTOS", f"Puede apartar de 1 a {maximo} asientos.", maximo=maximo
+        )
+    plano = _plano(await catalogo.plano_de_sala(sesion, funcion.sala_id))
+    ajenos = [i for i in pedidos if i not in plano]
+    if ajenos:
+        raise _no_disponibles(ajenos)
+    restringidos = dominio.restringidos(pedidos, plano)
+    if restringidos:
+        raise ErrorDeNegocio(
+            "ASIENTO_RESTRINGIDO",
+            "Un asiento de acompanante se aparta junto con su silla de ruedas.",
+            asiento_ids=sorted(str(i) for i in restringidos),
+        )
+    if (
+        titular.canal == "web"
+        and titular.cuenta_id is not None
+        and await repositorio.apartado_activo_de(sesion, funcion.id, titular.cuenta_id)
+    ):
+        raise ErrorDeNegocio("APARTADO_ACTIVO_EXISTENTE")
+
+    bloqueados = set(await repositorio.bloquear_libres(sesion, funcion.id, pedidos))
+    faltan = [i for i in pedidos if i not in bloqueados]
+    if faltan:
+        raise _no_disponibles(faltan)
+    estados = await repositorio.estados(sesion, funcion.id)
+    no_libres = {e.asiento_id for e in estados if e.estado != "libre"}
+    solos = dominio.aislados(list(plano.values()), no_libres, pedidos)
+    if solos:
+        raise ErrorDeNegocio(
+            "ASIENTO_AISLADO",
+            "La seleccion deja un asiento solo.",
+            asientos_aislados=sorted({a.etiqueta for a in solos}),
+        )
+
+    # Precios congelados: una vez por clase presente, con la ocupacion previa (RF-GER-07, RN-16).
+    calc = await precios.calculadora(sesion, ahora)
+    ocupacion = _ocupacion(estados)
+    fp = precios.dominio.FuncionPrecio(funcion.sede_id, funcion.formato, funcion.inicia_en)
+    por_clase = {
+        clase: calc.calcular(fp, clase, ocupacion)
+        for clase in {plano[i].clase_precio for i in pedidos}
+    }
+    apartado_id = uuid6.uuid7()
+    duracion = await parametros.valor(sesion, "apartado_duracion_seg")
+    vence_en = ahora + timedelta(seconds=duracion)
+    try:
+        async with sesion.begin_nested():
+            await repositorio.insertar_apartado(
+                sesion,
+                {
+                    "id": apartado_id,
+                    "funcion_id": funcion.id,
+                    "canal": titular.canal,
+                    "cuenta_id": titular.cuenta_id,
+                    "turno_caja_id": titular.turno_caja_id,
+                    "ambito_fila": ambito_fila,
+                    "version_precios_id": next(iter(por_clase.values())).version_precios_id,
+                    "creado_en": ahora,
+                    "vence_en": vence_en,
+                },
+            )
+    except IntegrityError as e:
+        if "apartado_activo" in str(e.orig):
+            raise ErrorDeNegocio("APARTADO_ACTIVO_EXISTENTE") from None
+        raise
+    await repositorio.insertar_asientos_apartado(
+        sesion,
+        [
+            {
+                "apartado_id": apartado_id,
+                "asiento_id": i,
+                "precio_adulto_centimos": por_clase[plano[i].clase_precio].adulto_centimos,
+                "precios_por_tipo": json.dumps(por_clase[plano[i].clase_precio].precios),
+                "detalle_precio": json.dumps(por_clase[plano[i].clase_precio].detalle()),
+            }
+            for i in pedidos
+        ],
+    )
+    marcados = await repositorio.marcar_apartados(sesion, funcion.id, pedidos, apartado_id, ahora)
+    if len(marcados) != len(pedidos):
+        # Con los asientos bloqueados no deberia pasar: mejor revertir que vender a medias.
+        raise RuntimeError("asiento_funcion cambio con el bloqueo tomado")
+    await outbox.publicar(
+        sesion,
+        "apartado.creado",
+        apartado_id,
+        {
+            "apartado_id": str(apartado_id),
+            "funcion_id": str(funcion.id),
+            "asiento_ids": [str(i) for i in pedidos],
+        },
+        ahora=ahora,
+    )
+    ap = await repositorio.apartado(sesion, apartado_id)
+    return Resultado(
+        apartado=await vista_apartado(sesion, ap, plano),
+        funcion_id=funcion.id,
+        cambios=[Cambio(m.asiento_id, "apartado", m.version) for m in marcados],
+        vence_en=vence_en,
+    )
+
+
+# --- liberar y expirar (E09 §4.2, §4.3) ---------------------------------------------------
+
+
+async def liberar_apartado(
+    sesion: AsyncSession, apartado_id: UUID, motivo: MotivoLiberacion, ahora: datetime
+) -> list[Cambio] | None:
+    """``activo → <motivo>`` y sus asientos a ``libre``. ``None`` si ya no estaba activo."""
+    ap = await repositorio.apartado(sesion, apartado_id, bloquear=True)
+    if ap is None or ap.estado != "activo":
+        return None
+    if not await repositorio.cerrar_apartado(sesion, apartado_id, motivo, ahora):
+        return None
+    liberados = await repositorio.liberar_asientos(sesion, apartado_id, ahora)
+    await outbox.publicar(
+        sesion,
+        "apartado.liberado",
+        apartado_id,
+        {
+            "apartado_id": str(apartado_id),
+            "funcion_id": str(ap.funcion_id),
+            "asiento_ids": [str(f.asiento_id) for f in liberados],
+            "motivo": motivo,
+        },
+        ahora=ahora,
+    )
+    return [Cambio(f.asiento_id, "libre", f.version) for f in liberados]
+
+
+async def apartado_de(sesion: AsyncSession, apartado_id: UUID) -> Any:
+    return await repositorio.apartado(sesion, apartado_id)
+
+
+async def vencidos(sesion: AsyncSession, ahora: datetime) -> list[UUID]:
+    return await repositorio.vencidos(sesion, ahora, LOTE_EXPIRAR)
+
+
+# --- mapa (E07 §4.2) ---------------------------------------------------------------------
+
+
+async def mapa(
+    sesion: AsyncSession, funcion: Any, cuenta_id: UUID | None, ahora: datetime
+) -> dict[str, Any]:
+    plano = _plano(await catalogo.plano_de_sala(sesion, funcion.sala_id))
+    estados = {e.asiento_id: e for e in await repositorio.estados(sesion, funcion.id)}
+    calc = await precios.calculadora(sesion, ahora)
+    ocupacion = _ocupacion(list(estados.values()))
+    fp = precios.dominio.FuncionPrecio(funcion.sede_id, funcion.formato, funcion.inicia_en)
+    tabla: dict[str, dict[str, str]] = {}
+    for clase in sorted({a.clase_precio for a in plano.values()}):
+        r = calc.intentar(fp, clase, ocupacion)
+        if r is not None:
+            tabla[clase] = {t: a_texto(c) for t, c in r.precios.items()}
+    asientos = []
+    for a in sorted(plano.values(), key=lambda x: (x.fila, x.columna)):
+        e = estados.get(a.id)
+        if e is None:
+            continue  # asiento agregado despues de crear la funcion: no se vende
+        asientos.append(
+            {
+                "id": str(a.id),
+                "etiqueta": a.etiqueta,
+                "fila": a.fila,
+                "numero": a.numero,
+                "columna": a.columna,
+                "tipo": a.tipo,
+                "clase_precio": a.clase_precio,
+                "pareja_asiento_id": None
+                if a.pareja_asiento_id is None
+                else str(a.pareja_asiento_id),
+                "estado": e.estado,
+                "version": e.version,
+            }
+        )
+    mio = None
+    if cuenta_id is not None:
+        ap = await repositorio.apartado_activo_de(sesion, funcion.id, cuenta_id)
+        if ap is not None:
+            mio = {
+                "id": str(ap.id),
+                "vence_en": en_lima(ap.vence_en),
+                "asiento_ids": [
+                    str(f.asiento_id) for f in await repositorio.asientos_de_apartado(sesion, ap.id)
+                ],
+            }
+    return {
+        "funcion_id": str(funcion.id),
+        "generado_en": en_lima(ahora),
+        "sala": {
+            "filas": sorted({a.fila for a in plano.values()}),
+            "columnas": max((a.columna for a in plano.values()), default=0),
+        },
+        "precios": tabla,
+        "asientos": asientos,
+        "mi_apartado": mio,
+    }

@@ -1,4 +1,5 @@
-"""Rutas publicas de la cartelera (E07 §4). El mapa y las sugerencias llegan con el inventario."""
+"""Rutas de la cartelera (E07 §4): publicas, salvo el mapa (cliente con pase o taquilla).
+Las sugerencias llegan con T-019."""
 
 from datetime import date, time
 from typing import Annotated, Any, Literal
@@ -6,9 +7,10 @@ from uuid import UUID
 
 from fastapi import APIRouter, Query, Request, Response
 
+from kuntur.cartelera import mapa as mapa_funcion
 from kuntur.cartelera import servicio
 from kuntur.catalogo.fachada import dominio as catalogo
-from kuntur.cuentas.fachada import PUBLICA
+from kuntur.cuentas.fachada import PUBLICA, ConSesion
 from kuntur.plataforma.bd import SesionBD
 
 router = APIRouter(tags=["cartelera"])
@@ -143,3 +145,12 @@ async def detalle(
         lambda: servicio.detalle(sesion, funcion_id, ahora),
     )
     return resultado
+
+
+@router.get("/funciones/{funcion_id}/mapa")
+async def mapa(
+    funcion_id: UUID, usuario: ConSesion, request: Request, sesion: SesionBD
+) -> dict[str, Any]:
+    """Sin cache: cada lectura es el estado de este instante (E07 §4.2)."""
+    redis, ahora = _contexto(request)
+    return await mapa_funcion.mapa(sesion, redis, usuario, funcion_id, ahora)

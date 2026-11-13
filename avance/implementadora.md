@@ -4,6 +4,7 @@
 
 | Tarea | Fecha | Rama | Resultado |
 |---|---|---|---|
+| T-018 Inventario: apartar, liberar, expirar | 2026-11-13 | `t-018-inventario-apartados` (fusionada) | Migración `0006`; `apartar` con `FOR UPDATE SKIP LOCKED`, reglas de E09 §3 (cantidad, restringidos, disponibilidad, aislado con S-13, uno por función), precios congelados, `liberar_apartado`, trabajo `expirar_apartados`, mapa, `asientos.cambiados` en vivo, canal `funcion:<id>` con `PASE_REQUERIDO`, rutas `/apartados`; `fila` mínima y `POST /api/prueba/pases`. **Integración: 200 corrutinas por la misma butaca → 1 ganador; 120 selecciones solapadas → sin interbloqueo ni doble asiento** |
 | T-017 Versiones de precios y aprobaciones | 2026-11-13 | `t-017-versiones-precios` (fusionada) | Migración `0005`; tipos de entrada, versiones (borrador por copia, `PUT` completo, simulación, publicación con vigencia, volver atrás), cambio grande → `202 REQUIERE_APROBACION`; módulo `aprobaciones` con resolutores y `AUTOAPROBACION_PROHIBIDA`; precios reales en la cartelera; S-43 (sede sin precios no crea funciones). Semilla con la versión 1 de V03 §3.4. Pasan 27 de las 38 de `test_fase2_precios.py`; las 11 restantes esperan T-018, T-023, T-027 y T-046 |
 | T-016 Motor de precios (dominio puro) | 2026-11-13 | `t-016-motor-precios` (fusionada) | `kuntur/precios/dominio.py`: `calcular_precios` (E09 §2.3) con `detalle_precio` (§2.4), condiciones de §2.2, `ocupacion_actual` (§2.1), validación de versiones (§2.5) y `cambios_grandes` (§2.6). Sin base de datos. 76 unitarias (los 8 casos de V03 §3.4 y el ejemplo de E09) y 4 de propiedades P1 a P7 con `hypothesis`; cobertura de líneas y ramas del módulo: **100 %** |
 | T-015 Llaves de acceso (WebAuthn) | 2026-11-13 | `t-015-passkeys` (fusionada) | Rutas `/autenticacion/passkeys/*` y `/yo/passkeys` con `webauthn` 3.0.1. Desafío de 5 min en `kc:webauthn:desafio:<desafío>` (nombre acordado con la persona responsable), contador de firmas y sesión con `metodo = passkey`. En la web, con `@simplewebauthn/browser` 14.0.0: ingresar con llave, ofrecerla tras el código y Mi cuenta → Llaves de acceso. Pasa CA-RF-CLI-17-4 (Chromium, autenticador virtual) |
@@ -24,7 +25,32 @@
 
 ## Tarea siguiente
 
-**T-018** (inventario: apartar, liberar, expirar). Usa `precios.calculadora` para congelar los precios (ver "Qué dejó T-017").
+**T-019** (sugerencia de asientos, E09 §14). Puede usar `inventario.dominio` (segmentos, `aislados`) y `cartelera/mapa.py` para el acceso (ver "Qué dejó T-018").
+
+## Estado de las pruebas de la fase 2 (2026-11-13, tras T-018)
+
+Corridas por archivo, con el entorno recién levantado:
+
+| Archivo | Pasan | Fallan | Por qué fallan |
+|---|---|---|---|
+| `test_fase2_apartados.py` | 18 de 23 | 5 | 3 esperan T-023 (`POST /compras`, `compras-completadas`); 1 espera T-042 (bloqueos); `05_3` contradice E09 §3.1 (duda 74) |
+| `test_fase2_precios.py` | 35 de 38 | 3 | T-023 (compra que cobra 18), T-027 (notificación) y T-046 (`/admin/auditoria`) |
+| `test_fase2_sugerencias.py` | 0 de 6 | 6 | T-019 (`POST /funciones/{id}/sugerencias`) |
+| fases 0 y 1 | — | 2 que tocan T-018 | Ya pasan RN-04 y CA-RF-ADM-01-2. CA-RF-GER-16-1 llega hasta `GET /admin/auditoria` (T-046/T-047) y 7.4 espera T-041 |
+
+Pasan, entre otras: CA-RF-CLI-03-1 (B ve el apartado en ≤ 2 s), 03-2 (parte de la API: `resincronizar` primero; `PASE_REQUERIDO` sin pase), 05-1, 05-2 (sin compra), 05-4 (los dos), 05-5, RN-08/S-14 (2 de 3), RN-11 (los dos), RN-12, CA-RNF-FIA-01-1 (versión reducida de 50) y 01-2 (200 solapadas, sin interbloqueo); 3 de 3 corridas seguidas.
+
+**La suite completa de aceptación no terminó antes del commit:** queda por correr `make probar-aceptacion` al empezar T-019.
+
+**Caja blanca:**
+- `pruebas/integracion/inventario/test_apartados.py` (6), entre ellas **200 corrutinas por la misma butaca → 1 ganador** y **120 selecciones solapadas → sin interbloqueo ni doble asiento**.
+- Unitarias: `inventario/test_dominio.py`, `inventario/test_servicio.py` y `compras/test_servicio.py`.
+
+**Totales:**
+- `make revisar`: pasa.
+- Servidor: 340 unitarias y 134 de integración.
+- `make invariantes`: las 17 en `ok`.
+- `make openapi`: 65 operaciones.
 
 ## Estado de las pruebas de la fase 2 (2026-11-13, tras T-017)
 
@@ -135,6 +161,25 @@ T-002 a T-007 no tienen criterios CA propios que ya se puedan probar por API. Su
 | T-010: CA-RF-ADM-01-2, 3; CA-RF-ADM-02-1, 2; la prueba de rutas | **Caja blanca completa:** `servidor/pruebas/integracion/cuentas/test_personal.py` (TOTP, token nuevo, código reutilizado, restablecimiento, cambio de rol, sede y estado revoca al instante, validaciones de creación, primer ingreso, parámetros) y `pruebas/unitarias/cuentas/test_personal.py` (matriz, RFC 6238, Argon2id). **Prueba de rutas:** `pruebas/unitarias/cuentas/test_rutas_protegidas.py` recorre la app (`prueba` y `demo`) y `docs/api/openapi.json`. **Por API:** parcial; el resto espera la semilla con sedes (T-011) |
 | T-009: CA-RF-CLI-17-1 a 3, CA-RF-CLI-19-1, CA-RF-CLI-20-1, CA-RF-CLI-21-1 | **Pasan por API** (`test_fase1_cuentas_cliente.py`). En caja blanca: `servidor/pruebas/integracion/cuentas/test_clientes.py` (28) y `test_correo.py` (Mailpit real); unitarias en `pruebas/unitarias/cuentas/test_dominio.py` |
 | T-008: pruebas propias del simulador para cada valor de prueba y cada modo de falla | `simulador/pruebas/unitarias/test_reglas.py` (tabla de valores, firma, reglas de comprobantes) y `simulador/pruebas/integracion/` (cada tarjeta y código de Yape con su aviso firmado; `…0119`, `…0135` y `caida` con Uvicorn real; los 7 modos, `duracion_seg`, reintentos y abandono de avisos; idempotencia concurrente; reembolsos; comprobantes) |
+
+## Qué dejó T-018 (para quien siga)
+
+- **Migración `0006`:** `apartado` y `apartado_asiento` (E06 §5) y la FK `asiento_funcion.apartado_id → apartado`. La FK `apartado.turno_caja_id → turno_caja` la agrega la migración de `turno_caja`.
+- **`inventario`:**
+  - `dominio.py`: `segmentos`, `restringidos`, `aislados` con la excepción de S-13 y `tipos_permitidos`.
+  - `servicio.apartar(sesion, funcion, asiento_ids, Titular, ambito, ahora)`: todo o nada, `SKIP LOCKED`, precios congelados por clase con `precios.calculadora` y outbox `apartado.creado`. Devuelve `Resultado(apartado, funcion_id, cambios, vence_en)`.
+  - `liberar_apartado(sesion, id, motivo, ahora)` devuelve los `Cambio`, o `None` si ya no estaba activo.
+  - `mapa(...)`, `vista_apartado(...)`, `ocupaciones(...)` y el trabajo `expirar_apartados` (cada 5 s, en `worker.trabajos_del_sistema`).
+- **`fila` mínima** (`fila/servicio.py`): `ambito_de(preventa_id)`, `tiene_pase` y `exigir_pase` (`PASE_REQUERIDO`), `extender_cupo` (`ZADD … GT`) y `otorgar_pases`, sobre `kc:fila:<ambito>:activos` (E02 §13). **T-036** agrega la sala de espera, los turnos y el `tick`; **T-037**, las preventas y el ámbito `preventa-<id>` con su tabla.
+- **`compras`:** `POST/GET/DELETE /apartados`. **Para T-023:**
+  - `DELETE` debe pasar la compra `iniciada` a `expirada` y responder `ESTADO_INVALIDO` si hay un pago en proceso.
+  - `expirar_apartados` debe sumar la parte de compras de E09 §4.3 (`cobrada`, intento en proceso con `pago_gracia_seg`, `iniciada → expirada`).
+  - Falta `inventario.marcar_vendidos`.
+- **`cartelera`:** `GET /funciones/{id}/mapa` (`cartelera/mapa.py`) y el autorizador del canal `funcion:<id>` (`PASE_REQUERIDO` o `SIN_PERMISO`), registrado en `principal`. La duda 15 de la verificadora queda resuelta: ahora responde `PASE_REQUERIDO`.
+- **Eventos en vivo:** `compras` y `expirar_apartados` publican `asientos.cambiados` después del `COMMIT` (`bd.al_confirmar` en la API; directo en el `worker`).
+- **Soporte de pruebas:** `POST /api/prueba/pases` `{ambito, cuenta_ids}` da un pase de `pase_duracion_seg` (provisional hasta T-036).
+- **Entorno:** `make levantar` ahora reinicia `proxy` al final. Antes, Nginx guardaba la IP vieja de una réplica recreada y esa réplica no recibía tráfico (`Connection refused`). Con 200 conexiones a la vez aparecían errores de TLS en el cliente.
+- **Cobertura de las unitarias:** `compras` 80,6 %, `inventario` 88,9 %, `precios` 86 %.
 
 ## Qué dejó T-017 (para quien siga)
 
@@ -543,6 +588,20 @@ T-002 a T-007 no tienen criterios CA propios que ya se puedan probar por API. Su
    - **`GET /admin/aprobaciones`:** `solicitante` es `{id}` (sin nombre: E07 no lo fija y no se exponen datos personales que no hagan falta). Se agregan `referencia_id`, `aprobador`, `comentario` y `resuelta_en`.
    - **Simulación:** la semana son 7 días desde `semana_inicio`, en hora de Lima, sea el día que sea (duda 13 de la verificadora). "Actual" es la versión vigente ahora. Entran las funciones no canceladas. Sin pronóstico, las entradas esperadas son el 50 % de la capacidad. En `errores`, `tipo_entrada` es `null` si lo que falta es el precio base.
    - **Versión 1 de la semilla:** el autor es `gerente1`; rige desde el instante del reinicio. Los textos de documento de los tipos ("DNI o partida que acredite menos de 12 años", "Carné del CONADIS") son propuestas: E02 y V03 no los fijan.
+
+72. **E09 §3 frente a CA-RF-CLI-05-4 — orden de RN-12.** E09 §3 evalúa la disponibilidad (regla 4) antes que "un apartado activo por función" (regla 6). Repetir `POST /apartados` con los mismos asientos daría `ASIENTO_NO_DISPONIBLE` (los tiene el propio cliente), pero CA-RF-CLI-05-4 y CB-11 piden `APARTADO_ACTIVO_EXISTENTE`. **Decisión:** antes de bloquear se mira, sin bloqueo, si la cuenta ya tiene un apartado activo en la función. El índice único `apartado_activo_cuenta_uq` sigue como defensa final, después del bloqueo, tal como dice E09 §4.1. Se pide alinear E09 §3.
+73. **T-018 — lo que todavía no existe.**
+   - **Taquilla:** `POST /apartados` con `taquilla.vender` de la sede responde `TURNO_CAJA_REQUERIDO`, porque no hay turnos de caja hasta su tarea. El mapa sí funciona para taquilla.
+   - **E09 §4.1 `antifraude.verificar_limite('apartar')`:** no se llama; llega con `antifraude`.
+   - **Regla 2 de E09 §3 (límite por cuenta en preventa):** llega con las preventas (T-037).
+   - **Fila sin Redis:** en `general` se deja pasar. En una preventa la excepción sube como `500`: E09 §6.6 pide `503` con `Retry-After: 5`, pero E02 §11 no tiene un código para eso. Se resuelve en T-036/T-037.
+74. **`test_CA_RF_CLI_05_3_delete_libera_de_inmediato` contradice E09 §3.1.** La prueba aparta E-1, E-2 y E-3 en una función vacía. E-4 es el último asiento del segmento 1–4 (V03 §3.2; `SEGMENTOS_REGULAR` de `kc/asientos.py`). Sus vecinos son E-3 (de la selección) y el borde, que E09 §3.1 cuenta como ocupado: E-4 queda **aislado**, y hay alternativas en toda la sala. El servidor responde `ASIENTO_AISLADO` y la prueba espera `201`. Se pide a la verificadora elegir, por ejemplo, E-1 a E-4, o E-5 a E-7 con E-8 libre al lado. No se modificó la prueba.
+75. **T-018 — detalles que E07 §6 no fija.** Decisiones conservadoras:
+   - Un `asiento_id` repetido en el pedido → `LIMITE_ASIENTOS` (regla 1, "cantidad"); un asiento que no es de la sala de la función → `ASIENTO_NO_DISPONIBLE` con ese id.
+   - `DELETE` de un apartado que ya no está activo → `ESTADO_INVALIDO`. `GET` o `DELETE` de un apartado ajeno → `NO_ENCONTRADO` (V01 §5).
+   - Un asiento agregado a la sala después de crear la función no aparece en el mapa ni se vende: no tiene fila en `asiento_funcion`.
+   - Los precios del apartado usan la ocupación previa a la selección (E09 §2.1, "en este instante").
+   - El mapa de taquilla trae `mi_apartado: null`: los apartados de taquilla son por turno, no por cuenta.
 
 ## Resumen de la sesión de la fase 1 (T-013 a T-015, 2026-11-13)
 

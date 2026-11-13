@@ -756,3 +756,18 @@ async def funciones_entre(sesion: AsyncSession, desde: datetime, hasta: datetime
     Cada fila: ``id, sede_id, formato, inicia_en, capacidad, sala_tipo``.
     """
     return await repositorio.funciones_entre(sesion, desde, hasta)
+
+
+# --- para inventario y la cartelera --------------------------------------------------------
+
+
+async def obtener_funcion(sesion: AsyncSession, funcion_id: UUID) -> Any:
+    """La fila de la funcion (``id, sala_id, sede_id, formato, inicia_en, estado, preventa_id,
+    capacidad``…) o ``None``."""
+    return await repositorio.funcion(sesion, funcion_id)
+
+
+async def plano_de_sala(sesion: AsyncSession, sala_id: UUID) -> list[Any]:
+    """Asientos activos: ``id, fila, numero, etiqueta, tipo, clase_precio, columna,
+    pareja_asiento_id``."""
+    return await repositorio.asientos(sesion, sala_id)
