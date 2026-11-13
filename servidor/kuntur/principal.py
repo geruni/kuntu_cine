@@ -7,7 +7,7 @@ import structlog
 from fastapi import FastAPI
 from starlette.types import ASGIApp, Receive, Scope, Send
 
-from kuntur.plataforma import errores, registros, salud, telemetria
+from kuntur.plataforma import errores, registros, salud, telemetria, vivo
 from kuntur.plataforma import redis as kc_redis
 from kuntur.plataforma.bd import BaseDatos
 from kuntur.plataforma.config import Config, obtener_config
@@ -49,9 +49,14 @@ def crear_app(config: Config | None = None) -> FastAPI:
         habilitado=config.es_entorno_de_prueba, variable=config.fallas, almacen=cliente_redis
     )
 
+    canal_vivo = vivo.Vivo(cliente_redis)
+
     @asynccontextmanager
     async def ciclo_de_vida(_: FastAPI) -> AsyncIterator[None]:
+        await canal_vivo.repartidor.iniciar()
         yield
+        # Cierra las conexiones SSE: los clientes reconectan a otra replica (E08 §3.4).
+        await canal_vivo.repartidor.detener()
         await bd.cerrar()
         await cliente_redis.aclose()
 
@@ -68,6 +73,7 @@ def crear_app(config: Config | None = None) -> FastAPI:
     app.state.redis = cliente_redis
     app.state.reloj = reloj
     app.state.fallas = fallas
+    app.state.vivo = canal_vivo
 
     errores.instalar(app)
     # El ultimo agregado es el mas externo: la traza envuelve todo, incluso al reloj.
@@ -76,4 +82,5 @@ def crear_app(config: Config | None = None) -> FastAPI:
     app.add_middleware(telemetria.MiddlewareTraza)
 
     app.include_router(salud.router, prefix=PREFIJO_API)
+    app.include_router(vivo.router, prefix=PREFIJO_API)
     return app
