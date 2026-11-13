@@ -18,7 +18,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from kuntur.catalogo import fachada as catalogo
-from kuntur.inventario import dominio, repositorio
+from kuntur.inventario import dominio, repositorio, sugerencia
 from kuntur.parametros import fachada as parametros
 from kuntur.plataforma import outbox
 from kuntur.plataforma.dinero import a_texto
@@ -345,4 +345,50 @@ async def mapa(
         "precios": tabla,
         "asientos": asientos,
         "mi_apartado": mio,
+    }
+
+
+# --- sugerencia (E09 §14) ----------------------------------------------------------------
+
+
+async def sugerir(
+    sesion: AsyncSession,
+    funcion: Any,
+    cantidad: int,
+    preferencia: sugerencia.Preferencia,
+    presupuesto_centimos: int | None,
+    ahora: datetime,
+) -> dict[str, Any]:
+    """``POST /funciones/{id}/sugerencias`` (E07 §4). No aparta: solo lee (E09 §14).
+
+    El precio adulto sale del motor con la ocupacion del momento, como el mapa; el que vale es el
+    que se congele al apartar.
+    """
+    maximo = await parametros.valor(sesion, "max_asientos_por_compra")
+    if not 1 <= cantidad <= maximo:
+        # Mismo tope que apartar (E09 §3 regla 1): sugerir mas no serviria de nada.
+        raise ErrorDeNegocio(
+            "LIMITE_ASIENTOS", f"Puede apartar de 1 a {maximo} asientos.", maximo=maximo
+        )
+    plano = _plano(await catalogo.plano_de_sala(sesion, funcion.sala_id))
+    estados = await repositorio.estados(sesion, funcion.id)
+    con_estado = {e.asiento_id for e in estados}
+    # Un asiento sin fila en asiento_funcion (agregado despues de crear la funcion) no se vende.
+    no_libres = {e.asiento_id for e in estados if e.estado != "libre"} | (set(plano) - con_estado)
+    calc = await precios.calculadora(sesion, ahora)
+    ocupacion = _ocupacion(estados)
+    fp = precios.dominio.FuncionPrecio(funcion.sede_id, funcion.formato, funcion.inicia_en)
+    precio_de: dict[str, int | None] = {}
+    for clase in {a.clase_precio for a in plano.values()}:
+        r = calc.intentar(fp, clase, ocupacion)
+        precio_de[clase] = None if r is None else r.adulto_centimos
+    s = sugerencia.sugerir(
+        list(plano.values()), no_libres, cantidad, preferencia, precio_de, presupuesto_centimos
+    )
+    if s.motivo is not None or s.total_adulto_centimos is None:
+        return {"asiento_ids": [], "motivo": s.motivo}
+    return {
+        "asiento_ids": [str(i) for i in s.asiento_ids],
+        "total_adulto": a_texto(s.total_adulto_centimos),
+        "motivo": None,
     }

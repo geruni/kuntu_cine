@@ -51,6 +51,7 @@ export const ACCESO = {
   'GET /api/v1/funciones': 'publico',
   'GET /api/v1/funciones/{funcion_id}': 'publico',
   'GET /api/v1/funciones/{funcion_id}/mapa': 'sesion',
+  'POST /api/v1/funciones/{funcion_id}/sugerencias': 'sesion',
   'GET /api/v1/peliculas': 'publico',
   'GET /api/v1/peliculas/{pelicula_id}': 'publico',
   'GET /api/v1/salud/listo': 'publico',
