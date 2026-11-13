@@ -703,6 +703,162 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/admin/tipos-entrada": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Listar Tipos */
+        get: operations["listar_tipos_api_v1_admin_tipos_entrada_get"];
+        put?: never;
+        /** Crear Tipo */
+        post: operations["crear_tipo_api_v1_admin_tipos_entrada_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/tipos-entrada/{codigo}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Modificar Tipo */
+        put: operations["modificar_tipo_api_v1_admin_tipos_entrada__codigo__put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/versiones-precios": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Listar Versiones */
+        get: operations["listar_versiones_api_v1_admin_versiones_precios_get"];
+        put?: never;
+        /** Crear Borrador */
+        post: operations["crear_borrador_api_v1_admin_versiones_precios_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/versiones-precios/{version_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Obtener Version */
+        get: operations["obtener_version_api_v1_admin_versiones_precios__version_id__get"];
+        /** Guardar Version */
+        put: operations["guardar_version_api_v1_admin_versiones_precios__version_id__put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/versiones-precios/{version_id}/simulacion": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Simular */
+        post: operations["simular_api_v1_admin_versiones_precios__version_id__simulacion_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/versiones-precios/{version_id}/publicacion": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Publicar */
+        post: operations["publicar_api_v1_admin_versiones_precios__version_id__publicacion_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/aprobaciones": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Listar */
+        get: operations["listar_api_v1_admin_aprobaciones_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/aprobaciones/{solicitud_id}/aprobacion": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Aprobar */
+        post: operations["aprobar_api_v1_admin_aprobaciones__solicitud_id__aprobacion_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/aprobaciones/{solicitud_id}/rechazo": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Rechazar */
+        post: operations["rechazar_api_v1_admin_aprobaciones__solicitud_id__rechazo_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/admin/parametros": {
         parameters: {
             query?: never;
@@ -817,6 +973,19 @@ export interface components {
             /** Activa */
             activa?: boolean | null;
         };
+        /** CambioTipoEntrada */
+        CambioTipoEntrada: {
+            /** Nombre */
+            nombre: string;
+            /** Descuento Pct */
+            descuento_pct: number | string;
+            /** Requiere Documento */
+            requiere_documento: boolean;
+            /** Documento Texto */
+            documento_texto?: string | null;
+            /** Activo */
+            activo: boolean;
+        };
         /** Consentimientos */
         Consentimientos: {
             /** Terminos */
@@ -876,10 +1045,25 @@ export interface components {
             /** Authenticatorattachment */
             authenticatorAttachment?: string | null;
         };
+        /** PedidoAprobacion */
+        PedidoAprobacion: {
+            /** Comentario */
+            comentario?: string | null;
+        };
         /** PedidoAsientos */
         PedidoAsientos: {
             /** Asientos */
             asientos: components["schemas"]["AsientoPedido"][];
+        };
+        /** PedidoBorrador */
+        PedidoBorrador: {
+            /** Basada En Id */
+            basada_en_id?: string | null;
+            /**
+             * Nota
+             * @default
+             */
+            nota: string;
         };
         /** PedidoCambioCuenta */
         PedidoCambioCuenta: {
@@ -995,6 +1179,21 @@ export interface components {
              */
             popularidad_estimada: number | string;
         };
+        /** PedidoPublicacion */
+        PedidoPublicacion: {
+            /**
+             * Vigente Desde
+             * Format: date-time
+             */
+            vigente_desde: string;
+            /** Vigente Hasta */
+            vigente_hasta?: string | null;
+        };
+        /** PedidoRechazo */
+        PedidoRechazo: {
+            /** Comentario */
+            comentario: string;
+        };
         /** PedidoRegistro */
         PedidoRegistro: {
             /** Token Registro */
@@ -1072,6 +1271,27 @@ export interface components {
             /** Codigo */
             codigo: string;
         };
+        /** PedidoSimulacion */
+        PedidoSimulacion: {
+            /**
+             * Semana Inicio
+             * Format: date
+             */
+            semana_inicio: string;
+        };
+        /** PedidoTipoEntrada */
+        PedidoTipoEntrada: {
+            /** Codigo */
+            codigo: string;
+            /** Abreviatura */
+            abreviatura: string;
+            /** Nombre */
+            nombre: string;
+            /** Descuento Pct */
+            descuento_pct: number | string;
+            /** Documento Texto */
+            documento_texto?: string | null;
+        };
         /** PedidoTotp */
         PedidoTotp: {
             /** Codigo */
@@ -1083,6 +1303,50 @@ export interface components {
         PedidoValor: {
             /** Valor */
             valor: unknown;
+        };
+        /** PrecioBaseEntrada */
+        PrecioBaseEntrada: {
+            /**
+             * Sede Id
+             * Format: uuid
+             */
+            sede_id: string;
+            /**
+             * Formato
+             * @enum {string}
+             */
+            formato: "2D" | "3D";
+            /**
+             * Clase Precio
+             * @enum {string}
+             */
+            clase_precio: "regular" | "prime";
+            /** Monto */
+            monto: string;
+            /** Piso */
+            piso: string;
+            /** Techo */
+            techo: string;
+        };
+        /** ReglaEntrada */
+        ReglaEntrada: {
+            /** Id */
+            id?: string | null;
+            /** Nombre */
+            nombre: string;
+            /** Prioridad */
+            prioridad: number;
+            /** Ajuste Pct */
+            ajuste_pct: number | string;
+            /**
+             * Activa
+             * @default true
+             */
+            activa: boolean;
+            /** Condiciones */
+            condiciones?: {
+                [key: string]: unknown;
+            };
         };
         /** ValidationError */
         ValidationError: {
@@ -1096,6 +1360,38 @@ export interface components {
             input?: unknown;
             /** Context */
             ctx?: Record<string, never>;
+        };
+        /**
+         * VersionEntrada
+         * @description ``PUT`` con la version completa (E07 §13.1). Los campos de solo lectura que trae el
+         *     ``GET`` se aceptan y se ignoran (duda 11 de la verificadora).
+         */
+        VersionEntrada: {
+            /** Id */
+            id?: string | null;
+            /** Numero */
+            numero?: number | null;
+            /** Estado */
+            estado?: string | null;
+            /** Vigente Desde */
+            vigente_desde?: unknown;
+            /** Vigente Hasta */
+            vigente_hasta?: unknown;
+            /** Basada En Id */
+            basada_en_id?: string | null;
+            /** Creado En */
+            creado_en?: unknown;
+            /**
+             * Nota
+             * @default
+             */
+            nota: string;
+            /** Tope Descuento Pct */
+            tope_descuento_pct: number | string;
+            /** Precios Base */
+            precios_base: components["schemas"]["PrecioBaseEntrada"][];
+            /** Reglas */
+            reglas?: components["schemas"]["ReglaEntrada"][];
         };
     };
     responses: never;
@@ -2579,6 +2875,413 @@ export interface operations {
             cookie?: never;
         };
         requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    listar_tipos_api_v1_admin_tipos_entrada_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+        };
+    };
+    crear_tipo_api_v1_admin_tipos_entrada_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PedidoTipoEntrada"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    modificar_tipo_api_v1_admin_tipos_entrada__codigo__put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                codigo: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CambioTipoEntrada"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    listar_versiones_api_v1_admin_versiones_precios_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+        };
+    };
+    crear_borrador_api_v1_admin_versiones_precios_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PedidoBorrador"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    obtener_version_api_v1_admin_versiones_precios__version_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                version_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    guardar_version_api_v1_admin_versiones_precios__version_id__put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                version_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["VersionEntrada"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    simular_api_v1_admin_versiones_precios__version_id__simulacion_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                version_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PedidoSimulacion"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    publicar_api_v1_admin_versiones_precios__version_id__publicacion_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                version_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PedidoPublicacion"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description REQUIERE_APROBACION: queda pendiente de otro gerente */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    listar_api_v1_admin_aprobaciones_get: {
+        parameters: {
+            query?: {
+                estado?: ("pendiente" | "aprobada" | "rechazada" | "cancelada") | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    aprobar_api_v1_admin_aprobaciones__solicitud_id__aprobacion_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                solicitud_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PedidoAprobacion"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    rechazar_api_v1_admin_aprobaciones__solicitud_id__rechazo_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                solicitud_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PedidoRechazo"];
+            };
+        };
         responses: {
             /** @description Successful Response */
             200: {

@@ -414,6 +414,7 @@ def calcular_precios(
                 "PRECIO_INVALIDO",
                 "Un tipo de entrada quedaria con precio cero.",
                 errores=[{"campo": "tipos_entrada", "mensaje": f"El tipo {t.codigo} queda en 0"}],
+                tipo_entrada=t.codigo,
             )
         precios[t.codigo] = precio
     return ResultadoPrecios(

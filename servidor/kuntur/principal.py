@@ -7,6 +7,8 @@ import structlog
 from fastapi import Depends, FastAPI
 from starlette.types import ASGIApp, Receive, Scope, Send
 
+from kuntur.aprobaciones import fachada as aprobaciones
+from kuntur.aprobaciones.router import router as router_aprobaciones
 from kuntur.cartelera.router import router as router_cartelera
 from kuntur.catalogo import fachada as catalogo
 from kuntur.catalogo.router import router as router_catalogo
@@ -22,6 +24,8 @@ from kuntur.plataforma.bd import BaseDatos
 from kuntur.plataforma.config import Config, obtener_config
 from kuntur.plataforma.fallas import PuntosDeFalla
 from kuntur.plataforma.reloj import Reloj
+from kuntur.precios import fachada as precios
+from kuntur.precios.router import router as router_precios
 
 PREFIJO_API = "/api/v1"  # E07 §1
 
@@ -71,6 +75,11 @@ def crear_app(config: Config | None = None) -> FastAPI:
     # modulos duenos, que estan por encima (E06 §3, E03 §7.3; duda 50).
     catalogo.registrar_al_crear_funciones(inventario.crear_asientos_de_funciones)
     catalogo.registrar_al_crear_funciones(ingreso.crear_aforos)
+    # S-43: una sede sin precios base vigentes no crea funciones (precios esta sobre catalogo).
+    catalogo.registrar_al_validar_funcion(precios.exigir_precio_base)
+    # La ocupacion de E09 §2.1 es de inventario, que esta sobre precios (simulacion, RF-GER-05).
+    precios.registrar_fuente_ocupacion(inventario.ocupaciones)
+    aprobaciones.registrar_resolutor(precios.TIPO_SOLICITUD, precios.resolver_cambio_precio)
     canal_vivo.configurar_acceso(
         cuentas.identificar_vivo, {"cuenta": cuentas.autorizar_canal_cuenta}
     )
@@ -111,6 +120,8 @@ def crear_app(config: Config | None = None) -> FastAPI:
     app.include_router(router_cuentas, prefix=PREFIJO_API)
     app.include_router(router_catalogo, prefix=PREFIJO_API)
     app.include_router(router_cartelera, prefix=PREFIJO_API)
+    app.include_router(router_precios, prefix=PREFIJO_API)
+    app.include_router(router_aprobaciones, prefix=PREFIJO_API)
     # parametros esta por debajo de cuentas (E03 §4): el permiso se lo pone principal (duda 17).
     app.include_router(
         router_parametros,

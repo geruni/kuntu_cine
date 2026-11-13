@@ -31,6 +31,7 @@ from kuntur.plataforma.reloj import CLAVE_DESFASE, Reloj
 from kuntur.soporte_pruebas.invariantes import INVARIANTES
 from semilla import catalogo as semilla_catalogo
 from semilla import cuentas as semilla_cuentas
+from semilla import precios as semilla_precios
 
 Escenario = Literal["base", "carga", "vacio"]
 ZONA = ZoneInfo("America/Lima")
@@ -44,9 +45,13 @@ _TABLAS = "SELECT tablename FROM pg_tables WHERE schemaname = 'public'"
 Sembrador = Callable[[AsyncSession, datetime, cuentas.Entorno], Awaitable[None]]
 # Cada escenario trae sedes, salas, asientos y personal (V03 §3.8: "vacio" tambien).
 SEMBRADORES: dict[str, list[Sembrador]] = {
-    "base": [semilla_catalogo.sembrar_base, semilla_cuentas.sembrar_clientes],
-    "carga": [semilla_catalogo.sembrar_carga],
-    "vacio": [semilla_catalogo.sembrar_vacio],
+    "base": [
+        semilla_catalogo.sembrar_base,
+        semilla_precios.sembrar,
+        semilla_cuentas.sembrar_clientes,
+    ],
+    "carga": [semilla_catalogo.sembrar_carga, semilla_precios.sembrar],
+    "vacio": [semilla_catalogo.sembrar_vacio, semilla_precios.sembrar],
 }
 
 # Acciones extra del reinicio: hoy, reiniciar el simulador (T-008).

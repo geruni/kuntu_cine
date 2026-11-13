@@ -20,6 +20,7 @@ from kuntur.parametros import fachada as parametros
 from kuntur.plataforma.dinero import a_texto
 from kuntur.plataforma.errores import ErrorDeNegocio
 from kuntur.plataforma.reloj import en_lima
+from kuntur.precios import fachada as precios
 
 _registro = structlog.get_logger("kuntur.cartelera")
 PREFIJO_CACHE = "kc:cache:"  # E02 §13
@@ -58,9 +59,19 @@ def dia_de_lima(fecha: date) -> tuple[datetime, datetime]:
 # --- vistas ------------------------------------------------------------------------------
 
 
-def resumen(f: Any, ahora: datetime) -> dict[str, Any]:
-    """``funcion_resumen`` de E07 §4.1."""
-    base = dominio.precio_base(f.zona_precio, f.formato, f.sala_tipo)
+def _precios(f: Any, calc: precios.Calculadora) -> dict[str, int] | None:
+    """Precios por tipo con la ocupacion de este instante (RF-GER-07); ``None`` sin precio."""
+    ocupacion = precios.dominio.ocupacion_actual(
+        int(f.ocupados), 0, int(f.libres) + int(f.ocupados) + int(f.bloqueados), int(f.bloqueados)
+    )
+    funcion = precios.dominio.FuncionPrecio(f.sede_id, f.formato, f.inicia_en)
+    r = calc.intentar(funcion, dominio.clase_de_sala(f.sala_tipo), ocupacion)
+    return None if r is None else r.precios
+
+
+def resumen(f: Any, ahora: datetime, calc: precios.Calculadora) -> dict[str, Any]:
+    """``funcion_resumen`` de E07 §4.1. ``precio_desde``: el menor precio de la funcion."""
+    tabla = _precios(f, calc)
     return {
         "id": str(f.id),
         "pelicula": {
@@ -78,7 +89,7 @@ def resumen(f: Any, ahora: datetime) -> dict[str, Any]:
         "termina_en": en_lima(f.termina_en),
         "estado": f.estado,
         "venta_web_abierta": catalogo.venta_web_abierta(f.estado, f.inicia_en, ahora),
-        "precio_desde": None if base is None else a_texto(base),
+        "precio_desde": a_texto(min(tabla.values())) if tabla else None,
         "disponibilidad": {"libres": int(f.libres), "capacidad": int(f.capacidad)},
     }
 
@@ -121,13 +132,14 @@ async def cartelera(
     filas = await repositorio.funciones_en_venta(
         sesion, ahora=ahora, sede_id=sede_id, desde=desde, hasta=hasta
     )
+    calc = await precios.calculadora(sesion, ahora)
     por_pelicula: dict[UUID, dict[str, Any]] = {}
     for f in filas:
         grupo = por_pelicula.setdefault(
             f.pelicula_id,
-            {"pelicula": resumen(f, ahora)["pelicula"], "funciones": []},
+            {"pelicula": resumen(f, ahora, calc)["pelicula"], "funciones": []},
         )
-        grupo["funciones"].append(resumen(f, ahora))
+        grupo["funciones"].append(resumen(f, ahora, calc))
     peliculas = sorted(por_pelicula.values(), key=lambda g: g["pelicula"]["titulo"])
     return {"fecha": fecha.isoformat(), "sede_id": str(sede_id), "peliculas": peliculas}
 
@@ -159,10 +171,11 @@ async def ficha(
     filas = await repositorio.funciones_en_venta(
         sesion, ahora=ahora, pelicula_id=pelicula_id, sede_id=sede_id, desde=desde, hasta=hasta
     )
+    calc = await precios.calculadora(sesion, ahora)
     # Las preventas llegan con T-037: hasta entonces no hay ninguna.
     return {
         "pelicula": vista_pelicula(p),
-        "funciones": [resumen(f, ahora) for f in filas],
+        "funciones": [resumen(f, ahora, calc) for f in filas],
         "preventa": None,
     }
 
@@ -202,7 +215,11 @@ async def funciones(
     if len(filas) > limite:
         ultima = filas[limite - 1]
         siguiente = _cursor(ultima.inicia_en, ultima.id)
-    return {"items": [resumen(f, ahora) for f in filas[:limite]], "cursor_siguiente": siguiente}
+    calc = await precios.calculadora(sesion, ahora)
+    return {
+        "items": [resumen(f, ahora, calc) for f in filas[:limite]],
+        "cursor_siguiente": siguiente,
+    }
 
 
 async def detalle(sesion: AsyncSession, funcion_id: UUID, ahora: datetime) -> dict[str, Any]:
@@ -210,18 +227,17 @@ async def detalle(sesion: AsyncSession, funcion_id: UUID, ahora: datetime) -> di
     f = await repositorio.funcion(sesion, funcion_id)
     if f is None:
         raise ErrorDeNegocio("NO_ENCONTRADO", "No existe esa funcion.")
-    base = dominio.precio_base(f.zona_precio, f.formato, f.sala_tipo)
-    precios = (
+    calc = await precios.calculadora(sesion, ahora)
+    tabla = _precios(f, calc)
+    por_clase = (
         {}
-        if base is None
-        else {
-            dominio.clase_de_sala(f.sala_tipo): {t: a_texto(base) for t in dominio.TIPOS_DE_ENTRADA}
-        }
+        if not tabla
+        else {dominio.clase_de_sala(f.sala_tipo): {t: a_texto(c) for t, c in tabla.items()}}
     )
     return {
-        **resumen(f, ahora),
+        **resumen(f, ahora, calc),
         "ambito_fila": "general" if f.preventa_id is None else f"preventa-{f.preventa_id}",
-        "precios": precios,
+        "precios": por_clase,
         "limites": {
             "max_asientos_por_compra": await parametros.valor(sesion, "max_asientos_por_compra"),
             "max_asientos_por_cuenta": None,  # solo en preventa (T-037)

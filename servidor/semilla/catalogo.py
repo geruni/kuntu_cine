@@ -21,6 +21,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from kuntur.catalogo import fachada as catalogo
 from kuntur.cuentas import fachada as cuentas
 from kuntur.parametros import fachada as parametros
+from kuntur.precios import fachada as precios
 from semilla import cuentas as semilla_cuentas
 
 ZONA = catalogo.dominio.ZONA
@@ -350,6 +351,7 @@ async def alias_de_funciones(sesion: AsyncSession) -> dict[str, str]:
 async def ids(sesion: AsyncSession) -> dict[str, Any]:
     base = await catalogo.ids_semilla(sesion)
     titulos = base["peliculas"]
+    v1 = await precios.id_version(sesion, 1)
     correos = [*semilla_cuentas.CLIENTES, *(p[0] for p in semilla_cuentas.PERSONAL)]
     return {
         "sedes": base["sedes"],
@@ -357,5 +359,5 @@ async def ids(sesion: AsyncSession) -> dict[str, Any]:
         "peliculas": {p.alias: titulos[p.titulo] for p in PELICULAS if p.titulo in titulos},
         "funciones": await alias_de_funciones(sesion),
         "cuentas": {c: str(i) for c, i in (await cuentas.ids_de_cuentas(sesion, correos)).items()},
-        "version_precios_id": None,  # llega con las versiones de precios (T-017)
+        "version_precios_id": None if v1 is None else str(v1),
     }
