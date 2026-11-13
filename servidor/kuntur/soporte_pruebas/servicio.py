@@ -38,11 +38,12 @@ NO_SE_VACIAN = frozenset({"alembic_version", "parametro", "documento_legal"})
 _TABLAS = "SELECT tablename FROM pg_tables WHERE schemaname = 'public'"
 
 # Cada tarea que agregue datos semilla (T-011 y siguientes) registra aqui su sembrador.
-Sembrador = Callable[[AsyncSession, datetime], Awaitable[None]]
+Sembrador = Callable[[AsyncSession, datetime, cuentas.Entorno], Awaitable[None]]
+# El personal va en los tres escenarios (V03 §3.8: "vacio" tambien trae cuentas de personal).
 SEMBRADORES: dict[str, list[Sembrador]] = {
-    "base": [semilla_cuentas.sembrar_clientes],
-    "carga": [],
-    "vacio": [],
+    "base": [semilla_cuentas.sembrar_personal, semilla_cuentas.sembrar_clientes],
+    "carga": [semilla_cuentas.sembrar_personal],
+    "vacio": [semilla_cuentas.sembrar_personal],
 }
 
 # Acciones extra del reinicio: hoy, reiniciar el simulador (T-008).
@@ -122,7 +123,13 @@ async def _vaciar_base(config: Config) -> None:
 
 
 async def reiniciar(
-    escenario: Escenario, *, config: Config, bd: BaseDatos, redis: Any, reloj: Reloj
+    escenario: Escenario,
+    *,
+    config: Config,
+    bd: BaseDatos,
+    redis: Any,
+    reloj: Reloj,
+    entorno: cuentas.Entorno,
 ) -> dict[str, str]:
     await _vaciar_base(config)
     # Redis solo guarda estado reconstruible (E03 §1): vaciarlo pone el reloj en desfase 0 y borra
@@ -135,7 +142,7 @@ async def reiniciar(
     async with bd.transaccion() as sesion:
         await parametros.restablecer(sesion, ahora=ahora)
         for sembrar in SEMBRADORES[escenario]:
-            await sembrar(sesion, ahora)
+            await sembrar(sesion, ahora, entorno)
     return {"escenario": escenario, "generado_en": en_lima(ahora)}
 
 
@@ -164,6 +171,11 @@ def correos_de_prueba(cantidad: int, prefijo: str) -> list[str]:
 async def sesiones(bd: BaseDatos, entorno: cuentas.Entorno, correos: list[str]) -> dict[str, Any]:
     async with bd.transaccion() as sesion:
         return {"items": await cuentas.sesiones_de_clientes(entorno, sesion, correos)}
+
+
+async def sesion_personal(bd: BaseDatos, entorno: cuentas.Entorno, correo: str) -> dict[str, Any]:
+    async with bd.transaccion() as sesion:
+        return await cuentas.sesion_de_personal(entorno, sesion, correo)
 
 
 def _url_mailpit(config: Config) -> str:

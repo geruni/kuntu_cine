@@ -4,12 +4,13 @@ from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 
 import structlog
-from fastapi import FastAPI
+from fastapi import Depends, FastAPI
 from starlette.types import ASGIApp, Receive, Scope, Send
 
 from kuntur.cuentas import fachada as cuentas
 from kuntur.cuentas.router import router as router_cuentas
 from kuntur.notificaciones import fachada as notificaciones
+from kuntur.parametros.router import router as router_parametros
 from kuntur.plataforma import errores, registros, salud, telemetria, vivo
 from kuntur.plataforma import redis as kc_redis
 from kuntur.plataforma.bd import BaseDatos
@@ -99,9 +100,17 @@ def crear_app(config: Config | None = None) -> FastAPI:
     app.include_router(salud.router, prefix=PREFIJO_API)
     app.include_router(vivo.router, prefix=PREFIJO_API)
     app.include_router(router_cuentas, prefix=PREFIJO_API)
+    # parametros esta por debajo de cuentas (E03 §4): el permiso se lo pone principal (duda 17).
+    app.include_router(
+        router_parametros,
+        prefix=PREFIJO_API,
+        dependencies=[Depends(cuentas.requiere("parametro.administrar"))],
+    )
     if config.es_entorno_de_prueba:
         # V03 §2, CS-35: en demo estas rutas no existen (responden 404).
         from kuntur.soporte_pruebas.router import router as router_pruebas
 
         app.include_router(router_pruebas)
+    # x-kc-acceso en cada operacion de openapi.json (E10 §3 regla 4).
+    cuentas.anotar_rutas(app)
     return app

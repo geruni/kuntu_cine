@@ -1,27 +1,34 @@
-"""Rutas de clientes de E07 §3 (T-009). Las de personal llegan con T-010; las llaves de acceso,
-con T-015; ``GET /yo/datos`` y ``DELETE /yo``, con T-048."""
+"""Rutas de E07 §3: clientes (T-009) y personal (T-010). Las llaves de acceso llegan con T-015;
+``GET /yo/datos`` y ``DELETE /yo``, con T-048."""
 
 from typing import Annotated, Any
 from uuid import UUID
 
-from fastapi import APIRouter, Header, Path, Request, Response
+from fastapi import APIRouter, Depends, Header, Path, Query, Request, Response
 
-from kuntur.cuentas import servicio
+from kuntur.cuentas import personal, servicio
 from kuntur.cuentas.acceso import (
+    PUBLICA,
     Cliente,
     ConSesion,
     SesionCualquiera,
     borrar_cookies,
     entorno_de,
     poner_sesion,
+    requiere,
 )
-from kuntur.cuentas.dominio import dispositivo_de
+from kuntur.cuentas.dominio import Usuario, dispositivo_de
 from kuntur.cuentas.esquemas import (
     PedidoCambioCuenta,
+    PedidoCambioPersonal,
     PedidoCodigo,
+    PedidoContrasena,
+    PedidoIngresoPersonal,
     PedidoMarketing,
+    PedidoNuevoPersonal,
     PedidoRegistro,
     PedidoSesion,
+    PedidoTotp,
 )
 from kuntur.plataforma.bd import SesionBD
 from kuntur.plataforma.errores import ErrorDeNegocio
@@ -30,15 +37,16 @@ router = APIRouter(tags=["cuentas"])
 
 Agente = Annotated[str | None, Header(alias="User-Agent")]
 TIPOS_DOCUMENTO = ("terminos", "privacidad", "politica_cancelacion")
+Administrador = Annotated[Usuario, Depends(requiere("personal.administrar"))]
 
 
-@router.post("/autenticacion/codigos", status_code=202)
+@router.post("/autenticacion/codigos", status_code=202, openapi_extra=PUBLICA)
 async def pedir_codigo(pedido: PedidoCodigo, request: Request, sesion: SesionBD) -> dict[str, Any]:
     await servicio.pedir_codigo(entorno_de(request), sesion, pedido.correo)
     return {}
 
 
-@router.post("/autenticacion/sesiones")
+@router.post("/autenticacion/sesiones", openapi_extra=PUBLICA)
 async def ingresar(
     pedido: PedidoSesion, request: Request, respuesta: Response, user_agent: Agente = None
 ) -> dict[str, Any]:
@@ -54,7 +62,7 @@ async def ingresar(
         return await servicio.vista_cuenta(sesion, ingreso.cuenta_id)
 
 
-@router.post("/cuentas", status_code=201)
+@router.post("/cuentas", status_code=201, openapi_extra=PUBLICA)
 async def registrar(
     pedido: PedidoRegistro,
     request: Request,
@@ -123,7 +131,7 @@ async def cambiar_marketing(
     return await servicio.cambiar_marketing(entorno_de(request), sesion, usuario, pedido.otorgado)
 
 
-@router.get("/documentos-legales/{tipo}")
+@router.get("/documentos-legales/{tipo}", openapi_extra=PUBLICA)
 async def documento_legal(
     tipo: Annotated[str, Path(max_length=40)],
     request: Request,
@@ -135,3 +143,102 @@ async def documento_legal(
     documento = await servicio.documento_legal(entorno_de(request), sesion, tipo)
     respuesta.headers["Cache-Control"] = "public, max-age=300"  # E07 §3 [cache 300 s]
     return documento
+
+
+# --- personal (T-010) --------------------------------------------------------------------
+
+
+@router.post("/autenticacion/personal/sesiones", openapi_extra=PUBLICA)
+async def ingresar_personal(
+    pedido: PedidoIngresoPersonal,
+    request: Request,
+    respuesta: Response,
+    sesion: SesionBD,
+    user_agent: Agente = None,
+) -> dict[str, str]:
+    entorno = entorno_de(request)
+    nueva, mfa = await personal.ingresar(
+        entorno, sesion, pedido.correo, pedido.contrasena, dispositivo_de(user_agent)
+    )
+    poner_sesion(respuesta, nueva, entorno.reloj.ahora())
+    return {"mfa": mfa}
+
+
+@router.post("/autenticacion/personal/totp/enrolamiento")
+async def enrolar_totp(
+    usuario: SesionCualquiera, request: Request, sesion: SesionBD
+) -> dict[str, str]:
+    return await personal.enrolar_totp(entorno_de(request), sesion, usuario)
+
+
+@router.post("/autenticacion/personal/totp/verificacion")
+async def verificar_totp(
+    pedido: PedidoTotp,
+    usuario: SesionCualquiera,
+    request: Request,
+    respuesta: Response,
+    sesion: SesionBD,
+    user_agent: Agente = None,
+) -> dict[str, Any]:
+    entorno = entorno_de(request)
+    nueva = await personal.verificar_totp(
+        entorno, sesion, usuario, pedido.codigo, dispositivo_de(user_agent)
+    )
+    poner_sesion(respuesta, nueva, entorno.reloj.ahora())
+    return await servicio.vista_cuenta(sesion, usuario.cuenta_id)
+
+
+@router.put("/yo/contrasena", status_code=204)
+async def cambiar_contrasena(
+    pedido: PedidoContrasena, usuario: SesionCualquiera, request: Request, sesion: SesionBD
+) -> None:
+    await personal.cambiar_contrasena(
+        entorno_de(request), sesion, usuario, pedido.actual, pedido.nueva
+    )
+
+
+@router.get("/admin/personal")
+async def listar_personal(
+    _: Administrador,
+    sesion: SesionBD,
+    limite: Annotated[int, Query(ge=1, le=200)] = 50,
+    cursor: UUID | None = None,
+) -> dict[str, Any]:
+    return await personal.listar(sesion, limite, cursor)
+
+
+@router.post("/admin/personal", status_code=201)
+async def crear_personal(
+    pedido: PedidoNuevoPersonal, usuario: Administrador, request: Request, sesion: SesionBD
+) -> dict[str, Any]:
+    return await personal.crear(
+        entorno_de(request),
+        sesion,
+        usuario,
+        correo=pedido.correo,
+        nombre=pedido.nombre,
+        rol=pedido.rol,
+        sede_id=pedido.sede_id,
+        contrasena_inicial=pedido.contrasena_inicial,
+    )
+
+
+@router.patch("/admin/personal/{cuenta_id}")
+async def modificar_personal(
+    cuenta_id: UUID,
+    pedido: PedidoCambioPersonal,
+    usuario: Administrador,
+    request: Request,
+    sesion: SesionBD,
+) -> dict[str, Any]:
+    cambios = {c: getattr(pedido, c) for c in pedido.model_fields_set}
+    if cambios.get("rol", "") is None or ("activo" in cambios and cambios["activo"] is None):
+        raise ErrorDeNegocio("VALIDACION", "rol y activo no pueden ser null.")
+    return await personal.modificar(entorno_de(request), sesion, usuario, cuenta_id, **cambios)
+
+
+@router.post("/admin/personal/{cuenta_id}/restablecimiento-mfa", status_code=204)
+async def restablecer_mfa(
+    cuenta_id: UUID, usuario: Administrador, request: Request, sesion: SesionBD
+) -> None:
+    await personal.restablecer_mfa(entorno_de(request), sesion, usuario, cuenta_id)

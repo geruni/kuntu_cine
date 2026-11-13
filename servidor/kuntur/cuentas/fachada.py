@@ -11,13 +11,18 @@ from uuid import UUID
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from kuntur.cuentas import servicio
+from kuntur.cuentas import personal, servicio
 from kuntur.cuentas.acceso import (
+    PUBLICA,
     Cliente,
     ConSesion,
     SesionCualquiera,
+    anotar_rutas,
     autorizar_canal_cuenta,
+    exigir_permiso,
+    exigir_sede,
     identificar_vivo,
+    requiere,
 )
 from kuntur.cuentas.dominio import Usuario, normalizar_correo
 from kuntur.cuentas.servicio import Entorno, EnviadorCodigo
@@ -27,17 +32,24 @@ from kuntur.plataforma.cripto import Cifrador, Firmador
 from kuntur.plataforma.reloj import Reloj
 
 __all__ = [
+    "PUBLICA",
     "Cliente",
     "ConSesion",
     "Entorno",
     "EnviadorCodigo",
     "SesionCualquiera",
     "Usuario",
+    "anotar_rutas",
     "asegurar_clientes",
+    "asegurar_personal",
     "autorizar_canal_cuenta",
     "crear_entorno",
+    "exigir_permiso",
+    "exigir_sede",
     "identificar_vivo",
     "normalizar_correo",
+    "requiere",
+    "sesion_de_personal",
     "sesiones_de_clientes",
 ]
 
@@ -77,3 +89,32 @@ async def sesiones_de_clientes(
         {"cuenta_id": str(cuenta), "correo": correo, "cookie_sesion": n.token, "csrf": n.csrf}
         for correo, cuenta, n in zip(unicos, cuentas, nuevas, strict=True)
     ]
+
+
+async def asegurar_personal(
+    entorno: Entorno,
+    sesion: AsyncSession,
+    *,
+    correo: str,
+    nombre: str,
+    rol: str,
+    sede_id: UUID | None,
+    contrasena: str,
+    secreto_totp: bytes,
+) -> UUID:
+    """Personal listo para usar (semilla): contrasena al dia y TOTP ya enrolado."""
+    return await personal.asegurar_personal(
+        entorno,
+        sesion,
+        correo=correo,
+        nombre=nombre,
+        rol=rol,
+        sede_id=sede_id,
+        contrasena=contrasena,
+        secreto_totp=secreto_totp,
+    )
+
+
+async def sesion_de_personal(entorno: Entorno, sesion: AsyncSession, correo: str) -> dict[str, Any]:
+    """Sesion con segundo factor ya verificado (``POST /api/prueba/sesiones-personal``)."""
+    return await personal.sesion_de_prueba(entorno, sesion, correo)

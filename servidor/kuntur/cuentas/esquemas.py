@@ -1,6 +1,7 @@
 """Modelos de entrada de ``cuentas`` (E07 §3)."""
 
 from typing import Literal
+from uuid import UUID
 
 from pydantic import Field, field_validator
 
@@ -57,3 +58,31 @@ class PedidoCambioCuenta(EsquemaEntrada):
 
 class PedidoMarketing(EsquemaEntrada):
     otorgado: bool
+
+
+class PedidoIngresoPersonal(_ConCorreo):
+    contrasena: str = Field(min_length=1, max_length=200)
+
+
+class PedidoTotp(EsquemaEntrada):
+    codigo: str = Field(pattern=r"^\d{6}$")
+
+
+class PedidoContrasena(EsquemaEntrada):
+    actual: str = Field(min_length=1, max_length=200)
+    nueva: str = Field(min_length=1, max_length=200)
+
+
+class PedidoNuevoPersonal(_ConCorreo):
+    nombre: str = Field(min_length=1, max_length=100)
+    rol: str = Field(max_length=40)
+    sede_id: UUID | None = None
+    contrasena_inicial: str = Field(min_length=1, max_length=200)
+
+
+class PedidoCambioPersonal(EsquemaEntrada):
+    """Solo cambia lo que viene; ``sede_id: null`` explicito quita la sede."""
+
+    rol: str | None = Field(default=None, max_length=40)
+    sede_id: UUID | None = None
+    activo: bool | None = None

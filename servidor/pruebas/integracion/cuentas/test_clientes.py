@@ -408,7 +408,9 @@ async def test_reinicio_base_siembra_clientes_y_conserva_referencias(sistema: Si
     await sistema.reinicio("base")
     async with sistema.bd.transaccion() as s:
         clientes = (
-            await s.execute(text("SELECT correo::text FROM cuenta ORDER BY correo"))
+            await s.execute(
+                text("SELECT correo::text FROM cuenta WHERE tipo = 'cliente' ORDER BY correo")
+            )
         ).scalars()
         assert list(clientes) == [f"cliente{i}@prueba.kuntur" for i in range(1, 6)]
         documentos = (await s.execute(text("SELECT count(*) FROM documento_legal"))).scalar_one()

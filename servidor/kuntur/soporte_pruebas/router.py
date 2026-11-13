@@ -1,7 +1,7 @@
 """Rutas ``/api/prueba/*`` (V03 §2). Todas exigen ``X-KC-Clave-Prueba``.
 
 Rutas de V03 §2 que aun no estan porque dependen de modulos que no existen todavia:
-``/sesiones-personal`` (cuentas de personal), ``/funciones`` (catalogo), ``/pases`` y
+``/funciones`` (catalogo), ``/pases`` y
 ``/fila/{ambito}`` (fila), ``/compras-completadas`` (compras) y ``/cuadre-dinero`` (pagos y
 simulador). Responden ``404`` hasta que llegue su tarea.
 """
@@ -9,6 +9,7 @@ simulador). Responden ``404`` hasta que llegue su tarea.
 from typing import Annotated, Any, Literal
 
 from fastapi import APIRouter, Depends, Header, Query, Request
+from fastapi.routing import APIRoute
 from pydantic import Field, field_validator, model_validator
 
 from kuntur.cuentas import fachada as cuentas
@@ -87,7 +88,7 @@ def _estado(request: Request) -> Any:
 async def reinicio(pedido: PedidoReinicio, request: Request) -> dict[str, str]:
     e = _estado(request)
     return await servicio.reiniciar(
-        pedido.escenario, config=e.config, bd=e.bd, redis=e.redis, reloj=e.reloj
+        pedido.escenario, config=e.config, bd=e.bd, redis=e.redis, reloj=e.reloj, entorno=e.cuentas
     )
 
 
@@ -100,6 +101,19 @@ async def semilla() -> dict[str, Any]:
 async def sesiones(pedido: PedidoSesiones, request: Request) -> dict[str, Any]:
     e = _estado(request)
     return await servicio.sesiones(e.bd, e.cuentas, pedido.lista())
+
+
+class PedidoSesionPersonal(EsquemaEntrada):
+    correo: str = Field(max_length=254)
+
+
+@router.post("/sesiones-personal")
+async def sesiones_personal(pedido: PedidoSesionPersonal, request: Request) -> dict[str, Any]:
+    normal = cuentas.normalizar_correo(pedido.correo)
+    if normal is None:
+        raise ErrorDeNegocio("VALIDACION", "Correo invalido.")
+    e = _estado(request)
+    return await servicio.sesion_personal(e.bd, e.cuentas, normal)
 
 
 @router.get("/codigos-acceso")
@@ -153,3 +167,9 @@ async def invariantes(request: Request) -> dict[str, Any]:
 @router.get("/outbox")
 async def outbox(request: Request) -> dict[str, int]:
     return await servicio.resumen_outbox(_estado(request).bd)
+
+
+# Toda ruta de aqui exige X-KC-Clave-Prueba (y no existe en demo): asi se anota en openapi.json.
+for _ruta in router.routes:
+    if isinstance(_ruta, APIRoute):
+        _ruta.openapi_extra = {**(_ruta.openapi_extra or {}), "x-kc-acceso": "clave_prueba"}

@@ -23,7 +23,8 @@
               }
             }
           }
-        }
+        },
+        "x-kc-acceso": "publico"
       }
     },
     "/api/v1/salud/listo": {
@@ -54,7 +55,8 @@
               }
             }
           }
-        }
+        },
+        "x-kc-acceso": "publico"
       }
     },
     "/api/v1/eventos": {
@@ -97,7 +99,8 @@
               }
             }
           }
-        }
+        },
+        "x-kc-acceso": "sesion"
       }
     },
     "/api/v1/autenticacion/codigos": {
@@ -140,7 +143,8 @@
               }
             }
           }
-        }
+        },
+        "x-kc-acceso": "publico"
       }
     },
     "/api/v1/autenticacion/sesiones": {
@@ -201,7 +205,8 @@
               }
             }
           }
-        }
+        },
+        "x-kc-acceso": "publico"
       }
     },
     "/api/v1/cuentas": {
@@ -262,7 +267,8 @@
               }
             }
           }
-        }
+        },
+        "x-kc-acceso": "publico"
       }
     },
     "/api/v1/autenticacion/sesiones/actual": {
@@ -276,7 +282,8 @@
           "204": {
             "description": "Successful Response"
           }
-        }
+        },
+        "x-kc-acceso": "sesion_sin_mfa"
       }
     },
     "/api/v1/yo": {
@@ -299,7 +306,8 @@
               }
             }
           }
-        }
+        },
+        "x-kc-acceso": "sesion"
       },
       "patch": {
         "tags": [
@@ -340,7 +348,8 @@
               }
             }
           }
-        }
+        },
+        "x-kc-acceso": "cliente"
       }
     },
     "/api/v1/yo/sesiones": {
@@ -363,7 +372,8 @@
               }
             }
           }
-        }
+        },
+        "x-kc-acceso": "sesion"
       }
     },
     "/api/v1/yo/sesiones/{sesion_id}": {
@@ -399,7 +409,8 @@
               }
             }
           }
-        }
+        },
+        "x-kc-acceso": "sesion"
       }
     },
     "/api/v1/yo/consentimientos": {
@@ -422,7 +433,8 @@
               }
             }
           }
-        }
+        },
+        "x-kc-acceso": "cliente"
       }
     },
     "/api/v1/yo/consentimientos/marketing": {
@@ -465,7 +477,8 @@
               }
             }
           }
-        }
+        },
+        "x-kc-acceso": "cliente"
       }
     },
     "/api/v1/documentos-legales/{tipo}": {
@@ -510,7 +523,474 @@
               }
             }
           }
-        }
+        },
+        "x-kc-acceso": "publico"
+      }
+    },
+    "/api/v1/autenticacion/personal/sesiones": {
+      "post": {
+        "tags": [
+          "cuentas"
+        ],
+        "summary": "Ingresar Personal",
+        "operationId": "ingresar_personal_api_v1_autenticacion_personal_sesiones_post",
+        "parameters": [
+          {
+            "name": "User-Agent",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "User-Agent"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PedidoIngresoPersonal"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": {
+                    "type": "string"
+                  },
+                  "title": "Response Ingresar Personal Api V1 Autenticacion Personal Sesiones Post"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "x-kc-acceso": "publico"
+      }
+    },
+    "/api/v1/autenticacion/personal/totp/enrolamiento": {
+      "post": {
+        "tags": [
+          "cuentas"
+        ],
+        "summary": "Enrolar Totp",
+        "operationId": "enrolar_totp_api_v1_autenticacion_personal_totp_enrolamiento_post",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": {
+                    "type": "string"
+                  },
+                  "type": "object",
+                  "title": "Response Enrolar Totp Api V1 Autenticacion Personal Totp Enrolamiento Post"
+                }
+              }
+            }
+          }
+        },
+        "x-kc-acceso": "sesion_sin_mfa"
+      }
+    },
+    "/api/v1/autenticacion/personal/totp/verificacion": {
+      "post": {
+        "tags": [
+          "cuentas"
+        ],
+        "summary": "Verificar Totp",
+        "operationId": "verificar_totp_api_v1_autenticacion_personal_totp_verificacion_post",
+        "parameters": [
+          {
+            "name": "User-Agent",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "User-Agent"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PedidoTotp"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true,
+                  "title": "Response Verificar Totp Api V1 Autenticacion Personal Totp Verificacion Post"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "x-kc-acceso": "sesion_sin_mfa"
+      }
+    },
+    "/api/v1/yo/contrasena": {
+      "put": {
+        "tags": [
+          "cuentas"
+        ],
+        "summary": "Cambiar Contrasena",
+        "operationId": "cambiar_contrasena_api_v1_yo_contrasena_put",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PedidoContrasena"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "x-kc-acceso": "sesion_sin_mfa"
+      }
+    },
+    "/api/v1/admin/personal": {
+      "get": {
+        "tags": [
+          "cuentas"
+        ],
+        "summary": "Listar Personal",
+        "operationId": "listar_personal_api_v1_admin_personal_get",
+        "parameters": [
+          {
+            "name": "limite",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 200,
+              "minimum": 1,
+              "default": 50,
+              "title": "Limite"
+            }
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Cursor"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true,
+                  "title": "Response Listar Personal Api V1 Admin Personal Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "x-kc-acceso": "permiso:personal.administrar"
+      },
+      "post": {
+        "tags": [
+          "cuentas"
+        ],
+        "summary": "Crear Personal",
+        "operationId": "crear_personal_api_v1_admin_personal_post",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PedidoNuevoPersonal"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true,
+                  "title": "Response Crear Personal Api V1 Admin Personal Post"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "x-kc-acceso": "permiso:personal.administrar"
+      }
+    },
+    "/api/v1/admin/personal/{cuenta_id}": {
+      "patch": {
+        "tags": [
+          "cuentas"
+        ],
+        "summary": "Modificar Personal",
+        "operationId": "modificar_personal_api_v1_admin_personal__cuenta_id__patch",
+        "parameters": [
+          {
+            "name": "cuenta_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Cuenta Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PedidoCambioPersonal"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true,
+                  "title": "Response Modificar Personal Api V1 Admin Personal  Cuenta Id  Patch"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "x-kc-acceso": "permiso:personal.administrar"
+      }
+    },
+    "/api/v1/admin/personal/{cuenta_id}/restablecimiento-mfa": {
+      "post": {
+        "tags": [
+          "cuentas"
+        ],
+        "summary": "Restablecer Mfa",
+        "operationId": "restablecer_mfa_api_v1_admin_personal__cuenta_id__restablecimiento_mfa_post",
+        "parameters": [
+          {
+            "name": "cuenta_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Cuenta Id"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "x-kc-acceso": "permiso:personal.administrar"
+      }
+    },
+    "/api/v1/admin/parametros": {
+      "get": {
+        "tags": [
+          "parametros"
+        ],
+        "summary": "Listar",
+        "operationId": "listar_api_v1_admin_parametros_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "type": "object",
+                  "title": "Response Listar Api V1 Admin Parametros Get"
+                }
+              }
+            }
+          }
+        },
+        "x-kc-acceso": "permiso:parametro.administrar"
+      }
+    },
+    "/api/v1/admin/parametros/{clave}": {
+      "put": {
+        "tags": [
+          "parametros"
+        ],
+        "summary": "Establecer",
+        "operationId": "establecer_api_v1_admin_parametros__clave__put",
+        "parameters": [
+          {
+            "name": "clave",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Clave"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PedidoValor"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true,
+                  "title": "Response Establecer Api V1 Admin Parametros  Clave  Put"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "x-kc-acceso": "permiso:parametro.administrar"
       }
     }
   },
@@ -630,6 +1110,49 @@
         "type": "object",
         "title": "PedidoCambioCuenta"
       },
+      "PedidoCambioPersonal": {
+        "properties": {
+          "rol": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 40
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rol"
+          },
+          "sede_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sede Id"
+          },
+          "activo": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Activo"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "title": "PedidoCambioPersonal",
+        "description": "Solo cambia lo que viene; ``sede_id: null`` explicito quita la sede."
+      },
       "PedidoCodigo": {
         "properties": {
           "correo": {
@@ -645,6 +1168,51 @@
         ],
         "title": "PedidoCodigo"
       },
+      "PedidoContrasena": {
+        "properties": {
+          "actual": {
+            "type": "string",
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Actual"
+          },
+          "nueva": {
+            "type": "string",
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Nueva"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "actual",
+          "nueva"
+        ],
+        "title": "PedidoContrasena"
+      },
+      "PedidoIngresoPersonal": {
+        "properties": {
+          "correo": {
+            "type": "string",
+            "maxLength": 254,
+            "title": "Correo"
+          },
+          "contrasena": {
+            "type": "string",
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Contrasena"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "correo",
+          "contrasena"
+        ],
+        "title": "PedidoIngresoPersonal"
+      },
       "PedidoMarketing": {
         "properties": {
           "otorgado": {
@@ -658,6 +1226,53 @@
           "otorgado"
         ],
         "title": "PedidoMarketing"
+      },
+      "PedidoNuevoPersonal": {
+        "properties": {
+          "correo": {
+            "type": "string",
+            "maxLength": 254,
+            "title": "Correo"
+          },
+          "nombre": {
+            "type": "string",
+            "maxLength": 100,
+            "minLength": 1,
+            "title": "Nombre"
+          },
+          "rol": {
+            "type": "string",
+            "maxLength": 40,
+            "title": "Rol"
+          },
+          "sede_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sede Id"
+          },
+          "contrasena_inicial": {
+            "type": "string",
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Contrasena Inicial"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "correo",
+          "nombre",
+          "rol",
+          "contrasena_inicial"
+        ],
+        "title": "PedidoNuevoPersonal"
       },
       "PedidoRegistro": {
         "properties": {
@@ -712,6 +1327,34 @@
           "codigo"
         ],
         "title": "PedidoSesion"
+      },
+      "PedidoTotp": {
+        "properties": {
+          "codigo": {
+            "type": "string",
+            "pattern": "^\\d{6}$",
+            "title": "Codigo"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "codigo"
+        ],
+        "title": "PedidoTotp"
+      },
+      "PedidoValor": {
+        "properties": {
+          "valor": {
+            "title": "Valor"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "valor"
+        ],
+        "title": "PedidoValor"
       },
       "ValidationError": {
         "properties": {

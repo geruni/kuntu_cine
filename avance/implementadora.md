@@ -4,6 +4,7 @@
 
 | Tarea | Fecha | Rama | Resultado |
 |---|---|---|---|
+| T-010 Personal, segundo factor y permisos | 2026-11-13 | `t-010-personal-permisos` (fusionada) | `permisos.py` (matriz de E10 §4), `requiere(permiso)`, `exigir_sede`, `exigir_permiso`; ingreso con contraseña Argon2id, enrolamiento y verificación TOTP (token nuevo), cambio de contraseña, administración de personal con revocación de sesiones y auditoría; `/admin/parametros` (duda 17); `POST /api/prueba/sesiones-personal`; semilla del personal global; **prueba que recorre todas las rutas de `openapi.json`** (`x-kc-acceso`) |
 | T-009 Cuentas de cliente | 2026-11-12 | `t-009-cuentas-cliente` (fusionada) | Migración `0003` (tablas de E06 §2, FK `parametro.actualizado_por`, documentos legales 1.0); códigos por correo (`CorreoSmtp` + plantilla `codigo_acceso`), registro, sesiones con cookie, CSRF, caché en Redis, renovación, listar y cerrar; consentimientos; documentos legales; `GET /eventos` acepta el canal `cuenta`; `POST /api/prueba/sesiones` y `GET /api/prueba/codigos-acceso`. Las 21 pruebas de `test_fase1_cuentas_cliente.py` pasan |
 | T-008 Simulador | 2026-11-12 | `t-008-simulador` (fusionada) | Servicio `simulador` (puerto 9000, Redis base 1): tokens, cargos, reembolsos, avisos firmados con reintentos, los 10 valores de prueba, los 7 modos de falla, `/control/*` y proveedor de comprobantes. 22 unitarias y 47 de integración propias (`simulador/pruebas/`); `POST /api/prueba/reinicio` también reinicia el simulador |
 | T-001 Repositorio y herramientas | 2026-11-12 | `t-001-repositorio` (fusionada) | `make preparar && make levantar` deja `GET https://localhost:8443/api/v1/salud/vivo` en `200`; `make revisar` pasa |
@@ -16,23 +17,25 @@
 
 ## Tarea siguiente
 
-T-010 (personal, segundo factor y permisos). Después, T-011 (catálogo y semilla) y T-012 (cartelera).
+T-011 (catálogo y semilla). Debe sembrar también el personal con sede (ver "Qué dejó T-010"). Después, T-012 (cartelera).
 
-## Estado de las pruebas de `pruebas/` (2026-11-12, tras T-009)
+## Estado de las pruebas de `pruebas/` (2026-11-13, tras T-010)
 
-`make probar-aceptacion`: **33 pasan, 47 fallan, 1 omitida.**
+`make probar-aceptacion`: **45 pasan, 35 fallan, 1 omitida.**
 
-- **T-009:** pasan las 21 de `test_fase1_cuentas_cliente.py`:
-  - CA-RF-CLI-17-1 a 3, CA-RF-CLI-19-1, CA-RF-CLI-20-1 y CA-RF-CLI-21-1;
-  - CB-67;
-  - CSRF;
-  - campo desconocido;
-  - la parte de CA-RNF-LEG-01-1 que toca a T-009.
-- `test_fase0_plataforma.py::sesiones_crea_cuentas…` ya pasa.
-- Siguen fallando, por tareas posteriores:
-  - personal y `/sesiones-personal` (T-010);
-  - semilla, catálogo y cartelera (T-011, T-012);
-  - documentos (T-013). Desde T-007 ya no hay errores de preparación: el reinicio funciona y las pruebas llegan a su aserción.
+- **T-010:** pasan las que solo usan personal global:
+  - `contrasena_incorrecta`, `flujo_completo_con_totp` (finanzas), `un_totp_usado_no_sirve_otra_vez` (gerente2);
+  - `solo_admin_ti_gestiona_personal` para gerente1 y finanzas;
+  - `rol_con_sede_obligatoria_sin_sede` (4).
+- **T-006 por API:** pasan CA-RF-GER-16-2 (`valor_fuera_de_rango`, `cliente_no_puede`).
+- **T-007:** pasa `sesiones_personal_tiene_mfa_verificado`.
+- **Siguen fallando, con su motivo:**
+  - Personal con sede (`cajero.lol`, `cajero.cus`, `supervisor.lol`, `operaciones.*`) y `base.sede_id(...)`: necesitan las sedes y el personal con sede → **T-011**. Son CA-RF-ADM-01-2 (2), CA-RF-ADM-01-3 (control positivo y 2 casos de `solo_admin_ti`), CA-RF-ADM-02-1 `sin_totp` (usa `/admin/peliculas`), CA-RF-ADM-02-2 `restablecer_mfa`, y CA-RF-GER-16-2 `cajero_no_puede`.
+  - CA-RF-ADM-01-2 además prueba `POST /apartados` (T-018), y CA-RF-GER-16-1 necesita apartados (T-018) y `GET /admin/auditoria` (T-047).
+  - Semilla, catálogo, cartelera y `actualizar_estados_funcion`: T-011 y T-012.
+  - Documentos: T-013.
+
+### Detalle previo (tras T-007)
 
 Pasan las 11 de `test_fase0_plataforma.py` que tocan lo hecho:
 - T-001 y T-002: `salud_vivo`, `salud_listo`, `X-Traza-Id` y ruta inexistente en `problem+json`.
@@ -64,8 +67,26 @@ T-002 a T-007 no tienen criterios CA propios que ya se puedan probar por API. Su
 | T-006: alterar un registro con un usuario dueño hace fallar la verificación en el `seq` correcto; `kuntur_app` no puede hacer `UPDATE` | `test_auditoria.py::test_alterar_un_registro_falla_en_el_seq_correcto`, `test_kuntur_app_no_puede_alterar_la_auditoria` |
 | T-006: CA-RF-GER-16-1 y 2 por API | Pendiente de T-010 (rutas y permisos). En caja blanca: `test_parametros.py` (rango, auditoría, caché) |
 | T-007: las rutas responden según V03 §2; con `KC_ENTORNO=demo` responden `404` | 7 pruebas de aceptación `test_T007_*` + `test_api_prueba.py` + `test_acceso.py` |
+| T-010: CA-RF-ADM-01-2, 3; CA-RF-ADM-02-1, 2; la prueba de rutas | **Caja blanca completa:** `servidor/pruebas/integracion/cuentas/test_personal.py` (TOTP, token nuevo, código reutilizado, restablecimiento, cambio de rol, sede y estado revoca al instante, validaciones de creación, primer ingreso, parámetros) y `pruebas/unitarias/cuentas/test_personal.py` (matriz, RFC 6238, Argon2id). **Prueba de rutas:** `pruebas/unitarias/cuentas/test_rutas_protegidas.py` recorre la app (`prueba` y `demo`) y `docs/api/openapi.json`. **Por API:** parcial; el resto espera la semilla con sedes (T-011) |
 | T-009: CA-RF-CLI-17-1 a 3, CA-RF-CLI-19-1, CA-RF-CLI-20-1, CA-RF-CLI-21-1 | **Pasan por API** (`test_fase1_cuentas_cliente.py`). En caja blanca: `servidor/pruebas/integracion/cuentas/test_clientes.py` (28) y `test_correo.py` (Mailpit real); unitarias en `pruebas/unitarias/cuentas/test_dominio.py` |
 | T-008: pruebas propias del simulador para cada valor de prueba y cada modo de falla | `simulador/pruebas/unitarias/test_reglas.py` (tabla de valores, firma, reglas de comprobantes) y `simulador/pruebas/integracion/` (cada tarjeta y código de Yape con su aviso firmado; `…0119`, `…0135` y `caida` con Uvicorn real; los 7 modos, `duracion_seg`, reintentos y abandono de avisos; idempotencia concurrente; reembolsos; comprobantes) |
+
+## Qué dejó T-010 (para quien siga)
+
+- **Proteger una ruta con permiso:** `usuario: Annotated[Usuario, Depends(cuentas.requiere("catalogo.administrar"))]`.
+  - Exige el segundo factor, la contraseña al día y el rol.
+  - Si el permiso es de alcance `sede`, el servicio llama `cuentas.exigir_sede(usuario, permiso, sede_id)` con la sede **leída de la base**.
+  - `cuentas.exigir_permiso(usuario, permiso, sede_id)` hace los tres pasos de E10 §3 de una vez.
+  - `requiere` deja `request.state.actor` (el `Actor` de auditoría).
+- **Ruta pública:** `@router.get(..., openapi_extra=cuentas.PUBLICA)`.
+- **Prueba de rutas (se mantiene en toda tarea):** `cuentas.anotar_rutas(app)` escribe `x-kc-acceso` en cada operación. `test_rutas_protegidas.py` falla si alguna ruta no es pública ni exige sesión o permiso. Después de agregar rutas hay que correr `make openapi` (la prueba también lee el `openapi.json` versionado).
+- **Para T-011 (semilla con sedes):**
+  - Llamar `semilla.cuentas.sembrar_personal(sesion, ahora, entorno, sedes={"LOL": id, …})` después de crear las sedes. Así se siembra el personal con sede; el global ya se siembra en los tres escenarios.
+  - Los sembradores reciben ahora `(sesion, ahora, entorno)`, donde `entorno` es el `Entorno` de cuentas.
+  - La migración de `sede` debe agregar `personal.sede_id → sede(id)`.
+  - `test_personal.py::test_cambiar_rol_sede_o_estado…` usa hoy un `uuid4` como sede: con la FK hay que pasarle una sede real.
+- **Patrón de la duda 17 para módulos de nivel bajo:** el router no importa `cuentas` y `principal` lo incluye con `dependencies=[Depends(cuentas.requiere(...))]`. Si falta, el router falla cerrado (sin `request.state.actor` responde `SIN_PERMISO`).
+- **Cripto nueva en `cuentas`:** `contrasenas.py` (Argon2id de `cryptography`, lista `contrasenas_comunes.txt`) y `totp.py` (TOTP de `cryptography`, reloj real).
 
 ## Qué dejó T-009 (para quien siga)
 
@@ -221,7 +242,7 @@ T-002 a T-007 no tienen criterios CA propios que ya se puedan probar por API. Su
     - Porcentajes entre 0 y 100; `aforo_alerta_pct` entre 1 y 100.
     - Sin máximo en lo demás.
     - Pido confirmar o completar E02 §10.
-17. **E03 §4 y E10 §3 — rutas de un módulo de nivel bajo con permiso.** `parametros` (N1) no puede importar `cuentas` (que está por encima en los subniveles de la duda 1), pero su ruta exige un permiso de `cuentas`. Propuesta para T-010: los routers reciben la dependencia de permiso por inversión (la registra `principal`), o las rutas `/admin/parametros` se definen en `cuentas`. Que E03 decida.
+17. **(Resuelta en T-010.) E03 §4 y E10 §3 — rutas de un módulo de nivel bajo con permiso.** Decisión: `parametros/router.py` no importa `cuentas`. `principal` lo incluye con `requiere("parametro.administrar")`, que deja el `Actor` en `request.state.actor`. Sin esa dependencia, las rutas responden `SIN_PERMISO`: fallan cerradas. Las capas no cambian y la tabla de permisos sigue en un solo archivo. Texto original de la duda: `parametros` (N1) no puede importar `cuentas` (que está por encima en los subniveles de la duda 1), pero su ruta exige un permiso de `cuentas`. Propuesta para T-010: los routers reciben la dependencia de permiso por inversión (la registra `principal`), o las rutas `/admin/parametros` se definen en `cuentas`. Que E03 decida.
 18. **E06 §1.6 frente a E09 §12 — `auditoria_ancla.publicada_en`.** `kuntur_app` solo tiene `SELECT, INSERT` en `auditoria_ancla`, pero el trabajo `ancla_auditoria` debe marcar `publicada_en` al enviar el correo. Hoy no se envía correo (llega con `notificaciones`) y `publicada_en` queda nulo. Cuando se envíe, hará falta `GRANT UPDATE (publicada_en)` o un cambio en E06.
 19. **Superusuario dentro de `api`.** Con `env_file: .env`, `api` y `worker` también reciben `POSTGRES_PASSWORD`. Se deja así en `local`/`prueba` porque T-007 lo necesita para vaciar la auditoría. En `demo` (T-055) no debe llegarles.
 20. **`ancla_auditoria` con cadena vacía.** Se ancla con `seq_hasta = 0` y el hash inicial (ceros), para que el día quede registrado.
@@ -262,4 +283,15 @@ T-002 a T-007 no tienen criterios CA propios que ya se puedan probar por API. Su
     - Las cookies llevan `Max-Age` igual a la vigencia de la sesión y se reenvían cuando la sesión de cliente se renueva (como mucho una vez por hora).
 41. **E07 §3 — "`{cuenta}`".** Se interpreta como el objeto `cuenta` en la raíz de la respuesta, no envuelto en `{"cuenta": …}`.
 42. **E07 §3 — `GET /documentos-legales/{tipo}` con un tipo desconocido.** Responde `404 NO_ENCONTRADO`.
+43. **V03 §3.5 — personal con sede antes de que existan las sedes.** T-010 siembra solo el personal global (admin, gerentes, finanzas). El personal con sede se siembra en T-011, junto con las sedes.
+44. **E10 §2.2 — "obliga a `PUT /yo/contrasena` antes de cualquier otra acción".** No se fija el código de error. Con `debe_cambiar_contrasena`, toda ruta salvo TOTP, contraseña y salida responde `SIN_PERMISO` con el detalle "Debe cambiar su contraseña". La contraseña nueva debe ser distinta de la actual.
+45. **E10 §3 frente a E07 §1 — orden de las verificaciones.** E10 §3 pone el rol antes que el segundo factor, pero E07 dice "todo acceso de personal exige segundo factor (si no, `MFA_REQUERIDO`)". Se verifica primero el segundo factor: sin él no se revela qué permisos tiene la cuenta.
+46. **E10 §2.2 — lista de contraseñas comunes.** El diseño no la incluye. Se agregó `cuentas/contrasenas_comunes.txt` con unas 90 contraseñas de 12 o más caracteres; se compara sin distinguir mayúsculas. Conviene reemplazarla por una lista pública más completa.
+47. **E07 §3 — detalles del personal que no fija el diseño.**
+    - **Ingreso:** `CUENTA_BLOQUEADA` solo se revela con la contraseña correcta. Personal desactivado o correo desconocido responden `CODIGO_INVALIDO`, y se verifica un hash de relleno para no revelar por el tiempo si la cuenta existe.
+    - **TOTP:** verificar sin haber enrolado responde `CODIGO_INVALIDO`. No hay límite de intentos de TOTP ni de contraseña hasta T-043 (RF-ADM-04).
+    - **`PATCH /admin/personal/{id}`:** solo cambia los campos enviados. Al pasar a un rol global hay que enviar `sede_id: null` explícito; si no, `VALIDACION`. Cualquier cambio revoca todas las sesiones del afectado.
+    - **`GET /admin/personal`:** devuelve `{items: [{id, correo, nombre, rol, sede_id, activo, mfa_enrolado, debe_cambiar_contrasena, creado_en, ultimo_acceso_en}], cursor_siguiente}`, paginado por `id`.
+    - **`GET /admin/parametros`:** devuelve `{items: [{clave, valor, minimo, maximo, descripcion}]}`.
+48. **E10 §3 regla 4 — cómo "declara permiso" una ruta.** Se usa la extensión `x-kc-acceso` en cada operación de `openapi.json`, calculada a partir de las dependencias. Los valores son `publico`, `sesion`, `sesion_sin_mfa`, `cliente`, `clave_prueba` y `permiso:<permiso>`. Sirve además como documentación para la IA verificadora.
 

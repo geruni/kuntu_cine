@@ -28,7 +28,12 @@ class EstadoListo(BaseModel):
     redis: bool
 
 
-@router.get("/vivo", response_model=EstadoVivo, summary="El proceso responde (publica)")
+@router.get(
+    "/vivo",
+    response_model=EstadoVivo,
+    summary="El proceso responde (publica)",
+    openapi_extra={"x-kc-acceso": "publico"},
+)
 async def vivo() -> EstadoVivo:
     return EstadoVivo(estado="ok")
 
@@ -38,6 +43,7 @@ async def vivo() -> EstadoVivo:
     response_model=EstadoListo,
     summary="PostgreSQL y Redis responden (publica)",
     responses={503: {"model": EstadoListo, "description": "Alguna dependencia no responde"}},
+    openapi_extra={"x-kc-acceso": "publico"},
 )
 async def listo(request: Request) -> JSONResponse:
     base: BaseDatos = request.app.state.bd
