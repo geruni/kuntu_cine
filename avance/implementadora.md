@@ -4,6 +4,7 @@
 
 | Tarea | Fecha | Rama | Resultado |
 |---|---|---|---|
+| T-013 Bocetos y evaluación heurística (estudiante, con apoyo) | 2026-11-13 | `t-013-heuristica` (fusionada) | `docs/evidencias/usabilidad/heuristica.md` (formato de E12 §9, método, escala, lista de pantallas, riesgos de §9) y `bocetos/index.html` (C1–C11, M1, T3, P3–P6). **Los hallazgos los completan los tres evaluadores** (duda 60). Pasa 1 de las 2 de `test_fase1_documentos.py` (duda 59) |
 | T-012 Cartelera y búsqueda | 2026-11-13 | `t-012-cartelera` (fusionada) | `GET /sedes`, `/cartelera`, `/peliculas` (trigramas con umbral 0,3), `/peliculas/{id}`, `/funciones` (filtros, hora de Lima, paginación con cursor) y `/funciones/{id}` (`funcion_detalle` con precio base provisional); caché en Redis y `Cache-Control` según E07 §4. Pasan las 13 de `test_fase1_cartelera.py` |
 | T-011 Catálogo y semilla | 2026-11-13 | `t-011-catalogo-semilla` (fusionada) | Migración `0004` (catálogo, `asiento_funcion`, `aforo_funcion`, restricción de exclusión y disparador `funcion_valida_formato`, FK `personal.sede_id`); `/admin/{sedes,peliculas,salas,funciones}` con RN-01 a 03 y permisos de sede; trabajo `actualizar_estados_funcion`; semilla `base`, `carga` y `vacio`; `GET /api/prueba/semilla` con los alias de V03 §3.6 y `POST /api/prueba/funciones`. Reinicio `base`: 7,2 s (2 738 funciones, 410 700 asientos por función) |
 | T-010 Personal, segundo factor y permisos | 2026-11-13 | `t-010-personal-permisos` (fusionada) | `permisos.py` (matriz de E10 §4), `requiere(permiso)`, `exigir_sede`, `exigir_permiso`; ingreso con contraseña Argon2id, enrolamiento y verificación TOTP (token nuevo), cambio de contraseña, administración de personal con revocación de sesiones y auditoría; `/admin/parametros` (duda 17); `POST /api/prueba/sesiones-personal`; semilla del personal global; **prueba que recorre todas las rutas de `openapi.json`** (`x-kc-acceso`) |
@@ -19,7 +20,7 @@
 
 ## Tarea siguiente
 
-T-013 la hace el estudiante (bocetos y evaluación heurística). La siguiente de la IA es T-014 (web: base). Esta sesión se detuvo en T-012, como se pidió.
+T-014 (web: base) y después T-015 (llaves de acceso). Con T-015 termina la fase 1.
 
 ## Estado de las pruebas de `pruebas/` (2026-11-13, tras T-012)
 
@@ -31,7 +32,7 @@ T-013 la hace el estudiante (bocetos y evaluación heurística). La siguiente de
 | RN-04 (`test_fase1_catalogo.py`) | La función no está en la cartelera ni en `/funciones` | `POST /api/prueba/pases` (y luego `POST /apartados` → `VENTA_CERRADA`) | T-036, T-018 |
 | 7.4 (`test_fase1_catalogo.py`) | Recorre `programada → en_venta → en_curso → finalizada` en sus instantes | `POST /admin/funciones/{id}/cancelacion` | T-041 |
 | CA-RF-ADM-01-2 `cambio_de_rol` (`test_fase1_personal.py`) | Revoca la sesión en < 1 s; la nueva sesión ya trae `personal_ingreso` | `POST /apartados` | T-018 |
-| CA-RNF-USA-04-1 (2, `test_fase1_documentos.py`) | — | Falta `docs/evidencias/usabilidad/heuristica.md` | T-013 (estudiante) |
+| CA-RNF-USA-04-1, `el_informe_es_anterior_a_las_pantallas` (`test_fase1_documentos.py`) | El informe existe y está confirmado | `web/src/areas/cliente/Inicio.tsx` se confirmó en T-001 (marcador), antes que el informe | Ninguna: duda 59 |
 
 La omitida es la de `demo` (CS-35), sin `KC_URL_DEMO`.
 
@@ -72,6 +73,12 @@ T-002 a T-007 no tienen criterios CA propios que ya se puedan probar por API. Su
 | T-010: CA-RF-ADM-01-2, 3; CA-RF-ADM-02-1, 2; la prueba de rutas | **Caja blanca completa:** `servidor/pruebas/integracion/cuentas/test_personal.py` (TOTP, token nuevo, código reutilizado, restablecimiento, cambio de rol, sede y estado revoca al instante, validaciones de creación, primer ingreso, parámetros) y `pruebas/unitarias/cuentas/test_personal.py` (matriz, RFC 6238, Argon2id). **Prueba de rutas:** `pruebas/unitarias/cuentas/test_rutas_protegidas.py` recorre la app (`prueba` y `demo`) y `docs/api/openapi.json`. **Por API:** parcial; el resto espera la semilla con sedes (T-011) |
 | T-009: CA-RF-CLI-17-1 a 3, CA-RF-CLI-19-1, CA-RF-CLI-20-1, CA-RF-CLI-21-1 | **Pasan por API** (`test_fase1_cuentas_cliente.py`). En caja blanca: `servidor/pruebas/integracion/cuentas/test_clientes.py` (28) y `test_correo.py` (Mailpit real); unitarias en `pruebas/unitarias/cuentas/test_dominio.py` |
 | T-008: pruebas propias del simulador para cada valor de prueba y cada modo de falla | `simulador/pruebas/unitarias/test_reglas.py` (tabla de valores, firma, reglas de comprobantes) y `simulador/pruebas/integracion/` (cada tarjeta y código de Yape con su aviso firmado; `…0119`, `…0135` y `caida` con Uvicorn real; los 7 modos, `duracion_seg`, reintentos y abandono de avisos; idempotencia concurrente; reembolsos; comprobantes) |
+
+## Qué dejó T-013 (para quien siga)
+
+- **Informe:** `docs/evidencias/usabilidad/heuristica.md`. Tiene los Id de pantalla (C1–C18, M1–M4, T1–T7, P1–P7) que usan los bocetos. La sección 5 (hallazgos) y el anexo A los llenan el estudiante y dos compañeros.
+- **Bocetos:** `docs/evidencias/usabilidad/bocetos/index.html` (HTML estático, fuera de `web/src`). Publicado también como página privada para la presentación. Faltan C12–C18, T1, T2, T4–T7, P1, P2 y P7.
+- **Para T-014 y siguientes:** los bocetos fijan textos y estructura de las pantallas (C1, C9, C10), que siguen E12 §2, §6 y §11. Registro: nombre, "soy mayor de edad", términos y privacidad obligatorios, publicidad desmarcada; **sin DNI** (E07 §3).
 
 ## Qué dejó T-012 (para quien siga)
 
@@ -375,6 +382,9 @@ T-002 a T-007 no tienen criterios CA propios que ya se puedan probar por API. Su
     - **Búsqueda:** el puntaje es el mayor entre `similarity` y `word_similarity` de `pg_trgm` sobre `titulo_busqueda`, con umbral 0,3. Así "avdes" encuentra "Los Andes en llamas".
     - **Paginación:** el cursor de `/funciones` es `base64url("<inicia_en>|<id>")`. Un cursor inválido da `VALIDACION`.
     - **Forma de `pelicula`:** `{id, titulo, sinopsis, duracion_min, clasificacion, generos, poster_url, estreno_en}`. `preventa` es `null` hasta T-037.
+
+59. **CA-RNF-USA-04-1 frente a T-001 — orden del informe y las pantallas.** `test_fase1_documentos.py::…el_informe_es_anterior_a_las_pantallas` compara el primer commit del informe con el primero de `web/src/areas/{cliente,taquilla,puerta}`. T-001 (`d07a58c`, 2026-11-12) ya había confirmado `web/src/areas/cliente/Inicio.tsx`, un marcador "Plataforma en construcción" que no es una pantalla bocetada. Decidido con la persona responsable: **no** se reescribe el historial ni se cambian fechas; la prueba seguirá fallando por ese motivo. Se pide a la verificadora que excluya ese archivo o compare con el primer commit posterior a T-001 (G01: T-013 precede a T-014, no a T-001).
+60. **E12 §9 — informe confirmado sin hallazgos.** El informe se confirmó con el formato, el método y los bocetos, pero sin hallazgos: los ponen los tres evaluadores (G01: "lo hace el estudiante"). La prueba de formato pasa igual porque la tabla de resumen ya tiene celdas `| 4 |`. Los hallazgos deben agregarse antes de dar por cumplido CA-RNF-USA-04-1 en sustancia; si alguno de severidad 3 o 4 afecta a C1, C9 o C10, T-014 lo corrige después.
 
 ## Resumen de la sesión T-008 a T-012 (2026-11-12 y 13)
 
