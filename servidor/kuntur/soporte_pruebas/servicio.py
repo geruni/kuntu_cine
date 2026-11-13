@@ -1,0 +1,253 @@
+"""API de apoyo a pruebas (V03 §2): reinicio, reloj, fallas, trabajos, invariantes.
+
+Solo existe en ``local`` y ``prueba``: ``principal`` no monta el router en ``demo`` (CS-35).
+"""
+
+import time
+from collections.abc import Awaitable, Callable
+from datetime import datetime
+from typing import Any, Literal
+from zoneinfo import ZoneInfo
+
+from sqlalchemy import text
+from sqlalchemy.engine import make_url
+from sqlalchemy.ext.asyncio import AsyncSession, create_async_engine
+
+from kuntur import worker
+from kuntur.auditoria import fachada as auditoria
+from kuntur.parametros import fachada as parametros
+from kuntur.plataforma import outbox
+from kuntur.plataforma.bd import BaseDatos
+from kuntur.plataforma.config import Config
+from kuntur.plataforma.errores import ErrorDeNegocio
+from kuntur.plataforma.fallas import CLAVE_FALLAS, NOMBRES, PuntosDeFalla, interpretar_accion
+from kuntur.plataforma.reloj import CLAVE_DESFASE, Reloj
+from kuntur.soporte_pruebas.invariantes import INVARIANTES
+
+Escenario = Literal["base", "carga", "vacio"]
+ZONA = ZoneInfo("America/Lima")
+
+# Tablas que el reinicio no vacia: el historial de migraciones y los parametros (se restablecen).
+NO_SE_VACIAN = frozenset({"alembic_version", "parametro"})
+_TABLAS = "SELECT tablename FROM pg_tables WHERE schemaname = 'public'"
+
+# Cada tarea que agregue datos semilla (T-011 y siguientes) registra aqui su sembrador.
+Sembrador = Callable[[AsyncSession, datetime], Awaitable[None]]
+SEMBRADORES: dict[str, list[Sembrador]] = {"base": [], "carga": [], "vacio": []}
+
+# Acciones extra del reinicio (por ejemplo, reiniciar el simulador en T-008).
+AlReiniciar = Callable[[], Awaitable[None]]
+AL_REINICIAR: list[AlReiniciar] = []
+
+
+def en_lima(momento: datetime) -> str:
+    """E07 §1: el servidor responde fechas en hora de Lima."""
+    return momento.astimezone(ZONA).isoformat()
+
+
+# --- reinicio ------------------------------------------------------------------------------
+
+
+def _url_privilegiada(config: Config) -> str:
+    if config.postgres_clave is None:
+        raise RuntimeError("Falta POSTGRES_PASSWORD: el reinicio necesita vaciar la auditoria")
+    url = make_url(config.bd_url.get_secret_value()).set(
+        username=config.postgres_usuario, password=config.postgres_clave.get_secret_value()
+    )
+    return url.render_as_string(hide_password=False)
+
+
+async def _vaciar_base(config: Config) -> None:
+    """Vacia todas las tablas, auditoria incluida.
+
+    ``auditoria`` es inmutable para todos (disparador) y ``kuntur_app`` ni siquiera tiene
+    ``DELETE``: solo un superusuario con ``session_replication_role = replica`` puede vaciarla. Por
+    eso esta conexion aparte, que existe solo en ``local`` y ``prueba``.
+    """
+    motor = create_async_engine(_url_privilegiada(config), pool_size=1, max_overflow=0)
+    try:
+        async with motor.begin() as c:
+            await c.execute(text("SET LOCAL lock_timeout = '10s'"))
+            await c.execute(text("SET LOCAL session_replication_role = replica"))
+            tablas = [
+                t
+                for t in (
+                    await c.execute(
+                        text("SELECT tablename FROM pg_tables WHERE schemaname = 'public'")
+                    )
+                ).scalars()
+                if t not in NO_SE_VACIAN
+            ]
+            if tablas:
+                lista = ", ".join(f'public."{t}"' for t in sorted(tablas))
+                await c.execute(text(f"TRUNCATE {lista} CASCADE"))
+    finally:
+        await motor.dispose()
+
+
+async def reiniciar(
+    escenario: Escenario, *, config: Config, bd: BaseDatos, redis: Any, reloj: Reloj
+) -> dict[str, str]:
+    await _vaciar_base(config)
+    # Redis solo guarda estado reconstruible (E03 §1): vaciarlo pone el reloj en desfase 0 y borra
+    # las fallas activas, la fila, las caches y los limites.
+    await redis.flushdb()
+    for accion in AL_REINICIAR:
+        await accion()
+    await reloj.sincronizar()
+    ahora = reloj.ahora()
+    async with bd.transaccion() as sesion:
+        await parametros.restablecer(sesion, ahora=ahora)
+        for sembrar in SEMBRADORES[escenario]:
+            await sembrar(sesion, ahora)
+    return {"escenario": escenario, "generado_en": en_lima(ahora)}
+
+
+def semilla() -> dict[str, Any]:
+    """Identificadores por alias (V03 §3.6). Vacio hasta que exista la semilla (T-011)."""
+    return {
+        "sedes": {},
+        "salas": {},
+        "peliculas": {},
+        "funciones": {},
+        "cuentas": {},
+        "version_precios_id": None,
+    }
+
+
+# --- reloj ---------------------------------------------------------------------------------
+
+# Fija o suma el desfase solo si no retrocede. Devuelve {aceptado, desfase_resultante}.
+_MOVER_RELOJ = """
+local actual = tonumber(redis.call('GET', KEYS[1]) or '0')
+local nuevo
+if ARGV[1] == 'fijar' then nuevo = tonumber(ARGV[2]) else nuevo = actual + tonumber(ARGV[2]) end
+if nuevo < actual then return {0, actual} end
+redis.call('SET', KEYS[1], nuevo)
+return {1, nuevo}
+"""
+
+
+def estado_reloj(reloj: Reloj) -> dict[str, Any]:
+    return {"ahora": en_lima(reloj.ahora()), "desfase_seg": reloj.desfase_seg}
+
+
+async def mover_reloj(
+    redis: Any, reloj: Reloj, *, fijar: int | None, avanzar: int | None
+) -> dict[str, Any]:
+    modo, valor = ("fijar", fijar) if fijar is not None else ("avanzar", avanzar)
+    assert valor is not None  # noqa: S101  (el esquema exige uno de los dos)
+    aceptado, resultante = await redis.eval(_MOVER_RELOJ, 1, CLAVE_DESFASE, modo, valor)
+    if not int(aceptado):
+        raise ErrorDeNegocio(
+            "VALIDACION",
+            "El reloj de prueba solo avanza dentro de un mismo reinicio.",
+            errores=[{"campo": "desfase_seg", "mensaje": f"Debe ser >= {int(resultante)}"}],
+        )
+    await reloj.sincronizar()
+    return estado_reloj(reloj)
+
+
+# --- fallas --------------------------------------------------------------------------------
+
+
+async def activar_fallas(redis: Any, puntos: dict[str, str]) -> dict[str, str]:
+    errores = []
+    for nombre, accion in puntos.items():
+        if nombre not in NOMBRES:
+            errores.append({"campo": f"puntos.{nombre}", "mensaje": "Punto de falla desconocido"})
+            continue
+        try:
+            interpretar_accion(accion)
+        except ValueError:
+            errores.append({"campo": f"puntos.{nombre}", "mensaje": "Accion invalida"})
+    if errores:
+        raise ErrorDeNegocio("VALIDACION", "Puntos de falla invalidos.", errores=errores)
+    if puntos:
+        await redis.hset(CLAVE_FALLAS, mapping=puntos)
+    return await fallas_activas(redis)
+
+
+async def fallas_activas(redis: Any) -> dict[str, str]:
+    crudo = await redis.hgetall(CLAVE_FALLAS)
+    return {_decodificar(k): _decodificar(v) for k, v in crudo.items()}
+
+
+def _decodificar(valor: bytes | str) -> str:
+    return valor.decode() if isinstance(valor, bytes) else valor
+
+
+async def desactivar_fallas(redis: Any) -> dict[str, str]:
+    await redis.delete(CLAVE_FALLAS)
+    return {}
+
+
+# --- trabajos ------------------------------------------------------------------------------
+
+
+async def ejecutar_trabajo(nombre: str, ctx: worker.ContextoTrabajo) -> dict[str, float]:
+    """Corre el trabajo una vez, ya, en este proceso, y espera a que termine.
+
+    Un trabajo de hora fija se ejecuta sin mirar su programacion: la prueba pide "ahora".
+    """
+    trabajos = {t.nombre: t for t in worker.trabajos_del_sistema()}
+    trabajo = trabajos.get(nombre)
+    if trabajo is None:
+        raise ErrorDeNegocio("NO_ENCONTRADO", "Ese trabajo no existe (o aun no se implementa).")
+    await ctx.reloj.sincronizar()
+    inicio = time.perf_counter()
+    if trabajo.cada_seg is not None:
+        # Como el worker: si el trabajo dice que quedo pendiente (un lote lleno), sigue.
+        while await trabajo.funcion(ctx):
+            pass
+    else:
+        await trabajo.funcion(ctx)
+    return {"duracion_ms": round((time.perf_counter() - inicio) * 1000, 1)}
+
+
+def contexto_trabajos(
+    bd: BaseDatos, reloj: Reloj, fallas: PuntosDeFalla, redis: Any, config: Config
+) -> worker.ContextoTrabajo:
+    ctx = worker.ContextoTrabajo(bd=bd, reloj=reloj, fallas=fallas, redis=redis, config=config)
+    ctx.extras["despachador"] = outbox.Despachador(bd, reloj, fallas)
+    return ctx
+
+
+# --- invariantes y bandeja de salida -------------------------------------------------------
+
+
+async def invariantes(bd: BaseDatos, reloj: Reloj) -> dict[str, Any]:
+    violaciones: list[dict[str, Any]] = []
+    async with bd.transaccion() as sesion:
+        existentes = set(
+            (
+                await sesion.execute(
+                    text("SELECT tablename FROM pg_tables WHERE schemaname = 'public'")
+                )
+            ).scalars()
+        )
+        for inv in INVARIANTES:
+            if not set(inv.tablas) <= existentes:
+                continue
+            parametros_sql = {"ahora": reloj.ahora()} if ":ahora" in inv.sql else {}
+            filas = (await sesion.execute(text(inv.sql), parametros_sql)).all()
+            if filas:
+                violaciones.append(
+                    {"id": inv.id, "filas": [[_texto(v) for v in fila] for fila in filas[:20]]}
+                )
+        if {"auditoria", "auditoria_ancla"} <= existentes:
+            seq = await auditoria.verificar_cadena(sesion)
+            if seq is not None:
+                violaciones.append({"id": "INV-17", "filas": [[str(seq)]]})
+    if violaciones:
+        return {"ok": False, "violaciones": violaciones}
+    return {"ok": True}
+
+
+def _texto(valor: object) -> str | None:
+    return None if valor is None else str(valor)
+
+
+async def resumen_outbox(bd: BaseDatos) -> dict[str, int]:
+    async with bd.transaccion() as sesion:
+        return await outbox.resumen(sesion)

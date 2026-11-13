@@ -83,4 +83,9 @@ def crear_app(config: Config | None = None) -> FastAPI:
 
     app.include_router(salud.router, prefix=PREFIJO_API)
     app.include_router(vivo.router, prefix=PREFIJO_API)
+    if config.es_entorno_de_prueba:
+        # V03 §2, CS-35: en demo estas rutas no existen (responden 404).
+        from kuntur.soporte_pruebas.router import router as router_pruebas
+
+        app.include_router(router_pruebas)
     return app

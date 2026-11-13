@@ -5,6 +5,7 @@
 | Tarea | Fecha | Rama | Resultado |
 |---|---|---|---|
 | T-001 Repositorio y herramientas | 2026-11-12 | `t-001-repositorio` (fusionada) | `make preparar && make levantar` deja `GET https://localhost:8443/api/v1/salud/vivo` en `200`; `make revisar` pasa |
+| T-007 Soporte de pruebas | 2026-11-12 | `t-007-soporte-pruebas` (fusionada) | `/api/prueba/{reinicio, semilla, reloj, fallas, trabajos/{nombre}, invariantes, outbox}`; no existe en `demo`. 11 de las 15 pruebas de `test_fase0_plataforma.py` pasan |
 | T-006 Parámetros y auditoría | 2026-11-12 | `t-006-parametros-auditoria` (fusionada) | Migración `0002` (`parametro` con los 32 valores de E02 §10, `auditoria`, `auditoria_ancla`, disparador `auditoria_inmutable`, privilegios); roles `kuntur_app` y `kuntur_migraciones`; `auditoria.registrar` y `verificar_cadena`; `parametros.valor` (caché 5 s) y `establecer`; trabajo `ancla_auditoria`. 133 unitarias y 51 de integración pasan |
 | T-005 Integración continua | 2026-11-12 | `t-005-integracion-continua` (fusionada) | `.github/workflows/ci.yml` con `estatico`, `unitarias` (cobertura ≥ 70 % en `compras`, `pagos`, `inventario`, `precios`), `integracion`, `contrato` y `construir` (paquete inicial ≤ 200 KB). **No se ha ejecutado en GitHub:** las ramas no se han publicado (ver abajo) |
 | T-004 Eventos en vivo | 2026-11-12 | `t-004-eventos-en-vivo` (fusionada) | `GET /eventos` (SSE), `vivo.publicar` por Redis Pub/Sub, agrupación de 500 ms, cola de 256 con `resincronizar`, latido, `fin`. Prueba con 2 procesos `api` reales: el mensaje llega en < 1 s |
@@ -13,28 +14,28 @@
 
 ## Tarea siguiente
 
-Quedan desbloqueadas **T-004** (eventos en vivo, Opus), **T-005** (integración continua, Sonnet), **T-006** (parámetros y auditoría, Opus) y **T-008** (simulador, Sonnet). Para avanzar hacia las pruebas de fase 0, el orden útil es **T-006 → T-007**: casi todas las pruebas de aceptación dependen de `POST /api/prueba/reinicio` (T-007), y T-007 depende de T-006.
+Las fases 0 y 1 quedan bloqueadas sobre todo por **T-010** (cuentas, sesiones y permisos) y **T-011** (semilla). Mirar en G01 cuál está desbloqueada primero. T-008 (simulador) también puede ir ya.
 
-## Estado de las pruebas de `pruebas/` (2026-11-12, tras T-003)
+## Estado de las pruebas de `pruebas/` (2026-11-12, tras T-007)
 
-`make probar-aceptacion`: **5 pasan, 13 fallan, 62 con error, 1 omitida** (igual que tras T-002). T-003 no tiene pruebas de caja negra propias: la bandeja de salida se verá desde fuera con `GET /api/prueba/outbox` (T-007).
+`make probar-aceptacion`: **11 pasan, 69 fallan, 1 omitida.** Desde T-007 ya no hay errores de preparación: el reinicio funciona y las pruebas llegan a su aserción.
 
-Pasan (todo lo que toca T-001 y T-002):
-- `test_T001_salud_vivo_responde_ok`
-- `test_T002_salud_listo_responde_200_con_bd_y_redis`
-- `test_E07_1_toda_respuesta_lleva_traza_id`
-- `test_E07_2_ruta_inexistente_responde_problem_json_con_codigo`
-- `test_T007_sin_clave_de_prueba_no_hay_acceso` (pasa porque `/api/prueba` aún no existe y responde 404; volverá a tener sentido con T-007)
+Pasan las 11 de `test_fase0_plataforma.py` que tocan lo hecho:
+- T-001 y T-002: `salud_vivo`, `salud_listo`, `X-Traza-Id` y ruta inexistente en `problem+json`.
+- T-007: `reinicio_devuelve_escenario_y_generado_en`, `reinicio_pone_el_reloj_en_desfase_cero`, `reloj_avanza_y_fija_desfase`, `reloj_no_retrocede_dentro_de_un_reinicio`, `sin_clave_de_prueba_no_hay_acceso`, `invariantes_sin_violaciones_en_escenario_base` y `outbox_informa_pendientes`.
 
-Siguen fallando, todas por rutas que llegan en tareas posteriores (ninguna por T-002):
-- `test_fase0_plataforma.py`: 10 pruebas `test_T007_*` → T-007 (API de apoyo a pruebas). La de `demo` se omite sin `KC_URL_DEMO`.
-- `test_fase0_parametros.py` (4 con error) → T-006 y T-007: el accesorio llama a `POST /api/prueba/reinicio`.
-- `test_fase1_*` (58 con error, 1 falla en cartelera) → T-007 más las tareas de fase 1 (cuentas, catálogo, cartelera, personal).
-- `test_fase1_documentos.py` (2 fallan): esperan el informe heurístico de RNF-USA-04, que no es de T-002.
+Siguen fallando, todas por cosas de tareas posteriores (revisé los mensajes):
+- `test_fase0_plataforma.py`, 4 pruebas:
+  - `semilla_base_trae_los_alias`: la semilla llega con T-011; hoy `GET /semilla` devuelve los grupos vacíos.
+  - `sesiones_crea_cuentas…` y `sesiones_personal_tiene_mfa…`: `POST /sesiones` y `/sesiones-personal` necesitan `cuentas` (T-010).
+  - `trabajos_ejecuta_y_devuelve_duracion`: pide `actualizar_estados_funcion`, que llega con el catálogo. Hoy responde `404 NO_ENCONTRADO`; `despachar_outbox` y `ancla_auditoria` sí se ejecutan.
+- `test_fase0_parametros.py`, 4 pruebas: necesitan `/sesiones-personal` y las rutas `/admin/parametros` (T-010, ver la duda 17). La lógica de parámetros ya está probada en caja blanca.
+- `test_fase1_*`, 61 pruebas: `404` en rutas de cuentas, personal, catálogo y cartelera, o "la semilla no trae…".
+- La de `demo` (CS-35) se omite sin `KC_URL_DEMO`. Lo mismo se comprueba en caja blanca: `servidor/pruebas/unitarias/soporte_pruebas/test_acceso.py` monta la app con `KC_ENTORNO=demo` y verifica `404`.
 
-`make invariantes`: las 17 consultas terminan en `ok`; todas se omiten porque aún no existen sus tablas (ninguna mira `outbox_evento` ni `ejecucion_trabajo`).
+`make invariantes`: las 17 consultas terminan en `ok` (todas omitidas por falta de tablas).
 
-T-002 y T-003 no tienen criterios CA de V02. Su "hecho cuando" son pruebas de caja blanca, y todas pasan:
+T-002 a T-007 no tienen criterios CA propios que ya se puedan probar por API. Su "hecho cuando" son pruebas de caja blanca, y todas pasan:
 
 | Criterio de G01 | Prueba |
 |---|---|
@@ -44,6 +45,11 @@ T-002 y T-003 no tienen criterios CA de V02. Su "hecho cuando" son pruebas de ca
 | T-003: 5 000 eventos pendientes se despachan en < 60 s | `test_outbox.py::test_cinco_mil_eventos_en_menos_de_60_s` (≈ 6 s en esta máquina) |
 | T-003: un trabajo diario cuya hora pasó con el `worker` detenido corre al arrancar, una sola vez | `test_worker.py::test_trabajo_diario_atrasado_corre_al_arrancar_una_sola_vez` |
 | T-003: el cortacircuitos recorre cerrado → abierto → semiabierto → cerrado | `test_cortacircuitos.py::test_recorre_cerrado_abierto_semiabierto_cerrado` (con dos instancias que comparten el estado) |
+| T-004: con 2 procesos `api`, un mensaje publicado en uno llega a un cliente del otro en < 1 s; una cola llena produce `resincronizar` | `test_vivo_entre_procesos.py` (dos `uvicorn` reales) |
+| T-005: el flujo corre en una solicitud de integración y falla ante un error de `import-linter` | **Solo en local:** `make revisar` falla con una violación. Sin publicar en GitHub |
+| T-006: alterar un registro con un usuario dueño hace fallar la verificación en el `seq` correcto; `kuntur_app` no puede hacer `UPDATE` | `test_auditoria.py::test_alterar_un_registro_falla_en_el_seq_correcto`, `test_kuntur_app_no_puede_alterar_la_auditoria` |
+| T-006: CA-RF-GER-16-1 y 2 por API | Pendiente de T-010 (rutas y permisos). En caja blanca: `test_parametros.py` (rango, auditoría, caché) |
+| T-007: las rutas responden según V03 §2; con `KC_ENTORNO=demo` responden `404` | 7 pruebas de aceptación `test_T007_*` + `test_api_prueba.py` + `test_acceso.py` |
 
 ## Qué dejó T-002 (para quien siga)
 
@@ -56,6 +62,22 @@ T-002 y T-003 no tienen criterios CA de V02. Su "hecho cuando" son pruebas de ca
 - `plataforma.cripto`: `Cifrador` (AES-256-GCM, formato de E10 §6, AAD `"<tabla>.<columna>"`), `IndiceCiego`, `Firmador` (HMAC con `KC_CLAVE_SESION`), `iguales`, `token_aleatorio`, `huella`. Argon2id, Ed25519 y TOTP quedan para sus tareas.
 - `plataforma.dinero`: `redondear_050`, `redondear_centimo`, `separar_igv`, `a_texto`, `desde_texto`.
 - `uvicorn` arranca con `--factory kuntur.principal:crear_app` (ya no hay `app` global: crearla exige la configuración).
+
+## Qué dejó T-007 (para quien siga)
+
+- **Rutas de V03 §2 que faltan (responden `404`).** Cada tarea las agrega en [servidor/kuntur/soporte_pruebas/router.py](servidor/kuntur/soporte_pruebas/router.py):
+  - `/sesiones`, `/sesiones-personal`, `/codigos-acceso` → T-010.
+  - `/funciones` → catálogo.
+  - `/pases`, `/fila/{ambito}` → fila.
+  - `/compras-completadas` → compras.
+  - `/cuadre-dinero` → pagos y simulador.
+- **Semilla:** cada escenario tiene una lista en `soporte_pruebas.servicio.SEMBRADORES`, y T-011 registra ahí sus funciones. `GET /semilla` todavía devuelve los grupos vacíos; T-011 debe completarlo.
+- **Reinicio:**
+  - Vacía todas las tablas salvo `alembic_version` y `parametro` (que vuelve a los valores de E02 §10), con una conexión de superusuario aparte y `session_replication_role = replica`. Es la única forma de vaciar la auditoría inmutable.
+  - Hace `FLUSHDB` en el Redis de `KC_REDIS_URL` (base 0), lo que pone el reloj en desfase 0 y borra las fallas.
+  - `AL_REINICIAR` es el gancho para reiniciar el simulador (T-008).
+- **`POST /trabajos/{nombre}`:** corre el trabajo en el proceso `api` que atiende, con un `ContextoTrabajo` armado desde `app.state`; un trabajo de hora fija corre sin mirar su horario. Cada tarea que agregue un trabajo a `worker.trabajos_del_sistema()` lo tiene disponible aquí sin más.
+- **`GET /invariantes`:** ejecuta las consultas de V03 §5.1, copiadas en [servidor/kuntur/soporte_pruebas/invariantes.py](servidor/kuntur/soporte_pruebas/invariantes.py). Omite las que aún no tienen tablas, e INV-17 usa `auditoria.verificar_cadena`.
 
 ## Qué dejó T-006 (para quien siga)
 
@@ -146,3 +168,8 @@ T-002 y T-003 no tienen criterios CA de V02. Su "hecho cuando" son pruebas de ca
 18. **E06 §1.6 frente a E09 §12 — `auditoria_ancla.publicada_en`.** `kuntur_app` solo tiene `SELECT, INSERT` en `auditoria_ancla`, pero el trabajo `ancla_auditoria` debe marcar `publicada_en` al enviar el correo. Hoy no se envía correo (llega con `notificaciones`) y `publicada_en` queda nulo. Cuando se envíe, hará falta `GRANT UPDATE (publicada_en)` o un cambio en E06.
 19. **Superusuario dentro de `api`.** Con `env_file: .env`, `api` y `worker` también reciben `POSTGRES_PASSWORD`. Se deja así en `local`/`prueba` porque T-007 lo necesita para vaciar la auditoría. En `demo` (T-055) no debe llegarles.
 20. **`ancla_auditoria` con cadena vacía.** Se ancla con `seq_hasta = 0` y el hash inicial (ceros), para que el día quede registrado.
+21. **V03 §2 — sin clave de prueba.** Se responde `403 SIN_PERMISO` (la prueba acepta 401, 403 o 404). En `demo` las rutas no se montan y responden `404`.
+22. **V03 §2 — `POST /reloj` hacia atrás.** Se responde `422 VALIDACION`. También son `VALIDACION`: enviar los dos campos o ninguno, y valores negativos.
+23. **V03 §2 — `POST /reinicio` con `base` o `carga` sin semilla.** Responde `200` y carga lo que haya registrado (hoy nada). Cuando llegue T-011 cargará la semilla real.
+24. **V03 §2 — `POST /fallas` y `DELETE /fallas`.** V03 no fija la respuesta. Ambas responden `200 {puntos: {…}}` con los puntos activos en Redis.
+25. **Caché de parámetros tras un reinicio.** El proceso que atiende el reinicio vacía su caché; las otras réplicas pueden ver el valor anterior hasta 5 s. CA-RF-GER-16-1 ya lo tolera.

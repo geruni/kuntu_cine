@@ -9,7 +9,7 @@ import binascii
 from functools import lru_cache
 from typing import Literal
 
-from pydantic import SecretStr, ValidationInfo, field_validator
+from pydantic import Field, SecretStr, ValidationInfo, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 Entorno = Literal["local", "prueba", "demo"]
@@ -46,6 +46,12 @@ class Config(BaseSettings):
     otel_endpoint: str = ""
     fallas: str = ""
     clave_prueba: SecretStr = SecretStr("")
+
+    # Superusuario de la imagen de PostgreSQL. Solo lo usan migrar (para crear los roles) y, en
+    # local/prueba, POST /api/prueba/reinicio (para vaciar la auditoria inmutable). No son KC_*:
+    # son las variables de la imagen oficial, que ya estan en .env.
+    postgres_usuario: str = Field("kuntur", validation_alias="POSTGRES_USER")
+    postgres_clave: SecretStr | None = Field(None, validation_alias="POSTGRES_PASSWORD")
 
     @field_validator("clave_datos", "clave_indice", "clave_sesion")
     @classmethod
