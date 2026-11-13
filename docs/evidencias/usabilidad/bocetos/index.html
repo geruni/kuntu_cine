@@ -1,0 +1,818 @@
+<meta charset="utf-8">
+<title>Bocetos Kuntur Cines</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wght@500;700;800&family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&display=swap">
+<style>
+/* Concepto: tablero de bocetos de baja fidelidad. Pantallas en gris "tinta"; el azul de marcador solo anota lo que se evalúa. */
+:root {
+  --papel: #f3f4f6;
+  --hoja: #ffffff;
+  --tinta: #1f2430;
+  --tinta-2: #5b6273;
+  --trazo: #c9cdd6;
+  --relleno: #e6e8ed;
+  --marcador: #2f4bd8;
+  --marcador-suave: #e6eaff;
+  --ok: #157a3b;
+  --ok-fondo: #1f9d4c;
+  --mal-fondo: #c62828;
+  --aviso: #b45309;
+  --aviso-fondo: #f5b301;
+  --f-titulo: "Archivo", "Helvetica Neue", Arial, sans-serif;
+  --f-texto: "IBM Plex Sans", "Segoe UI", Roboto, sans-serif;
+  --f-mono: "IBM Plex Mono", ui-monospace, Menlo, monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    color-scheme: dark;
+    --papel: #15181f; --hoja: #1e222b; --tinta: #e6e8ee; --tinta-2: #a2a8b6;
+    --trazo: #3a404d; --relleno: #2a2f3a; --marcador: #8da0ff; --marcador-suave: #262d52;
+    --ok: #5fd08a; --aviso: #f0b04a;
+  }
+}
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --papel: #15181f; --hoja: #1e222b; --tinta: #e6e8ee; --tinta-2: #a2a8b6;
+  --trazo: #3a404d; --relleno: #2a2f3a; --marcador: #8da0ff; --marcador-suave: #262d52;
+  --ok: #5fd08a; --aviso: #f0b04a;
+}
+
+* { box-sizing: border-box; }
+body {
+  background: var(--papel); color: var(--tinta);
+  font-family: var(--f-texto); font-size: 15px; line-height: 1.5;
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+  padding-block: 32px 64px;
+}
+.envoltura { max-width: 1240px; margin: 0 auto; display: flex; flex-direction: column; gap: 56px; }
+h1, h2, h3 { font-family: var(--f-titulo); text-wrap: balance; margin: 0; }
+h1 { font-size: 2.4rem; font-weight: 800; letter-spacing: -0.01em; }
+h2 { font-size: 1.5rem; font-weight: 700; }
+p { margin: 0; }
+.etiqueta { font-family: var(--f-mono); font-size: 0.75rem; letter-spacing: 0.08em; text-transform: uppercase; color: var(--tinta-2); }
+
+/* Cabecera */
+.cabecera { display: grid; gap: 20px; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr); align-items: start; }
+.cabecera .intro { display: flex; flex-direction: column; gap: 12px; max-width: 62ch; }
+.cabecera .intro p { color: var(--tinta-2); }
+.heuristicas { background: var(--hoja); border: 1px solid var(--trazo); border-radius: 8px; padding: 16px 18px; display: flex; flex-direction: column; gap: 8px; }
+.heuristicas ol { margin: 0; padding: 0; list-style: none; display: grid; grid-template-columns: auto 1fr; gap: 4px 10px; font-size: 0.85rem; }
+.heuristicas b { font-family: var(--f-mono); color: var(--marcador); font-weight: 500; }
+@media (max-width: 820px) { .cabecera { grid-template-columns: 1fr; } }
+
+/* Secciones */
+.seccion { display: flex; flex-direction: column; gap: 20px; }
+.seccion > header { display: flex; flex-direction: column; gap: 4px; border-bottom: 1px solid var(--trazo); padding-bottom: 10px; }
+.seccion > header p { color: var(--tinta-2); max-width: 70ch; }
+.tablero { display: grid; gap: 28px 24px; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); }
+
+/* Boceto */
+.boceto { display: flex; flex-direction: column; gap: 10px; }
+.boceto .titulo { display: flex; gap: 8px; align-items: baseline; flex-wrap: wrap; }
+.boceto .id { font-family: var(--f-mono); font-weight: 500; font-size: 0.8rem; color: var(--marcador); background: var(--marcador-suave); padding: 1px 6px; border-radius: 4px; }
+.boceto h3 { font-size: 1rem; font-weight: 700; }
+.notas { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 4px; font-size: 0.82rem; color: var(--tinta-2); }
+.notas li { display: grid; grid-template-columns: 2.6em 1fr; gap: 6px; }
+.notas b { font-family: var(--f-mono); font-weight: 500; color: var(--marcador); }
+
+/* Teléfono 360×640 a escala */
+.cel { width: 100%; max-width: 300px; aspect-ratio: 360 / 640; background: var(--hoja); border: 2px solid var(--tinta); border-radius: 22px; padding: 10px; display: flex; flex-direction: column; position: relative; }
+.pant { flex: 1; display: flex; flex-direction: column; gap: 8px; font-size: 0.72rem; line-height: 1.35; }
+.barra { display: flex; justify-content: space-between; align-items: center; gap: 6px; padding-bottom: 6px; border-bottom: 1px solid var(--trazo); }
+.marca { font-family: var(--f-titulo); font-weight: 800; font-size: 0.8rem; }
+.paso { font-family: var(--f-mono); font-size: 0.62rem; color: var(--tinta-2); }
+.h { font-family: var(--f-titulo); font-weight: 700; font-size: 0.95rem; }
+.sub { color: var(--tinta-2); font-size: 0.66rem; }
+.caja { border: 1.5px solid var(--tinta); border-radius: 6px; padding: 6px 8px; }
+.campo { border: 1.5px solid var(--trazo); border-radius: 6px; padding: 6px 8px; color: var(--tinta-2); background: var(--hoja); }
+.btn { display: block; text-align: center; border-radius: 6px; padding: 8px; font-weight: 600; border: 1.5px solid var(--tinta); }
+.btn.lleno { background: var(--tinta); color: var(--hoja); }
+.btn.apagado { background: var(--relleno); color: var(--tinta-2); border-color: var(--trazo); }
+.fila-h { display: flex; gap: 6px; align-items: center; }
+.entre { display: flex; justify-content: space-between; gap: 6px; align-items: center; }
+.chips { display: flex; gap: 4px; flex-wrap: wrap; }
+.chip { border: 1.5px solid var(--trazo); border-radius: 999px; padding: 2px 8px; font-size: 0.64rem; white-space: nowrap; }
+.chip.sel { border-color: var(--tinta); background: var(--tinta); color: var(--hoja); }
+.poster { background: repeating-linear-gradient(45deg, var(--relleno) 0 6px, transparent 6px 12px); border: 1.5px solid var(--trazo); border-radius: 4px; }
+.linea { height: 6px; border-radius: 3px; background: var(--relleno); }
+.anota { outline: 2px dashed var(--marcador); outline-offset: 2px; border-radius: 6px; }
+.empuja { margin-top: auto; }
+.pie-fijo { margin-top: auto; border-top: 1.5px solid var(--tinta); padding-top: 6px; display: flex; flex-direction: column; gap: 6px; }
+.reloj { font-family: var(--f-mono); font-weight: 500; font-variant-numeric: tabular-nums; }
+.reloj.urgente { color: var(--aviso); }
+.aviso { border-left: 3px solid var(--aviso); padding: 4px 6px; background: var(--relleno); font-size: 0.64rem; }
+.error { border-left: 3px solid var(--mal-fondo); padding: 4px 6px; background: var(--relleno); font-size: 0.64rem; }
+.num { font-variant-numeric: tabular-nums; }
+
+/* Mapa de asientos */
+.mapa { display: flex; flex-direction: column; gap: 3px; align-items: center; }
+.pantalla-sala { width: 80%; text-align: center; font-size: 0.55rem; letter-spacing: 0.2em; text-transform: uppercase; color: var(--tinta-2); border-top: 2px solid var(--tinta-2); border-radius: 50% 50% 0 0 / 8px 8px 0 0; padding-top: 2px; margin-bottom: 4px; }
+.fila-asientos { display: flex; gap: 2px; align-items: center; }
+.fila-asientos .letra { width: 10px; font-family: var(--f-mono); font-size: 0.55rem; color: var(--tinta-2); text-align: center; }
+.as { width: 13px; height: 13px; border-radius: 3px 3px 2px 2px; border: 1.5px solid var(--tinta); position: relative; font-size: 9px; line-height: 10px; text-align: center; background: var(--hoja); color: var(--hoja); }
+.as.pasillo { border: 0; background: none; width: 6px; }
+.as.selec { background: var(--tinta); }
+.as.selec::after { content: "✓"; position: absolute; inset: 0; }
+.as.apart { background: repeating-linear-gradient(45deg, var(--tinta-2) 0 1.5px, transparent 1.5px 4px); border-color: var(--tinta-2); }
+.as.vend { background: var(--trazo); border-color: var(--trazo); color: var(--tinta); }
+.as.vend::after { content: "✕"; position: absolute; inset: 0; font-size: 8px; }
+.as.bloq { border-color: var(--tinta-2); background: linear-gradient(to top right, transparent calc(50% - 1px), var(--tinta-2) calc(50% - 1px) calc(50% + 1px), transparent calc(50% + 1px)); }
+.as.ruedas { border-radius: 50%; }
+.as.ruedas::after { content: "♿"; position: absolute; inset: 0; font-size: 8px; color: var(--tinta); }
+.as.perdido { outline: 2px solid var(--mal-fondo); outline-offset: 1px; }
+.mapa.grande .as { width: 22px; height: 22px; font-size: 13px; line-height: 19px; }
+.mapa.grande .as.pasillo { width: 10px; }
+.mapa.grande .as.vend::after, .mapa.grande .as.ruedas::after { font-size: 12px; }
+.mapa.grande .fila-asientos { gap: 4px; }
+.mapa.grande { gap: 5px; }
+.mapa.grande .letra { width: 16px; font-size: 0.75rem; }
+.mapa.grande .pantalla-sala { font-size: 0.7rem; }
+.leyenda { display: flex; flex-wrap: wrap; gap: 6px 12px; font-size: 0.62rem; color: var(--tinta-2); }
+.leyenda span { display: inline-flex; gap: 4px; align-items: center; }
+.leyenda.grande { font-size: 0.85rem; gap: 10px 20px; }
+.leyenda.grande .as { width: 20px; height: 20px; font-size: 12px; line-height: 17px; }
+
+/* QR */
+.qr { display: grid; grid-template-columns: repeat(21, 1fr); width: 120px; aspect-ratio: 1; margin: 0 auto; border: 6px solid var(--hoja); outline: 1.5px solid var(--trazo); background: var(--hoja); }
+.qr i { background: var(--hoja); }
+.qr i.n { background: var(--tinta); }
+
+/* Mapa accesible grande */
+.mapa-accesible { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); gap: 24px; background: var(--hoja); border: 1px solid var(--trazo); border-radius: 8px; padding: 20px; }
+.mapa-accesible .lado { display: flex; flex-direction: column; gap: 14px; }
+.lector-voz { font-family: var(--f-mono); font-size: 0.8rem; background: var(--papel); border-radius: 6px; padding: 10px 12px; display: flex; flex-direction: column; gap: 4px; }
+.lector-voz span::before { content: "🔊 "; }
+.desplaza { overflow-x: auto; padding: 4px; }
+@media (max-width: 820px) { .mapa-accesible { grid-template-columns: 1fr; } }
+
+/* Taquilla ancha */
+.monitor { background: var(--hoja); border: 2px solid var(--tinta); border-radius: 10px; padding: 12px; display: flex; flex-direction: column; gap: 10px; font-size: 0.8rem; }
+.desplaza-monitor { overflow-x: auto; }
+.monitor-interior { min-width: 860px; display: flex; flex-direction: column; gap: 10px; }
+.tres { display: grid; grid-template-columns: 1fr 1.4fr 1.1fr; gap: 12px; }
+.panel { border: 1.5px solid var(--trazo); border-radius: 6px; padding: 10px; display: flex; flex-direction: column; gap: 8px; }
+.panel .h { font-size: 0.85rem; }
+.lista-funciones { display: flex; flex-direction: column; gap: 4px; }
+.lista-funciones div { display: flex; justify-content: space-between; padding: 4px 6px; border-radius: 4px; border: 1px solid var(--trazo); }
+.lista-funciones div.sel { border-color: var(--tinta); background: var(--relleno); font-weight: 600; }
+kbd { font-family: var(--f-mono); font-size: 0.7rem; border: 1px solid var(--tinta-2); border-bottom-width: 2px; border-radius: 3px; padding: 0 4px; background: var(--papel); }
+.atajos { display: flex; gap: 14px; flex-wrap: wrap; color: var(--tinta-2); font-size: 0.75rem; border-top: 1px solid var(--trazo); padding-top: 8px; }
+
+/* Lector de puerta */
+.cel.lector .pant { gap: 6px; }
+.resultado { flex: 1; border-radius: 10px; display: flex; flex-direction: column; justify-content: center; align-items: center; gap: 6px; text-align: center; padding: 12px; color: #fff; }
+.resultado.ok { background: var(--ok-fondo); }
+.resultado.mal { background: var(--mal-fondo); }
+.resultado .grande { font-family: var(--f-titulo); font-weight: 800; font-size: 1.5rem; line-height: 1.1; }
+.resultado .icono { font-size: 2.2rem; line-height: 1; }
+.franja { background: var(--aviso-fondo); color: #1f2430; border-radius: 8px; padding: 10px; font-weight: 700; text-align: center; font-size: 0.8rem; }
+.camara { flex: 1; border-radius: 8px; background: var(--tinta); position: relative; display: grid; place-items: center; }
+.camara::after { content: ""; width: 55%; aspect-ratio: 1; border: 3px solid var(--hoja); border-radius: 10px; opacity: 0.9; }
+.modos { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; }
+.modos span { text-align: center; padding: 10px 2px; border: 1.5px solid var(--tinta); border-radius: 6px; font-weight: 600; font-size: 0.66rem; }
+.modos span.sel { background: var(--tinta); color: var(--hoja); }
+.conexion { font-family: var(--f-mono); font-size: 0.62rem; padding: 3px 6px; border-radius: 999px; border: 1.5px solid currentColor; }
+.conexion.en-linea { color: var(--ok); }
+.conexion.sin { color: var(--aviso); }
+
+/* Estados de pantalla */
+.estados { display: grid; gap: 16px; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); }
+.estados .cel { max-width: 220px; }
+.esqueleto { background: var(--relleno); border-radius: 4px; }
+
+footer.pie { color: var(--tinta-2); font-size: 0.85rem; border-top: 1px solid var(--trazo); padding-top: 14px; display: flex; flex-direction: column; gap: 4px; }
+:focus-visible { outline: 2px solid var(--marcador); outline-offset: 2px; }
+</style>
+
+<div class="envoltura">
+
+<header class="cabecera">
+  <div class="intro">
+    <span class="etiqueta">T-013 · Evaluación heurística · Borrador para evaluar</span>
+    <h1>Bocetos de Kuntur Cines</h1>
+    <p>Pantallas de baja fidelidad para revisar <strong>antes de programar</strong>. Celular de 360 × 640 px, salvo taquilla. Montos en soles y horas de Lima.</p>
+    <p>Cada boceto lleva su Id (el mismo de la sección 3 de <code>heuristica.md</code>) y, debajo, lo que conviene mirar con cada heurística. Las líneas azules punteadas marcan lo que hay que evaluar.</p>
+  </div>
+  <aside class="heuristicas" aria-label="Las 10 heurísticas de Nielsen">
+    <span class="etiqueta">Las 10 heurísticas</span>
+    <ol>
+      <li><b>H1</b></li><li>Visibilidad del estado del sistema</li>
+      <li><b>H2</b></li><li>Relación con el mundo real</li>
+      <li><b>H3</b></li><li>Control y libertad</li>
+      <li><b>H4</b></li><li>Consistencia y estándares</li>
+      <li><b>H5</b></li><li>Prevención de errores</li>
+      <li><b>H6</b></li><li>Reconocer antes que recordar</li>
+      <li><b>H7</b></li><li>Flexibilidad y eficiencia</li>
+      <li><b>H8</b></li><li>Diseño minimalista</li>
+      <li><b>H9</b></li><li>Ayuda ante errores</li>
+      <li><b>H10</b></li><li>Ayuda y documentación</li>
+    </ol>
+  </aside>
+</header>
+
+<!-- ============ FLUJO DE COMPRA ============ -->
+<section class="seccion" aria-labelledby="s-flujo">
+  <header>
+    <span class="etiqueta">Cliente · E12 §2</span>
+    <h2 id="s-flujo">Flujo de compra en 5 pasos</h2>
+    <p>De la cartelera a las entradas con QR. Iniciar sesión y la fila no cuentan como pasos: en el caso normal no se ven.</p>
+  </header>
+  <div class="tablero">
+
+    <article class="boceto">
+      <div class="titulo"><span class="id">C9</span><h3>Cartelera y búsqueda</h3></div>
+      <div class="cel"><div class="pant">
+        <div class="barra"><span class="marca">KUNTUR</span><span class="sub">Ingresar</span></div>
+        <div class="campo">🔍 Busca una película</div>
+        <div class="chips"><span class="chip sel">Los Olivos ▾</span><span class="chip sel">Hoy jue 19</span><span class="chip">vie 20</span><span class="chip">sáb 21</span></div>
+        <div class="fila-h" style="align-items:stretch">
+          <div class="poster" style="width:54px;aspect-ratio:2/3"></div>
+          <div style="display:flex;flex-direction:column;gap:3px;flex:1">
+            <b>Los Andes en llamas</b><span class="sub">M14 · 2 h 4 min · Acción</span>
+            <div class="chips"><span class="chip">4:10 p. m.</span><span class="chip">7:30 p. m.</span><span class="chip">9:40 p. m.</span></div>
+            <span class="sub">Desde S/ 18.00</span>
+          </div>
+        </div>
+        <div class="fila-h" style="align-items:stretch">
+          <div class="poster" style="width:54px;aspect-ratio:2/3"></div>
+          <div style="display:flex;flex-direction:column;gap:3px;flex:1">
+            <b>El vuelo del Kuntur</b><span class="sub">APT · 1 h 38 min · Animación</span>
+            <div class="chips"><span class="chip">3:00 p. m.</span><span class="chip">5:15 p. m.</span></div>
+            <span class="sub">Desde S/ 18.00</span>
+          </div>
+        </div>
+        <div class="fila-h" style="align-items:stretch">
+          <div class="poster" style="width:54px;aspect-ratio:2/3"></div>
+          <div style="display:flex;flex-direction:column;gap:3px;flex:1">
+            <b>Robotito y la luna</b><span class="sub">APT · 1 h 28 min · Familia · 3D</span>
+            <div class="chips"><span class="chip">4:00 p. m.</span></div>
+            <span class="sub">Desde S/ 22.00</span>
+          </div>
+        </div>
+      </div></div>
+      <ul class="notas">
+        <li><b>H2</b><span>¿"Desde S/ 18.00" se entiende como el precio más bajo?</span></li>
+        <li><b>H7</b><span>La búsqueda tolera errores: "avdes" encuentra "Los Andes en llamas".</span></li>
+      </ul>
+    </article>
+
+    <article class="boceto">
+      <div class="titulo"><span class="id">C1</span><h3>Paso 1 · Función</h3></div>
+      <div class="cel"><div class="pant">
+        <div class="barra"><span class="marca">‹ Cartelera</span><span class="paso">Paso 1 de 5</span></div>
+        <div class="poster" style="height:84px"></div>
+        <div class="h">Los Andes en llamas</div>
+        <span class="sub">M14 · 2 h 4 min · Acción, drama</span>
+        <p class="sub">Un guía de montaña debe cruzar la cordillera en medio de un incendio forestal.</p>
+        <span class="etiqueta" style="font-size:0.58rem">Sede</span>
+        <div class="campo">Los Olivos · Av. Carlos Izaguirre 101 ▾</div>
+        <span class="etiqueta" style="font-size:0.58rem">Día</span>
+        <div class="chips"><span class="chip sel">jue 19 nov</span><span class="chip">vie 20</span><span class="chip">sáb 21</span><span class="chip">dom 22</span></div>
+        <span class="etiqueta" style="font-size:0.58rem">Horario</span>
+        <div class="chips anota"><span class="chip">4:10 p. m. · 2D</span><span class="chip">7:30 p. m. · 2D</span><span class="chip sel">9:40 p. m. · 2D · Sub</span></div>
+        <span class="btn lleno empuja">Elegir asientos · desde S/ 18.00</span>
+      </div></div>
+      <ul class="notas">
+        <li><b>H6</b><span>Sede, día y hora quedan a la vista al elegir.</span></li>
+        <li><b>H2</b><span>¿"Sub" (subtitulada) y "Dob" se entienden?</span></li>
+      </ul>
+    </article>
+
+    <article class="boceto">
+      <div class="titulo"><span class="id">C2</span><h3>Fila (solo si hay espera)</h3></div>
+      <div class="cel"><div class="pant">
+        <div class="barra"><span class="marca">KUNTUR</span><span class="paso">Antes del paso 2</span></div>
+        <div class="h">Estás en la fila</div>
+        <p class="sub">Guardianes del Titicaca · Preventa</p>
+        <div class="caja anota" style="text-align:center;padding:14px 8px">
+          <div class="sub">Tu posición</div>
+          <div style="font-family:var(--f-titulo);font-weight:800;font-size:2rem" class="num">1 284</div>
+          <div class="sub">Tiempo estimado: unos 21 min</div>
+          <div class="linea" style="margin-top:8px;background:linear-gradient(to right,var(--tinta) 38%,var(--relleno) 38%)"></div>
+        </div>
+        <div class="aviso">No cierres esta pestaña. Si la cierras, guardamos tu lugar 2 minutos.</div>
+        <p class="sub">Puedes comprar hasta 6 entradas de esta película en preventa.</p>
+        <p class="sub" style="text-decoration:underline">¿Cómo funciona la fila?</p>
+        <span class="btn empuja">Salir de la fila</span>
+      </div></div>
+      <ul class="notas">
+        <li><b>H1</b><span>Posición y tiempo se actualizan en vivo.</span></li>
+        <li><b>H10</b><span>Enlace a preguntas frecuentes de la fila.</span></li>
+        <li><b>H3</b><span>¿"Salir de la fila" pide confirmación?</span></li>
+      </ul>
+    </article>
+
+    <article class="boceto">
+      <div class="titulo"><span class="id">C3</span><h3>Paso 2 · Asientos</h3></div>
+      <div class="cel"><div class="pant">
+        <div class="barra"><span class="marca">‹ Función</span><span class="paso">Paso 2 de 5</span></div>
+        <div><b>Los Andes en llamas</b><div class="sub">jue 19 nov · 9:40 p. m. · Sala 3 · Los Olivos</div></div>
+        <div class="error">Alguien tomó el asiento F-11 un instante antes. No se apartó ninguno. Elige otros.</div>
+        <div class="mapa" data-mapa="chico"></div>
+        <div class="leyenda">
+          <span><i class="as"></i>Libre</span><span><i class="as selec"></i>Tuyo</span><span><i class="as apart"></i>Apartado</span><span><i class="as vend"></i>Vendido</span>
+        </div>
+        <div class="entre"><span class="sub">Ver como lista</span><span class="sub" style="text-decoration:underline">Sugerir asientos</span></div>
+        <div class="pie-fijo">
+          <div class="entre"><span>F-12, F-13</span><b class="num">S/ 36.00</b></div>
+          <span class="btn lleno">Apartar 2 asientos</span>
+        </div>
+      </div></div>
+      <ul class="notas">
+        <li><b>H4</b><span>Estados por color <em>y</em> forma, iguales en web y taquilla.</span></li>
+        <li><b>H9</b><span>El asiento perdido queda resaltado en rojo y el mensaje dice cuál fue.</span></li>
+        <li><b>H2</b><span>¿Las personas dicen "apartar" o "reservar"?</span></li>
+      </ul>
+    </article>
+
+    <article class="boceto">
+      <div class="titulo"><span class="id">C4</span><h3>Paso 3 · Entradas y comprobante</h3></div>
+      <div class="cel"><div class="pant">
+        <div class="barra"><span class="marca">‹ Asientos</span><span class="paso">Paso 3 de 5</span></div>
+        <div class="h">¿Quién va a ver la película?</div>
+        <div class="caja">
+          <div class="entre"><b>F-12</b><span class="num">S/ 18.00</span></div>
+          <div class="campo">Adulto ▾</div>
+        </div>
+        <div class="caja">
+          <div class="entre"><b>F-13</b><span class="num">S/ 12.50</span></div>
+          <div class="campo">Niño ▾</div>
+          <div class="aviso">Deberás mostrar el DNI del niño al ingresar.</div>
+        </div>
+        <span class="etiqueta" style="font-size:0.58rem">Comprobante</span>
+        <div class="chips"><span class="chip sel">Boleta</span><span class="chip">Necesito factura</span></div>
+        <div class="pie-fijo anota">
+          <div class="entre"><span>Tus asientos se guardan <span class="reloj">07:42</span></span><b class="num">S/ 30.50</b></div>
+          <span class="btn lleno">Continuar al pago</span>
+        </div>
+      </div></div>
+      <ul class="notas">
+        <li><b>H1</b><span>Contador y total en una barra fija. ¿El teclado la tapa?</span></li>
+        <li><b>H5</b><span>El aviso del DNI aparece antes de pagar, no en la puerta.</span></li>
+        <li><b>H6</b><span>El precio cambia junto al tipo elegido.</span></li>
+      </ul>
+    </article>
+
+    <article class="boceto">
+      <div class="titulo"><span class="id">C5</span><h3>Paso 4 · Pago</h3></div>
+      <div class="cel"><div class="pant">
+        <div class="barra"><span class="marca">‹ Entradas</span><span class="paso">Paso 4 de 5</span></div>
+        <div class="h">¿Cómo quieres pagar?</div>
+        <div class="chips"><span class="chip sel">Yape</span><span class="chip">Tarjeta</span></div>
+        <span class="etiqueta" style="font-size:0.58rem">Celular de Yape</span>
+        <div class="campo">9•• ••• •••</div>
+        <span class="etiqueta" style="font-size:0.58rem">Código de aprobación</span>
+        <div class="campo">6 dígitos de tu app Yape</div>
+        <p class="sub">2 entradas · Los Andes en llamas · jue 19 nov · 9:40 p. m.</p>
+        <p class="sub" style="text-decoration:underline">Política de cancelación</p>
+        <div class="pie-fijo anota">
+          <div class="entre"><span class="reloj urgente" role="timer">⚠ Quedan 00:58</span><b class="num">S/ 30.50</b></div>
+          <span class="btn lleno">Pagar S/ 30.50</span>
+        </div>
+      </div></div>
+      <ul class="notas">
+        <li><b>H1</b><span>A los 60 s el contador cambia de color y se anuncia.</span></li>
+        <li><b>H5</b><span>El botón se desactiva al pulsar; un reintento no cobra dos veces.</span></li>
+        <li><b>H3</b><span>¿"Atrás" del navegador aquí puede duplicar el pago?</span></li>
+      </ul>
+    </article>
+
+    <article class="boceto">
+      <div class="titulo"><span class="id">C6</span><h3>Confirmando el pago</h3></div>
+      <div class="cel"><div class="pant">
+        <div class="barra"><span class="marca">KUNTUR</span><span class="paso">Paso 4 de 5</span></div>
+        <div style="flex:1;display:flex;flex-direction:column;justify-content:center;gap:12px;text-align:center">
+          <div style="font-size:2rem">⏳</div>
+          <div class="h">Estamos confirmando tu pago</div>
+          <p class="sub">No cierres esta pantalla ni vuelvas a pagar. Si el pago se aprobó, recibirás tus entradas; si no podemos emitirlas, te devolveremos el dinero automáticamente.</p>
+          <div class="linea anota" style="background:linear-gradient(to right,var(--tinta) 55%,var(--relleno) 55%)"></div>
+        </div>
+        <span class="btn apagado">No hay botón de pagar aquí</span>
+      </div></div>
+      <ul class="notas">
+        <li><b>H1</b><span>La pantalla escucha el estado de la compra en vivo.</span></li>
+        <li><b>H5</b><span>No se ofrece pagar otra vez.</span></li>
+      </ul>
+    </article>
+
+    <article class="boceto">
+      <div class="titulo"><span class="id">C7</span><h3>Tu apartado venció</h3></div>
+      <div class="cel"><div class="pant">
+        <div class="barra"><span class="marca">KUNTUR</span><span class="paso">—</span></div>
+        <div style="flex:1;display:flex;flex-direction:column;justify-content:center;gap:12px;text-align:center">
+          <div style="font-size:2rem">⌛</div>
+          <div class="h">Se acabó el tiempo</div>
+          <p class="sub anota">Tus asientos quedaron libres. No se hizo ningún cobro. Puedes volver a elegir.</p>
+          <p class="sub">Guardamos los tipos de entrada que elegiste.</p>
+        </div>
+        <span class="btn lleno">Volver a elegir asientos</span>
+        <span class="btn">Ir a la cartelera</span>
+      </div></div>
+      <ul class="notas">
+        <li><b>H9</b><span>Qué pasó, qué pasó con el dinero y qué hacer.</span></li>
+        <li><b>H3</b><span>Lo elegido en el paso 3 se conserva.</span></li>
+      </ul>
+    </article>
+
+    <article class="boceto">
+      <div class="titulo"><span class="id">C8</span><h3>Paso 5 · Confirmación</h3></div>
+      <div class="cel"><div class="pant">
+        <div class="barra"><span class="marca">KUNTUR</span><span class="paso">Paso 5 de 5</span></div>
+        <div class="h" style="color:var(--ok)">✓ ¡Listo! Tus entradas</div>
+        <p class="sub">Los Andes en llamas · jue 19 nov · 9:40 p. m. · Sala 3 · Los Olivos</p>
+        <div class="qr" data-qr="1" role="img" aria-label="Código QR de la entrada, asiento F-12"></div>
+        <div class="entre"><b>F-12 · Adulto</b><span class="sub">1 de 2 ›</span></div>
+        <p class="sub">Boleta B001-00004521 enviada a tu correo.</p>
+        <p class="sub">Tus entradas también funcionan sin conexión, en "Mis entradas".</p>
+        <span class="btn lleno empuja">Ver mis entradas</span>
+      </div></div>
+      <ul class="notas">
+        <li><b>H1</b><span>Otros estados: "reembolsando", "fallida", "expirada", cada uno con su mensaje.</span></li>
+        <li><b>H6</b><span>Asiento y tipo junto al QR.</span></li>
+      </ul>
+    </article>
+
+  </div>
+</section>
+
+<!-- ============ ESTADOS ============ -->
+<section class="seccion" aria-labelledby="s-estados">
+  <header>
+    <span class="etiqueta">Cliente · E12 §3</span>
+    <h2 id="s-estados">Estados de cada pantalla: cargando, vacío y error</h2>
+    <p>Toda pantalla define estos tres estados además del normal. Ejemplo con la cartelera (C9).</p>
+  </header>
+  <div class="estados">
+    <article class="boceto">
+      <div class="titulo"><span class="id">C9</span><h3>Cargando</h3></div>
+      <div class="cel"><div class="pant">
+        <div class="barra"><span class="marca">KUNTUR</span><span class="sub">Ingresar</span></div>
+        <div class="esqueleto" style="height:24px"></div>
+        <div class="fila-h"><div class="esqueleto" style="width:54px;height:80px"></div><div style="flex:1;display:flex;flex-direction:column;gap:6px"><div class="esqueleto" style="height:10px;width:70%"></div><div class="esqueleto" style="height:8px;width:50%"></div><div class="esqueleto" style="height:16px"></div></div></div>
+        <div class="fila-h"><div class="esqueleto" style="width:54px;height:80px"></div><div style="flex:1;display:flex;flex-direction:column;gap:6px"><div class="esqueleto" style="height:10px;width:60%"></div><div class="esqueleto" style="height:8px;width:40%"></div><div class="esqueleto" style="height:16px"></div></div></div>
+      </div></div>
+      <ul class="notas"><li><b>H1</b><span>Esqueleto, no una rueda a pantalla completa.</span></li></ul>
+    </article>
+    <article class="boceto">
+      <div class="titulo"><span class="id">C9</span><h3>Vacío</h3></div>
+      <div class="cel"><div class="pant">
+        <div class="barra"><span class="marca">KUNTUR</span><span class="sub">Ingresar</span></div>
+        <div class="campo">🔍 xyzw</div>
+        <div style="flex:1;display:flex;flex-direction:column;justify-content:center;gap:8px;text-align:center">
+          <div class="h">No encontramos "xyzw"</div>
+          <p class="sub">Revisa cómo lo escribiste o mira todas las películas de Los Olivos.</p>
+          <span class="btn">Ver toda la cartelera</span>
+        </div>
+      </div></div>
+      <ul class="notas"><li><b>H3</b><span>Siempre una acción sugerida.</span></li></ul>
+    </article>
+    <article class="boceto">
+      <div class="titulo"><span class="id">C9</span><h3>Error</h3></div>
+      <div class="cel"><div class="pant">
+        <div class="barra"><span class="marca">KUNTUR</span><span class="sub">Ingresar</span></div>
+        <div style="flex:1;display:flex;flex-direction:column;justify-content:center;gap:8px;text-align:center">
+          <div class="h">Algo falló de nuestro lado</div>
+          <p class="sub">No se hizo ningún cobro nuevo. Inténtalo otra vez; si persiste, indica el código 4f2a-91c3.</p>
+          <span class="btn lleno">Reintentar</span>
+        </div>
+      </div></div>
+      <ul class="notas"><li><b>H9</b><span>Mensaje de E12 §6, nunca el detalle técnico.</span></li></ul>
+    </article>
+  </div>
+</section>
+
+<!-- ============ CUENTA Y ENTRADAS ============ -->
+<section class="seccion" aria-labelledby="s-cuenta">
+  <header>
+    <span class="etiqueta">Cliente · E12 §3, §7, §11</span>
+    <h2 id="s-cuenta">Cuenta y entradas</h2>
+    <p>Ingresar sin contraseña (código por correo o llave de acceso) y las entradas guardadas en el celular.</p>
+  </header>
+  <div class="tablero">
+
+    <article class="boceto">
+      <div class="titulo"><span class="id">C10</span><h3>Ingresar</h3></div>
+      <div class="cel"><div class="pant">
+        <div class="barra"><span class="marca">‹ Volver</span><span class="paso"></span></div>
+        <div class="h">Ingresa o crea tu cuenta</div>
+        <p class="sub">Te enviaremos un código a tu correo. No necesitas contraseña.</p>
+        <span class="etiqueta" style="font-size:0.58rem">Correo</span>
+        <div class="campo">ana@correo.pe</div>
+        <span class="btn lleno">Enviarme un código</span>
+        <div class="entre" style="color:var(--tinta-2)"><span class="linea" style="flex:1"></span><span class="sub">o</span><span class="linea" style="flex:1"></span></div>
+        <span class="btn anota">🔑 Ingresar con llave de acceso</span>
+        <div class="caja" style="border-style:dashed;margin-top:6px">
+          <div class="sub">Después de enviar:</div>
+          <span class="etiqueta" style="font-size:0.58rem">Código de 6 dígitos</span>
+          <div class="campo" style="letter-spacing:0.4em;text-align:center">4 8 _ _ _ _</div>
+          <div class="sub">¿No llegó? Reenviar en 0:45</div>
+        </div>
+      </div></div>
+      <ul class="notas">
+        <li><b>H7</b><span>La llave de acceso evita escribir el código.</span></li>
+        <li><b>H2</b><span>¿Se entiende "llave de acceso" (passkey)?</span></li>
+      </ul>
+    </article>
+
+    <article class="boceto">
+      <div class="titulo"><span class="id">C10</span><h3>Registrarse</h3></div>
+      <div class="cel"><div class="pant">
+        <div class="barra"><span class="marca">‹ Volver</span><span class="paso"></span></div>
+        <div class="h">Crea tu cuenta</div>
+        <p class="sub">ana@correo.pe · verificado ✓</p>
+        <span class="etiqueta" style="font-size:0.58rem">Nombre</span>
+        <div class="campo">Ana Quispe</div>
+        <p class="sub">No te pedimos DNI. Solo lo pediremos si tu compra supera S/ 700 o si eliges una tarifa reducida.</p>
+        <div class="caja anota" style="display:flex;flex-direction:column;gap:6px">
+          <div class="fila-h"><span>☑</span><span>Declaro que soy mayor de edad (obligatorio)</span></div>
+          <div class="fila-h"><span>☑</span><span>Acepto los <u>Términos</u> y la <u>Política de privacidad</u> (obligatorio)</span></div>
+          <div class="fila-h"><span>☐</span><span>Quiero recibir estrenos y promociones (opcional)</span></div>
+        </div>
+        <p class="sub">Puedes cambiar estas preferencias en Mi cuenta › Privacidad.</p>
+        <span class="btn lleno empuja">Crear cuenta</span>
+      </div></div>
+      <ul class="notas">
+        <li><b>H5</b><span>El consentimiento de publicidad viene desmarcado.</span></li>
+        <li><b>H2</b><span>¿Queda claro por qué no se pide DNI aquí y cuándo se pedirá?</span></li>
+        <li><b>H10</b><span>Enlaces a términos y privacidad junto a la casilla.</span></li>
+      </ul>
+    </article>
+
+    <article class="boceto">
+      <div class="titulo"><span class="id">C11</span><h3>Mis entradas sin conexión</h3></div>
+      <div class="cel"><div class="pant">
+        <div class="barra"><span class="marca">Mis entradas</span><span class="conexion sin">Sin conexión</span></div>
+        <div class="aviso anota">Sin conexión: mostrando tus entradas guardadas (actualizadas el jue 19 nov · 6:52 p. m.)</div>
+        <div class="caja">
+          <b>Los Andes en llamas</b>
+          <div class="sub">jue 19 nov · 9:40 p. m. · Sala 3 · Los Olivos</div>
+          <div class="qr" data-qr="2" role="img" aria-label="Código QR de la entrada, asiento F-13" style="width:96px;margin-top:6px"></div>
+          <div class="entre"><b>F-13 · Niño</b><span class="sub">Mostrar DNI</span></div>
+        </div>
+        <p class="sub">El estado de esta entrada puede haber cambiado mientras no hubo conexión.</p>
+        <div class="caja" style="opacity:0.7">
+          <b>El vuelo del Kuntur</b>
+          <div class="sub">sáb 21 nov · 3:00 p. m. · Sala 1 · San Miguel</div>
+        </div>
+      </div></div>
+      <ul class="notas">
+        <li><b>H1</b><span>La franja dice desde cuándo son los datos.</span></li>
+        <li><b>H6</b><span>El QR se dibuja en el celular, sin red.</span></li>
+      </ul>
+    </article>
+
+  </div>
+</section>
+
+<!-- ============ MAPA ACCESIBLE ============ -->
+<section class="seccion" aria-labelledby="s-mapa">
+  <header>
+    <span class="etiqueta">Cliente · E12 §4 · M1–M4</span>
+    <h2 id="s-mapa">Mapa de asientos accesible</h2>
+    <p>Cada estado se distingue por color <strong>y</strong> forma, para quien no distingue colores. Se maneja con el teclado y con lector de pantalla.</p>
+  </header>
+  <div class="mapa-accesible">
+    <div class="lado">
+      <div class="boceto"><div class="titulo"><span class="id">M1</span><h3>Sala 3 · Los Olivos · 9:40 p. m.</h3></div></div>
+      <div class="desplaza"><div class="mapa grande" data-mapa="grande"></div></div>
+      <div class="leyenda grande">
+        <span><i class="as"></i>Libre (contorno)</span>
+        <span><i class="as selec"></i>Seleccionado (✓)</span>
+        <span><i class="as apart"></i>Apartado por otra persona (rayado)</span>
+        <span><i class="as vend"></i>Vendido (✕)</span>
+        <span><i class="as bloq"></i>No disponible (diagonal)</span>
+        <span><i class="as ruedas"></i>Silla de ruedas</span>
+      </div>
+    </div>
+    <div class="lado">
+      <span class="etiqueta">Lo que oye una persona con lector de pantalla</span>
+      <div class="lector-voz">
+        <span>Fila F, asiento 12, libre, S/ 18.00</span>
+        <span>Fila F, asiento 13, seleccionado</span>
+        <span>Fila F, asiento 14, vendido</span>
+        <span>El asiento F-11 ya no está disponible</span>
+      </div>
+      <span class="etiqueta">Teclado</span>
+      <ul class="notas">
+        <li><b>←→↑↓</b><span>Mueven el foco entre asientos (una sola parada de Tab en el mapa).</span></li>
+        <li><b>↵</b><span>Espacio o Enter selecciona.</span></li>
+        <li><b>⇤⇥</b><span>Inicio y Fin van a los extremos de la fila.</span></li>
+      </ul>
+      <span class="etiqueta">Qué evaluar</span>
+      <ul class="notas">
+        <li><b>H4</b><span>Mismas formas en la web, taquilla y la leyenda.</span></li>
+        <li><b>H1</b><span>Solo se anuncia lo que afecta a tu selección.</span></li>
+        <li><b>H7</b><span>"Sugerir asientos" y la vista de lista evitan usar el mapa (M3).</span></li>
+        <li><b>H8</b><span>Al 200 % de zoom el mapa se desplaza dentro de su caja (M2).</span></li>
+      </ul>
+    </div>
+  </div>
+</section>
+
+<!-- ============ TAQUILLA ============ -->
+<section class="seccion" aria-labelledby="s-taquilla">
+  <header>
+    <span class="etiqueta">Taquilla · E12 §3 · T3</span>
+    <h2 id="s-taquilla">Venta en taquilla, en una sola pantalla</h2>
+    <p>Pantalla ancha para el personal de caja. Función, asientos y cobro a la vez, con atajos de teclado para vender rápido.</p>
+  </header>
+  <div class="desplaza-monitor">
+    <div class="monitor"><div class="monitor-interior">
+      <div class="entre" style="border-bottom:1px solid var(--trazo);padding-bottom:8px">
+        <span class="marca">KUNTUR · Taquilla · Los Olivos</span>
+        <span class="sub">Caja 2 · Turno abierto 2:00 p. m. · Efectivo en caja S/ 412.50</span>
+      </div>
+      <div class="tres">
+        <div class="panel">
+          <span class="h">1 · Función</span>
+          <div class="campo">Buscar película… <kbd>F2</kbd></div>
+          <div class="lista-funciones">
+            <div><span>Los Andes en llamas</span><span class="num">7:30 p. m.</span></div>
+            <div class="sel"><span>Los Andes en llamas</span><span class="num">9:40 p. m.</span></div>
+            <div><span>El último quipu</span><span class="num">8:00 p. m.</span></div>
+            <div><span>Noche en Barranco</span><span class="num">10:15 p. m.</span></div>
+            <div><span>La casona</span><span class="num">10:30 p. m.</span></div>
+          </div>
+        </div>
+        <div class="panel">
+          <div class="entre"><span class="h">2 · Asientos · Sala 3</span><span class="sub">128 libres de 180</span></div>
+          <div class="mapa" data-mapa="taquilla"></div>
+          <div class="leyenda"><span><i class="as"></i>Libre</span><span><i class="as selec"></i>Elegido</span><span><i class="as apart"></i>Apartado</span><span><i class="as vend"></i>Vendido</span></div>
+        </div>
+        <div class="panel">
+          <span class="h">3 · Entradas y cobro</span>
+          <div class="entre"><span>F-12 · Adulto ▾</span><span class="num">S/ 18.00</span></div>
+          <div class="entre"><span>F-13 · Adulto mayor ▾</span><span class="num">S/ 12.50</span></div>
+          <div class="aviso">Pedir DNI: adulto mayor.</div>
+          <div class="entre" style="border-top:1px solid var(--trazo);padding-top:6px"><b>Total</b><b class="num">S/ 30.50</b></div>
+          <div class="chips"><span class="chip sel">Efectivo</span><span class="chip">Tarjeta</span><span class="chip">Yape</span></div>
+          <div class="campo">Recibido: S/ 50.00 · Vuelto: S/ 19.50</div>
+          <span class="btn lleno">Cobrar e imprimir <kbd>F4</kbd></span>
+        </div>
+      </div>
+      <div class="atajos"><span><kbd>F2</kbd> Buscar función</span><span><kbd>F3</kbd> Buscar compra por código</span><span><kbd>F4</kbd> Cobrar</span><span><kbd>Esc</kbd> Liberar asientos</span><span><kbd>Ctrl</kbd>+<kbd>R</kbd> Reembolso</span></div>
+    </div></div>
+  </div>
+  <ul class="notas">
+    <li><b>H7</b><span>Atajos de teclado visibles para quien vende todo el día.</span></li>
+    <li><b>H4</b><span>El mapa usa las mismas formas que la web del cliente.</span></li>
+    <li><b>H5</b><span>El vuelto se calcula solo; ¿"Esc" libera asientos sin confirmar?</span></li>
+  </ul>
+</section>
+
+<!-- ============ PUERTA ============ -->
+<section class="seccion" aria-labelledby="s-puerta">
+  <header>
+    <span class="etiqueta">Puerta · E12 §8 · P3–P6</span>
+    <h2 id="s-puerta">Lector de puerta</h2>
+    <p>Celular del personal en la entrada de la sala. Funciona sin internet. El resultado ocupa toda la pantalla en menos de un segundo, con sonido y vibración distintos para aceptar y rechazar.</p>
+  </header>
+  <div class="tablero">
+
+    <article class="boceto">
+      <div class="titulo"><span class="id">P3</span><h3>Lector (cámara)</h3></div>
+      <div class="cel lector"><div class="pant">
+        <div class="barra"><span class="marca">Sala 3 · 9:40 p. m.</span><span class="conexion en-linea anota">En línea</span></div>
+        <div class="camara" aria-label="Vista de la cámara"></div>
+        <p class="sub" style="text-align:center">Apunta al código QR de la entrada</p>
+        <div class="entre"><span class="sub">Ingresaron 64 de 128</span><span class="sub">Escribir código</span></div>
+        <div class="modos"><span class="sel">Ingreso</span><span>Salida</span><span>Reingreso</span></div>
+      </div></div>
+      <ul class="notas">
+        <li><b>H1</b><span>Indicador permanente de conexión.</span></li>
+        <li><b>H7</b><span>Botones grandes para cambiar de modo.</span></li>
+      </ul>
+    </article>
+
+    <article class="boceto">
+      <div class="titulo"><span class="id">P4</span><h3>Aceptada</h3></div>
+      <div class="cel lector"><div class="pant">
+        <div class="resultado ok">
+          <div class="icono">✓</div>
+          <div class="grande">ADELANTE</div>
+          <div style="font-size:1rem;font-weight:600">F-12 · Sala 3</div>
+          <div style="font-size:0.7rem;opacity:0.9">Adulto</div>
+        </div>
+        <span class="btn">Siguiente</span>
+      </div></div>
+      <ul class="notas">
+        <li><b>H1</b><span>Se entiende a un metro de distancia.</span></li>
+      </ul>
+    </article>
+
+    <article class="boceto">
+      <div class="titulo"><span class="id">P5</span><h3>Rechazada</h3></div>
+      <div class="cel lector"><div class="pant">
+        <div class="resultado mal">
+          <div class="icono">✕</div>
+          <div class="grande">YA USADA</div>
+          <div style="font-size:0.9rem;font-weight:600">a las 7:12 p. m.</div>
+          <div style="font-size:0.7rem;opacity:0.9">F-12 · Sala 3 · Puerta 1</div>
+        </div>
+        <span class="btn">Siguiente</span>
+      </div></div>
+      <ul class="notas">
+        <li><b>H9</b><span>El motivo en palabras: "YA USADA", "ES DE OTRA FUNCIÓN: Sala 5, 9:40 p. m.".</span></li>
+        <li><b>H4</b><span>Verde y rojo, más ícono, por si alguien no distingue colores.</span></li>
+      </ul>
+    </article>
+
+    <article class="boceto">
+      <div class="titulo"><span class="id">P6</span><h3>Verificación obligatoria</h3></div>
+      <div class="cel lector"><div class="pant">
+        <div class="barra"><span class="marca">Sala 3 · 9:40 p. m.</span><span class="conexion sin">Sin conexión · 14 pendientes</span></div>
+        <div class="resultado ok" style="flex:0.8">
+          <div class="icono">✓</div>
+          <div class="grande">ADELANTE</div>
+          <div style="font-size:1rem;font-weight:600">F-13 · Sala 3</div>
+        </div>
+        <div class="franja anota">Verificar DNI: adulto mayor<br><span style="font-weight:500;font-size:0.7rem">Toca aquí para continuar</span></div>
+      </div></div>
+      <ul class="notas">
+        <li><b>H5</b><span>No se puede pasar a la siguiente sin tocar la franja.</span></li>
+        <li><b>H1</b><span>Sin conexión, igual decide y cuenta los pendientes.</span></li>
+      </ul>
+    </article>
+
+  </div>
+</section>
+
+<footer class="pie">
+  <span>Kuntur Cines · Proyecto de curso, UNI · Bocetos de baja fidelidad para la tarea T-013.</span>
+  <span>Faltan por bocetar: C12 a C18 (cancelar, reventa, mi cuenta, reclamos, documentos), T1, T2 y T4 a T7, y P1, P2 y P7. La lista completa está en <code>docs/evidencias/usabilidad/heuristica.md</code>.</span>
+</footer>
+
+</div>
+
+<script>
+(function () {
+  // Mapas de muestra: el mismo dibujo en el celular, en la vista grande y en taquilla.
+  var filas = "ABCDEFGH".split("");
+  function estado(f, n) {
+    var clave = f + n;
+    if (clave === "F12" || clave === "F13") return "selec";
+    if (clave === "F11") return "vend perdido";
+    if (clave === "F14" || clave === "E7" || clave === "E8" || clave === "C3" || clave === "G9" || clave === "D10") return "vend";
+    if (clave === "E5" || clave === "E6" || clave === "B11" || clave === "B12") return "apart";
+    if (clave === "A1" || clave === "A2") return "bloq";
+    if (f === "H" && (n === 1 || n === 14)) return "ruedas";
+    if ((n * 7 + f.charCodeAt(0)) % 9 === 0) return "vend";
+    return "";
+  }
+  document.querySelectorAll("[data-mapa]").forEach(function (cont) {
+    var p = document.createElement("div");
+    p.className = "pantalla-sala";
+    p.textContent = "Pantalla";
+    cont.appendChild(p);
+    filas.forEach(function (f) {
+      var fila = document.createElement("div");
+      fila.className = "fila-asientos";
+      var l = document.createElement("span");
+      l.className = "letra";
+      l.textContent = f;
+      fila.appendChild(l);
+      for (var n = 1; n <= 14; n++) {
+        if (n === 4 || n === 12) {
+          var pas = document.createElement("i");
+          pas.className = "as pasillo";
+          fila.appendChild(pas);
+        }
+        var a = document.createElement("i");
+        a.className = ("as " + estado(f, n)).trim();
+        if (cont.dataset.mapa !== "grande" && a.className.indexOf("perdido") > -1 && cont.dataset.mapa === "taquilla") {
+          a.className = "as vend";
+        }
+        fila.appendChild(a);
+      }
+      cont.appendChild(fila);
+    });
+  });
+
+  // QR de muestra: patrón fijo con los tres cuadros de posición.
+  document.querySelectorAll("[data-qr]").forEach(function (qr) {
+    var semilla = Number(qr.dataset.qr) * 9301 + 49297;
+    function azar() { semilla = (semilla * 9301 + 49297) % 233280; return semilla / 233280; }
+    function enCuadro(x, y, cx, cy) {
+      var dx = x - cx, dy = y - cy;
+      if (dx < 0 || dy < 0 || dx > 6 || dy > 6) return null;
+      var borde = dx === 0 || dy === 0 || dx === 6 || dy === 6;
+      var centro = dx >= 2 && dx <= 4 && dy >= 2 && dy <= 4;
+      return borde || centro;
+    }
+    for (var y = 0; y < 21; y++) {
+      for (var x = 0; x < 21; x++) {
+        var c = enCuadro(x, y, 0, 0);
+        if (c === null) c = enCuadro(x, y, 14, 0);
+        if (c === null) c = enCuadro(x, y, 0, 14);
+        if (c === null) c = (x === 7 || y === 7 || x === 13 && y < 8 || y === 13 && x < 8) ? false : azar() > 0.5;
+        var i = document.createElement("i");
+        if (c) i.className = "n";
+        qr.appendChild(i);
+      }
+    }
+  });
+})();
+</script>
