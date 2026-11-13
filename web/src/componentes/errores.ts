@@ -2,6 +2,7 @@
 // Plantilla: qué pasó · qué ocurre con tus asientos o tu dinero · qué puedes hacer.
 import { ErrorApi, SinConexion } from '../api/cliente'
 import { hora } from './formatos'
+import { LlaveCancelada, MENSAJE_LLAVE_CANCELADA } from './llaves'
 
 export interface Contexto {
   /** Asientos afectados, p. ej. ["F-12", "F-13"]. */
@@ -78,6 +79,7 @@ const GENERICO = 'No pudimos completar lo que pediste. No se hizo ningún cobro 
 /** Mensaje para mostrar a la persona a partir de cualquier error. */
 export function mensajeDeError(error: unknown, contexto: Contexto = {}): string {
   if (error instanceof SinConexion) return MENSAJE_SIN_CONEXION
+  if (error instanceof LlaveCancelada) return MENSAJE_LLAVE_CANCELADA
   if (error instanceof ErrorApi) return (MENSAJES[error.codigo] ?? (() => GENERICO))(contexto, error)
   return GENERICO
 }

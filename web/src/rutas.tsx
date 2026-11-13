@@ -15,6 +15,7 @@ const cliente: RouteObject = {
     { path: 'buscar', lazy: async () => ({ Component: (await import('./areas/cliente/Busqueda')).Busqueda }) },
     { path: 'pelicula/:id', lazy: async () => ({ Component: (await import('./areas/cliente/Ficha')).Ficha }) },
     { path: 'ingresar', lazy: async () => ({ Component: (await import('./areas/cliente/Ingresar')).Ingresar }) },
+    { path: 'cuenta', lazy: async () => ({ Component: (await import('./areas/cliente/Cuenta')).Cuenta }) },
     { path: 'legal/:tipo', lazy: async () => ({ Component: (await import('./areas/cliente/Documento')).Documento }) },
     { path: '*', lazy: async () => ({ Component: (await import('./areas/cliente/NoEncontrada')).NoEncontrada }) },
   ].map((r): RouteObject => ({ ...r, errorElement: <ErrorDeRuta dentro /> })),

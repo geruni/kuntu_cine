@@ -4,13 +4,38 @@ import { useState, type FormEvent, type ReactNode } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router'
 
 import { api, ErrorApi } from '../../api/cliente'
-import type { DocumentoLegal } from '../../api/tipos'
+import type { Cuenta, DocumentoLegal } from '../../api/tipos'
 import { erroresDeCampo, mensajeDeError } from '../../componentes/errores'
 import { useSesion } from '../../componentes/contextoSesion'
+import { admiteLlaves, crearLlave, ingresarConLlave, nombreSugerido } from '../../componentes/llaves'
 import { Titulo } from '../../componentes/Titulo'
 import { destinoSeguro } from './destino'
 
-type Paso = { tipo: 'correo'; aviso?: string } | { tipo: 'codigo'; correo: string } | { tipo: 'registro'; correo: string; token: string }
+type Paso =
+  | { tipo: 'correo'; aviso?: string }
+  | { tipo: 'codigo'; correo: string }
+  | { tipo: 'registro'; correo: string; token: string }
+  | { tipo: 'ofrecer_llave'; cuenta: Cuenta }
+
+const CLAVE_OFRECIDA = 'kc:llave-ofrecida'
+
+/** La llave se ofrece tras ingresar con código (E10 §2.1), una vez por dispositivo. */
+function convieneOfrecerLlave(cuenta: Cuenta): boolean {
+  if (cuenta.tiene_passkey || !admiteLlaves()) return false
+  try {
+    return localStorage.getItem(CLAVE_OFRECIDA) === null
+  } catch {
+    return false
+  }
+}
+
+function marcarOfrecida(): void {
+  try {
+    localStorage.setItem(CLAVE_OFRECIDA, '1')
+  } catch {
+    // Sin almacenamiento se volverá a ofrecer: no es grave.
+  }
+}
 
 export function Ingresar() {
   const [params] = useSearchParams()
@@ -19,9 +44,21 @@ export function Ingresar() {
   const [paso, setPaso] = useState<Paso>({ tipo: 'correo' })
   const destino = destinoSeguro(params.get('volver'))
 
-  const terminar = (cuenta: Parameters<typeof establecer>[0]) => {
+  const terminar = (cuenta: Cuenta) => {
     establecer(cuenta)
     navegar(destino, { replace: true })
+  }
+  // Tras ingresar con código: la sesión ya existe; antes de seguir se ofrece crear una llave.
+  const conCodigo = (cuenta: Cuenta) => {
+    establecer(cuenta)
+    if (convieneOfrecerLlave(cuenta)) {
+      marcarOfrecida()
+      setPaso({ tipo: 'ofrecer_llave', cuenta })
+    } else navegar(destino, { replace: true })
+  }
+
+  if (paso.tipo === 'ofrecer_llave') {
+    return <OfrecerLlave alSeguir={() => navegar(destino, { replace: true })} />
   }
 
   if (paso.tipo === 'registro') {
@@ -29,7 +66,7 @@ export function Ingresar() {
       <Registro
         correo={paso.correo}
         token={paso.token}
-        alTerminar={terminar}
+        alTerminar={conCodigo}
         alVencer={() =>
           setPaso({ tipo: 'correo', aviso: 'Pasó mucho tiempo desde que verificamos tu correo. Pide un código nuevo para crear tu cuenta.' })
         }
@@ -40,12 +77,16 @@ export function Ingresar() {
     <>
       <Titulo texto="Ingresar">Ingresa o crea tu cuenta</Titulo>
       {paso.tipo === 'correo' ? (
-        <PasoCorreo aviso={paso.aviso} alEnviar={(correo) => setPaso({ tipo: 'codigo', correo })} />
+        <PasoCorreo
+          aviso={paso.aviso}
+          alEnviar={(correo) => setPaso({ tipo: 'codigo', correo })}
+          alIngresarConLlave={terminar}
+        />
       ) : (
         <PasoCodigo
           correo={paso.correo}
           alCambiarCorreo={() => setPaso({ tipo: 'correo' })}
-          alIngresar={terminar}
+          alIngresar={conCodigo}
           alRegistrar={(token) => setPaso({ tipo: 'registro', correo: paso.correo, token })}
         />
       )}
@@ -62,10 +103,31 @@ function Alerta({ error, id }: { error: unknown; id?: string }) {
   )
 }
 
-function PasoCorreo({ alEnviar, aviso }: { alEnviar: (correo: string) => void; aviso?: string }) {
+function PasoCorreo({
+  alEnviar,
+  alIngresarConLlave,
+  aviso,
+}: {
+  alEnviar: (correo: string) => void
+  alIngresarConLlave: (cuenta: Cuenta) => void
+  aviso?: string
+}) {
   const [correo, setCorreo] = useState('')
   const [error, setError] = useState<unknown>(null)
   const [enviando, setEnviando] = useState(false)
+  const [conLlave, setConLlave] = useState(false)
+
+  async function usarLlave() {
+    setConLlave(true)
+    setError(null)
+    try {
+      alIngresarConLlave(await ingresarConLlave())
+    } catch (err) {
+      setError(err)
+    } finally {
+      setConLlave(false)
+    }
+  }
 
   async function enviar(e: FormEvent) {
     e.preventDefault()
@@ -102,10 +164,62 @@ function PasoCorreo({ alEnviar, aviso }: { alEnviar: (correo: string) => void; a
           onChange={(e) => setCorreo(e.target.value)}
         />
       </div>
-      <button type="submit" className="boton ancho" disabled={enviando}>
+      <button type="submit" className="boton ancho" disabled={enviando || conLlave}>
         {enviando ? 'Enviando…' : 'Enviarme un código'}
       </button>
+      {admiteLlaves() && (
+        <>
+          <p className="meta" style={{ textAlign: 'center' }}>
+            o, si ya creaste una llave de acceso en este dispositivo:
+          </p>
+          <button
+            type="button"
+            className="boton secundario ancho"
+            disabled={enviando || conLlave}
+            onClick={() => void usarLlave()}
+          >
+            {conLlave ? 'Esperando a tu dispositivo…' : 'Ingresar con llave de acceso'}
+          </button>
+        </>
+      )}
     </form>
+  )
+}
+
+function OfrecerLlave({ alSeguir }: { alSeguir: () => void }) {
+  const [error, setError] = useState<unknown>(null)
+  const [ocupado, setOcupado] = useState(false)
+
+  async function crear() {
+    setOcupado(true)
+    setError(null)
+    try {
+      await crearLlave(nombreSugerido())
+      alSeguir()
+    } catch (err) {
+      setError(err)
+    } finally {
+      setOcupado(false)
+    }
+  }
+
+  return (
+    <>
+      <Titulo texto="Llave de acceso">¿Quieres ingresar más rápido la próxima vez?</Titulo>
+      <div className="formulario">
+        <p>
+          Crea una llave de acceso: ingresarás con la huella, el rostro o el bloqueo de pantalla de este dispositivo,
+          sin esperar un código. Puedes quitarla cuando quieras en Mi cuenta.
+        </p>
+        <Alerta error={error} />
+        <button type="button" className="boton ancho" disabled={ocupado} onClick={() => void crear()}>
+          {ocupado ? 'Esperando a tu dispositivo…' : 'Crear llave de acceso'}
+        </button>
+        <button type="button" className="boton secundario ancho" disabled={ocupado} onClick={alSeguir}>
+          Ahora no
+        </button>
+      </div>
+    </>
   )
 }
 
@@ -117,7 +231,7 @@ function PasoCodigo({
 }: {
   correo: string
   alCambiarCorreo: () => void
-  alIngresar: (cuenta: Parameters<ReturnType<typeof useSesion>['establecer']>[0]) => void
+  alIngresar: (cuenta: Cuenta) => void
   alRegistrar: (token: string) => void
 }) {
   const [codigo, setCodigo] = useState('')
@@ -208,7 +322,7 @@ function Registro({
 }: {
   correo: string
   token: string
-  alTerminar: (cuenta: Parameters<ReturnType<typeof useSesion>['establecer']>[0]) => void
+  alTerminar: (cuenta: Cuenta) => void
   alVencer: () => void
 }) {
   const [nombre, setNombre] = useState('')

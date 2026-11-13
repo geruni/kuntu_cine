@@ -19,6 +19,7 @@ dependencies = [
     "tzdata>=2026.6",
     "uuid6>=2025.0.1",
     "uvicorn[standard]",
+    "webauthn==3.0.1",
 ]
 
 [dependency-groups]

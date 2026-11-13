@@ -1,6 +1,6 @@
 """Modelos de entrada de ``cuentas`` (E07 §3)."""
 
-from typing import Literal
+from typing import Any, Literal
 from uuid import UUID
 
 from pydantic import Field, field_validator
@@ -86,3 +86,38 @@ class PedidoCambioPersonal(EsquemaEntrada):
     rol: str | None = Field(default=None, max_length=40)
     sede_id: UUID | None = None
     activo: bool | None = None
+
+
+# --- llaves de acceso (T-015) ------------------------------------------------------------
+# E07 §3 dice "respuesta del autenticador": se usa la serializacion estandar de WebAuthn
+# (PublicKeyCredential.toJSON, en base64url), con sus nombres en ingles. `response` y
+# `clientExtensionResults` las valida la libreria `webauthn`, no este modelo.
+
+
+class _RespuestaAutenticador(EsquemaEntrada):
+    id: str = Field(min_length=1, max_length=1024)
+    raw_id: str = Field(alias="rawId", min_length=1, max_length=1024)
+    type: Literal["public-key"]
+    response: dict[str, Any]
+    client_extension_results: dict[str, Any] = Field(
+        default_factory=dict, alias="clientExtensionResults"
+    )
+    authenticator_attachment: str | None = Field(
+        default=None, alias="authenticatorAttachment", max_length=40
+    )
+
+    def credencial(self) -> dict[str, Any]:
+        """La respuesta como la espera `webauthn`, sin los campos propios de Kuntur."""
+        return self.model_dump(by_alias=True, exclude={"nombre"}, exclude_none=True)
+
+
+class PedidoRegistroPasskey(_RespuestaAutenticador):
+    nombre: str = Field(min_length=1, max_length=60)
+
+
+class PedidoAccesoPasskey(_RespuestaAutenticador):
+    pass
+
+
+class PedidoVacio(EsquemaEntrada):
+    pass

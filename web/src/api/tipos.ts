@@ -79,6 +79,13 @@ export interface DocumentoLegal {
   vigente_desde: string
 }
 
+export interface LlaveDeAcceso {
+  id: string
+  nombre: string
+  creado_en: string
+  ultimo_uso_en: string | null
+}
+
 /** Respuesta de cada operacion, por "METODO /ruta" (las mismas claves que acceso.ts). */
 export interface Respuestas {
   'GET /api/v1/yo': Cuenta
@@ -92,4 +99,11 @@ export interface Respuestas {
   'GET /api/v1/peliculas': Lista<Pelicula>
   'GET /api/v1/peliculas/{pelicula_id}': Ficha
   'GET /api/v1/funciones': Lista<FuncionResumen> & { cursor_siguiente: string | null }
+  // Opciones WebAuthn: se pasan tal cual a @simplewebauthn/browser.
+  'POST /api/v1/autenticacion/passkeys/registro/opciones': Record<string, unknown>
+  'POST /api/v1/autenticacion/passkeys/registro': { id: string; nombre: string }
+  'POST /api/v1/autenticacion/passkeys/acceso/opciones': Record<string, unknown>
+  'POST /api/v1/autenticacion/passkeys/acceso': Cuenta
+  'GET /api/v1/yo/passkeys': Lista<LlaveDeAcceso>
+  'DELETE /api/v1/yo/passkeys/{passkey_id}': undefined
 }

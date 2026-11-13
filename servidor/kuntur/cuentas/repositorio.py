@@ -543,3 +543,88 @@ async def ids_por_correo(sesion: AsyncSession, correos: Sequence[str]) -> dict[s
         {"c": list(correos)},
     )
     return {f.correo: f.id for f in filas}
+
+
+# --- credencial_passkey (T-015) ----------------------------------------------------------
+
+
+async def credenciales_de_cuenta(sesion: AsyncSession, cuenta_id: UUID) -> list[bytes]:
+    filas = await sesion.execute(
+        text("SELECT credencial_id FROM credencial_passkey WHERE cuenta_id = :c"), {"c": cuenta_id}
+    )
+    return [bytes(f.credencial_id) for f in filas]
+
+
+async def insertar_credencial(
+    sesion: AsyncSession,
+    *,
+    credencial: UUID,
+    cuenta_id: UUID,
+    credencial_id: bytes,
+    clave_publica: bytes,
+    contador: int,
+    nombre: str,
+    ahora: datetime,
+) -> None:
+    await sesion.execute(
+        text(
+            "INSERT INTO credencial_passkey "
+            "(id, cuenta_id, credencial_id, clave_publica, contador, nombre, creado_en) "
+            "VALUES (:id, :cuenta, :cred, :clave, :contador, :nombre, :ahora)"
+        ),
+        {
+            "id": credencial,
+            "cuenta": cuenta_id,
+            "cred": credencial_id,
+            "clave": clave_publica,
+            "contador": contador,
+            "nombre": nombre,
+            "ahora": ahora,
+        },
+    )
+
+
+async def credencial_para_acceso(sesion: AsyncSession, credencial_id: bytes) -> Row[Any] | None:
+    return (
+        await sesion.execute(
+            text(
+                "SELECT p.id, p.cuenta_id, p.clave_publica, p.contador, c.estado, "
+                "c.bloqueada_hasta FROM credencial_passkey p JOIN cuenta c ON c.id = p.cuenta_id "
+                "WHERE p.credencial_id = :cred AND c.tipo = 'cliente' AND c.estado <> 'eliminada'"
+            ),
+            {"cred": credencial_id},
+        )
+    ).one_or_none()
+
+
+async def actualizar_contador(
+    sesion: AsyncSession, credencial: UUID, anterior: int, nuevo: int, ahora: datetime
+) -> bool:
+    r = await sesion.execute(
+        text(
+            "UPDATE credencial_passkey SET contador = :nuevo, ultimo_uso_en = :ahora "
+            "WHERE id = :id AND contador = :anterior"
+        ),
+        {"id": credencial, "nuevo": nuevo, "anterior": anterior, "ahora": ahora},
+    )
+    return bool(getattr(r, "rowcount", 0))
+
+
+async def listar_credenciales(sesion: AsyncSession, cuenta_id: UUID) -> Sequence[Row[Any]]:
+    return (
+        await sesion.execute(
+            text(
+                "SELECT id, nombre, creado_en, ultimo_uso_en FROM credencial_passkey "
+                "WHERE cuenta_id = :c ORDER BY creado_en, id"
+            ),
+            {"c": cuenta_id},
+        )
+    ).all()
+
+
+async def borrar_credencial(sesion: AsyncSession, cuenta_id: UUID, credencial: UUID) -> bool:
+    r = await sesion.execute(
+        text("DELETE FROM credencial_passkey WHERE id = :id AND cuenta_id = :c"),
+        {"id": credencial, "c": cuenta_id},
+    )
+    return bool(getattr(r, "rowcount", 0))

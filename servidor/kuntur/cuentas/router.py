@@ -1,12 +1,12 @@
-"""Rutas de E07 §3: clientes (T-009) y personal (T-010). Las llaves de acceso llegan con T-015;
-``GET /yo/datos`` y ``DELETE /yo``, con T-048."""
+"""Rutas de E07 §3: clientes (T-009), personal (T-010) y llaves de acceso (T-015).
+``GET /yo/datos`` y ``DELETE /yo`` llegan con T-048."""
 
 from typing import Annotated, Any
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, Header, Path, Query, Request, Response
 
-from kuntur.cuentas import personal, servicio
+from kuntur.cuentas import passkeys, personal, servicio
 from kuntur.cuentas.acceso import (
     PUBLICA,
     Cliente,
@@ -19,6 +19,7 @@ from kuntur.cuentas.acceso import (
 )
 from kuntur.cuentas.dominio import Usuario, dispositivo_de
 from kuntur.cuentas.esquemas import (
+    PedidoAccesoPasskey,
     PedidoCambioCuenta,
     PedidoCambioPersonal,
     PedidoCodigo,
@@ -27,8 +28,10 @@ from kuntur.cuentas.esquemas import (
     PedidoMarketing,
     PedidoNuevoPersonal,
     PedidoRegistro,
+    PedidoRegistroPasskey,
     PedidoSesion,
     PedidoTotp,
+    PedidoVacio,
 )
 from kuntur.plataforma.bd import SesionBD
 from kuntur.plataforma.errores import ErrorDeNegocio
@@ -83,6 +86,60 @@ async def registrar(
     )
     poner_sesion(respuesta, nueva, entorno.reloj.ahora())
     return await servicio.vista_cuenta(sesion, cuenta_id)
+
+
+# --- llaves de acceso (T-015) ------------------------------------------------------------
+
+
+@router.post("/autenticacion/passkeys/registro/opciones")
+async def opciones_registro_passkey(
+    usuario: Cliente, request: Request, sesion: SesionBD, pedido: PedidoVacio | None = None
+) -> dict[str, Any]:
+    return await passkeys.opciones_registro(entorno_de(request), sesion, usuario.cuenta_id)
+
+
+@router.post("/autenticacion/passkeys/registro", status_code=201)
+async def registrar_passkey(
+    pedido: PedidoRegistroPasskey, usuario: Cliente, request: Request, sesion: SesionBD
+) -> dict[str, Any]:
+    return await passkeys.registrar(
+        entorno_de(request), sesion, usuario.cuenta_id, pedido.credencial(), pedido.nombre
+    )
+
+
+@router.post("/autenticacion/passkeys/acceso/opciones", openapi_extra=PUBLICA)
+async def opciones_acceso_passkey(
+    request: Request, pedido: PedidoVacio | None = None
+) -> dict[str, Any]:
+    return await passkeys.opciones_acceso(entorno_de(request))
+
+
+@router.post("/autenticacion/passkeys/acceso", openapi_extra=PUBLICA)
+async def acceder_con_passkey(
+    pedido: PedidoAccesoPasskey,
+    request: Request,
+    respuesta: Response,
+    sesion: SesionBD,
+    user_agent: Agente = None,
+) -> dict[str, Any]:
+    entorno = entorno_de(request)
+    acceso = await passkeys.acceder(
+        entorno, sesion, pedido.credencial(), dispositivo_de(user_agent)
+    )
+    poner_sesion(respuesta, acceso.sesion, entorno.reloj.ahora())
+    return await servicio.vista_cuenta(sesion, acceso.cuenta_id)
+
+
+@router.get("/yo/passkeys")
+async def mis_passkeys(usuario: Cliente, sesion: SesionBD) -> dict[str, Any]:
+    return await passkeys.listar(sesion, usuario.cuenta_id)
+
+
+@router.delete("/yo/passkeys/{passkey_id}", status_code=204)
+async def borrar_passkey(
+    usuario: Cliente, sesion: SesionBD, passkey_id: Annotated[UUID, Path()]
+) -> None:
+    await passkeys.borrar(sesion, usuario.cuenta_id, passkey_id)
 
 
 @router.delete("/autenticacion/sesiones/actual", status_code=204)
