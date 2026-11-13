@@ -45,6 +45,18 @@ async def test_envia_el_codigo_y_la_api_de_pruebas_lo_lee(
     with pytest.raises(ErrorDeNegocio):
         await servicio.ultimo_codigo(obtener_config(), "nadie@prueba.kuntur")
 
+    # Un codigo que ya no sirve no se entrega: quien lo pide espera al nuevo (duda 64).
+    async def ya_no_sirve(_codigo: str) -> bool:
+        return False
+
+    async def sirve(codigo: str) -> bool:
+        return codigo == "222222"
+
+    with pytest.raises(ErrorDeNegocio) as error:
+        await servicio.ultimo_codigo(obtener_config(), correo, ya_no_sirve)
+    assert error.value.codigo == "NO_ENCONTRADO"
+    assert (await servicio.ultimo_codigo(obtener_config(), correo, sirve))["codigo"] == "222222"
+
 
 async def test_smtp_caido_es_error_de_proveedor_reintentable() -> None:
     correo = CorreoSmtp("smtp://127.0.0.1:1", "no-responder@kuntur.local", tiempo_limite=1)

@@ -1,0 +1,92 @@
+// Marco del área cliente: encabezado con la sesión, aviso sin conexión y de versión nueva, pie
+// con los documentos legales.
+import { useEffect, useState } from 'react'
+import { Link, Outlet, useLocation, useNavigate } from 'react-router'
+
+import { useSesion } from '../../componentes/contextoSesion'
+import { MENSAJE_SIN_CONEXION } from '../../componentes/errores'
+import { registrarServiceWorker } from '../../sin_conexion/registro'
+
+function useEnLinea(): boolean {
+  const [enLinea, setEnLinea] = useState(() => navigator.onLine)
+  useEffect(() => {
+    const si = () => setEnLinea(true)
+    const no = () => setEnLinea(false)
+    window.addEventListener('online', si)
+    window.addEventListener('offline', no)
+    return () => {
+      window.removeEventListener('online', si)
+      window.removeEventListener('offline', no)
+    }
+  }, [])
+  return enLinea
+}
+
+function useVersionNueva(): (() => void) | null {
+  const [actualizar, setActualizar] = useState<(() => void) | null>(null)
+  useEffect(() => registrarServiceWorker((fn) => setActualizar(() => fn)), [])
+  return actualizar
+}
+
+export function Diseno() {
+  const { cuenta, salir } = useSesion()
+  const enLinea = useEnLinea()
+  const actualizar = useVersionNueva()
+  const ubicacion = useLocation()
+  const navegar = useNavigate()
+  const volver = encodeURIComponent(ubicacion.pathname + ubicacion.search)
+  const enIngreso = ubicacion.pathname === '/ingresar'
+
+  return (
+    <div className="app">
+      <a className="saltar" href="#principal">
+        Saltar al contenido
+      </a>
+      <header className="encabezado">
+        <Link to="/" className="marca" aria-label="Kuntur Cines, ir a la cartelera">
+          <img src="/iconos/icono-192.png" alt="" width={28} height={28} />
+          Kuntur <span>Cines</span>
+        </Link>
+        <div className="cuenta">
+          {cuenta ? (
+            <>
+              <span>Hola, {cuenta.nombre.split(' ')[0]}</span>
+              <button
+                type="button"
+                className="boton-enlace"
+                onClick={() => void salir().then(() => navegar('/'))}
+              >
+                Salir
+              </button>
+            </>
+          ) : (
+            !enIngreso && <Link to={`/ingresar?volver=${volver}`}>Ingresar</Link>
+          )}
+        </div>
+      </header>
+      {!enLinea && (
+        <div className="franja sin-red" role="status">
+          {MENSAJE_SIN_CONEXION}
+        </div>
+      )}
+      {actualizar && (
+        <div className="franja version" role="status">
+          <span>Hay una versión nueva de la aplicación.</span>
+          <button type="button" className="boton secundario" onClick={actualizar}>
+            Actualizar
+          </button>
+        </div>
+      )}
+      <main id="principal" className="contenido">
+        <Outlet />
+      </main>
+      <footer className="pie">
+        <nav aria-label="Documentos legales">
+          <Link to="/legal/terminos">Términos y condiciones</Link>
+          <Link to="/legal/privacidad">Política de privacidad</Link>
+          <Link to="/legal/politica_cancelacion">Política de cancelación</Link>
+        </nav>
+      </footer>
+    </div>
+  )
+}

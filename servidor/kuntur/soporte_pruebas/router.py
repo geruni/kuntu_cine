@@ -141,7 +141,14 @@ async def codigos_acceso(
     normal = cuentas.normalizar_correo(correo)
     if normal is None:
         raise ErrorDeNegocio("VALIDACION", "Correo invalido.")
-    return await servicio.ultimo_codigo(_estado(request).config, normal)
+    e = _estado(request)
+
+    async def vigente(codigo: str) -> bool:
+        return await cuentas.codigo_de_acceso_vigente(
+            e.bd, e.cuentas, normal, codigo, e.reloj.ahora()
+        )
+
+    return await servicio.ultimo_codigo(e.config, normal, vigente)
 
 
 @router.get("/reloj")
