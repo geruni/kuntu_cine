@@ -349,6 +349,13 @@ async def test_sedes_peliculas_y_salas(sistema: Sistema) -> None:
 
 async def test_api_de_prueba_crea_funciones_a_cualquier_hora(sistema: Sistema) -> None:
     await sistema.reinicio("base")
+    # A las 7:00 de Lima la sala esta libre: la cartelera semilla empieza a las 11:00 y la
+    # funcion de las 23:00 ya termino. Sin esto la prueba dependia de la hora a la que corre.
+    ahora = await _ahora(sistema)
+    siete = _a_las(ahora, 1, 7)
+    await sistema.http.post(
+        "/api/prueba/reloj", json={"avanzar_seg": int((siete - ahora).total_seconds())}
+    )
     r = await sistema.http.post(
         "/api/prueba/funciones",
         json={"pelicula": "andes", "sede_codigo": "AQP", "sala_numero": 2, "inicia_en_seg": -600},

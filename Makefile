@@ -82,8 +82,9 @@ probar-todo: probar-unitarias probar-integracion probar-aceptacion probar-e2e ##
 carga-%: ## Prueba de carga de V01 §4
 	@echo "Pendiente: las pruebas de carga llegan con T-029 y T-053." >&2; exit 1
 
-openapi: ## Regenera docs/api/openapi.json
+openapi: ## Regenera docs/api/openapi.json y el cliente tipado de la web
 	cd $(SRV) && uv run python ../guiones/exportar_openapi.py ../docs/api/openapi.json
+	cd $(WEB) && pnpm api
 
 invariantes: ## Consultas de pruebas/invariantes: fallan si devuelven filas
 	@shopt -s nullglob; archivos=(pruebas/invariantes/*.sql); \

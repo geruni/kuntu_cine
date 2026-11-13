@@ -225,10 +225,14 @@ def _url_mailpit(config: Config) -> str:
     return f"http://{host}:8025"
 
 
-async def ultimo_codigo(config: Config, correo: str) -> dict[str, str]:
+async def ultimo_codigo(
+    config: Config, correo: str, vigente: Callable[[str], Awaitable[bool]] | None = None
+) -> dict[str, str]:
     """El ultimo codigo de acceso enviado a ``correo``, leido de Mailpit.
 
     En la base solo hay su HMAC (E10 §2.1): el codigo en claro solo existe en el correo enviado.
+    Con ``vigente``, un codigo que ya no sirve (usado, vencido o reemplazado) responde
+    ``NO_ENCONTRADO``: quien pide uno nuevo y lo lee enseguida no recibe el anterior (duda 64).
     """
     base = _url_mailpit(config)
     async with httpx.AsyncClient(timeout=10) as cliente:
@@ -245,6 +249,8 @@ async def ultimo_codigo(config: Config, correo: str) -> dict[str, str]:
     hallado = re.search(r"\b(\d{6})\b", mensaje.json().get("Text", ""))
     if hallado is None:
         raise ErrorDeNegocio("NO_ENCONTRADO", "El ultimo correo no trae un codigo.")
+    if vigente is not None and not await vigente(hallado.group(1)):
+        raise ErrorDeNegocio("NO_ENCONTRADO", "El ultimo codigo enviado ya no sirve.")
     return {"correo": correo, "codigo": hallado.group(1), "enviado_en": str(mensajes[0]["Created"])}
 
 

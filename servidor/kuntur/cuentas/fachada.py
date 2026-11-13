@@ -11,7 +11,7 @@ from uuid import UUID
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from kuntur.cuentas import personal, repositorio, servicio
+from kuntur.cuentas import dominio, personal, repositorio, servicio
 from kuntur.cuentas.acceso import (
     PUBLICA,
     Cliente,
@@ -28,7 +28,7 @@ from kuntur.cuentas.dominio import Usuario, normalizar_correo
 from kuntur.cuentas.servicio import Entorno, EnviadorCodigo
 from kuntur.plataforma.bd import BaseDatos
 from kuntur.plataforma.config import Config
-from kuntur.plataforma.cripto import Cifrador, Firmador
+from kuntur.plataforma.cripto import Cifrador, Firmador, iguales
 from kuntur.plataforma.reloj import Reloj
 
 __all__ = [
@@ -43,6 +43,7 @@ __all__ = [
     "asegurar_clientes",
     "asegurar_personal",
     "autorizar_canal_cuenta",
+    "codigo_de_acceso_vigente",
     "crear_entorno",
     "exigir_permiso",
     "exigir_sede",
@@ -124,3 +125,18 @@ async def sesion_de_personal(entorno: Entorno, sesion: AsyncSession, correo: str
 async def ids_de_cuentas(sesion: AsyncSession, correos: Sequence[str]) -> dict[str, UUID]:
     """Correo → id de las cuentas vivas (``GET /api/prueba/semilla``)."""
     return await repositorio.ids_por_correo(sesion, correos)
+
+
+async def codigo_de_acceso_vigente(
+    bd: BaseDatos, entorno: Entorno, correo: str, codigo: str, ahora: datetime
+) -> bool:
+    """Si ``codigo`` todavia sirve para entrar con ``correo`` (``GET /api/prueba/codigos-acceso``,
+    duda 64): es el ultimo pedido, no se uso, no vencio y no agoto sus intentos."""
+    async with bd.transaccion() as sesion:
+        guardado = await repositorio.ultimo_codigo(sesion, correo, bloquear=False)
+    if guardado is None:
+        return False
+    _, datos = guardado
+    return iguales(dominio.hash_codigo(entorno.firmador, correo, codigo), datos.codigo_hash) and (
+        dominio.codigo_vigente(datos, ahora)
+    )

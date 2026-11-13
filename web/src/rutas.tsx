@@ -1,6 +1,29 @@
-import { createBrowserRouter } from 'react-router'
+// Rutas de la aplicación. Cada área (E03 §10) y cada pantalla se cargan bajo demanda: el
+// paquete inicial solo trae React, el enrutador y la sesión (E12 §7, ≤ 200 KB).
+import { createBrowserRouter, type RouteObject } from 'react-router'
 
-import { Inicio } from './areas/cliente/Inicio'
+import { ErrorDeRuta } from './componentes/ErrorDeRuta'
+import { Esqueleto } from './componentes/Estados'
 
-// Las cuatro areas de E03 §10 se cargan bajo demanda a partir de T-014.
-export const enrutador = createBrowserRouter([{ path: '/', element: <Inicio /> }])
+const cliente: RouteObject = {
+  path: '/',
+  lazy: async () => ({ Component: (await import('./areas/cliente/Diseno')).Diseno }),
+  hydrateFallbackElement: <Esqueleto />,
+  errorElement: <ErrorDeRuta />,
+  children: [
+    { index: true, lazy: async () => ({ Component: (await import('./areas/cliente/Cartelera')).Cartelera }) },
+    { path: 'buscar', lazy: async () => ({ Component: (await import('./areas/cliente/Busqueda')).Busqueda }) },
+    { path: 'pelicula/:id', lazy: async () => ({ Component: (await import('./areas/cliente/Ficha')).Ficha }) },
+    { path: 'ingresar', lazy: async () => ({ Component: (await import('./areas/cliente/Ingresar')).Ingresar }) },
+    { path: 'legal/:tipo', lazy: async () => ({ Component: (await import('./areas/cliente/Documento')).Documento }) },
+    { path: '*', lazy: async () => ({ Component: (await import('./areas/cliente/NoEncontrada')).NoEncontrada }) },
+  ].map((r): RouteObject => ({ ...r, errorElement: <ErrorDeRuta dentro /> })),
+}
+
+const otrasAreas: RouteObject[] = [
+  { path: '/taquilla/*', lazy: async () => ({ Component: (await import('./areas/taquilla/Area')).Area }) },
+  { path: '/puerta/*', lazy: async () => ({ Component: (await import('./areas/puerta/Area')).Area }) },
+  { path: '/gestion/*', lazy: async () => ({ Component: (await import('./areas/gestion/Area')).Area }) },
+].map((r) => ({ ...r, errorElement: <ErrorDeRuta /> }))
+
+export const enrutador = createBrowserRouter([cliente, ...otrasAreas])

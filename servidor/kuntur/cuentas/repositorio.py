@@ -30,14 +30,20 @@ async def insertar_codigo(
     )
 
 
-async def ultimo_codigo(sesion: AsyncSession, correo: str) -> tuple[UUID, CodigoGuardado] | None:
+_ULTIMO_CODIGO = (
+    "SELECT id, codigo_hash, vence_en, intentos, usado_en FROM codigo_acceso "
+    "WHERE correo = :correo ORDER BY creado_en DESC, id DESC LIMIT 1"
+)
+_ULTIMO_CODIGO_BLOQUEADO = _ULTIMO_CODIGO + " FOR UPDATE"
+
+
+async def ultimo_codigo(
+    sesion: AsyncSession, correo: str, *, bloquear: bool = True
+) -> tuple[UUID, CodigoGuardado] | None:
     """El codigo mas reciente del correo, bloqueado. Solo ese vale: pedir otro anula el anterior."""
     fila = (
         await sesion.execute(
-            text(
-                "SELECT id, codigo_hash, vence_en, intentos, usado_en FROM codigo_acceso "
-                "WHERE correo = :correo ORDER BY creado_en DESC, id DESC LIMIT 1 FOR UPDATE"
-            ),
+            text(_ULTIMO_CODIGO_BLOQUEADO if bloquear else _ULTIMO_CODIGO),
             {"correo": correo},
         )
     ).one_or_none()

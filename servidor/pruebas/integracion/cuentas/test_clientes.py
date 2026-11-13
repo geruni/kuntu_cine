@@ -428,3 +428,44 @@ async def test_asegurar_clientes_es_idempotente(sistema: Sistema) -> None:
         b = await cuentas.asegurar_clientes(s, ["x@prueba.kuntur", "y@prueba.kuntur"], ahora)
     assert a["x@prueba.kuntur"] == b["x@prueba.kuntur"]
     assert len(b) == 2
+
+
+# --- GET /api/prueba/codigos-acceso solo da codigos que sirven (duda 64) -------------------
+
+
+async def test_codigo_de_acceso_vigente_sigue_al_ultimo_codigo_sin_usar(sistema: Sistema) -> None:
+    correo = _correo("vig")
+    await sistema.registrar(correo)
+    estado = sistema.app.state
+
+    async def vigente(codigo: str) -> bool:
+        return await cuentas.codigo_de_acceso_vigente(
+            sistema.bd, estado.cuentas, correo, codigo, estado.reloj.ahora()
+        )
+
+    n = sistema.navegador()
+    assert (await n.post("/autenticacion/codigos", json={"correo": correo})).status_code == 202
+    primero = sistema.buzon.ultimo(correo)
+    assert await vigente(primero)
+    assert not await vigente(f"{(int(primero) + 1) % 1_000_000:06d}")
+
+    # Pedir otro anula el anterior.
+    assert (await n.post("/autenticacion/codigos", json={"correo": correo})).status_code == 202
+    segundo = sistema.buzon.ultimo(correo)
+    if segundo != primero:
+        assert not await vigente(primero)
+    assert await vigente(segundo)
+
+    # Usado ya no sirve.
+    r = await n.post("/autenticacion/sesiones", json={"correo": correo, "codigo": segundo})
+    assert r.status_code == 200, r.text
+    assert not await vigente(segundo)
+
+    # Vencido tampoco.
+    assert (await n.post("/autenticacion/codigos", json={"correo": correo})).status_code == 202
+    tercero = sistema.buzon.ultimo(correo)
+    await sistema.avanzar(11 * 60)
+    assert not await vigente(tercero)
+    assert not await cuentas.codigo_de_acceso_vigente(
+        sistema.bd, estado.cuentas, _correo("nadie"), "123456", estado.reloj.ahora()
+    )
