@@ -58,6 +58,8 @@ ignore = [
 [tool.ruff.lint.per-file-ignores]
 # assert es la forma normal de afirmar en pytest.
 "pruebas/**" = ["S101", "S105", "S106"]
+# Tablas de datos de la semilla (V03 §3): una fila por sede o pelicula se lee mejor.
+"semilla/catalogo.py" = ["E501"]
 
 [tool.mypy]
 python_version = "3.13"

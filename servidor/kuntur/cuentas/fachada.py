@@ -11,7 +11,7 @@ from uuid import UUID
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from kuntur.cuentas import personal, servicio
+from kuntur.cuentas import personal, repositorio, servicio
 from kuntur.cuentas.acceso import (
     PUBLICA,
     Cliente,
@@ -47,6 +47,7 @@ __all__ = [
     "exigir_permiso",
     "exigir_sede",
     "identificar_vivo",
+    "ids_de_cuentas",
     "normalizar_correo",
     "requiere",
     "sesion_de_personal",
@@ -118,3 +119,8 @@ async def asegurar_personal(
 async def sesion_de_personal(entorno: Entorno, sesion: AsyncSession, correo: str) -> dict[str, Any]:
     """Sesion con segundo factor ya verificado (``POST /api/prueba/sesiones-personal``)."""
     return await personal.sesion_de_prueba(entorno, sesion, correo)
+
+
+async def ids_de_cuentas(sesion: AsyncSession, correos: Sequence[str]) -> dict[str, UUID]:
+    """Correo → id de las cuentas vivas (``GET /api/prueba/semilla``)."""
+    return await repositorio.ids_por_correo(sesion, correos)

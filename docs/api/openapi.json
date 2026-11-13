@@ -914,6 +914,625 @@
         "x-kc-acceso": "permiso:personal.administrar"
       }
     },
+    "/api/v1/admin/sedes": {
+      "get": {
+        "tags": [
+          "catalogo"
+        ],
+        "summary": "Listar Sedes",
+        "operationId": "listar_sedes_api_v1_admin_sedes_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "type": "object",
+                  "title": "Response Listar Sedes Api V1 Admin Sedes Get"
+                }
+              }
+            }
+          }
+        },
+        "x-kc-acceso": "permiso:sede.administrar"
+      },
+      "post": {
+        "tags": [
+          "catalogo"
+        ],
+        "summary": "Crear Sede",
+        "operationId": "crear_sede_api_v1_admin_sedes_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PedidoSede"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "type": "object",
+                  "title": "Response Crear Sede Api V1 Admin Sedes Post"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "x-kc-acceso": "permiso:sede.administrar"
+      }
+    },
+    "/api/v1/admin/sedes/{sede_id}": {
+      "patch": {
+        "tags": [
+          "catalogo"
+        ],
+        "summary": "Modificar Sede",
+        "operationId": "modificar_sede_api_v1_admin_sedes__sede_id__patch",
+        "parameters": [
+          {
+            "name": "sede_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Sede Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CambioSede"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true,
+                  "title": "Response Modificar Sede Api V1 Admin Sedes  Sede Id  Patch"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "x-kc-acceso": "permiso:sede.administrar"
+      }
+    },
+    "/api/v1/admin/peliculas": {
+      "get": {
+        "tags": [
+          "catalogo"
+        ],
+        "summary": "Listar Peliculas",
+        "operationId": "listar_peliculas_api_v1_admin_peliculas_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "type": "object",
+                  "title": "Response Listar Peliculas Api V1 Admin Peliculas Get"
+                }
+              }
+            }
+          }
+        },
+        "x-kc-acceso": "permiso:pelicula.administrar"
+      },
+      "post": {
+        "tags": [
+          "catalogo"
+        ],
+        "summary": "Crear Pelicula",
+        "operationId": "crear_pelicula_api_v1_admin_peliculas_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PedidoPelicula"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "type": "object",
+                  "title": "Response Crear Pelicula Api V1 Admin Peliculas Post"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "x-kc-acceso": "permiso:pelicula.administrar"
+      }
+    },
+    "/api/v1/admin/peliculas/{pelicula_id}": {
+      "patch": {
+        "tags": [
+          "catalogo"
+        ],
+        "summary": "Modificar Pelicula",
+        "operationId": "modificar_pelicula_api_v1_admin_peliculas__pelicula_id__patch",
+        "parameters": [
+          {
+            "name": "pelicula_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Pelicula Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CambioPelicula"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true,
+                  "title": "Response Modificar Pelicula Api V1 Admin Peliculas  Pelicula Id  Patch"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "x-kc-acceso": "permiso:pelicula.administrar"
+      }
+    },
+    "/api/v1/admin/salas": {
+      "get": {
+        "tags": [
+          "catalogo"
+        ],
+        "summary": "Listar Salas",
+        "operationId": "listar_salas_api_v1_admin_salas_get",
+        "parameters": [
+          {
+            "name": "sede_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Sede Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true,
+                  "title": "Response Listar Salas Api V1 Admin Salas Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "x-kc-acceso": "permiso:catalogo.administrar"
+      },
+      "post": {
+        "tags": [
+          "catalogo"
+        ],
+        "summary": "Crear Sala",
+        "operationId": "crear_sala_api_v1_admin_salas_post",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PedidoSala"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true,
+                  "title": "Response Crear Sala Api V1 Admin Salas Post"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "x-kc-acceso": "permiso:catalogo.administrar"
+      }
+    },
+    "/api/v1/admin/salas/{sala_id}": {
+      "patch": {
+        "tags": [
+          "catalogo"
+        ],
+        "summary": "Modificar Sala",
+        "operationId": "modificar_sala_api_v1_admin_salas__sala_id__patch",
+        "parameters": [
+          {
+            "name": "sala_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Sala Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CambioSala"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true,
+                  "title": "Response Modificar Sala Api V1 Admin Salas  Sala Id  Patch"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "x-kc-acceso": "permiso:catalogo.administrar"
+      }
+    },
+    "/api/v1/admin/salas/{sala_id}/asientos": {
+      "put": {
+        "tags": [
+          "catalogo"
+        ],
+        "summary": "Reemplazar Asientos",
+        "operationId": "reemplazar_asientos_api_v1_admin_salas__sala_id__asientos_put",
+        "parameters": [
+          {
+            "name": "sala_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Sala Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PedidoAsientos"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true,
+                  "title": "Response Reemplazar Asientos Api V1 Admin Salas  Sala Id  Asientos Put"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "x-kc-acceso": "permiso:catalogo.administrar"
+      }
+    },
+    "/api/v1/admin/funciones": {
+      "get": {
+        "tags": [
+          "catalogo"
+        ],
+        "summary": "Listar Funciones",
+        "operationId": "listar_funciones_api_v1_admin_funciones_get",
+        "parameters": [
+          {
+            "name": "sede_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Sede Id"
+            }
+          },
+          {
+            "name": "fecha",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Fecha"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true,
+                  "title": "Response Listar Funciones Api V1 Admin Funciones Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "x-kc-acceso": "permiso:catalogo.administrar"
+      },
+      "post": {
+        "tags": [
+          "catalogo"
+        ],
+        "summary": "Crear Funcion",
+        "operationId": "crear_funcion_api_v1_admin_funciones_post",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PedidoFuncion"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true,
+                  "title": "Response Crear Funcion Api V1 Admin Funciones Post"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "x-kc-acceso": "permiso:catalogo.administrar"
+      }
+    },
+    "/api/v1/admin/funciones/{funcion_id}": {
+      "patch": {
+        "tags": [
+          "catalogo"
+        ],
+        "summary": "Modificar Funcion",
+        "operationId": "modificar_funcion_api_v1_admin_funciones__funcion_id__patch",
+        "parameters": [
+          {
+            "name": "funcion_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Funcion Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CambioFuncion"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true,
+                  "title": "Response Modificar Funcion Api V1 Admin Funciones  Funcion Id  Patch"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "x-kc-acceso": "permiso:catalogo.administrar"
+      }
+    },
     "/api/v1/admin/parametros": {
       "get": {
         "tags": [
@@ -996,6 +1615,403 @@
   },
   "components": {
     "schemas": {
+      "AsientoPedido": {
+        "properties": {
+          "fila": {
+            "type": "string",
+            "pattern": "^[A-Z]$",
+            "title": "Fila"
+          },
+          "numero": {
+            "type": "integer",
+            "maximum": 99.0,
+            "minimum": 1.0,
+            "title": "Numero"
+          },
+          "columna": {
+            "type": "integer",
+            "maximum": 99.0,
+            "minimum": 1.0,
+            "title": "Columna"
+          },
+          "tipo": {
+            "type": "string",
+            "enum": [
+              "regular",
+              "prime",
+              "silla_ruedas",
+              "acompanante"
+            ],
+            "title": "Tipo"
+          },
+          "pareja": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^[A-Z]-\\d{1,2}$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pareja"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "fila",
+          "numero",
+          "columna",
+          "tipo"
+        ],
+        "title": "AsientoPedido"
+      },
+      "CambioFuncion": {
+        "properties": {
+          "pelicula_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pelicula Id"
+          },
+          "sala_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sala Id"
+          },
+          "inicia_en": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Inicia En"
+          },
+          "formato": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "2D",
+                  "3D"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Formato"
+          },
+          "idioma": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "doblada",
+                  "subtitulada"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Idioma"
+          },
+          "venta_desde": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Venta Desde"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "title": "CambioFuncion"
+      },
+      "CambioPelicula": {
+        "properties": {
+          "titulo": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 200,
+                "minLength": 1
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Titulo"
+          },
+          "sinopsis": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 4000,
+                "minLength": 1
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sinopsis"
+          },
+          "duracion_min": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 300.0,
+                "minimum": 30.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Duracion Min"
+          },
+          "clasificacion": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "APT",
+                  "M14",
+                  "M18"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Clasificacion"
+          },
+          "generos": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array",
+                "maxItems": 10
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Generos"
+          },
+          "poster_url": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 500,
+                "minLength": 1
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Poster Url"
+          },
+          "estreno_en": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Estreno En"
+          },
+          "popularidad_estimada": {
+            "anyOf": [
+              {
+                "type": "number",
+                "maximum": 1.0,
+                "minimum": 0.0
+              },
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Popularidad Estimada"
+          },
+          "activa": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Activa"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "title": "CambioPelicula"
+      },
+      "CambioSala": {
+        "properties": {
+          "numero": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 99.0,
+                "minimum": 1.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Numero"
+          },
+          "tipo": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "regular",
+                  "3d",
+                  "prime"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tipo"
+          },
+          "activa": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Activa"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "title": "CambioSala"
+      },
+      "CambioSede": {
+        "properties": {
+          "codigo": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^[A-Z]{3}$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Codigo"
+          },
+          "nombre": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 100,
+                "minLength": 1
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Nombre"
+          },
+          "ciudad": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 100,
+                "minLength": 1
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ciudad"
+          },
+          "zona_precio": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "lima",
+                  "provincia"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Zona Precio"
+          },
+          "direccion": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 200,
+                "minLength": 1
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Direccion"
+          },
+          "activa": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Activa"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "title": "CambioSede"
+      },
       "Consentimientos": {
         "properties": {
           "terminos": {
@@ -1077,6 +2093,25 @@
         },
         "type": "object",
         "title": "HTTPValidationError"
+      },
+      "PedidoAsientos": {
+        "properties": {
+          "asientos": {
+            "items": {
+              "$ref": "#/components/schemas/AsientoPedido"
+            },
+            "type": "array",
+            "maxItems": 600,
+            "minItems": 1,
+            "title": "Asientos"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "asientos"
+        ],
+        "title": "PedidoAsientos"
       },
       "PedidoCambioCuenta": {
         "properties": {
@@ -1191,6 +2226,63 @@
         ],
         "title": "PedidoContrasena"
       },
+      "PedidoFuncion": {
+        "properties": {
+          "pelicula_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Pelicula Id"
+          },
+          "sala_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Sala Id"
+          },
+          "inicia_en": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Inicia En"
+          },
+          "formato": {
+            "type": "string",
+            "enum": [
+              "2D",
+              "3D"
+            ],
+            "title": "Formato"
+          },
+          "idioma": {
+            "type": "string",
+            "enum": [
+              "doblada",
+              "subtitulada"
+            ],
+            "title": "Idioma"
+          },
+          "venta_desde": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Venta Desde"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "pelicula_id",
+          "sala_id",
+          "inicia_en",
+          "formato",
+          "idioma"
+        ],
+        "title": "PedidoFuncion"
+      },
       "PedidoIngresoPersonal": {
         "properties": {
           "correo": {
@@ -1274,6 +2366,81 @@
         ],
         "title": "PedidoNuevoPersonal"
       },
+      "PedidoPelicula": {
+        "properties": {
+          "titulo": {
+            "type": "string",
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Titulo"
+          },
+          "sinopsis": {
+            "type": "string",
+            "maxLength": 4000,
+            "minLength": 1,
+            "title": "Sinopsis"
+          },
+          "duracion_min": {
+            "type": "integer",
+            "maximum": 300.0,
+            "minimum": 30.0,
+            "title": "Duracion Min"
+          },
+          "clasificacion": {
+            "type": "string",
+            "enum": [
+              "APT",
+              "M14",
+              "M18"
+            ],
+            "title": "Clasificacion"
+          },
+          "generos": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "maxItems": 10,
+            "title": "Generos"
+          },
+          "poster_url": {
+            "type": "string",
+            "maxLength": 500,
+            "minLength": 1,
+            "title": "Poster Url"
+          },
+          "estreno_en": {
+            "type": "string",
+            "format": "date",
+            "title": "Estreno En"
+          },
+          "popularidad_estimada": {
+            "anyOf": [
+              {
+                "type": "number",
+                "maximum": 1.0,
+                "minimum": 0.0
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "title": "Popularidad Estimada",
+            "default": "0.50"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "titulo",
+          "sinopsis",
+          "duracion_min",
+          "clasificacion",
+          "poster_url",
+          "estreno_en"
+        ],
+        "title": "PedidoPelicula"
+      },
       "PedidoRegistro": {
         "properties": {
           "token_registro": {
@@ -1306,6 +2473,94 @@
           "consentimientos"
         ],
         "title": "PedidoRegistro"
+      },
+      "PedidoSala": {
+        "properties": {
+          "sede_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Sede Id"
+          },
+          "numero": {
+            "type": "integer",
+            "maximum": 99.0,
+            "minimum": 1.0,
+            "title": "Numero"
+          },
+          "tipo": {
+            "type": "string",
+            "enum": [
+              "regular",
+              "3d",
+              "prime"
+            ],
+            "title": "Tipo"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "sede_id",
+          "numero",
+          "tipo"
+        ],
+        "title": "PedidoSala"
+      },
+      "PedidoSede": {
+        "properties": {
+          "codigo": {
+            "type": "string",
+            "pattern": "^[A-Z]{3}$",
+            "title": "Codigo"
+          },
+          "nombre": {
+            "type": "string",
+            "maxLength": 100,
+            "minLength": 1,
+            "title": "Nombre"
+          },
+          "ciudad": {
+            "type": "string",
+            "maxLength": 100,
+            "minLength": 1,
+            "title": "Ciudad"
+          },
+          "zona_precio": {
+            "type": "string",
+            "enum": [
+              "lima",
+              "provincia"
+            ],
+            "title": "Zona Precio"
+          },
+          "direccion": {
+            "type": "string",
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Direccion"
+          },
+          "activa": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Activa"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "codigo",
+          "nombre",
+          "ciudad",
+          "zona_precio",
+          "direccion"
+        ],
+        "title": "PedidoSede"
       },
       "PedidoSesion": {
         "properties": {

@@ -28,6 +28,7 @@ import structlog
 from sqlalchemy import text
 
 from kuntur.auditoria import fachada as auditoria
+from kuntur.catalogo import fachada as catalogo
 from kuntur.plataforma import outbox, registros, telemetria
 from kuntur.plataforma import redis as kc_redis
 from kuntur.plataforma.bd import BaseDatos
@@ -205,6 +206,7 @@ def trabajos_del_sistema() -> list[Trabajo]:
     return [
         Trabajo("despachar_outbox", despachar_outbox, cada_seg=1.0),
         Trabajo("ancla_auditoria", ancla_auditoria, programacion=HORA_ANCLA),
+        Trabajo("actualizar_estados_funcion", catalogo.actualizar_estados_funcion, cada_seg=60.0),
     ]
 
 

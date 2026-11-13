@@ -45,14 +45,17 @@ async def test_sin_clave_configurada_nadie_entra() -> None:
     assert r.status_code == 403
 
 
-async def test_con_clave_responde() -> None:
-    r = await _get(_config("prueba"), "/api/prueba/semilla", {"X-KC-Clave-Prueba": CLAVE})
-    assert r.status_code == 200
-    assert set(r.json()) == {
-        "sedes",
-        "salas",
-        "peliculas",
-        "funciones",
-        "cuentas",
-        "version_precios_id",
-    }
+async def test_con_clave_pasa_el_control() -> None:
+    # Una ruta que responde sin base ni Redis: con la clave correcta llega al servicio (404 del
+    # trabajo inexistente), no al 403 del control. La forma de /semilla la cubre la integracion.
+    r = await _get_post(
+        _config("prueba"), "/api/prueba/trabajos/no_existe", {"X-KC-Clave-Prueba": CLAVE}
+    )
+    assert r.status_code == 404
+    assert r.json()["codigo"] == "NO_ENCONTRADO"
+
+
+async def _get_post(config: Config, ruta: str, cabeceras: dict[str, str]) -> httpx.Response:
+    transporte = httpx.ASGITransport(app=crear_app(config))
+    async with httpx.AsyncClient(transport=transporte, base_url="http://p") as c:
+        return await c.post(ruta, headers=cabeceras)

@@ -6,9 +6,10 @@ Solo existe en ``local`` y ``prueba``: ``principal`` no monta el router en ``dem
 import re
 import time
 from collections.abc import Awaitable, Callable
-from datetime import datetime
+from datetime import datetime, timedelta
 from typing import Any, Literal
 from urllib.parse import urlsplit
+from uuid import UUID
 from zoneinfo import ZoneInfo
 
 import httpx
@@ -18,6 +19,7 @@ from sqlalchemy.ext.asyncio import AsyncSession, create_async_engine
 
 from kuntur import worker
 from kuntur.auditoria import fachada as auditoria
+from kuntur.catalogo import fachada as catalogo
 from kuntur.cuentas import fachada as cuentas
 from kuntur.parametros import fachada as parametros
 from kuntur.plataforma import outbox
@@ -27,6 +29,7 @@ from kuntur.plataforma.errores import ErrorDeNegocio
 from kuntur.plataforma.fallas import CLAVE_FALLAS, NOMBRES, PuntosDeFalla, interpretar_accion
 from kuntur.plataforma.reloj import CLAVE_DESFASE, Reloj
 from kuntur.soporte_pruebas.invariantes import INVARIANTES
+from semilla import catalogo as semilla_catalogo
 from semilla import cuentas as semilla_cuentas
 
 Escenario = Literal["base", "carga", "vacio"]
@@ -39,11 +42,11 @@ _TABLAS = "SELECT tablename FROM pg_tables WHERE schemaname = 'public'"
 
 # Cada tarea que agregue datos semilla (T-011 y siguientes) registra aqui su sembrador.
 Sembrador = Callable[[AsyncSession, datetime, cuentas.Entorno], Awaitable[None]]
-# El personal va en los tres escenarios (V03 §3.8: "vacio" tambien trae cuentas de personal).
+# Cada escenario trae sedes, salas, asientos y personal (V03 §3.8: "vacio" tambien).
 SEMBRADORES: dict[str, list[Sembrador]] = {
-    "base": [semilla_cuentas.sembrar_personal, semilla_cuentas.sembrar_clientes],
-    "carga": [semilla_cuentas.sembrar_personal],
-    "vacio": [semilla_cuentas.sembrar_personal],
+    "base": [semilla_catalogo.sembrar_base, semilla_cuentas.sembrar_clientes],
+    "carga": [semilla_catalogo.sembrar_carga],
+    "vacio": [semilla_catalogo.sembrar_vacio],
 }
 
 # Acciones extra del reinicio: hoy, reiniciar el simulador (T-008).
@@ -146,15 +149,48 @@ async def reiniciar(
     return {"escenario": escenario, "generado_en": en_lima(ahora)}
 
 
-def semilla() -> dict[str, Any]:
-    """Identificadores por alias (V03 §3.6). Vacio hasta que exista la semilla (T-011)."""
+async def semilla(bd: BaseDatos) -> dict[str, Any]:
+    """Identificadores por alias (V03 §3.6)."""
+    async with bd.transaccion() as sesion:
+        return await semilla_catalogo.ids(sesion)
+
+
+async def crear_funcion(bd: BaseDatos, reloj: Reloj, pedido: dict[str, Any]) -> dict[str, Any]:
+    """``POST /api/prueba/funciones``: una funcion en el estado pedido, a cualquier hora, que
+    respeta RN-02 y RN-03 (V03 §2). Las preventas llegan con T-037."""
+    if pedido.get("preventa") is not None:
+        raise ErrorDeNegocio("VALIDACION", "Las preventas llegan con T-037.")
+    ahora = reloj.ahora()
+    async with bd.transaccion() as sesion:
+        salas = await catalogo.salas_por_codigo(sesion)
+        sala = salas.get(f"{pedido['sede_codigo']}-{pedido['sala_numero']}")
+        if sala is None:
+            raise ErrorDeNegocio("NO_ENCONTRADO", "No existe esa sala.")
+        peliculas = (await semilla_catalogo.ids(sesion))["peliculas"]
+        pelicula = peliculas.get(pedido["pelicula"], pedido["pelicula"])
+        try:
+            pelicula_id = UUID(str(pelicula))
+        except ValueError:
+            raise ErrorDeNegocio("NO_ENCONTRADO", "No existe esa pelicula.") from None
+        inicia_en = ahora + timedelta(seconds=pedido["inicia_en_seg"])
+        estado = pedido.get("estado") or "en_venta"
+        nueva = await catalogo.preparar_funcion(
+            sesion,
+            pelicula_id=pelicula_id,
+            sala=sala,
+            inicia_en=inicia_en,
+            formato=pedido.get("formato") or ("3D" if sala.tipo == "3d" else "2D"),
+            idioma=pedido.get("idioma") or "doblada",
+            venta_desde=None if estado == "programada" else min(ahora, inicia_en),
+            estado=estado,
+        )
+        funcion_id = await catalogo.insertar_una(sesion, nueva, ahora)
+        asientos = await catalogo.asientos_de_sala(sesion, sala.id)
     return {
-        "sedes": {},
-        "salas": {},
-        "peliculas": {},
-        "funciones": {},
-        "cuentas": {},
-        "version_precios_id": None,
+        "funcion_id": str(funcion_id),
+        "preventa_id": None,
+        "ambito_fila": "general",
+        "asientos": asientos,
     }
 
 

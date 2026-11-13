@@ -44,7 +44,7 @@ migrar: ## Aplica migraciones de Alembic
 	$(COMPOSE) run --rm migrar
 
 sembrar: ## Carga los datos semilla
-	@echo "Pendiente: la semilla llega en T-011." >&2; exit 1
+	@echo "En local y prueba la semilla la carga POST /api/prueba/reinicio (V03 §2); la de demo llega con T-055." >&2; exit 1
 
 revisar: ## ruff, mypy, import-linter, ESLint, tsc
 	cd $(SRV) && uv run ruff check . ../guiones

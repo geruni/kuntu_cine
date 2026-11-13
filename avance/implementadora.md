@@ -4,6 +4,7 @@
 
 | Tarea | Fecha | Rama | Resultado |
 |---|---|---|---|
+| T-011 Catálogo y semilla | 2026-11-13 | `t-011-catalogo-semilla` (fusionada) | Migración `0004` (catálogo, `asiento_funcion`, `aforo_funcion`, restricción de exclusión y disparador `funcion_valida_formato`, FK `personal.sede_id`); `/admin/{sedes,peliculas,salas,funciones}` con RN-01 a 03 y permisos de sede; trabajo `actualizar_estados_funcion`; semilla `base`, `carga` y `vacio`; `GET /api/prueba/semilla` con los alias de V03 §3.6 y `POST /api/prueba/funciones`. Reinicio `base`: 7,2 s (2 738 funciones, 410 700 asientos por función) |
 | T-010 Personal, segundo factor y permisos | 2026-11-13 | `t-010-personal-permisos` (fusionada) | `permisos.py` (matriz de E10 §4), `requiere(permiso)`, `exigir_sede`, `exigir_permiso`; ingreso con contraseña Argon2id, enrolamiento y verificación TOTP (token nuevo), cambio de contraseña, administración de personal con revocación de sesiones y auditoría; `/admin/parametros` (duda 17); `POST /api/prueba/sesiones-personal`; semilla del personal global; **prueba que recorre todas las rutas de `openapi.json`** (`x-kc-acceso`) |
 | T-009 Cuentas de cliente | 2026-11-12 | `t-009-cuentas-cliente` (fusionada) | Migración `0003` (tablas de E06 §2, FK `parametro.actualizado_por`, documentos legales 1.0); códigos por correo (`CorreoSmtp` + plantilla `codigo_acceso`), registro, sesiones con cookie, CSRF, caché en Redis, renovación, listar y cerrar; consentimientos; documentos legales; `GET /eventos` acepta el canal `cuenta`; `POST /api/prueba/sesiones` y `GET /api/prueba/codigos-acceso`. Las 21 pruebas de `test_fase1_cuentas_cliente.py` pasan |
 | T-008 Simulador | 2026-11-12 | `t-008-simulador` (fusionada) | Servicio `simulador` (puerto 9000, Redis base 1): tokens, cargos, reembolsos, avisos firmados con reintentos, los 10 valores de prueba, los 7 modos de falla, `/control/*` y proveedor de comprobantes. 22 unitarias y 47 de integración propias (`simulador/pruebas/`); `POST /api/prueba/reinicio` también reinicia el simulador |
@@ -17,23 +18,22 @@
 
 ## Tarea siguiente
 
-T-011 (catálogo y semilla). Debe sembrar también el personal con sede (ver "Qué dejó T-010"). Después, T-012 (cartelera).
+T-012 (cartelera y búsqueda).
 
-## Estado de las pruebas de `pruebas/` (2026-11-13, tras T-010)
+## Estado de las pruebas de `pruebas/` (2026-11-13, tras T-011)
 
-`make probar-aceptacion`: **45 pasan, 35 fallan, 1 omitida.**
+`make probar-aceptacion`: **60 pasan, 20 fallan, 1 omitida.**
 
-- **T-010:** pasan las que solo usan personal global:
-  - `contrasena_incorrecta`, `flujo_completo_con_totp` (finanzas), `un_totp_usado_no_sirve_otra_vez` (gerente2);
-  - `solo_admin_ti_gestiona_personal` para gerente1 y finanzas;
-  - `rol_con_sede_obligatoria_sin_sede` (4).
-- **T-006 por API:** pasan CA-RF-GER-16-2 (`valor_fuera_de_rango`, `cliente_no_puede`).
-- **T-007:** pasa `sesiones_personal_tiene_mfa_verificado`.
+- **T-011, pasan:**
+  - CA-RF-OPE-01-1 (inicio en el pasado o fuera de horario), CA-RF-OPE-01-2, CA-RF-OPE-01-3 (las 3) y CA-RF-OPE-01-4.
+  - En fase 0, `semilla_base_trae_los_alias` y `trabajos_ejecuta…`.
+- **T-010:** ahora pasan todas las de personal menos una, CA-RF-ADM-01-2 `cambio_de_rol`, que prueba `POST /apartados` (T-018).
 - **Siguen fallando, con su motivo:**
-  - Personal con sede (`cajero.lol`, `cajero.cus`, `supervisor.lol`, `operaciones.*`) y `base.sede_id(...)`: necesitan las sedes y el personal con sede → **T-011**. Son CA-RF-ADM-01-2 (2), CA-RF-ADM-01-3 (control positivo y 2 casos de `solo_admin_ti`), CA-RF-ADM-02-1 `sin_totp` (usa `/admin/peliculas`), CA-RF-ADM-02-2 `restablecer_mfa`, y CA-RF-GER-16-2 `cajero_no_puede`.
-  - CA-RF-ADM-01-2 además prueba `POST /apartados` (T-018), y CA-RF-GER-16-1 necesita apartados (T-018) y `GET /admin/auditoria` (T-047).
-  - Semilla, catálogo, cartelera y `actualizar_estados_funcion`: T-011 y T-012.
-  - Documentos: T-013.
+  - `test_fase1_cartelera.py` (13): rutas públicas de T-012.
+  - CA-RF-OPE-01-1 `crea_pelicula_y_funcion` y RN-04: leen `GET /funciones/{id}` y la cartelera (T-012). RN-04 además prueba `POST /apartados` (T-018).
+  - 7.4: los cuatro estados se recorren bien; falla al final, en `POST /admin/funciones/{id}/cancelacion` (T-041).
+  - CA-RF-GER-16-1: apartados (T-018) y `GET /admin/auditoria` (T-047).
+  - Documentos (2): T-013.
 
 ### Detalle previo (tras T-007)
 
@@ -67,9 +67,34 @@ T-002 a T-007 no tienen criterios CA propios que ya se puedan probar por API. Su
 | T-006: alterar un registro con un usuario dueño hace fallar la verificación en el `seq` correcto; `kuntur_app` no puede hacer `UPDATE` | `test_auditoria.py::test_alterar_un_registro_falla_en_el_seq_correcto`, `test_kuntur_app_no_puede_alterar_la_auditoria` |
 | T-006: CA-RF-GER-16-1 y 2 por API | Pendiente de T-010 (rutas y permisos). En caja blanca: `test_parametros.py` (rango, auditoría, caché) |
 | T-007: las rutas responden según V03 §2; con `KC_ENTORNO=demo` responden `404` | 7 pruebas de aceptación `test_T007_*` + `test_api_prueba.py` + `test_acceso.py` |
+| T-011: CA-RF-OPE-01-1 a 4; RN-04 y 7.4; 42 salas y 6 300 butacas | **Por API:** CA-RF-OPE-01-2, 3 y 4 y parte del 1; RN-04 y 7.4 esperan T-012, T-018 y T-041 (ver arriba). **Caja blanca:** `servidor/pruebas/integracion/catalogo/test_catalogo.py` (vacío: 6 sedes, 42 salas, 6 300 asientos y parejas; base: alias, filas por función, invariantes; fin de RN-01, cruce con limpieza al minuto, 3D en servicio y disparador, sede ajena, 20 creaciones simultáneas → un 201, estados por reloj, sedes, películas, salas y asientos) y `pruebas/unitarias/catalogo/test_dominio.py` |
 | T-010: CA-RF-ADM-01-2, 3; CA-RF-ADM-02-1, 2; la prueba de rutas | **Caja blanca completa:** `servidor/pruebas/integracion/cuentas/test_personal.py` (TOTP, token nuevo, código reutilizado, restablecimiento, cambio de rol, sede y estado revoca al instante, validaciones de creación, primer ingreso, parámetros) y `pruebas/unitarias/cuentas/test_personal.py` (matriz, RFC 6238, Argon2id). **Prueba de rutas:** `pruebas/unitarias/cuentas/test_rutas_protegidas.py` recorre la app (`prueba` y `demo`) y `docs/api/openapi.json`. **Por API:** parcial; el resto espera la semilla con sedes (T-011) |
 | T-009: CA-RF-CLI-17-1 a 3, CA-RF-CLI-19-1, CA-RF-CLI-20-1, CA-RF-CLI-21-1 | **Pasan por API** (`test_fase1_cuentas_cliente.py`). En caja blanca: `servidor/pruebas/integracion/cuentas/test_clientes.py` (28) y `test_correo.py` (Mailpit real); unitarias en `pruebas/unitarias/cuentas/test_dominio.py` |
 | T-008: pruebas propias del simulador para cada valor de prueba y cada modo de falla | `simulador/pruebas/unitarias/test_reglas.py` (tabla de valores, firma, reglas de comprobantes) y `simulador/pruebas/integracion/` (cada tarjeta y código de Yape con su aviso firmado; `…0119`, `…0135` y `caida` con Uvicorn real; los 7 modos, `duracion_seg`, reintentos y abandono de avisos; idempotencia concurrente; reembolsos; comprobantes) |
+
+## Qué dejó T-011 (para quien siga)
+
+- **Funciones:**
+  - `catalogo.preparar_funcion(...)` calcula RN-01 y RN-02 y verifica RN-03.
+  - `catalogo.insertar_una(...)` verifica el cruce y usa la restricción de exclusión como última defensa.
+  - `catalogo.crear_funciones(sesion, [FuncionNueva], ahora)` inserta en bloque.
+  - Al crear funciones se llama lo registrado con `catalogo.registrar_al_crear_funciones`: hoy, `inventario.crear_asientos_de_funciones` y `ingreso.crear_aforos`, en la misma transacción (duda 50).
+- **`inventario` e `ingreso` ya existen** con un `repositorio` y una `fachada` mínimos. T-018 y las tareas de ingreso los completan. T-018 debe agregar la FK `asiento_funcion.apartado_id → apartado(id)`.
+- **Para T-012 (cartelera):**
+  - `cartelera` puede leer `funcion`, `pelicula`, `sede`, `sala` y `asiento_funcion` desde su propio `repositorio` (E04 §4 regla 2).
+  - `catalogo.dominio.venta_web_abierta`, `normalizar_titulo` y `ZONA` ya están.
+  - `pelicula.titulo_busqueda` está en minúsculas y sin tildes, con índice `gin_trgm_ops`.
+- **Para T-017 (precios):** `GET /api/prueba/semilla` devuelve `version_precios_id: null`. Cuando exista la versión 1, se completa en `semilla/catalogo.py::ids`.
+- **Para T-037 (preventas):**
+  - Crear `preventa` y la FK `funcion.preventa_id`.
+  - Sembrar las preventas de `fn_preventa` (abierta, ritmo 60/min, máximo 6 por cuenta) y `fn_preventa_futura` (abre en 1 h).
+  - Sembrar `titicaca` en la semana siguiente y la preventa del escenario `carga` (duda 49).
+- **Para T-041:** `POST /admin/funciones/{id}/cancelacion` y `/reprogramacion` no existen todavía.
+- **Semilla:**
+  - Está en `servidor/semilla/catalogo.py`. `funciones_alias(ahora)` es pura y la reusa `GET /semilla`.
+  - Los sembradores son `sembrar_base`, `sembrar_carga` y `sembrar_vacio`. Los tres siembran sedes y personal (con sede incluida).
+  - Toda prueba de integración que necesite catálogo puede usar `reinicio("vacio")` (rápido) o `"base"` (≈ 7 s).
+- **`make sembrar`:** explica que en `local` y `prueba` la semilla se carga con `POST /api/prueba/reinicio`.
 
 ## Qué dejó T-010 (para quien siga)
 
@@ -294,4 +319,38 @@ T-002 a T-007 no tienen criterios CA propios que ya se puedan probar por API. Su
     - **`GET /admin/personal`:** devuelve `{items: [{id, correo, nombre, rol, sede_id, activo, mfa_enrolado, debe_cambiar_contrasena, creado_en, ultimo_acceso_en}], cursor_siguiente}`, paginado por `id`.
     - **`GET /admin/parametros`:** devuelve `{items: [{clave, valor, minimo, maximo, descripcion}]}`.
 48. **E10 §3 regla 4 — cómo "declara permiso" una ruta.** Se usa la extensión `x-kc-acceso` en cada operación de `openapi.json`, calculada a partir de las dependencias. Los valores son `publico`, `sesion`, `sesion_sin_mfa`, `cliente`, `clave_prueba` y `permiso:<permiso>`. Sirve además como documentación para la IA verificadora.
+49. **V03 §3.6 y §3.7 frente a T-011 — preventas antes de T-037.** La tabla `preventa` y su lógica son de T-037, pero la semilla pide `fn_preventa` (abierta) y `fn_preventa_futura`. Decisión:
+    - Se siembran como funciones de `titicaca` en `programada`, **sin** preventa, con `venta_desde = inicia_en` para que no se vendan por la web.
+    - `funcion.preventa_id` existe sin FK (E06 §1 regla 7).
+    - `titicaca` no entra en la cartelera general ni en el escenario `carga` hasta T-037.
+50. **E03 §7.3 — un cuarto registro.** E06 §3 manda crear `asiento_funcion` (`inventario`, N4) y `aforo_funcion` (`ingreso`, N6) en la misma transacción que la función (`catalogo`, N2). `catalogo` no puede importarlos, así que expone `registrar_al_crear_funciones(fn)` y `principal` registra los dos. Es un cuarto registro, además de los tres de E03 §7.3. Que E03 lo confirme.
+51. **E07 §12 — salas y asientos.**
+    - `POST /admin/salas` no recibe asientos y `capacidad > 0` es obligatoria, así que la sala nace con la distribución estándar de su tipo (V03 §3.2).
+    - `PUT /admin/salas/{id}/asientos` solo reemplaza si la sala **nunca** tuvo funciones. Es más estricto que "sin funciones futuras": los asientos de funciones pasadas están referenciados por `asiento_funcion` y no se pueden borrar.
+    - Cambiar el `tipo` de una sala con funciones da `ESTADO_INVALIDO`.
+52. **E07 §12 — `PATCH /admin/funciones/{id}`.**
+    - Solo en `programada`, lo que implica que no hay ventas.
+    - La sala no se cambia: eso es reprogramar (T-041), así que da `VALIDACION`.
+    - En los `PATCH` del catálogo, un campo `null` da `VALIDACION`.
+    - Si cambia `inicia_en` sin `venta_desde`, se recalcula el valor por omisión (S-19).
+53. **V03 §3.6 — forma de `GET /api/prueba/semilla` y cómo se recuperan los alias.**
+    - **Forma:** `{sedes: {codigo: id}, salas: {"LOL-1": id}, peliculas: {alias: id}, funciones: {alias: id}, cuentas: {correo: id}, version_precios_id: null}`.
+    - **Alias:** no se guardan, porque eso pediría una tabla o una clave de Redis nuevas. Se recalculan con el `creado_en` de las funciones sembradas, que es el momento del reinicio, y por eso los alias relativos (`fn_pronto`, `fn_ingreso`, …) se redondean al minuto.
+54. **V03 §3 — datos que la semilla no fija.**
+    - Direcciones, sinopsis, géneros y estreno (2026-10-01).
+    - Qué película va en cada alias (`fn_3d` = robotito, `fn_prime` = selva, `fn_lunes` = kuntur, `fn_sabado_noche` = quipu, `fn_pronto` = selva, `fn_empezada` = casona, `fn_tardia` = kuntur, `fn_programada` = quipu).
+    - El reparto por rotación de la cartelera general, y el idioma subtitulado en uno de cada tres turnos.
+    - Las funciones con alias `en_venta` tienen `venta_desde = min(S-19, ahora)`.
+    - La cartelera general salta los turnos pasados y los que pisan un alias.
+    - `carga` siembra solo LOL y SMG (sin el personal de otras sedes), 160 funciones en salas regulares entre el día 1 y el 7, y crea de una vez las 25 000 cuentas `carga00001…`.
+55. **V03 §2 — `POST /api/prueba/funciones`.**
+    - Por omisión crea la función `en_venta`, con `venta_desde = min(ahora, inicio)`.
+    - `pelicula` acepta un alias o un id.
+    - `alias` solo se devuelve; no se guarda (duda 53).
+    - `preventa` responde `VALIDACION` hasta T-037.
+56. **E07 §12 — detalles de funciones y sedes.**
+    - `venta_desde` debe ser anterior al inicio; si no, `VALIDACION`.
+    - `GET /admin/funciones`: sin `sede_id` usa la sede del usuario y sin `fecha` el día de hoy en Lima. Devuelve `{items: [{id, pelicula_id, titulo, sede_id, sala_id, sala_numero, formato, idioma, inicia_en, termina_en, ocupa_sala_hasta, venta_desde, estado, capacidad}]}`.
+    - `POST /admin/sedes` crea siempre la sede activa (`activa` se cambia con `PATCH`).
+    - El horario 11:00–23:30 incluye ambos extremos.
 

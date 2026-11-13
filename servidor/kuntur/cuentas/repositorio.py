@@ -525,3 +525,15 @@ async def hash_de_sesion(sesion: AsyncSession, sesion_id: UUID) -> bytes | None:
         )
     ).one_or_none()
     return None if fila is None else bytes(fila.token_hash)
+
+
+async def ids_por_correo(sesion: AsyncSession, correos: Sequence[str]) -> dict[str, UUID]:
+    """Cuentas vivas (clientes y personal) por correo. Para la semilla de pruebas."""
+    filas = await sesion.execute(
+        text(
+            "SELECT correo::text AS correo, id FROM cuenta WHERE estado <> 'eliminada' "
+            "AND correo = ANY(CAST(:c AS citext[]))"
+        ),
+        {"c": list(correos)},
+    )
+    return {f.correo: f.id for f in filas}

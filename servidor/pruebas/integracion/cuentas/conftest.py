@@ -95,6 +95,20 @@ class Sistema:
         await self.app.state.redis.incrby(CLAVE_DESFASE, segundos)
         await self.app.state.reloj.sincronizar()
 
+    async def personal(self, correo: str) -> Navegador:
+        """Sesion de personal con segundo factor, por la API de apoyo (V03 §2)."""
+        r = await self.http.post("/api/prueba/sesiones-personal", json={"correo": correo})
+        assert r.status_code == 200, r.text
+        n = self.navegador()
+        n.cookies = {"kc_sesion": r.json()["cookie_sesion"], "kc_csrf": r.json()["csrf"]}
+        return n
+
+    async def semilla(self) -> dict[str, Any]:
+        r = await self.http.get("/api/prueba/semilla")
+        assert r.status_code == 200, r.text
+        semilla: dict[str, Any] = r.json()
+        return semilla
+
     async def registrar(self, correo: str, *, marketing: bool = False) -> Navegador:
         n = self.navegador()
         token = await self.token_registro(n, correo)
