@@ -5,6 +5,7 @@
 | Tarea | Fecha | Rama | Resultado |
 |---|---|---|---|
 | T-001 Repositorio y herramientas | 2026-11-12 | `t-001-repositorio` (fusionada) | `make preparar && make levantar` deja `GET https://localhost:8443/api/v1/salud/vivo` en `200`; `make revisar` pasa |
+| T-004 Eventos en vivo | 2026-11-12 | `t-004-eventos-en-vivo` (fusionada) | `GET /eventos` (SSE), `vivo.publicar` por Redis Pub/Sub, agrupación de 500 ms, cola de 256 con `resincronizar`, latido, `fin`. Prueba con 2 procesos `api` reales: el mensaje llega en < 1 s |
 | T-003 Bandeja de salida, `worker`, puntos de falla, cortacircuitos | 2026-11-12 | `t-003-outbox-worker` (fusionada) | Alembic con la migración `0001`; `outbox`, `fallas`, `cortacircuitos`, `worker`; servicios `migrar` y `worker` en compose. 101 unitarias y 23 de integración pasan; `make revisar` pasa |
 | T-002 Plataforma, núcleo | 2026-11-12 | `t-002-plataforma-nucleo` (fusionada) | `config`, `bd`, `redis`, `reloj`, `errores`, `dinero`, `registros`, `telemetria`, `cripto`, `esquemas`, `/salud/listo`. 81 unitarias y 7 de integración pasan; `make revisar` pasa |
 
@@ -54,6 +55,12 @@ T-002 y T-003 no tienen criterios CA de V02. Su "hecho cuando" son pruebas de ca
 - `plataforma.dinero`: `redondear_050`, `redondear_centimo`, `separar_igv`, `a_texto`, `desde_texto`.
 - `uvicorn` arranca con `--factory kuntur.principal:crear_app` (ya no hay `app` global: crearla exige la configuración).
 
+## Qué dejó T-004 (para quien siga)
+
+- `app.state.vivo` (`plataforma.vivo.Vivo`): `await vivo.publicar(canal, tipo, datos)`, siempre **después** del `COMMIT`; lo normal es `bd.al_confirmar(sesion, lambda: vivo.publicar(...))`. Nunca lanza por una falla de Redis.
+- **Acceso a `GET /eventos`:** se configura con `vivo.configurar_acceso(identificar, {"funcion": …, "compra": …, "cuenta": …, "aforo": …})`. `identificar(request)` devuelve `IdentidadVivo(sesion_id, datos)` o lanza `NO_AUTENTICADO`. Cada autorizador lanza el código de E08 §3.1 (`PASE_REQUERIDO`, `SIN_PERMISO`, `NO_ENCONTRADO`). **Hoy no hay nada registrado:** la ruta responde `401` hasta que T-010 (sesiones) y las tareas de fila, compras e ingreso registren lo suyo en `principal.py`.
+- El reparto y la agrupación ocurren en el proceso que tiene la conexión; cada proceso escucha `kc:vivo:*`.
+
 ## Qué dejó T-003 (para quien siga)
 
 - **Migraciones:** `servidor/alembic.ini` y `servidor/migraciones/`, en SQL explícito (`op.execute`), sin `--autogenerate`. La `0001` crea las extensiones de E06 §1, `outbox_evento` y `ejecucion_trabajo`. El servicio `migrar` corre `alembic upgrade head` antes de `api` y `worker`; `make migrar` lo lanza a mano. Las pruebas de integración aplican las migraciones al contenedor, así que también las prueban.
@@ -100,3 +107,6 @@ T-002 y T-003 no tienen criterios CA de V02. Su "hecho cuando" son pruebas de ca
 10. **E09 §5.4 — llamada de prueba del semiabierto que nunca informa.** No está previsto. Su turno vence a los 30 s y otra llamada puede probar. Un éxito que llega con el circuito abierto (una llamada que empezó antes de abrirse) no lo cierra.
 11. **V03 §2 / E02 §13 — formato de `kc:prueba:fallas`.** E02 solo dice "HASH". Se usó campo = punto y valor = `accion[:arg][:una_vez]`, la misma sintaxis que `KC_FALLAS`. T-007 debe ajustarlo si V03 §2 dice otra cosa.
 12. **Reloj de la bandeja de salida.** `creado_en`, `disponible_en` y la espera exponencial usan el `Reloj` de negocio (son marcas `*_en` guardadas, E03 §7.4), no el reloj real. Mover el reloj en una prueba adelanta los reintentos.
+13. **E08 §3.1 — "3 conexiones simultáneas por sesión".** Se cuenta por proceso `api`, no en todo el sistema: E02 §13 no tiene una clave de Redis para eso y no se inventó una. Con 2 réplicas y 2 procesos cada una, una sesión podría abrir hasta 12. Si se quiere un límite global, hace falta una clave nueva en E02 §13.
+14. **E08 §3.2 — `resincronizar` por cola llena.** Se envía uno por cada canal de la conexión, porque los mensajes descartados podían ser de cualquiera. Lo mismo si se corta la suscripción a Redis: todas las conexiones del proceso reciben `mensajes_perdidos`.
+15. **E08 §3.2 — `fin` al apagar una réplica.** E08 no tiene un motivo para ese caso (§3.4 regla 4). Se cierra la conexión sin `fin` y el cliente reconecta según §3.3.4.
