@@ -86,6 +86,60 @@ export interface LlaveDeAcceso {
   ultimo_uso_en: string | null
 }
 
+/** Estado de un asiento en una función (E02 §6). */
+export type EstadoAsientoFuncion = 'libre' | 'apartado' | 'vendido' | 'bloqueado'
+
+/** E07 §4.2 */
+export interface AsientoMapa {
+  id: string
+  etiqueta: string
+  fila: string
+  numero: number
+  columna: number
+  tipo: 'regular' | 'prime' | 'silla_ruedas' | 'acompanante'
+  clase_precio: string
+  pareja_asiento_id: string | null
+  estado: EstadoAsientoFuncion
+  version: number
+}
+
+export interface MiApartado {
+  id: string
+  vence_en: string
+  asiento_ids: string[]
+}
+
+/** E07 §4.2. `precios`: clase de precio → tipo de entrada → monto. */
+export interface MapaFuncion {
+  funcion_id: string
+  generado_en: string
+  sala: { filas: string[]; columnas: number }
+  precios: Record<string, Record<string, Soles>>
+  asientos: AsientoMapa[]
+  mi_apartado: MiApartado | null
+}
+
+/** E07 §4, `POST /funciones/{id}/sugerencias`. */
+export type Sugerencia =
+  | { asiento_ids: string[]; total_adulto: Soles; motivo: null }
+  | { asiento_ids: []; motivo: 'SIN_BLOQUE' | 'PRESUPUESTO_INSUFICIENTE' }
+
+/** E07 §6.1 */
+export interface Apartado {
+  id: string
+  funcion_id: string
+  estado: string
+  creado_en: string
+  vence_en: string
+  asientos: {
+    asiento_id: string
+    etiqueta: string
+    tipo: string
+    precios_por_tipo: Record<string, Soles>
+    tipos_permitidos: string[]
+  }[]
+}
+
 /** Respuesta de cada operacion, por "METODO /ruta" (las mismas claves que acceso.ts). */
 export interface Respuestas {
   'GET /api/v1/yo': Cuenta
@@ -106,4 +160,9 @@ export interface Respuestas {
   'POST /api/v1/autenticacion/passkeys/acceso': Cuenta
   'GET /api/v1/yo/passkeys': Lista<LlaveDeAcceso>
   'DELETE /api/v1/yo/passkeys/{passkey_id}': undefined
+  'GET /api/v1/funciones/{funcion_id}/mapa': MapaFuncion
+  'POST /api/v1/funciones/{funcion_id}/sugerencias': Sugerencia
+  'POST /api/v1/apartados': Apartado
+  'GET /api/v1/apartados/{apartado_id}': Apartado
+  'DELETE /api/v1/apartados/{apartado_id}': undefined
 }

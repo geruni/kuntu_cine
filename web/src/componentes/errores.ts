@@ -15,6 +15,8 @@ export interface Contexto {
   reintentable?: boolean
   maximo?: number
   yaTiene?: number
+  /** `LIMITE_ASIENTOS` por compra (`max_asientos_por_compra`), no por cuenta en preventa. */
+  porCompra?: boolean
 }
 
 export const MENSAJE_PAGO_EN_PROCESO =
@@ -57,7 +59,9 @@ const MENSAJES: Record<string, Plantilla> = {
   PASE_REQUERIDO: () => 'Tu turno para comprar venció. Vuelve a la fila para recibir uno nuevo.',
   FILA_AGOTADA: () => 'Las entradas de esta preventa se agotaron. Gracias por esperar.',
   LIMITE_ASIENTOS: (c) =>
-    c.maximo !== undefined
+    c.porCompra && c.maximo !== undefined
+      ? `Puedes elegir hasta ${c.maximo} asientos por compra. No se apartó ninguno. Quita alguno e inténtalo de nuevo.`
+      : c.maximo !== undefined
       ? `Puedes comprar hasta ${c.maximo} entradas de esta película en preventa.${c.yaTiene !== undefined ? ` Ya tienes ${c.yaTiene}.` : ''}`
       : 'Superaste el número de entradas que puedes comprar para esta película en preventa.',
   LIMITE_DE_PETICIONES: () => 'Estás yendo muy rápido. Espera unos segundos e inténtalo de nuevo.',
@@ -71,6 +75,12 @@ const MENSAJES: Record<string, Plantilla> = {
   VALIDACION: () => 'Revisa los datos marcados e inténtalo de nuevo.',
   NO_AUTENTICADO: () => 'Tu sesión terminó. Ingresa de nuevo para continuar.',
   SIN_PERMISO: () => 'No tienes permiso para hacer esto con tu cuenta.',
+  ASIENTO_RESTRINGIDO: () =>
+    'Un asiento para acompañante solo se aparta junto con su espacio para silla de ruedas. No se apartó ninguno. Elige los dos o cambia tu selección.',
+  APARTADO_ACTIVO_EXISTENTE: () =>
+    'Ya tienes asientos apartados para esta función. No se apartó ninguno nuevo. Continúa con ellos o libéralos para elegir otros.',
+  VENTA_CERRADA: () =>
+    'La venta para esta función ya cerró. No se apartó ningún asiento ni se hizo ningún cobro. Elige otro horario.',
   NO_ENCONTRADO: () => 'No encontramos lo que buscas. Puede que ya no esté disponible; vuelve a la cartelera.',
 }
 
