@@ -17,6 +17,7 @@ testpaths = ["aceptacion"]
 markers = [
     "fase0: criterios de la fase 0 de G01",
     "fase1: criterios de la fase 1 de G01",
+    "fase2: criterios de la fase 2 de G01",
     "lento: usa el reloj real (TOTP) o muchas peticiones",
     "demo: necesita un entorno levantado con KC_ENTORNO=demo",
 ]

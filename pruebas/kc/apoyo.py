@@ -183,3 +183,40 @@ class Apoyo:
         if valor is not None:
             return _id(valor)
         return str(self.personal(correo).datos["cuenta_id"])
+
+    # --- funciones propias de una prueba (V03 §2, POST /funciones) -------------
+    def funcion(
+        self,
+        pelicula: str = "andes",
+        sede: str = "LOL",
+        sala: int | None = None,
+        inicia_en_seg: int | None = None,
+        estado: str = "en_venta",
+        **extra: Any,
+    ) -> dict[str, Any]:
+        """Funcion nueva y vacia. Sin sala ni inicio, reparte en las salas
+        regulares 1 a 7 de LOL desde el dia 20 en adelante, un dia distinto por
+        cada 7 funciones: asi nunca choca con la cartelera semilla ni con otra
+        funcion de la misma prueba (RN-02). Devuelve tambien `por_etiqueta`."""
+        global _contador_funciones
+        if sala is None or inicia_en_seg is None:
+            k = _contador_funciones
+            _contador_funciones += 1
+            sala = sala if sala is not None else 1 + k % 7
+            inicia_en_seg = (
+                inicia_en_seg if inicia_en_seg is not None else (20 + k // 7) * 86400 + 3600
+            )
+        cuerpo = {
+            "pelicula": pelicula,
+            "sede_codigo": sede,
+            "sala_numero": sala,
+            "inicia_en_seg": inicia_en_seg,
+            "estado": estado,
+            **extra,
+        }
+        datos = esperar_estado(self.http.post("/funciones", json=cuerpo), 200, 201)
+        datos["por_etiqueta"] = {a["etiqueta"]: a for a in datos["asientos"]}
+        return datos
+
+
+_contador_funciones = 0
