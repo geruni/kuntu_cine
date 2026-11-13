@@ -1,7 +1,6 @@
 """Rutas ``/api/prueba/*`` (V03 §2). Todas exigen ``X-KC-Clave-Prueba``.
 
-Rutas de V03 §2 que aun no estan porque dependen de modulos que no existen todavia:
-``/funciones`` (catalogo), ``/pases`` y
+Rutas de V03 §2 que aun no estan porque dependen de modulos que no existen todavia: ``/pases`` y
 ``/fila/{ambito}`` (fila), ``/compras-completadas`` (compras) y ``/cuadre-dinero`` (pagos y
 simulador). Responden ``404`` hasta que llegue su tarea.
 """
@@ -93,8 +92,27 @@ async def reinicio(pedido: PedidoReinicio, request: Request) -> dict[str, str]:
 
 
 @router.get("/semilla")
-async def semilla() -> dict[str, Any]:
-    return servicio.semilla()
+async def semilla(request: Request) -> dict[str, Any]:
+    return await servicio.semilla(_estado(request).bd)
+
+
+class PedidoFuncion(EsquemaEntrada):
+    alias: str | None = Field(default=None, max_length=60)
+    pelicula: str = Field(min_length=1, max_length=60)
+    sede_codigo: str = Field(pattern=r"^[A-Z]{3}$")
+    sala_numero: int = Field(ge=1, le=99)
+    inicia_en_seg: int
+    formato: Literal["2D", "3D"] | None = None
+    idioma: Literal["doblada", "subtitulada"] | None = None
+    estado: Literal["programada", "en_venta", "en_preventa", "en_curso", "finalizada"] | None = None
+    preventa: dict[str, Any] | None = None
+
+
+@router.post("/funciones")
+async def funciones(pedido: PedidoFuncion, request: Request) -> dict[str, Any]:
+    e = _estado(request)
+    respuesta = await servicio.crear_funcion(e.bd, e.reloj, pedido.model_dump())
+    return {"alias": pedido.alias, **respuesta}
 
 
 @router.post("/sesiones")

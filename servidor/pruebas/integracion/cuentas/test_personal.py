@@ -133,6 +133,7 @@ async def test_crear_personal_valida_rol_sede_y_contrasena(sistema: Sistema) -> 
     for rol in ("cajero", "personal_ingreso", "supervisor_sede", "operaciones"):
         assert _codigo(await _crear(admin, rol=rol)) == "VALIDACION"
     assert _codigo(await _crear(admin, rol="finanzas", sede_id=str(uuid.uuid4()))) == "VALIDACION"
+    assert _codigo(await _crear(admin, rol="cajero", sede_id=str(uuid.uuid4()))) == "VALIDACION"
     assert _codigo(await _crear(admin, rol="jefe")) == "VALIDACION"
     assert _codigo(await _crear(admin, contrasena_inicial="corta")) == "VALIDACION"
     assert _codigo(await _crear(admin, contrasena_inicial="password1234")) == "VALIDACION"
@@ -196,7 +197,7 @@ async def test_primer_ingreso_obliga_a_cambiar_la_contrasena(sistema: Sistema) -
 
 async def test_cambiar_rol_sede_o_estado_revoca_las_sesiones(sistema: Sistema) -> None:
     admin = await _con_mfa(sistema, ADMIN)
-    sede = str(uuid.uuid4())  # sin tabla sede todavia (T-011 agrega la FK)
+    sede = (await sistema.semilla())["sedes"]["LOL"]
     nuevo = (await _crear(admin, rol="cajero", sede_id=sede)).json()
     cuenta_id = nuevo["id"]
     afectado = await _con_mfa(sistema, nuevo["correo"])

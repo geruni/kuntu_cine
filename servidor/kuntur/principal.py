@@ -7,8 +7,12 @@ import structlog
 from fastapi import Depends, FastAPI
 from starlette.types import ASGIApp, Receive, Scope, Send
 
+from kuntur.catalogo import fachada as catalogo
+from kuntur.catalogo.router import router as router_catalogo
 from kuntur.cuentas import fachada as cuentas
 from kuntur.cuentas.router import router as router_cuentas
+from kuntur.ingreso import fachada as ingreso
+from kuntur.inventario import fachada as inventario
 from kuntur.notificaciones import fachada as notificaciones
 from kuntur.parametros.router import router as router_parametros
 from kuntur.plataforma import errores, registros, salud, telemetria, vivo
@@ -62,6 +66,10 @@ def crear_app(config: Config | None = None) -> FastAPI:
         None if servicio_correo is None else notificaciones.enviador_de_codigos(servicio_correo)
     )
     entorno_cuentas = cuentas.crear_entorno(config, bd, cliente_redis, reloj, enviador)
+    # Al crear funciones, catalogo (N2) crea asiento_funcion y aforo_funcion por medio de sus
+    # modulos duenos, que estan por encima (E06 §3, E03 §7.3; duda 50).
+    catalogo.registrar_al_crear_funciones(inventario.crear_asientos_de_funciones)
+    catalogo.registrar_al_crear_funciones(ingreso.crear_aforos)
     canal_vivo.configurar_acceso(
         cuentas.identificar_vivo, {"cuenta": cuentas.autorizar_canal_cuenta}
     )
@@ -100,6 +108,7 @@ def crear_app(config: Config | None = None) -> FastAPI:
     app.include_router(salud.router, prefix=PREFIJO_API)
     app.include_router(vivo.router, prefix=PREFIJO_API)
     app.include_router(router_cuentas, prefix=PREFIJO_API)
+    app.include_router(router_catalogo, prefix=PREFIJO_API)
     # parametros esta por debajo de cuentas (E03 §4): el permiso se lo pone principal (duda 17).
     app.include_router(
         router_parametros,
