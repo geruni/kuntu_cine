@@ -57,3 +57,9 @@ def verificar_tls() -> ssl.SSLContext | bool:
     if ruta and Path(ruta).exists():
         return ssl.create_default_context(cafile=ruta)
     return False
+
+
+@cache
+def variable(clave: str) -> str | None:
+    """Variable de entorno o, si falta, su valor en `.env` (E02 §12)."""
+    return os.environ.get(clave) or _leer_env(clave)

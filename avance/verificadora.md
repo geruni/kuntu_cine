@@ -164,3 +164,110 @@ Rama `pruebas-fase-2` (fusionada en `main`). Solo se tocaron `pruebas/` y este a
 ### Fase siguiente
 
 **Fase 3 (T-021 a T-029), PC3:** pagos, idempotencia y cortacircuitos (CA-RF-CLI-07, SIS-01 a 03), emisión y QR (CLI-09), flujo de compra (CLI-26, 7.3), avisos y conciliación (filas F de V01 §4.4), reembolsos y cancelación (CLI-16), comprobantes (CLI-10), notificaciones (CLI-14), web de pago (CA-RNF-USA-03-2 completo). T-029 (informe de carga "antes") la ejecuta la verificadora.
+
+## Sesión del 2026-11-13 — Fase 3 de G01
+
+Rama `pruebas-fase-3` (fusionada en `main` con `--no-ff`). Solo se tocaron `pruebas/` y este archivo.
+
+### Qué se añadió
+
+- `kc/simulador.py`: tokenizar con `KC_PASARELA_CLAVE_PUBLICA`, valores de prueba de E08 §5.1, `/control/*` (fallas, cargos, reembolsos, documentos, cargo desconocido, reenvío de avisos) y firma de avisos `t=…,v1=HMAC` (E08 §5.3).
+- `kc/compras.py`: crear y pagar compras (siempre tokenizando primero), `nueva` (cliente con pase + apartado + compra `iniciada` en una función propia), `completada` (atajo `compras-completadas`), puntos de falla (`fallas`), `forzar` (ejecuta un trabajo y tolera que un `matar` tumbe el proceso), `esperar_estado_compra` (con conciliación forzada opcional), `completar_reembolsos`, cuadre de dinero e INV-04 a INV-09, RUC con dígito verificador, concurrencia (`clon`, `a_la_vez`, `en_segundo_plano`).
+- `kc/correo.py` (Mailpit), `kc/qr.py` (formato y firma Ed25519 del token; dependencia nueva `cryptography`), `kc/config.variable` (lee variables `KC_*` del entorno o de `.env`).
+- Accesorio `sim` en `conftest.py`: al terminar cada prueba desactiva las fallas del simulador y `DELETE /api/prueba/fallas`.
+- E2E: `jsqr` y `pngjs` para leer el QR dibujado en pantalla.
+- Marcador `fase3`: `cd pruebas && uv run pytest aceptacion -m fase3` (`-m "fase3 and not lento"` omite la de 5 min).
+
+Notas de diseño de las pruebas:
+- Los asientos de cada prueba se eligen en el borde de un segmento (p. ej. `E-1, E-2`) para no activar RN-11.
+- Las pruebas que abren el cortacircuitos o crean cargos desconocidos reinician el escenario (`base_fresco`): el estado del cortacircuitos es global y el paso C de la conciliación depende del reloj (duda 25).
+- Las pruebas que mueven el reloj muchos días van al final de su archivo.
+
+### Criterio → prueba → estado
+
+"Espera T-0xx" = usa una ruta de una tarea posterior a la fase 3.
+
+| Criterio | Archivo | Estado |
+|---|---|---|
+| CA-RF-CLI-07-1 (Yape, tarjeta; mapa `vendido`, entradas con precio) | `aceptacion/test_fase3_compras.py` | escrita |
+| CA-RF-CLI-07-2 | `aceptacion/test_fase3_limites.py` | ambigua (duda 20) |
+| CA-RF-CLI-26-1 (+ el cliente no envía precios) | `aceptacion/test_fase3_compras.py` | escrita |
+| CA-RF-CLI-26-2 RUC de 10 dígitos y dígito verificador; silla de ruedas con `adulto` | `aceptacion/test_fase3_compras.py` | escrita |
+| CA-RF-CLI-26-2 boleta sin DNI sobre el límite | `aceptacion/test_fase3_limites.py` | ambigua (duda 20) |
+| CA-RF-CLI-09-1 (formato, orden de claves, firma con la llave pública; carga alterada no verifica) | `aceptacion/test_fase3_compras.py` | escrita |
+| CA-RF-CLI-11-1 | `aceptacion/test_fase3_compras.py` | escrita |
+| CA-RNF-COM-02-1 (parte API) | `aceptacion/test_fase3_compras.py` | escrita |
+| CA-RNF-COM-02-1 (parte Doc: prueba de contrato del puerto, `import-linter`) | — | manual (duda 33) |
+| 7.3 de V02 §11: pagar `completada`, `expirada`, `fallida`, `reembolsada`; segunda compra del mismo apartado | `aceptacion/test_fase3_compras.py` | escrita; `reembolsada` espera T-025 |
+| E07 §6.3: sin `Idempotency-Key` | `aceptacion/test_fase3_compras.py` | ambigua (duda 27) |
+| E07 §6.3: efectivo en la web; compra ajena `NO_ENCONTRADO`; canal `compra:<id>` (`compra.actualizada`, ajeno → 404) | `aceptacion/test_fase3_compras.py` | escrita |
+| CA-RF-SIS-01-1, 01-2 (misma clave con otro token; dos claves a la vez), 01-3 | `aceptacion/test_fase3_pagos.py` | escrita; 01-3 ambigua (duda 23) |
+| E07 §6.3 rechazo reintentable (`intentos_restantes`); S-10 tres rechazos → `fallida` y asientos libres; `APARTADO_VENCIDO` | `aceptacion/test_fase3_pagos.py` | escrita |
+| CA-RF-SIS-03-1 (sexto pago `503` con `Retry-After`, < 100 ms, sin cargo, apartado `activo`) | `aceptacion/test_fase3_pagos.py` | escrita (duda 34) |
+| CA-RF-SIS-03-2 | `aceptacion/test_fase3_pagos.py` | ambigua (duda 22) |
+| CA-RF-SIS-03-3 | `aceptacion/test_fase3_pagos.py` | ambigua (duda 21) |
+| CA-RF-SIS-02-1 (otro secreto; `t` de hace 10 min; cuerpo alterado) | `aceptacion/test_fase3_avisos.py` | escrita |
+| CA-RF-SIS-02-1 (sube `kc_avisos_firma_invalida_total`) | `aceptacion/test_fase3_avisos.py` | se omite (duda 26) |
+| CA-RF-SIS-02-2 | `aceptacion/test_fase3_avisos.py` | escrita |
+| CA-RNF-FIA-02-2 (dentro y fuera de la gracia) | `aceptacion/test_fase3_avisos.py` | escrita |
+| CA-RNF-FIA-06-1 (F09 sin forzar, ≤ 5 min) | `aceptacion/test_fase3_avisos.py` | escrita (`lento`) |
+| CA-RF-FIN-01-1 (reembolso completo una sola vez; repetir no duplica) | `aceptacion/test_fase3_avisos.py` | escrita (duda 25) |
+| CA-RF-FIN-01-1 (notificación a finanzas) | `aceptacion/test_fase3_avisos.py` | escrita; espera T-027 |
+| CA-RF-FIN-01-1 (diferencia `pago_sin_compra` `resuelta`) | `aceptacion/test_fase3_avisos.py` | escrita; espera T-046 |
+| CA-RF-CLI-08-1 F01, F02, F04 a F13, F15, F17 a F19, F21 | `aceptacion/test_fase3_fallas.py` | escrita (F13: duda 35) |
+| CA-RF-CLI-08-1 F03 | `aceptacion/test_fase3_fallas.py` | escrita |
+| CA-RF-CLI-08-1 F14 | `aceptacion/test_fase3_pagos.py` | escrita |
+| CA-RF-CLI-08-1 F16 | `aceptacion/test_fase3_fallas.py` | escrita; espera T-041 (cancelar funciones) |
+| CA-RF-CLI-08-1 F20 (`docker compose restart db`) | — | pendiente: caos, fase 8 (duda 32) |
+| CA-RF-CLI-08-2 (notificación, `reembolsada`, reembolso por el total) | `aceptacion/test_fase3_fallas.py` | escrita |
+| CA-RF-CLI-08-2 (nota de crédito) | `aceptacion/test_fase3_fallas.py` | ambigua (duda 24) |
+| CA-RNF-FIA-02-1 (cuadre al terminar la matriz) | `aceptacion/test_fase3_fallas.py` | escrita; la prueba 4.4 completa con F20 es de la fase 8 |
+| CA-RF-CLI-16-1 (+ cancelar dos veces, compra `iniciada`, compra ajena) | `aceptacion/test_fase3_reembolsos.py` | escrita |
+| CA-RF-CLI-16-2 `fn_pronto` | `aceptacion/test_fase3_reembolsos.py` | escrita |
+| CA-RF-CLI-16-2 / CB-29 límite exacto | `aceptacion/test_fase3_reembolsos.py` | ambigua (duda 28) |
+| CB-29 con una entrada `en_reventa` → `ESTADO_INVALIDO` | — | pendiente: fase 5 (T-040) |
+| CA-RF-CLI-10-1 (+ ruta del comprobante y PDF) | `aceptacion/test_fase3_comprobantes.py` | escrita (duda 29) |
+| CA-RF-CLI-10-2 | `aceptacion/test_fase3_comprobantes.py` | escrita |
+| CA-RF-CLI-10-3 | `aceptacion/test_fase3_comprobantes.py` | escrita |
+| CA-RNF-LEG-02-1 | `aceptacion/test_fase3_comprobantes.py` | escrita |
+| CA-RF-CLI-13-1 | `aceptacion/test_fase3_notificaciones.py` | escrita |
+| CA-RF-CLI-14-1 (compra completada, SSE `notificacion.nueva`, lectura, bandeja propia) | `aceptacion/test_fase3_notificaciones.py` | escrita (duda 30); función cancelada espera T-041 y reventa vendida T-040 |
+| CA-RNF-USA-01-2, CA-RNF-COM-01-1, CA-RNF-SEG-03-2 | `e2e/pruebas/fase3-compra.spec.ts` | ambigua (duda 31); COM-01-1 en los tres motores solo con `KC_E2E_TODOS=1` |
+| CA-RNF-USA-03-2 (flujo completo con teclado) | `e2e/pruebas/fase3-compra.spec.ts` | ambigua (duda 31) |
+| CA-RF-SIS-03-4 | `e2e/pruebas/fase3-compra.spec.ts` | escrita (reemplaza la respuesta del pago con el `503` de E07 §6.3) |
+| CA-RF-CLI-12-1 (sin conexión; el QR leído con `jsqr` es el `token_qr`) | `e2e/pruebas/fase3-compra.spec.ts` | ambigua (duda 31) |
+| CA-RF-CLI-09-2, 09-3 (validación en puerta) | — | pendiente: fase 4 (T-032) |
+| T-029 informe de carga "antes" (prueba 4.1 de V01 con una réplica) | — | **pendiente de ejecución**: no se corrió en esta sesión; necesita la fase 3 terminada y el generador de `pruebas/carga/` (no escrito aún) |
+| INV-04 a INV-09 | `invariantes/INV-*.sql` (ya escritas) | se exigen además en cada fila de la matriz con `GET /api/prueba/invariantes` |
+
+Corrección de una prueba de la fase 2: `test_CA_RF_CLI_05_3_delete_libera_de_inmediato` apartaba `E-1, E-2, E-3` y dejaba solo `E-4`; el servidor respondía, con razón, `ASIENTO_AISLADO` (E09 §3.1). Ahora usa `E-5, E-6, E-7` y pasa. Era un error de la prueba, no del código.
+
+### Resultado de la ejecución (2026-11-13, con T-001 a T-020 hechas y la fase 3 sin empezar)
+
+- `make probar-aceptacion` (completa, 13 min): 136 pasan, 2 se omiten, 93 fallan; además 21 `ERROR` en el cierre de las filas F (el accesorio que exige el cuadre llama a `GET /api/prueba/cuadre-dinero`, que da `404`: son las mismas pruebas que ya fallaron, no fallos nuevos).
+- **Fase 3 (83 pruebas): 82 fallan, 1 se omite (métrica, duda 26), 0 pasan.**
+  - **Fallan porque aún no está implementado (82):** `POST /compras` da `404` (T-023) en 60 pruebas; `POST /api/prueba/compras-completadas` da `404` (T-023) en 19; `GET /entradas/llaves-publicas` da `404` (T-022) en 1; los trabajos `conciliar_pagos`, `procesar_reembolsos`, `emitir_comprobantes` y `enviar_correos` dan `404` (T-024 a T-027), y por eso F21 y CA-RF-FIN-01-1 agotan su espera; `GET /yo/notificaciones` da `404` (T-027) en 1.
+  - **Fallan porque el código está mal: 0.** Hubo un fallo por la elección de asientos de una prueba nueva (`test_E08_3_canal_de_una_compra_ajena…` dejaba solo `J-5`); se corrigió y ahora falla por `404` de `POST /compras`.
+- Fallos fuera de la fase 3 (11): los 5 ya conocidos de las fases 0 y 1, `05_3` (prueba corregida; ahora pasa) y 5 de la fase 2 que esperan rutas de tareas posteriores (`compras-completadas` y `POST /compras` T-023; bloqueos T-042; notificación T-027; auditoría T-046).
+- `make probar-e2e` de la fase 3 (`fase3-compra.spec.ts`, Chromium): 4 fallan, todas por "aún no implementado". La compra en 5 pantallas y la de teclado ya recorren el paso 1 (sede, día, horario, "Elegir asientos") y el paso 2 (mapa y "Apartar"), pero la web no pasa a `/compra/entradas` (paso 3, T-028). SIS-03-4 y CLI-12-1 fallan al preparar los datos (`POST /compras` y `compras-completadas` dan `404`). La cabecera CSP falta (la pone el `proxy` completo, T-039); se comprueba al final de la prueba para no tapar el resto.
+- `make invariantes`: pasa. INV-04 a INV-10, INV-13, INV-14 e INV-18 se omiten porque sus tablas aún no existen.
+- **T-029 (informe de carga "antes"): pendiente de ejecución.** No se corrió en esta sesión. Hace falta la fase 3 terminada (T-028) y el generador de carga de V01 §4.1 en `pruebas/carga/`, que aún no existe.
+
+### Dudas y notas de la fase 3
+
+20. **CA-RF-CLI-07-2 y CA-RF-CLI-26-2 (montos):** con la semilla no se puede armar una compra de más de S/ 700 ni de más de S/ 2 000: 10 asientos (RN-10) al techo más alto (52,50, prime, V03 §3.4) suman 525,00. Las pruebas bajan `yape_max_cargo_centimos` y `boleta_monto_dni_centimos` a 1 000 (S/ 10) con `PUT /admin/parametros` y después los devuelven. Por la caché de parámetros (duda 4) esperan 11 s fijos tras cada cambio. Pido corregir el criterio o la semilla.
+21. **CA-RF-SIS-03-3 "`error_500` una sola vez":** E08 §5.4 no tiene un modo de una sola vez. Se usa `error_500` con `duracion_seg: 1`, que es menor que los reintentos de E09 §5.4 (0,5 s y 1,5 s). Pido un modo "una vez" o un número de respuestas.
+22. **Cortacircuitos (E09 §5.4):** no dice si los 30 s de "abierto" corren con el reloj de negocio o con el real (E03 §7.4). CA-RF-SIS-03-2 espera 31 s reales.
+23. **CA-RF-SIS-01-3 "la misma respuesta":** no se fija si se repite la respuesta guardada o si se recalcula (en ese caso `comprobantes` puede haber cambiado). Se comparan `id`, `estado`, `total`, `codigo`, las entradas y el intento.
+24. **CA-RF-CLI-08-2, nota de crédito:** una compra que pasa por `reembolsando` nunca llegó a `completada`, así que no tuvo boleta (E08 §1.2: la crea `compra.completada`). E09 §17.1 emite la nota de crédito "sobre el comprobante de la compra", y el simulador (E08 §5.5) rechaza una nota sin `documento_afectado`. El criterio pide la nota igual. Se prueba como está escrito, en una prueba aparte.
+25. **`conciliar_pagos` paso C (E09 §5.7) y el reloj:** "cargos aprobados de los últimos 15 min" se calcula con el reloj de negocio, pero el simulador fecha los cargos con el reloj real (V03 §2). Con el reloj de prueba adelantado más de 15 min, un cargo desconocido no se vería. F21 corre primero en su archivo y CA-RF-FIN-01-1 reinicia el escenario. Pido aclarar con qué reloj se consulta la pasarela.
+26. **`kc_avisos_firma_invalida_total` (CA-RF-SIS-02-1):** las métricas salen por OTLP (E11 §6) y no hay ruta de caja negra para leerlas. La prueba se omite salvo que exista `KC_URL_PROMETHEUS`. Se verifica a mano en Grafana (perfil `obs`).
+27. **Pago sin `Idempotency-Key`:** E07 §1 dice que es obligatoria, pero no fija el código de error. La prueba espera `VALIDACION`.
+28. **CB-29 "exactamente 120 min":** el desfase del reloj es entero y el reloj sigue corriendo, así que la prueba se acerca al límite con 1 s de precisión: entre 1,5 y 0,5 s antes (se acepta) y entre 1 y 2 s después (`FUERA_DE_PLAZO`). Para probar el instante exacto haría falta poder congelar el reloj (`POST /reloj {fijo}`).
+29. **Base imponible (CA-RF-CLI-10-1):** "base = total / 1,18 redondeado" no dice cómo se redondea. Se supone mitad hacia arriba al céntimo.
+30. **`tipo` de las notificaciones de bandeja:** E08 no fija sus valores. Se acepta el nombre de la plantilla (`compra_completada`) o el del evento (`compra.completada`); para reembolsos se busca `reembols`.
+31. **E2E (E12 §2, §7):** no se fijan los nombres de los controles de los pasos 3 y 4 ("Continuar", Yape, celular, código, "Pagar S/ …"), la ruta de "Mis entradas" ni cómo se expone el QR (se busca `role=img` con nombre "QR"). Los del paso 1 se tomaron de la pantalla ya hecha (combo "Sede", grupos "Día" y "Horario", enlace "Elegir asientos").
+32. **F20 (`docker compose restart db`):** ninguna tarea de G01 la asigna. Queda para la fase 8 (caos, V01 §5).
+33. **CA-RNF-COM-02-1, parte Doc:** la prueba de contrato del puerto y la regla de `import-linter` viven en `servidor/`, que la verificadora no abre. Quedan para revisión manual (por ejemplo, la salida de `make revisar`).
+34. **CA-RF-SIS-03-1, "5 pagos fallidos":** E09 §5.4 no dice si cada reintento cuenta como una falla del cortacircuitos. Si cuenta, se abre en el segundo pago. La prueba solo exige que el sexto se rechace al instante sin llamar a la pasarela.
+35. **F13 "avisos rechazados con `401`":** el simulador no expone el resultado de sus envíos. La prueba comprueba que la compra no cambia en 4 s reales y que luego la completa la conciliación.
