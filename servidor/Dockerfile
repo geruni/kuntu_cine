@@ -9,6 +9,7 @@ WORKDIR /app
 COPY pyproject.toml uv.lock ./
 RUN uv sync --frozen --no-dev --no-install-project
 COPY kuntur ./kuntur
+COPY semilla ./semilla
 COPY alembic.ini ./
 COPY migraciones ./migraciones
 RUN uv sync --frozen --no-dev

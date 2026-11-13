@@ -4,6 +4,7 @@
 
 | Tarea | Fecha | Rama | Resultado |
 |---|---|---|---|
+| T-009 Cuentas de cliente | 2026-11-12 | `t-009-cuentas-cliente` (fusionada) | Migración `0003` (tablas de E06 §2, FK `parametro.actualizado_por`, documentos legales 1.0); códigos por correo (`CorreoSmtp` + plantilla `codigo_acceso`), registro, sesiones con cookie, CSRF, caché en Redis, renovación, listar y cerrar; consentimientos; documentos legales; `GET /eventos` acepta el canal `cuenta`; `POST /api/prueba/sesiones` y `GET /api/prueba/codigos-acceso`. Las 21 pruebas de `test_fase1_cuentas_cliente.py` pasan |
 | T-008 Simulador | 2026-11-12 | `t-008-simulador` (fusionada) | Servicio `simulador` (puerto 9000, Redis base 1): tokens, cargos, reembolsos, avisos firmados con reintentos, los 10 valores de prueba, los 7 modos de falla, `/control/*` y proveedor de comprobantes. 22 unitarias y 47 de integración propias (`simulador/pruebas/`); `POST /api/prueba/reinicio` también reinicia el simulador |
 | T-001 Repositorio y herramientas | 2026-11-12 | `t-001-repositorio` (fusionada) | `make preparar && make levantar` deja `GET https://localhost:8443/api/v1/salud/vivo` en `200`; `make revisar` pasa |
 | T-007 Soporte de pruebas | 2026-11-12 | `t-007-soporte-pruebas` (fusionada) | `/api/prueba/{reinicio, semilla, reloj, fallas, trabajos/{nombre}, invariantes, outbox}`; no existe en `demo`. 11 de las 15 pruebas de `test_fase0_plataforma.py` pasan |
@@ -15,11 +16,23 @@
 
 ## Tarea siguiente
 
-T-009 (cuentas de cliente). Las fases 0 y 1 quedan bloqueadas sobre todo por T-009 a T-011 (cuentas, sesiones, permisos y semilla).
+T-010 (personal, segundo factor y permisos). Después, T-011 (catálogo y semilla) y T-012 (cartelera).
 
-## Estado de las pruebas de `pruebas/` (2026-11-12, tras T-008)
+## Estado de las pruebas de `pruebas/` (2026-11-12, tras T-009)
 
-`make probar-aceptacion`: **11 pasan, 69 fallan, 1 omitida** (igual que tras T-007: T-008 no tiene criterios de aceptación por API). Desde T-007 ya no hay errores de preparación: el reinicio funciona y las pruebas llegan a su aserción.
+`make probar-aceptacion`: **33 pasan, 47 fallan, 1 omitida.**
+
+- **T-009:** pasan las 21 de `test_fase1_cuentas_cliente.py`:
+  - CA-RF-CLI-17-1 a 3, CA-RF-CLI-19-1, CA-RF-CLI-20-1 y CA-RF-CLI-21-1;
+  - CB-67;
+  - CSRF;
+  - campo desconocido;
+  - la parte de CA-RNF-LEG-01-1 que toca a T-009.
+- `test_fase0_plataforma.py::sesiones_crea_cuentas…` ya pasa.
+- Siguen fallando, por tareas posteriores:
+  - personal y `/sesiones-personal` (T-010);
+  - semilla, catálogo y cartelera (T-011, T-012);
+  - documentos (T-013). Desde T-007 ya no hay errores de preparación: el reinicio funciona y las pruebas llegan a su aserción.
 
 Pasan las 11 de `test_fase0_plataforma.py` que tocan lo hecho:
 - T-001 y T-002: `salud_vivo`, `salud_listo`, `X-Traza-Id` y ruta inexistente en `problem+json`.
@@ -51,7 +64,34 @@ T-002 a T-007 no tienen criterios CA propios que ya se puedan probar por API. Su
 | T-006: alterar un registro con un usuario dueño hace fallar la verificación en el `seq` correcto; `kuntur_app` no puede hacer `UPDATE` | `test_auditoria.py::test_alterar_un_registro_falla_en_el_seq_correcto`, `test_kuntur_app_no_puede_alterar_la_auditoria` |
 | T-006: CA-RF-GER-16-1 y 2 por API | Pendiente de T-010 (rutas y permisos). En caja blanca: `test_parametros.py` (rango, auditoría, caché) |
 | T-007: las rutas responden según V03 §2; con `KC_ENTORNO=demo` responden `404` | 7 pruebas de aceptación `test_T007_*` + `test_api_prueba.py` + `test_acceso.py` |
+| T-009: CA-RF-CLI-17-1 a 3, CA-RF-CLI-19-1, CA-RF-CLI-20-1, CA-RF-CLI-21-1 | **Pasan por API** (`test_fase1_cuentas_cliente.py`). En caja blanca: `servidor/pruebas/integracion/cuentas/test_clientes.py` (28) y `test_correo.py` (Mailpit real); unitarias en `pruebas/unitarias/cuentas/test_dominio.py` |
 | T-008: pruebas propias del simulador para cada valor de prueba y cada modo de falla | `simulador/pruebas/unitarias/test_reglas.py` (tabla de valores, firma, reglas de comprobantes) y `simulador/pruebas/integracion/` (cada tarjeta y código de Yape con su aviso firmado; `…0119`, `…0135` y `caida` con Uvicorn real; los 7 modos, `duracion_seg`, reintentos y abandono de avisos; idempotencia concurrente; reembolsos; comprobantes) |
+
+## Qué dejó T-009 (para quien siga)
+
+- **Proteger una ruta:** `from kuntur.cuentas import fachada as cuentas` y un parámetro del manejador:
+  - `usuario: cuentas.ConSesion`: cualquier sesión; el personal debe tener el TOTP verificado, si no `MFA_REQUERIDO`.
+  - `cuentas.Cliente`: solo clientes; el personal recibe `SIN_PERMISO`.
+  - `cuentas.SesionCualquiera`: no exige segundo factor. Es para las rutas de TOTP, contraseña y salida (T-010).
+  - Las tres verifican CSRF y `Origin` en `POST`, `PUT`, `PATCH` y `DELETE`.
+  - `Usuario` trae `cuenta_id`, `sesion_id`, `tipo`, `rol` (`"cliente"` para clientes), `sede_id`, `mfa_verificado_en` y `debe_cambiar_contrasena`.
+- **Para T-010:**
+  - `servicio.crear_sesion(entorno, sesion, cuenta_id=…, tipo="personal", metodo="contrasena", dispositivo=…, mfa_verificado_en=…)` crea la sesión.
+  - `servicio.sesiones_masivas(…)` crea sesiones en bloque, para `/sesiones-personal`.
+  - `repositorio.revocar_sesiones_de(…)` revoca sesiones, y `servicio.olvidar_al_confirmar(sesion, redis, hashes)` borra su caché después del `COMMIT`.
+  - La consulta de la sesión ya une `personal` (`rol`, `sede_id`, `activo`, `debe_cambiar_contrasena`).
+  - La migración `0003` ya creó `personal` (sin la FK a `sede`: la agrega la migración de `sede`, T-011) y `credencial_passkey` (para T-015).
+- **Caché de sesión:** `kc:sesion:<sha256 del token en hex>`, 60 s. Revocar sin borrar esa clave deja la sesión viva hasta 60 s: siempre hay que usar `olvidar_al_confirmar`.
+- **Correo:**
+  - `notificaciones` tiene `ServicioCorreo`, `CorreoSmtp`, `ErrorDeProveedor` (en `plataforma.errores`) y `plantillas.armar(nombre, **valores)`.
+  - `principal` construye el enviador del código y se lo da a `cuentas` (inversión, duda 32).
+  - T-027 (notificaciones) agrega `correo_saliente` y `enviar_correos`; puede mover ahí el código si conviene.
+- **`vivo`:** `principal` registra `identificar_vivo` y el autorizador del canal `cuenta`. Las tareas de fila, compras e ingreso agregan los suyos en el mismo diccionario de `configurar_acceso`.
+- **Semilla:**
+  - Existe el paquete `servidor/semilla/` (E04 §1), que se copia en la imagen. `semilla/cuentas.py::sembrar_clientes` está registrado en `SEMBRADORES["base"]`.
+  - El reinicio **no vacía** `documento_legal`.
+  - `parametro` se copia y se repone, porque `TRUNCATE … CASCADE` la vaciaría por la nueva FK hacia `cuenta`.
+- **Hora de Lima:** `plataforma.reloj.en_lima(momento)` para responder fechas (E07 §1).
 
 ## Qué dejó T-008 (para quien siga)
 
@@ -202,4 +242,24 @@ T-002 a T-007 no tienen criterios CA propios que ya se puedan probar por API. Su
     - El modo de los avisos (`sin_avisos`, `avisos_duplicados`, `avisos_firma_invalida`) se fija cuando el cargo se resuelve, no cuando sale el envío.
     - `lenta` sin `demora_ms` responde `422`.
 31. **E08 §5.2 — misma `Idempotency-Key` con otro contenido.** E08 solo dice "misma clave → el mismo cargo". Se devuelve el cargo original sin comparar el cuerpo, como dice el contrato literal. El servidor siempre reintenta con el mismo cuerpo.
+32. **E08 §2 regla 5 frente a T-009 — envío del código de acceso.** La regla manda pasar todo correo por `correo_saliente` y `enviar_correos`, pero eso llega con T-027. Además, `ServicioCorreo` vive en `notificaciones` (N2) y `cuentas` es N1, así que no puede importarlo. Decisión:
+    - `principal` arma el enviador con el `ServicioCorreo` y se lo pasa a `cuentas`, igual que los registros de E03 §7.3.
+    - El código se envía **después del `COMMIT`** y antes de responder `202`. Hace lo mismo exista o no la cuenta (CA-RF-CLI-17-3).
+    - Si el envío falla, se registra sin el correo y se responde igual: la persona pide otro código.
+    - T-027 puede pasarlo a `correo_saliente`.
+33. **E06 §2 — `consentimiento.version` de `marketing`.** No hay documento de marketing. Se guarda la versión vigente de `privacidad`, que es la política que rige ese consentimiento.
+34. **Documentos legales iniciales.**
+    - **Contenido:** el diseño no da el texto. La migración `0003` carga una versión `1.0` breve de `terminos`, `privacidad` y `politica_cancelacion`, vigente desde el 2026-11-01. Sus reglas salen de los requerimientos (120 min, 48 h, Ley 29733). T-048 (política de cancelación publicada) o la persona responsable deben revisarlo.
+    - **Reinicio:** es dato de referencia, como `parametro`, así que el reinicio no lo vacía.
+35. **V03 §2 — `GET /api/prueba/codigos-acceso`.** En la base solo está el HMAC del código, así que se lee de Mailpit (V03 dice "también está en Mailpit"). La interfaz HTTP se toma del mismo host que `KC_CORREO_SMTP_URL`, en su puerto por omisión 8025, sin variable nueva. Responde `{correo, codigo, enviado_en}`, o `404 NO_ENCONTRADO` si no hay correo.
+36. **E07 §3 — `PATCH /yo` con `telefono`.** No se fija el formato. Se acepta un celular peruano, `^9\d{8}$`; lo demás es `VALIDACION`. Va cifrado con AAD `cuenta.telefono_cifrado`.
+37. **E10 §2.2 — salir sin segundo factor.** "Solo puede llamar a las rutas de TOTP y de contraseña", pero cerrar la propia sesión (`DELETE /autenticacion/sesiones/actual`) no da acceso a nada. Se permite sin TOTP. Las demás rutas "con sesión" (`GET /yo`, `/yo/sesiones`) responden `MFA_REQUERIDO` al personal que no pasó el TOTP.
+38. **E07 §3 — `token_registro` inválido, vencido o ya usado.** Se responde `422 VALIDACION` con `campo: token_registro`, que es el único error que E07 lista para `POST /cuentas`.
+39. **E10 §2.3 — `Origin` ausente.** "Debe tener cabecera `Origin` igual a `KC_URL_PUBLICA`": sin `Origin`, una petición que modifica con sesión recibe `SIN_PERMISO`.
+40. **Sesiones y estado de la cuenta.**
+    - Una sesión solo vale si la cuenta está `activa` (y, para personal, `activo`).
+    - `bloqueada_hasta` en el futuro impide entrar (`CUENTA_BLOQUEADA`) pero no cierra las sesiones abiertas. El bloqueo en sí llega con T-043.
+    - Las cookies llevan `Max-Age` igual a la vigencia de la sesión y se reenvían cuando la sesión de cliente se renueva (como mucho una vez por hora).
+41. **E07 §3 — "`{cuenta}`".** Se interpreta como el objeto `cuenta` en la raíz de la respuesta, no envuelto en `{"cuenta": …}`.
+42. **E07 §3 — `GET /documentos-legales/{tipo}` con un tipo desconocido.** Responde `404 NO_ENCONTRADO`.
 

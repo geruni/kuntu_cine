@@ -75,6 +75,17 @@ _CODIGO_POR_ESTADO: Mapping[int, str] = {
 _registro = structlog.get_logger("kuntur.errores")
 
 
+class ErrorDeProveedor(Exception):
+    """Falla de un sistema externo, ya traducida por su adaptador (E03 §6 regla 1).
+
+    Nunca lleva el mensaje de la libreria: podria contener un correo o un token.
+    """
+
+    def __init__(self, reintentable: bool) -> None:
+        super().__init__("reintentable" if reintentable else "definitiva")
+        self.reintentable = reintentable
+
+
 class ErrorDeNegocio(Exception):
     def __init__(
         self,

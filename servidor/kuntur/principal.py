@@ -7,6 +7,9 @@ import structlog
 from fastapi import FastAPI
 from starlette.types import ASGIApp, Receive, Scope, Send
 
+from kuntur.cuentas import fachada as cuentas
+from kuntur.cuentas.router import router as router_cuentas
+from kuntur.notificaciones import fachada as notificaciones
 from kuntur.plataforma import errores, registros, salud, telemetria, vivo
 from kuntur.plataforma import redis as kc_redis
 from kuntur.plataforma.bd import BaseDatos
@@ -51,6 +54,17 @@ def crear_app(config: Config | None = None) -> FastAPI:
 
     canal_vivo = vivo.Vivo(cliente_redis)
 
+    # cuentas (N1) envia el codigo de acceso con el ServicioCorreo de notificaciones (N2): se lo
+    # pasa principal, que si puede ver a ambos (E03 §4, §7.3).
+    servicio_correo = notificaciones.crear_servicio_correo(config)
+    enviador = (
+        None if servicio_correo is None else notificaciones.enviador_de_codigos(servicio_correo)
+    )
+    entorno_cuentas = cuentas.crear_entorno(config, bd, cliente_redis, reloj, enviador)
+    canal_vivo.configurar_acceso(
+        cuentas.identificar_vivo, {"cuenta": cuentas.autorizar_canal_cuenta}
+    )
+
     @asynccontextmanager
     async def ciclo_de_vida(_: FastAPI) -> AsyncIterator[None]:
         await canal_vivo.repartidor.iniciar()
@@ -74,6 +88,7 @@ def crear_app(config: Config | None = None) -> FastAPI:
     app.state.reloj = reloj
     app.state.fallas = fallas
     app.state.vivo = canal_vivo
+    app.state.cuentas = entorno_cuentas
 
     errores.instalar(app)
     # El ultimo agregado es el mas externo: la traza envuelve todo, incluso al reloj.
@@ -83,6 +98,7 @@ def crear_app(config: Config | None = None) -> FastAPI:
 
     app.include_router(salud.router, prefix=PREFIJO_API)
     app.include_router(vivo.router, prefix=PREFIJO_API)
+    app.include_router(router_cuentas, prefix=PREFIJO_API)
     if config.es_entorno_de_prueba:
         # V03 §2, CS-35: en demo estas rutas no existen (responden 404).
         from kuntur.soporte_pruebas.router import router as router_pruebas

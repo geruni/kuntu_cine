@@ -12,6 +12,7 @@ Asi una prueba que mueve el reloj ve el cambio en la siguiente peticion, sin imp
 from collections.abc import Awaitable
 from datetime import UTC, datetime, timedelta
 from typing import Protocol
+from zoneinfo import ZoneInfo
 
 CLAVE_DESFASE = "kc:prueba:reloj_desfase_seg"  # E02 §13
 
@@ -51,3 +52,11 @@ class Reloj:
         if not self._con_desfase:
             raise RuntimeError("el reloj de este entorno no admite desfase")
         self._desfase = segundos
+
+
+ZONA_LIMA = ZoneInfo("America/Lima")
+
+
+def en_lima(momento: datetime) -> str:
+    """E07 §1: las fechas se responden en ISO 8601 con la zona de Lima (``-05:00``)."""
+    return momento.astimezone(ZONA_LIMA).isoformat()
