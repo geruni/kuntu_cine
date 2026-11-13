@@ -4,6 +4,7 @@
 
 | Tarea | Fecha | Rama | Resultado |
 |---|---|---|---|
+| T-008 Simulador | 2026-11-12 | `t-008-simulador` (fusionada) | Servicio `simulador` (puerto 9000, Redis base 1): tokens, cargos, reembolsos, avisos firmados con reintentos, los 10 valores de prueba, los 7 modos de falla, `/control/*` y proveedor de comprobantes. 22 unitarias y 47 de integración propias (`simulador/pruebas/`); `POST /api/prueba/reinicio` también reinicia el simulador |
 | T-001 Repositorio y herramientas | 2026-11-12 | `t-001-repositorio` (fusionada) | `make preparar && make levantar` deja `GET https://localhost:8443/api/v1/salud/vivo` en `200`; `make revisar` pasa |
 | T-007 Soporte de pruebas | 2026-11-12 | `t-007-soporte-pruebas` (fusionada) | `/api/prueba/{reinicio, semilla, reloj, fallas, trabajos/{nombre}, invariantes, outbox}`; no existe en `demo`. 11 de las 15 pruebas de `test_fase0_plataforma.py` pasan |
 | T-006 Parámetros y auditoría | 2026-11-12 | `t-006-parametros-auditoria` (fusionada) | Migración `0002` (`parametro` con los 32 valores de E02 §10, `auditoria`, `auditoria_ancla`, disparador `auditoria_inmutable`, privilegios); roles `kuntur_app` y `kuntur_migraciones`; `auditoria.registrar` y `verificar_cadena`; `parametros.valor` (caché 5 s) y `establecer`; trabajo `ancla_auditoria`. 133 unitarias y 51 de integración pasan |
@@ -14,11 +15,11 @@
 
 ## Tarea siguiente
 
-Las fases 0 y 1 quedan bloqueadas sobre todo por **T-010** (cuentas, sesiones y permisos) y **T-011** (semilla). Mirar en G01 cuál está desbloqueada primero. T-008 (simulador) también puede ir ya.
+T-009 (cuentas de cliente). Las fases 0 y 1 quedan bloqueadas sobre todo por T-009 a T-011 (cuentas, sesiones, permisos y semilla).
 
-## Estado de las pruebas de `pruebas/` (2026-11-12, tras T-007)
+## Estado de las pruebas de `pruebas/` (2026-11-12, tras T-008)
 
-`make probar-aceptacion`: **11 pasan, 69 fallan, 1 omitida.** Desde T-007 ya no hay errores de preparación: el reinicio funciona y las pruebas llegan a su aserción.
+`make probar-aceptacion`: **11 pasan, 69 fallan, 1 omitida** (igual que tras T-007: T-008 no tiene criterios de aceptación por API). Desde T-007 ya no hay errores de preparación: el reinicio funciona y las pruebas llegan a su aserción.
 
 Pasan las 11 de `test_fase0_plataforma.py` que tocan lo hecho:
 - T-001 y T-002: `salud_vivo`, `salud_listo`, `X-Traza-Id` y ruta inexistente en `problem+json`.
@@ -50,6 +51,22 @@ T-002 a T-007 no tienen criterios CA propios que ya se puedan probar por API. Su
 | T-006: alterar un registro con un usuario dueño hace fallar la verificación en el `seq` correcto; `kuntur_app` no puede hacer `UPDATE` | `test_auditoria.py::test_alterar_un_registro_falla_en_el_seq_correcto`, `test_kuntur_app_no_puede_alterar_la_auditoria` |
 | T-006: CA-RF-GER-16-1 y 2 por API | Pendiente de T-010 (rutas y permisos). En caja blanca: `test_parametros.py` (rango, auditoría, caché) |
 | T-007: las rutas responden según V03 §2; con `KC_ENTORNO=demo` responden `404` | 7 pruebas de aceptación `test_T007_*` + `test_api_prueba.py` + `test_acceso.py` |
+| T-008: pruebas propias del simulador para cada valor de prueba y cada modo de falla | `simulador/pruebas/unitarias/test_reglas.py` (tabla de valores, firma, reglas de comprobantes) y `simulador/pruebas/integracion/` (cada tarjeta y código de Yape con su aviso firmado; `…0119`, `…0135` y `caida` con Uvicorn real; los 7 modos, `duracion_seg`, reintentos y abandono de avisos; idempotencia concurrente; reembolsos; comprobantes) |
+
+## Qué dejó T-008 (para quien siga)
+
+- **Proyecto aparte** `simulador/` (su `pyproject.toml`, `uv.lock` y `Dockerfile`). `make revisar`, `make probar-unitarias` y `make probar-integracion` ya lo incluyen; CI también lo construye.
+- **Configuración:** reusa las variables de E02 §12 (`KC_PASARELA_CLAVE_SECRETA`, `KC_PASARELA_CLAVE_PUBLICA`, `KC_PASARELA_SECRETO_WEBHOOK`, `KC_COMPROBANTES_TOKEN`, `KC_REDIS_URL`, `KC_URL_PUBLICA`). En compose, `KC_REDIS_URL` apunta a la base 1 y `KC_URL_PUBLICA` a `http://proxy:8000` (ver la duda 28).
+- **Avisos:** van a `POST <KC_URL_PUBLICA>/api/v1/webhooks/pasarela/simulada` con `X-Sim-Firma: t=…,v1=…`. Hoy esa ruta no existe y la API responde `404`, así que el simulador reintenta (5 s, 30 s, 2 min y 10 min) y luego abandona. **T-024** (avisos y conciliación) la crea; el `proxy` ya la deja pasar por el puerto interno 8000.
+- **Para T-021 (`PasarelaSimulada`):**
+  - El cargo y el reembolso exigen `Idempotency-Key`; la misma clave devuelve `200` con el mismo objeto.
+  - Un cargo con token usado o vencido responde `422 {"error": "token_invalido"}`.
+  - Los errores del simulador tienen la forma `{"error": "<codigo>", "detalle": …}`, no `problem+json`: es "otro sistema".
+  - `…0119` responde a los 30 s; `…0127` responde `500` después de cobrar; `…0135` y el modo `caida` cortan la conexión TCP sin responder (se ve como `RemoteProtocolError`/`ReadError` en `httpx`).
+- **Para la conciliación:** `GET /pasarela/v1/cargos` y `/reembolsos` exigen `clave_idempotencia`, o `desde` y `hasta` (ISO con zona); sin filtros responden `422`.
+- **Para `GET /api/prueba/cuadre-dinero`:** `GET /control/cargos` y `/control/reembolsos` devuelven `{items}` con todo lo registrado.
+- **Navegador:** `https://localhost:8443/simulador/pasarela/v1/tokens` (el `proxy` reenvía `/simulador/`).
+- `servicio.AL_REINICIAR` ahora recibe la `Config`. `reiniciar_simulador` deduce la raíz del simulador quitando `/pasarela/v1` de `KC_PASARELA_URL`. Si el simulador no responde, `POST /api/prueba/reinicio` falla.
 
 ## Qué dejó T-002 (para quien siga)
 
@@ -125,7 +142,7 @@ T-002 a T-007 no tienen criterios CA propios que ya se puedan probar por API. Su
 
 ## Lo que quedó fuera de T-001 a propósito
 
-- `docker-compose.yml` no trae aún `simulador` (T-008) ni `observabilidad` (T-052). `worker` y `migrar` llegaron con T-003.
+- `docker-compose.yml` no trae aún `observabilidad` (T-052). `simulador` llegó con T-008. `worker` y `migrar` llegaron con T-003.
 - `make sembrar`, `make probar-mutacion` y `make carga-*` fallan con un mensaje "Pendiente: T-xxx".
 - El `proxy` sirve `web/dist` compilado (`make levantar` ejecuta `pnpm build`). E11 §2.1 dice que en desarrollo `proxy` reenvía `/` a `pnpm dev`; para eso hay que llegar desde el contenedor al Vite del anfitrión, y se deja para T-014 (web base).
 - Las cabeceras de seguridad, la microcaché, el límite por origen y la configuración SSE de Nginx son T-039.
@@ -173,3 +190,16 @@ T-002 a T-007 no tienen criterios CA propios que ya se puedan probar por API. Su
 23. **V03 §2 — `POST /reinicio` con `base` o `carga` sin semilla.** Responde `200` y carga lo que haya registrado (hoy nada). Cuando llegue T-011 cargará la semilla real.
 24. **V03 §2 — `POST /fallas` y `DELETE /fallas`.** V03 no fija la respuesta. Ambas responden `200 {puntos: {…}}` con los puntos activos en Redis.
 25. **Caché de parámetros tras un reinicio.** El proceso que atiende el reinicio vacía su caché; las otras réplicas pueden ver el valor anterior hasta 5 s. CA-RF-GER-16-1 ya lo tolera.
+26. **E02 §13 — claves de Redis del simulador.** El simulador guarda su estado en Redis base 1 (E11 §2.1), pero E02 §13 solo tiene claves del servidor. Decidido con la persona responsable: prefijo `sim:` en la base 1 (`sim:cargo:<id>`, `sim:token:<token>`, `sim:idem:cargo:<clave>`, `sim:fallas`, `sim:avisos`…). Son internas de un sistema externo de mentira. Su `POST /control/reinicio` borra solo `sim:*`.
+27. **E08 §5.1 — valores fuera de la tabla.** Una tarjeta válida que no está en la tabla se **aprueba**, como en el entorno de pruebas de una pasarela real. Un código de Yape fuera de la tabla se **rechaza** con `codigo_invalido` (reintentable), como un código equivocado en Yape. Para Yape, `ultimos4` es `null`.
+28. **E08 §5.3 — destino de los avisos dentro de compose.** Desde el contenedor, `https://localhost:8443` es el propio simulador. Decisión: el `proxy` escucha también en el puerto 8000, sin publicarlo, y solo reenvía `/api/v1/webhooks/`. El simulador recibe `KC_URL_PUBLICA=http://proxy:8000`, así que no hace falta un nombre nuevo. El aviso pasa por el reparto entre `api-1` y `api-2`, igual que uno de verdad.
+29. **E08 §5.5 — forma de `documento_afectado`.** No está fijada. Se acepta `{tipo?, serie, numero}` (`tipo` ∈ `boleta`, `factura`). El documento afectado debe existir **y** estar `aceptado`; uno rechazado cuenta como inexistente. Que T-034 (comprobantes) lo confirme.
+30. **E08 §5.4 — detalles de control.** No los fija el contrato. Decisiones:
+    - `POST /control/cargos` crea el cargo sin enviar aviso (lo encuentra la conciliación).
+    - `POST /control/avisos/reenvio` repite el aviso con el **mismo** `id`, aunque esté activo `sin_avisos`. Responde `{aviso_id}`, o `409` si el cargo sigue `pendiente`.
+    - `error_500` responde `500` **sin** procesar nada (a diferencia de la tarjeta `…0127`, que cobra y luego responde `500`).
+    - `caida` afecta todo `/pasarela/*`, también la tokenización.
+    - El modo de los avisos (`sin_avisos`, `avisos_duplicados`, `avisos_firma_invalida`) se fija cuando el cargo se resuelve, no cuando sale el envío.
+    - `lenta` sin `demora_ms` responde `422`.
+31. **E08 §5.2 — misma `Idempotency-Key` con otro contenido.** E08 solo dice "misma clave → el mismo cargo". Se devuelve el cargo original sin comparar el cuerpo, como dice el contrato literal. El servidor siempre reintenta con el mismo cuerpo.
+

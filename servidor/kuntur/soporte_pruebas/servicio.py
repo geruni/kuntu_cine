@@ -9,6 +9,7 @@ from datetime import datetime
 from typing import Any, Literal
 from zoneinfo import ZoneInfo
 
+import httpx
 from sqlalchemy import text
 from sqlalchemy.engine import make_url
 from sqlalchemy.ext.asyncio import AsyncSession, create_async_engine
@@ -35,9 +36,29 @@ _TABLAS = "SELECT tablename FROM pg_tables WHERE schemaname = 'public'"
 Sembrador = Callable[[AsyncSession, datetime], Awaitable[None]]
 SEMBRADORES: dict[str, list[Sembrador]] = {"base": [], "carga": [], "vacio": []}
 
-# Acciones extra del reinicio (por ejemplo, reiniciar el simulador en T-008).
-AlReiniciar = Callable[[], Awaitable[None]]
-AL_REINICIAR: list[AlReiniciar] = []
+# Acciones extra del reinicio: hoy, reiniciar el simulador (T-008).
+AlReiniciar = Callable[[Config], Awaitable[None]]
+_SUFIJO_PASARELA = "/pasarela/v1"
+
+
+async def reiniciar_simulador(config: Config) -> None:
+    """``POST /control/reinicio`` del simulador (E08 §5.4): borra cargos, documentos y fallas.
+
+    La raiz del simulador se deduce de ``KC_PASARELA_URL`` (``…/pasarela/v1``), sin variable nueva.
+    Sin pasarela simulada configurada (caja blanca) no hay nada que reiniciar. Si el simulador no
+    responde, el reinicio falla: una prueba con cargos de la anterior daria resultados falsos.
+    """
+    url = config.pasarela_url.rstrip("/")
+    if config.pasarela != "simulada" or not url:
+        return
+    if not url.endswith(_SUFIJO_PASARELA):
+        raise RuntimeError("KC_PASARELA_URL debe terminar en /pasarela/v1")
+    async with httpx.AsyncClient(timeout=10) as cliente:
+        respuesta = await cliente.post(f"{url.removesuffix(_SUFIJO_PASARELA)}/control/reinicio")
+        respuesta.raise_for_status()
+
+
+AL_REINICIAR: list[AlReiniciar] = [reiniciar_simulador]
 
 
 def en_lima(momento: datetime) -> str:
@@ -93,7 +114,7 @@ async def reiniciar(
     # las fallas activas, la fila, las caches y los limites.
     await redis.flushdb()
     for accion in AL_REINICIAR:
-        await accion()
+        await accion(config)
     await reloj.sincronizar()
     ahora = reloj.ahora()
     async with bd.transaccion() as sesion:

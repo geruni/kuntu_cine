@@ -4,6 +4,7 @@ SHELL := /bin/bash
 .DEFAULT_GOAL := ayuda
 
 SRV := servidor
+SIM := simulador
 WEB := web
 COMPOSE := docker compose
 URL ?= https://localhost:8443
@@ -23,6 +24,7 @@ ayuda:
 
 preparar: ## Dependencias, llaves locales y .env
 	cd $(SRV) && uv sync --frozen
+	cd $(SIM) && uv sync --frozen
 	cd $(WEB) && pnpm install --frozen-lockfile
 	./guiones/generar_llaves.sh
 
@@ -31,7 +33,7 @@ web-compilar:
 
 levantar: web-compilar ## Entorno local completo en https://localhost:8443
 	@# api-1 y api-2 comparten imagen: construirla una vez evita que ambas la creen a la vez.
-	$(COMPOSE) build api-1
+	$(COMPOSE) build api-1 simulador
 	$(COMPOSE) up -d --wait
 	@echo "Listo: $(URL)/api/v1/salud/vivo"
 
@@ -49,15 +51,18 @@ revisar: ## ruff, mypy, import-linter, ESLint, tsc
 	cd $(SRV) && uv run ruff format --check . ../guiones
 	cd $(SRV) && uv run mypy
 	cd $(SRV) && PYTHONPATH=../guiones uv run lint-imports
+	cd $(SIM) && uv run ruff check . && uv run ruff format --check . && uv run mypy
 	cd $(WEB) && pnpm lint
 	cd $(WEB) && pnpm tipos
 
 probar-unitarias: ## Unitarias del servidor y de la web
 	cd $(SRV) && $(call pytest_tolerante,uv run pytest -q pruebas/unitarias)
+	cd $(SIM) && uv run pytest -q pruebas/unitarias
 	cd $(WEB) && pnpm test
 
 probar-integracion: ## Integracion con PostgreSQL y Redis reales (testcontainers)
 	cd $(SRV) && $(call pytest_tolerante,uv run pytest -q pruebas/integracion)
+	cd $(SIM) && uv run pytest -q pruebas/integracion
 
 probar-aceptacion: ## Caja negra (pruebas/aceptacion) contra el entorno levantado
 	@if [[ -d pruebas/aceptacion ]]; then \
