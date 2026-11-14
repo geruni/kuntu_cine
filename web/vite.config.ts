@@ -16,7 +16,7 @@ export default defineConfig(({ mode }) => {
         registerType: 'prompt',
         injectRegister: false,
         manifestFilename: 'manifest.webmanifest',
-        injectManifest: { globPatterns: ['**/*.{js,css,html,png,svg,webmanifest}'] },
+        injectManifest: { globPatterns: ['**/*.{js,css,html,png,svg,woff2,webmanifest}'] },
         manifest: {
           name: 'Kuntur Cines',
           short_name: 'Kuntur',

@@ -1,27 +1,129 @@
 /* Estilos base (E12 §1 y §5). Celular primero (360 × 640), zonas táctiles de 44 px, foco visible de
-   2 px, contraste ≥ 4,5:1 en texto. Fuentes del sistema: la aplicación abre sin red. */
+   2 px, contraste ≥ 4,5:1 en texto y ≥ 3:1 en gráficos y bordes.
+   Sistema de diseño (T-020a): neumorfismo cálido con los colores del logo. El relieve significa
+   "se puede tocar"; lo hundido, "elegido" o "no disponible"; el oro, "es tuyo". La sombra nunca es el
+   único límite de un control: siempre hay contorno o texto que lo acompañe. */
+
+/* Poppins autoalojada (CSP: font-src 'self'), recortada a latín, solo para títulos. `swap`: el texto
+   se ve de inmediato con la fuente del sistema y no retrasa el LCP. */
+@font-face {
+  font-family: 'Poppins';
+  font-style: normal;
+  font-weight: 600;
+  font-display: swap;
+  src: url('/fuentes/poppins-600.woff2') format('woff2');
+}
+@font-face {
+  font-family: 'Poppins';
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+  src: url('/fuentes/poppins-700.woff2') format('woff2');
+}
+
 :root {
-  --noche: #14213d;       /* marca: azul noche andino */
-  --oro: #e0a526;         /* marca: cumbres; solo sobre fondo oscuro */
-  --fondo: #f5f6f8;
-  --superficie: #ffffff;
-  --texto: #1b2233;
-  --texto-2: #4f586b;     /* 7,0:1 sobre blanco */
-  --borde: #cfd4de;
-  --borde-fuerte: #8a93a6;
-  --accion: #14213d;
-  --accion-texto: #ffffff;
-  --seleccion: #e8ecf6;
+  color-scheme: light;
+
+  /* Marca (logo) */
+  --carbon: #17161c;
+  --oro: #e2a230;          /* SOLO sobre carbón o sala: sobre hueso da 2:1 */
+  --hueso: #f6f3ec;
+  --oro-oscuro: #8a5a00;   /* acento dorado sobre fondos claros (4,94:1) */
+  --oro-cojin: #c78e26;
+
+  /* Sala clara: una sola base; el relieve lo da la sombra. */
+  --fondo: #eeeae2;
+  --superficie: #eeeae2;
+  --texto: #17161c;        /* 14,99:1 */
+  --texto-2: #5c574f;      /* 5,97:1 */
+  --borde-control: #8c8579; /* 3,05:1: contorno de campos, casillas y chips */
+  --luz: #ffffff;
+  --sombra: #d3cdc1;
+  --canal: #ddd7cb;        /* fondo de canales y barras de progreso */
+
+  /* Sala oscura (mapa de butacas) */
+  --sala: #1f1e25;
+  --sala-hundida: #141318;
+  --sala-luz: #2d2c35;
+  --sala-sombra: #121116;
+  --sala-texto: #f6f3ec;   /* 14,91:1 */
+  --sala-texto-2: #b9b3a8; /* 7,93:1 */
+  --sala-borde: #8c8579;   /* 4,52:1 */
+
+  /* Acción */
+  --accion: #17161c;
+  --accion-texto: #f6f3ec;
+  --accion-icono: #e2a230;
+
+  /* Semánticos */
   --error: #b3261e;
   --error-fondo: #fdecea;
   --exito: #17663a;
   --aviso: #8a5300;
   --aviso-fondo: #fff4dc;
-  --foco: #2f4bd8;
-  --radio: 10px;
+  --foco: #17161c;
+  --foco-sala: #e2a230;
+
+  /* Butacas */
+  --butaca-libre-borde: #b9b3a8;
+  --butaca-pref-borde: #d4b072;
+  /* El .md proponía #7a6034 (2,79:1 sobre la sala); el cojín largo es la señal de forma del asiento
+     prime, así que se aclara hasta 3,4:1. */
+  --butaca-pref-cojin: #8e7140;
+  --butaca-elegida: #e2a230;
+  --butaca-vendida: #141318;
+  --butaca-marca: #8c8579;
+
+  /* Nombres anteriores, para no romper reglas que aún los usan. */
+  --noche: var(--carbon);
+  --borde: var(--sombra);
+  --borde-fuerte: var(--borde-control);
+  --seleccion: var(--canal);
+
+  /* Sombras: luz arriba a la izquierda, sombra abajo a la derecha. */
+  --relieve: 6px 6px 14px var(--sombra), -6px -6px 14px var(--luz);
+  --relieve-lg: 10px 10px 24px #d0c9bc, -10px -10px 24px var(--luz);
+  --relieve-sm: 3px 3px 7px var(--sombra), -3px -3px 7px var(--luz);
+  --hundido: inset 5px 5px 10px var(--sombra), inset -5px -5px 10px var(--luz);
+  --hundido-sm: inset 3px 3px 6px var(--sombra), inset -3px -3px 6px var(--luz);
+  --sala-relieve: 5px 5px 12px var(--sala-sombra), -5px -5px 12px var(--sala-luz);
+  --sala-relieve-sm: 3px 3px 6px var(--sala-sombra), -2px -2px 5px var(--sala-luz);
+  --sala-hundido: inset 3px 3px 6px #0e0d11, inset -2px -2px 5px var(--sala-luz);
+  --brillo-oro: 0 0 16px rgb(226 162 48 / 0.55), inset 0 2px 0 rgb(255 255 255 / 0.45);
+
+  /* Radios */
+  --radio-sm: 12px;
+  --radio: 16px;
+  --radio-lg: 22px;
+  --radio-xl: 30px;
+
+  /* Espaciado */
+  --e-1: 4px;
+  --e-2: 8px;
+  --e-3: 12px;
+  --e-4: 16px;
+  --e-5: 22px;
+  --e-6: 32px;
+  --margen-pantalla: 22px;
+
+  /* Tipografía: escala 12 · 13 · 15 · 16 · 18 · 20 · 26 · 30 px, en rem para respetar el zoom. */
   --fuente: system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
-  --fuente-titulo: ui-rounded, 'SF Pro Rounded', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
-  color-scheme: light;
+  --fuente-titulo: 'Poppins', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  --t-12: 0.75rem;
+  --t-13: 0.8125rem;
+  --t-15: 0.9375rem;
+  --t-16: 1rem;
+  --t-18: 1.125rem;
+  --t-20: 1.25rem;
+  --t-26: 1.625rem;
+  --t-30: 1.875rem;
+
+  /* Movimiento */
+  --dur-rapida: 160ms;
+  --dur: 300ms;
+  --dur-lenta: 520ms;
+  --curva-salida: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --curva-rebote: cubic-bezier(0.34, 1.45, 0.5, 1);
 }
 
 *, *::before, *::after { box-sizing: border-box; }
