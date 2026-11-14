@@ -109,3 +109,11 @@ type = "solo_fachada"
 contenedor = "kuntur"
 compartidos = ["kuntur.plataforma"]
 integradores = ["kuntur.principal", "kuntur.worker"]
+
+[[tool.importlinter.contracts]]
+id = "adaptadores"
+name = "compras no importa ningun adaptador de la pasarela: solo la fachada de pagos (CA-RNF-COM-02-1)"
+type = "forbidden"
+source_modules = ["kuntur.compras"]
+forbidden_modules = ["kuntur.pagos.adaptadores"]
+allow_indirect_imports = true
