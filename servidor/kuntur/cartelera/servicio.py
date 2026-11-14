@@ -6,7 +6,7 @@ import base64
 import binascii
 import hashlib
 import json
-from collections.abc import Awaitable, Callable
+from collections.abc import Awaitable, Callable, Sequence
 from datetime import date, datetime, time, timedelta
 from typing import Any
 from uuid import UUID
@@ -220,6 +220,17 @@ async def funciones(
         "items": [resumen(f, ahora, calc) for f in filas[:limite]],
         "cursor_siguiente": siguiente,
     }
+
+
+async def resumenes(
+    sesion: AsyncSession, funcion_ids: Sequence[UUID], ahora: datetime
+) -> dict[UUID, dict[str, Any]]:
+    """``funcion_resumen`` de cada funcion, en cualquier estado (para la vista de una entrada)."""
+    if not funcion_ids:
+        return {}
+    calc = await precios.calculadora(sesion, ahora)
+    filas = [await repositorio.funcion(sesion, i) for i in funcion_ids]
+    return {f.id: resumen(f, ahora, calc) for f in filas if f is not None}
 
 
 async def detalle(sesion: AsyncSession, funcion_id: UUID, ahora: datetime) -> dict[str, Any]:

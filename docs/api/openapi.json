@@ -2902,6 +2902,136 @@
         "x-kc-acceso": "sesion"
       }
     },
+    "/api/v1/entradas/llaves-publicas": {
+      "get": {
+        "tags": [
+          "entradas"
+        ],
+        "summary": "Llaves Publicas",
+        "operationId": "llaves_publicas_api_v1_entradas_llaves_publicas_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "type": "object",
+                  "title": "Response Llaves Publicas Api V1 Entradas Llaves Publicas Get"
+                }
+              }
+            }
+          }
+        },
+        "x-kc-acceso": "publico"
+      }
+    },
+    "/api/v1/yo/entradas": {
+      "get": {
+        "tags": [
+          "entradas"
+        ],
+        "summary": "Mis Entradas",
+        "operationId": "mis_entradas_api_v1_yo_entradas_get",
+        "parameters": [
+          {
+            "name": "estado",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "vigente",
+                    "en_reventa",
+                    "usada",
+                    "anulada",
+                    "vencida"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Estado"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true,
+                  "title": "Response Mis Entradas Api V1 Yo Entradas Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "x-kc-acceso": "cliente"
+      }
+    },
+    "/api/v1/entradas/{entrada_id}": {
+      "get": {
+        "tags": [
+          "entradas"
+        ],
+        "summary": "Entrada",
+        "description": "Dueno, o ``taquilla.vender`` de la sede de la funcion (RF-TAQ-03). La sede se lee de la\nbase. Para un cliente, una entrada ajena no existe (V01 §5).",
+        "operationId": "entrada_api_v1_entradas__entrada_id__get",
+        "parameters": [
+          {
+            "name": "entrada_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Entrada Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true,
+                  "title": "Response Entrada Api V1 Entradas  Entrada Id  Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "x-kc-acceso": "sesion"
+      }
+    },
     "/api/v1/admin/aprobaciones": {
       "get": {
         "tags": [

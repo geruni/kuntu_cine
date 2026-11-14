@@ -9,6 +9,7 @@ from starlette.types import ASGIApp, Receive, Scope, Send
 
 from kuntur.aprobaciones import fachada as aprobaciones
 from kuntur.aprobaciones.router import router as router_aprobaciones
+from kuntur.cartelera import fachada as cartelera
 from kuntur.cartelera.mapa import autorizador_funcion
 from kuntur.cartelera.router import router as router_cartelera
 from kuntur.catalogo import fachada as catalogo
@@ -16,6 +17,8 @@ from kuntur.catalogo.router import router as router_catalogo
 from kuntur.compras.router import router as router_compras
 from kuntur.cuentas import fachada as cuentas
 from kuntur.cuentas.router import router as router_cuentas
+from kuntur.entradas import fachada as entradas
+from kuntur.entradas.router import router as router_entradas
 from kuntur.ingreso import fachada as ingreso
 from kuntur.inventario import fachada as inventario
 from kuntur.notificaciones import fachada as notificaciones
@@ -84,6 +87,8 @@ def crear_app(config: Config | None = None) -> FastAPI:
     # La ocupacion de E09 §2.1 es de inventario, que esta sobre precios (simulacion, RF-GER-05).
     precios.registrar_fuente_ocupacion(inventario.ocupaciones)
     aprobaciones.registrar_resolutor(precios.TIPO_SOLICITUD, precios.resolver_cambio_precio)
+    # La vista de una entrada (E07 §7) lleva el funcion_resumen de la cartelera, que esta encima.
+    entradas.registrar_resumen_funciones(cartelera.resumenes)
     canal_vivo.configurar_acceso(
         cuentas.identificar_vivo,
         {
@@ -119,6 +124,7 @@ def crear_app(config: Config | None = None) -> FastAPI:
     app.state.vivo = canal_vivo
     app.state.cuentas = entorno_cuentas
     app.state.pagos = servicio_pagos
+    app.state.cifrador_entradas = entradas.crear_cifrador(config)
 
     errores.instalar(app)
     # El ultimo agregado es el mas externo: la traza envuelve todo, incluso al reloj.
@@ -133,6 +139,7 @@ def crear_app(config: Config | None = None) -> FastAPI:
     app.include_router(router_cartelera, prefix=PREFIJO_API)
     app.include_router(router_precios, prefix=PREFIJO_API)
     app.include_router(router_compras, prefix=PREFIJO_API)
+    app.include_router(router_entradas, prefix=PREFIJO_API)
     app.include_router(router_aprobaciones, prefix=PREFIJO_API)
     # parametros esta por debajo de cuentas (E03 §4): el permiso se lo pone principal (duda 17).
     app.include_router(

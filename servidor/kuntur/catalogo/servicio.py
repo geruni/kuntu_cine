@@ -761,6 +761,12 @@ async def funciones_entre(sesion: AsyncSession, desde: datetime, hasta: datetime
 # --- para inventario y la cartelera --------------------------------------------------------
 
 
+async def funciones_para_entradas(sesion: AsyncSession, ids: Sequence[UUID]) -> dict[UUID, Any]:
+    """Por ``id``: ``sede_id, sede_codigo, sala_numero, clasificacion, inicia_en, termina_en,
+    estado``. Lo que el token del QR (E09 §9.1) y la vista de una entrada necesitan."""
+    return {f.id: f for f in await repositorio.funciones_para_entradas(sesion, list(ids))}
+
+
 async def obtener_funcion(sesion: AsyncSession, funcion_id: UUID) -> Any:
     """La fila de la funcion (``id, sala_id, sede_id, formato, inicia_en, estado, preventa_id,
     capacidad``…) o ``None``."""
