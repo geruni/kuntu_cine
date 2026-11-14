@@ -1,73 +1,172 @@
-/* Pantalla "Asientos" (E12 §4). Va en su propio trozo: solo se descarga con la pantalla. */
+/* Pantalla "Asientos" (E12 §4). Va en su propio trozo: solo se descarga con la pantalla.
+   El mapa es la "sala oscura": base carbón, butacas en relieve si se pueden tocar y hundidas si no;
+   el oro marca solo lo que es tuyo. */
 
 .contenedor-mapa {
   /* E12 §4: con zoom, el mapa se desplaza dentro de su contenedor, no la página. */
   overflow-x: auto; overscroll-behavior-x: contain;
-  background: var(--superficie); border: 1px solid var(--borde); border-radius: var(--radio);
-  padding: 12px 8px 16px;
+  background: var(--sala); color: var(--sala-texto);
+  border-radius: var(--radio-xl); box-shadow: var(--relieve-lg);
+  padding: 22px 10px 20px;
+  scrollbar-color: var(--sala-borde) var(--sala);
 }
+/* La pantalla: un arco dorado que brilla, con "PANTALLA" espaciado. */
 .pantalla-sala {
-  margin: 0 auto 14px; width: min(80%, 520px); text-align: center; font-size: 0.8rem; font-weight: 600;
-  letter-spacing: 0.2em; text-transform: uppercase; color: var(--texto-2);
-  border-top: 4px solid var(--borde-fuerte); border-radius: 50% 50% 0 0 / 12px 12px 0 0; padding-top: 6px;
+  position: relative; margin: 0 auto 22px; width: min(84%, 520px); text-align: center;
+  font-size: var(--t-12); font-weight: 600; letter-spacing: 0.4em; text-transform: uppercase; color: var(--sala-texto-2);
+  border-top: 5px solid var(--oro); border-radius: 50% 50% 0 0 / 16px 16px 0 0; padding-top: 10px;
 }
-.mapa { display: flex; flex-direction: column; gap: 2px; width: max-content; margin: 0 auto; }
+.pantalla-sala::before {
+  content: ''; position: absolute; inset: -5px 6% auto; height: 26px; border-radius: 50% 50% 0 0 / 16px 16px 0 0;
+  background: linear-gradient(180deg, rgb(226 162 48 / 0.32), transparent); pointer-events: none;
+}
+.mapa { display: flex; flex-direction: column; gap: 4px; width: max-content; margin: 0 auto; }
 .fila-mapa { display: grid; align-items: center; }
-.letra-fila { grid-column: 1; text-align: center; font-weight: 700; font-size: 0.85rem; color: var(--texto-2); }
+.letra-fila {
+  grid-column: 1; text-align: center; font-family: var(--fuente-titulo); font-weight: 700; font-size: var(--t-13);
+  color: var(--sala-texto-2);
+}
+/* Fila con asientos prime: la letra va dorada. */
+.fila-mapa:has(.tipo-prime) .letra-fila { color: var(--oro); }
 .fila-mapa [role='gridcell'] { display: flex; justify-content: center; }
 
 .asiento {
-  width: 44px; height: 44px; padding: 0; border: 0; border-radius: 8px; background: transparent;
-  display: inline-flex; align-items: center; justify-content: center; cursor: pointer;
+  position: relative; width: 44px; height: 44px; padding: 0; border: 0; border-radius: 12px; background: transparent;
+  display: inline-flex; align-items: center; justify-content: center; cursor: pointer; color: var(--sala-texto);
 }
 .asiento[aria-disabled='true'] { cursor: not-allowed; }
-.asiento:focus-visible { outline: 3px solid var(--foco); outline-offset: -1px; }
-.asiento.marca-perdido { box-shadow: inset 0 0 0 3px var(--error); background: var(--error-fondo); }
-.asiento.marca-aislado { box-shadow: inset 0 0 0 3px var(--aviso); background: var(--aviso-fondo); }
+.asiento:focus-visible { outline: 2px solid var(--foco-sala); outline-offset: 0; }
+/* Resaltes tras un rechazo (E12 §2): además del mensaje, un aro de otro color y otra línea. */
+.asiento.marca-perdido { box-shadow: inset 0 0 0 3px #ff8a80; }
+.asiento.marca-aislado { box-shadow: inset 0 0 0 3px var(--hueso); outline: 2px dashed var(--hueso); outline-offset: -7px; }
 
-/* Dibujo: color y forma (contraste de gráficos ≥ 3:1 sobre blanco). */
-.dibujo .cuerpo { fill: var(--superficie); stroke: var(--noche); stroke-width: 2; }
-.dibujo.seleccionado .cuerpo, .dibujo.mio .cuerpo { fill: var(--accion); }
-.dibujo.apartado .cuerpo { fill: url(#kc-rayado); stroke: #5f6779; }
-.dibujo.vendido .cuerpo { fill: #5f6779; stroke: #5f6779; }
-.dibujo.bloqueado .cuerpo { stroke: #5f6779; stroke-dasharray: 3 2; }
-.dibujo .trazo-claro { fill: none; stroke: #fff; stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; }
-.dibujo .trazo { fill: none; stroke: var(--texto); stroke-width: 2.5; stroke-linecap: round; }
-.dibujo .numero { fill: var(--texto); font-size: 11px; font-weight: 600; font-family: var(--fuente); }
-.dibujo .insignia { fill: var(--superficie); stroke: var(--noche); stroke-width: 1.2; }
-.dibujo .punto { fill: var(--noche); }
-.dibujo .linea { fill: none; stroke: var(--noche); stroke-width: 1.2; stroke-linecap: round; }
+/* --- Butaca --------------------------------------------------------------------------------- */
+/* Libre: base de la sala con contorno claro, en relieve (sombra suave abajo a la derecha). */
+.dibujo { overflow: visible; }
+.dibujo .cuerpo, .dibujo .brazo, .dibujo .cojin {
+  fill: var(--sala); stroke: var(--butaca-libre-borde); stroke-width: 1.5;
+}
+.dibujo.libre, .dibujo.seleccionado, .dibujo.mio {
+  filter: drop-shadow(2px 2px 2px var(--sala-sombra)) drop-shadow(-1px -1px 1.5px var(--sala-luz));
+}
+.dibujo .numero { fill: var(--sala-texto-2); font-size: 10px; font-weight: 700; font-family: var(--fuente); }
 
-.leyenda { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 6px 16px; font-size: 0.85rem; }
-.leyenda li { display: inline-flex; align-items: center; gap: 6px; }
-.leyenda .dibujo { width: 22px; height: 22px; }
+/* Prime: contorno dorado claro y cojín largo (la forma lo distingue, no solo el color). */
+.dibujo.tipo-prime .cuerpo, .dibujo.tipo-prime .brazo { stroke: var(--butaca-pref-borde); }
+.dibujo.tipo-prime .cojin { fill: var(--butaca-pref-cojin); stroke: var(--butaca-pref-borde); }
+
+/* Silla de ruedas y acompañante: contorno oro y su icono. */
+.dibujo.tipo-silla_ruedas .cuerpo, .dibujo.tipo-acompanante .cuerpo { stroke: var(--oro); }
+.dibujo .icono .punto { fill: var(--oro); }
+.dibujo .icono .linea { fill: none; stroke: var(--oro); stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+
+/* Elegida (tuya): relleno oro con brillo y ✓ carbón. */
+.dibujo.seleccionado .cuerpo, .dibujo.mio .cuerpo { fill: var(--butaca-elegida); stroke: var(--butaca-elegida); }
+.dibujo.seleccionado .brazo, .dibujo.mio .brazo,
+.dibujo.seleccionado .cojin, .dibujo.mio .cojin { fill: var(--oro-cojin); stroke: var(--oro-cojin); }
+.dibujo.seleccionado, .dibujo.mio { filter: drop-shadow(0 0 6px rgb(226 162 48 / 0.6)); }
+.dibujo .trazo-oscuro { fill: none; stroke: var(--carbon); stroke-width: 2.6; stroke-linecap: round; stroke-linejoin: round; }
+.dibujo.seleccionado .icono .punto, .dibujo.mio .icono .punto { fill: var(--carbon); }
+.dibujo.seleccionado .icono .linea, .dibujo.mio .icono .linea { stroke: var(--carbon); }
+
+/* No disponibles: hundidos (más oscuros que la sala, sin relieve) y con su marca. */
+.dibujo.apartado .cuerpo { fill: url(#kc-rayado); stroke: var(--butaca-marca); }
+.dibujo.vendido .cuerpo { fill: var(--butaca-vendida); stroke: var(--sala-borde); }
+.dibujo.bloqueado .cuerpo { fill: var(--sala-hundida); stroke: var(--sala-borde); stroke-dasharray: 3 2; }
+.dibujo.apartado .brazo, .dibujo.apartado .cojin,
+.dibujo.vendido .brazo, .dibujo.vendido .cojin,
+.dibujo.bloqueado .brazo, .dibujo.bloqueado .cojin { fill: var(--sala-hundida); stroke: #4a4752; }
+.dibujo .trazo-marca { fill: none; stroke: var(--butaca-marca); stroke-width: 2.4; stroke-linecap: round; }
+.dibujo.apartado .icono, .dibujo.vendido .icono, .dibujo.bloqueado .icono { opacity: 0.55; }
+
+/* --- Leyenda: pastillas de la sala oscura, con el mismo dibujo que el mapa ---------------------- */
+.leyenda {
+  list-style: none; margin: 0; padding: 4px 4px 10px; display: flex; gap: 10px; font-size: var(--t-13);
+  overflow-x: auto; scroll-snap-type: x proximity; scrollbar-width: thin;
+}
+.leyenda li {
+  flex: 0 0 auto; display: inline-flex; align-items: center; gap: 6px; scroll-snap-align: start;
+  background: var(--sala); color: var(--sala-texto); border-radius: var(--radio-sm);
+  padding: 4px 12px 4px 6px; min-height: 40px; box-shadow: var(--relieve-sm);
+}
+.leyenda .dibujo { width: 26px; height: 25px; }
 
 .cabecera-mapa { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; }
 
-.sugerir { background: var(--superficie); border: 1px solid var(--borde); border-radius: var(--radio); padding: 4px 14px; }
-.sugerir summary { min-height: 44px; display: flex; align-items: center; font-weight: 600; cursor: pointer; }
+/* --- Sugerir asientos: tarjeta en relieve con destellos dorados ---------------------------------- */
+.sugerir {
+  background: var(--superficie); border-radius: var(--radio-lg); box-shadow: var(--relieve); padding: 4px 16px;
+  border: 1.5px solid transparent;
+}
+.sugerir[open] { box-shadow: var(--relieve-lg); }
+.sugerir summary {
+  min-height: 48px; display: flex; align-items: center; gap: 10px; font-family: var(--fuente-titulo); font-weight: 600;
+  cursor: pointer; list-style: none;
+}
+.sugerir summary::-webkit-details-marker { display: none; }
+/* Destellos dorados sobre una pastilla carbón (el oro solo va sobre fondo oscuro). */
+.sugerir summary::before {
+  content: ''; flex: 0 0 auto; width: 32px; height: 32px; border-radius: 50%;
+  background: var(--carbon) url('/marca/destello.svg') no-repeat center / 18px; box-shadow: var(--relieve-sm);
+}
+/* Los iconos van como imagen de fondo: un `content` con texto se sumaría al nombre accesible. */
+.sugerir summary::after {
+  content: ''; margin-left: auto; width: 9px; height: 9px; margin-top: -4px;
+  border-right: 2px solid var(--texto-2); border-bottom: 2px solid var(--texto-2); transform: rotate(45deg);
+  transition: transform var(--dur) var(--curva-salida);
+}
+.sugerir[open] summary::after { transform: translateY(5px) rotate(225deg); }
 .formulario-sugerir { display: flex; flex-direction: column; gap: 14px; padding: 6px 0 14px; max-width: 420px; }
 .formulario-sugerir fieldset { border: 0; padding: 0; margin: 0; }
 .formulario-sugerir legend { font-weight: 600; padding: 0; margin-bottom: 4px; }
 .formulario-sugerir .opcion { display: flex; align-items: center; gap: 10px; min-height: 44px; font-weight: 400; }
 .formulario-sugerir .opcion input { width: 20px; height: 20px; accent-color: var(--accion); }
 
+/* --- Hoja inferior: base clara, radio 30 arriba y una manija hundida ---------------------------- */
 .barra-seleccion {
   position: sticky; bottom: 0; z-index: 5;
   display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap;
-  background: var(--superficie); border: 1px solid var(--borde); border-radius: var(--radio);
-  padding: 10px 14px calc(10px + env(safe-area-inset-bottom, 0px));
-  box-shadow: 0 -4px 12px rgb(20 33 61 / 0.08);
+  background: var(--superficie); border-radius: var(--radio-xl) var(--radio-xl) 0 0;
+  margin-inline: calc(var(--margen-pantalla) * -1);
+  padding: 22px var(--margen-pantalla) calc(14px + env(safe-area-inset-bottom, 0px));
+  box-shadow: 0 -10px 24px #d0c9bc, 0 -1px 0 var(--luz);
 }
-.barra-seleccion p { flex: 1 1 200px; }
+.barra-seleccion::before {
+  content: ''; position: absolute; top: 8px; left: 50%; width: 44px; height: 6px; margin-left: -22px;
+  border-radius: 3px; background: var(--fondo); box-shadow: var(--hundido-sm);
+}
+.barra-seleccion p { flex: 1 1 180px; font-size: var(--t-15); }
+.barra-seleccion .boton { min-width: 140px; }
+/* La acción principal lleva una flecha dorada sobre carbón (8:1). */
+.barra-seleccion .boton:not(:disabled)::after { content: ''; width: 16px; height: 16px; background: url('/marca/flecha.svg') no-repeat center / contain; }
 
-.panel-apartado { background: var(--superficie); border: 1px solid var(--borde); border-radius: var(--radio); padding: 14px; display: flex; flex-direction: column; gap: 10px; }
-.contador { border-radius: var(--radio); padding: 10px 12px; background: var(--seleccion); font-variant-numeric: tabular-nums; }
-.contador strong { font-size: 1.25rem; }
-.contador.urgente { background: var(--aviso-fondo); color: var(--aviso); border-left: 4px solid var(--aviso); }
+.panel-apartado {
+  background: var(--superficie); border-radius: var(--radio-xl); box-shadow: var(--relieve-lg);
+  padding: 18px; display: flex; flex-direction: column; gap: 12px;
+}
+/* Contador: cápsula hundida; a los 60 s cambia el color y aparece "¡Último minuto!" con un latido. */
+.contador {
+  border-radius: var(--radio); padding: 12px 14px; background: var(--superficie); box-shadow: var(--hundido-sm);
+  font-variant-numeric: tabular-nums; display: flex; flex-direction: column; gap: 2px;
+}
+.contador strong { font-family: var(--fuente-titulo); font-size: var(--t-26); font-weight: 700; }
+.contador.urgente { background: var(--aviso-fondo); color: var(--aviso); border: 2px solid var(--aviso); box-shadow: none; }
+.contador-aviso { font-weight: 700; font-size: var(--t-15); }
 .alerta p + .boton, .alerta p + .boton.secundario { margin-top: 10px; }
 
-.lista-asientos { display: flex; flex-direction: column; gap: 12px; }
-.lista-asientos fieldset { border: 1px solid var(--borde); border-radius: var(--radio); background: var(--superficie); padding: 6px 14px 10px; margin: 0; }
-.lista-asientos legend { font-weight: 700; padding: 0 4px; }
+/* --- Vista de lista ----------------------------------------------------------------------------- */
+.lista-asientos { display: flex; flex-direction: column; gap: 14px; }
+.lista-asientos fieldset {
+  border: 0; border-radius: var(--radio-lg); background: var(--superficie); box-shadow: var(--relieve);
+  padding: 8px 16px 12px; margin: 0;
+}
+.lista-asientos legend {
+  font-family: var(--fuente-titulo); font-weight: 700; padding: 4px 12px; border-radius: var(--radio-sm);
+  background: var(--carbon); color: var(--hueso);
+}
 .lista-asientos .casilla { align-items: center; min-height: 44px; padding: 2px 0; }
+
+@media (min-width: 720px) {
+  .leyenda { flex-wrap: wrap; overflow: visible; }
+  .barra-seleccion { margin-inline: 0; border-radius: var(--radio-xl); }
+}
