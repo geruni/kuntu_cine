@@ -82,10 +82,10 @@
 /* --- Leyenda: pastillas de la sala oscura, con el mismo dibujo que el mapa ---------------------- */
 .leyenda {
   list-style: none; margin: 0; padding: 4px 4px 10px; display: flex; gap: 10px; font-size: var(--t-13);
-  overflow-x: auto; scroll-snap-type: x proximity; scrollbar-width: thin;
+  flex-wrap: wrap;
 }
 .leyenda li {
-  flex: 0 0 auto; display: inline-flex; align-items: center; gap: 6px; scroll-snap-align: start;
+  flex: 0 0 auto; display: inline-flex; align-items: center; gap: 6px;
   background: var(--sala); color: var(--sala-texto); border-radius: var(--radio-sm);
   padding: 4px 12px 4px 6px; min-height: 40px; box-shadow: var(--relieve-sm);
 }
@@ -209,6 +209,5 @@
 .sugerir[open] .formulario-sugerir { animation: subir 400ms var(--curva-salida) both; }
 
 @media (min-width: 720px) {
-  .leyenda { flex-wrap: wrap; overflow: visible; }
   .barra-seleccion { margin-inline: 0; border-radius: var(--radio-xl); }
 }
