@@ -160,15 +160,26 @@ h1:focus { outline: none; }
 /* Estructura */
 .app { min-height: 100vh; display: flex; flex-direction: column; }
 .encabezado {
-  background: var(--noche); color: #fff;
-  padding: calc(env(safe-area-inset-top, 0px) + 8px) max(16px, env(safe-area-inset-right, 0px)) 8px max(16px, env(safe-area-inset-left, 0px));
+  background: var(--fondo); color: var(--texto);
+  padding: calc(env(safe-area-inset-top, 0px) + 12px) max(var(--margen-pantalla), env(safe-area-inset-right, 0px)) 6px max(var(--margen-pantalla), env(safe-area-inset-left, 0px));
   display: flex; align-items: center; justify-content: space-between; gap: 12px;
 }
-.marca { display: inline-flex; align-items: center; gap: 8px; color: #fff; text-decoration: none; font-family: var(--fuente-titulo); font-weight: 800; font-size: 1.1rem; min-height: 44px; }
-.marca img { width: 28px; height: 28px; border-radius: 6px; }
-.marca span { color: var(--oro); }
-.encabezado .cuenta { display: flex; align-items: center; gap: 8px; font-size: 0.9rem; }
-.encabezado a, .encabezado .boton-enlace { color: #fff; }
+.marca { display: inline-flex; align-items: center; gap: 12px; color: var(--texto); text-decoration: none; min-height: 44px; }
+.marca-pastilla {
+  flex: 0 0 auto; width: 46px; height: 46px; border-radius: var(--radio);
+  display: grid; place-items: center; background: var(--superficie); box-shadow: var(--relieve-sm);
+}
+.marca-pastilla img { width: 36px; height: 12px; }
+.marca-texto {
+  display: flex; flex-direction: column; line-height: 1.05;
+  font-family: var(--fuente-titulo); font-weight: 700; font-size: var(--t-20); letter-spacing: 0.06em; text-transform: uppercase;
+}
+.marca-texto span {
+  font-family: var(--fuente); font-weight: 600; font-size: var(--t-12); letter-spacing: 0.14em; color: var(--texto-2);
+}
+.encabezado .cuenta { display: flex; align-items: center; gap: 8px; font-size: var(--t-15); min-width: 0; }
+.encabezado .cuenta a { overflow-wrap: anywhere; }
+.encabezado a, .encabezado .boton-enlace { color: var(--texto); }
 .contenido {
   flex: 1; width: 100%; max-width: 960px; margin: 0 auto;
   padding: 20px max(16px, env(safe-area-inset-right, 0px)) 32px max(16px, env(safe-area-inset-left, 0px));

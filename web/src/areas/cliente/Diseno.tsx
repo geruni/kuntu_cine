@@ -44,8 +44,12 @@ export function Diseno() {
       </a>
       <header className="encabezado">
         <Link to="/" className="marca" aria-label="Kuntur Cines, ir a la cartelera">
-          <img src="/iconos/icono-192.png" alt="" width={28} height={28} />
-          Kuntur <span>Cines</span>
+          <span className="marca-pastilla" aria-hidden="true">
+            <img src="/marca/kuntur-simbolo.svg" alt="" width={36} height={12} />
+          </span>
+          <span className="marca-texto">
+            Kuntur <span>Cines</span>
+          </span>
         </Link>
         <div className="cuenta">
           {cuenta ? (
