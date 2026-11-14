@@ -1,10 +1,11 @@
 // Mapa de asientos accesible (E12 §4): cuadrícula ARIA con una fila por fila de la sala y un botón
 // por asiento, dibujado en SVG. Una sola parada de tabulación (foco itinerante); las flechas,
 // Inicio y Fin mueven el foco; Espacio o Enter eligen (el clic nativo del botón).
-import { useMemo, useRef, useState, type KeyboardEvent } from 'react'
+import { useMemo, useRef, useState, type CSSProperties, type KeyboardEvent } from 'react'
 
 import type { AsientoMapa } from '../../../api/tipos'
-import { esTecla, filasDe, moverFoco, nombreAccesible, vistaDe, type EstadoMapa, type Vista } from './logica'
+import { soles } from '../../../componentes/formatos'
+import { esTecla, filasDe, moverFoco, nombreAccesible, precioDe, vistaDe, type EstadoMapa, type Vista } from './logica'
 
 /**
  * Dibujo de un asiento como butaca: respaldo, dos apoyabrazos y cojín. Cada estado se distingue por
@@ -115,12 +116,13 @@ export function MapaAsientos({ estado, alternar, descripcionMarcas }: PropsMapa)
         className="mapa"
         onKeyDown={teclas}
       >
-        {filas.map((fila) => (
+        {filas.map((fila, i) => (
           <div
             role="row"
             key={fila[0]!.fila}
             className="fila-mapa"
-            style={{ gridTemplateColumns: `1.5rem repeat(${estado.columnas}, 44px) 1.5rem` }}
+            // `--fila`: orden de la cascada de entrada (desde la pantalla hacia atrás).
+            style={{ gridTemplateColumns: `1.5rem repeat(${estado.columnas}, 44px) 1.5rem`, '--fila': i } as CSSProperties}
           >
             <span className="letra-fila" aria-hidden="true">
               {fila[0]!.fila}
@@ -166,11 +168,18 @@ function Celda({ asiento, estado, parada, marcado, descripcion, registrar, alEnf
   const vista = vistaDe(estado, asiento.id)
   const elegible = (vista === 'libre' || vista === 'seleccionado') && !estado.miApartado
   return (
-    <div role="gridcell" style={{ gridColumn: asiento.columna + 1 }}>
+    <div
+      role="gridcell"
+      // `--dist`: distancia al centro de la fila, para que la cascada vaya del centro a los lados.
+      style={{ gridColumn: asiento.columna + 1, '--dist': Math.abs(asiento.columna - (estado.columnas + 1) / 2) } as CSSProperties}
+    >
       <button
         ref={registrar}
         type="button"
         data-id={asiento.id}
+        // Etiqueta que aparece un momento al elegir el asiento (solo visual: el nombre accesible es
+        // el `aria-label`).
+        data-etiqueta={etiquetaVisual(asiento, estado)}
         className={`asiento${marcado ? ` marca-${marcado}` : ''}`}
         tabIndex={parada ? 0 : -1}
         aria-label={nombreAccesible(estado, asiento)}
@@ -186,6 +195,11 @@ function Celda({ asiento, estado, parada, marcado, descripcion, registrar, alEnf
       </button>
     </div>
   )
+}
+
+function etiquetaVisual(asiento: AsientoMapa, estado: EstadoMapa): string {
+  const precio = precioDe(asiento, estado.precios)
+  return `${asiento.fila}${asiento.numero}${precio ? ` · ${soles(precio)}` : ''}`
 }
 
 /** Leyenda de los estados (E12 §2, paso 2) con el mismo dibujo que el mapa. */

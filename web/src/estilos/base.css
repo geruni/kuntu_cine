@@ -377,6 +377,34 @@ h1:focus { outline: none; }
 }
 .documento ul { margin: 0; padding-left: 20px; }
 
+/* Animaciones (T-020a). Todas se apagan con prefers-reduced-motion (regla de arriba): el estado
+   final es el estilo base, así que sin animación todo se ve igual, solo que sin movimiento. */
+
+/* Entrada escalonada: cada bloque de la pantalla sube y aparece, +80 ms por bloque. No arranca en
+   opacidad 0: un elemento invisible no cuenta para el LCP y lo retrasaría. */
+@keyframes subir { from { opacity: 0.01; transform: translateY(14px); } }
+.contenido > *:not(h1, .solo-lectores) { animation: subir 650ms var(--curva-salida) both; }
+.contenido > :nth-child(2) { animation-delay: 80ms; }
+.contenido > :nth-child(3) { animation-delay: 160ms; }
+.contenido > :nth-child(4) { animation-delay: 240ms; }
+.contenido > :nth-child(5) { animation-delay: 320ms; }
+.contenido > :nth-child(n + 6) { animation-delay: 400ms; }
+.lista-peliculas > li { animation: subir 650ms var(--curva-salida) both; }
+.lista-peliculas > li:nth-child(2) { animation-delay: 80ms; }
+.lista-peliculas > li:nth-child(3) { animation-delay: 160ms; }
+.lista-peliculas > li:nth-child(4) { animation-delay: 240ms; }
+.lista-peliculas > li:nth-child(n + 5) { animation-delay: 320ms; }
+
+/* Día o horario elegido: la pieza sube con rebote y el punto dorado crece desde 0. */
+@keyframes asentar { from { transform: scale(0.9); } }
+@keyframes punto { from { transform: scale(0); } }
+.chips:not(.envuelve) .chip[aria-pressed='true'], .horario[aria-pressed='true'] { animation: asentar var(--dur-lenta) var(--curva-rebote); }
+.chips:not(.envuelve) .chip[aria-pressed='true']::after, .horario[aria-pressed='true']::after { animation: punto var(--dur) var(--curva-rebote) 120ms both; }
+
+/* Alas del cóndor: entran desde la derecha en el póster sin imagen. */
+@keyframes alas { from { background-position: right -160% top 22%; } }
+.poster { animation: alas 1100ms var(--curva-salida) both; }
+
 @media (min-width: 720px) {
   h1 { font-size: var(--t-30); }
   .barra-filtros { flex-direction: row; align-items: flex-end; flex-wrap: wrap; }

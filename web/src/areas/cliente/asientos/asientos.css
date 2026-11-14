@@ -166,6 +166,48 @@
 }
 .lista-asientos .casilla { align-items: center; min-height: 44px; padding: 2px 0; }
 
+/* --- Animaciones (todas se apagan con prefers-reduced-motion; ver base.css) ---------------------- */
+/* Halo de la pantalla que respira. */
+@keyframes halo { 50% { opacity: 0.45; } }
+.pantalla-sala::before { animation: halo 3.5s ease-in-out infinite; }
+
+/* Cascada de entrada: desde la pantalla hacia atrás (55 ms por fila) y del centro a los lados
+   (22 ms por columna). */
+@keyframes cascada { from { opacity: 0.01; transform: translateY(-8px) scale(0.85); } }
+.mapa .dibujo {
+  animation: cascada 480ms var(--curva-salida) both;
+  animation-delay: calc(var(--fila, 0) * 55ms + var(--dist, 0) * 22ms);
+}
+
+/* Al elegir: pop con rebote, un anillo dorado que se expande y la etiqueta "D4 · S/ 18.50". */
+@keyframes pop { 0% { transform: scale(0.8); } 55% { transform: scale(1.18); } 100% { transform: scale(1); } }
+@keyframes anillo { from { opacity: 0.9; transform: scale(0.6); } to { opacity: 0; transform: scale(1.5); } }
+@keyframes etiqueta {
+  0% { opacity: 0; transform: translate(-50%, 4px); }
+  12%, 80% { opacity: 1; transform: translate(-50%, 0); }
+  100% { opacity: 0; transform: translate(-50%, -4px); }
+}
+.mapa .dibujo.seleccionado { animation: pop 460ms var(--curva-rebote); transform-origin: 50% 50%; }
+.asiento::after, .asiento::before { pointer-events: none; opacity: 0; }
+.asiento:has(.dibujo.seleccionado)::after {
+  content: ''; position: absolute; inset: 2px; border-radius: 50%; border: 2px solid var(--oro);
+  animation: anillo 650ms var(--curva-salida);
+}
+.asiento:has(.dibujo.seleccionado)::before {
+  content: attr(data-etiqueta); position: absolute; left: 50%; bottom: calc(100% - 2px); z-index: 2;
+  white-space: nowrap; padding: 3px 9px; border-radius: 8px; font-size: var(--t-12); font-weight: 700;
+  background: var(--hueso); color: var(--carbon); box-shadow: 0 4px 10px rgb(0 0 0 / 0.45);
+  animation: etiqueta 1500ms ease both;
+}
+
+/* La hoja inferior sube al entrar; el contador late en el último minuto. */
+@keyframes hoja { from { transform: translateY(100%); } }
+.contenido > .barra-seleccion { animation: hoja 700ms var(--curva-salida) both; }
+@keyframes latido { 50% { transform: scale(1.025); } }
+.contador.urgente { animation: latido 1s ease-in-out infinite; }
+.panel-apartado { animation: subir 650ms var(--curva-salida) both; }
+.sugerir[open] .formulario-sugerir { animation: subir 400ms var(--curva-salida) both; }
+
 @media (min-width: 720px) {
   .leyenda { flex-wrap: wrap; overflow: visible; }
   .barra-seleccion { margin-inline: 0; border-radius: var(--radio-xl); }
