@@ -19,6 +19,7 @@ from kuntur.cuentas.router import router as router_cuentas
 from kuntur.ingreso import fachada as ingreso
 from kuntur.inventario import fachada as inventario
 from kuntur.notificaciones import fachada as notificaciones
+from kuntur.pagos import fachada as pagos
 from kuntur.parametros.router import router as router_parametros
 from kuntur.plataforma import errores, registros, salud, telemetria, vivo
 from kuntur.plataforma import redis as kc_redis
@@ -65,6 +66,7 @@ def crear_app(config: Config | None = None) -> FastAPI:
     )
 
     canal_vivo = vivo.Vivo(cliente_redis)
+    servicio_pagos = pagos.crear_servicio_pagos(config, cliente_redis, reloj)
 
     # cuentas (N1) envia el codigo de acceso con el ServicioCorreo de notificaciones (N2): se lo
     # pasa principal, que si puede ver a ambos (E03 §4, §7.3).
@@ -96,6 +98,8 @@ def crear_app(config: Config | None = None) -> FastAPI:
         yield
         # Cierra las conexiones SSE: los clientes reconectan a otra replica (E08 §3.4).
         await canal_vivo.repartidor.detener()
+        if servicio_pagos is not None:
+            await servicio_pagos.cerrar()
         await bd.cerrar()
         await cliente_redis.aclose()
 
@@ -114,6 +118,7 @@ def crear_app(config: Config | None = None) -> FastAPI:
     app.state.fallas = fallas
     app.state.vivo = canal_vivo
     app.state.cuentas = entorno_cuentas
+    app.state.pagos = servicio_pagos
 
     errores.instalar(app)
     # El ultimo agregado es el mas externo: la traza envuelve todo, incluso al reloj.

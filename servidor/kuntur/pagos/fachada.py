@@ -1,0 +1,99 @@
+"""Pagos: lo unico que otros modulos (y ``principal``) importan de aqui (E03 §5).
+
+Hoy: el puerto ``PasarelaPagos`` con su adaptador simulado, las llamadas con tiempos, reintentos y
+cortacircuitos (``ServicioPagos``) y el registro de ``intento_pago`` (T-021). Los avisos, la
+conciliacion y los reembolsos llegan con T-024 a T-026.
+
+``compras`` usa solo esta fachada: nunca un adaptador (CA-RNF-COM-02-1).
+"""
+
+from typing import Any
+from uuid import UUID
+
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from kuntur.pagos import repositorio
+from kuntur.pagos.adaptadores.simulada import PasarelaSimulada
+from kuntur.pagos.puertos import (
+    AvisoPasarela,
+    FirmaInvalida,
+    PasarelaPagos,
+    ResultadoCargo,
+    ResultadoReembolso,
+)
+from kuntur.pagos.repositorio import IntentoPago
+from kuntur.pagos.servicio import (
+    ServicioPagos,
+    SinRespuesta,
+    Tiempos,
+    aplicar_resultado,
+    huella_peticion,
+    misma_peticion,
+    registrar_intento,
+)
+from kuntur.plataforma.config import Config
+from kuntur.plataforma.cortacircuitos import Cortacircuitos
+from kuntur.plataforma.reloj import Reloj
+
+__all__ = [
+    "AvisoPasarela",
+    "FirmaInvalida",
+    "IntentoPago",
+    "PasarelaPagos",
+    "ResultadoCargo",
+    "ResultadoReembolso",
+    "ServicioPagos",
+    "SinRespuesta",
+    "Tiempos",
+    "aplicar_resultado",
+    "crear_pasarela",
+    "crear_servicio_pagos",
+    "huella_peticion",
+    "intento",
+    "intento_por_clave",
+    "intentos_de_compra",
+    "misma_peticion",
+    "registrar_intento",
+]
+
+NOMBRE_CORTACIRCUITOS = "pasarela"  # E02 §13: kc:cortacircuitos:pasarela
+
+
+def crear_pasarela(config: Config) -> PasarelaPagos | None:
+    """El adaptador de ``KC_PASARELA``. ``None`` si no hay pasarela configurada.
+
+    ``PasarelaMercadoPago`` es opcional (T-059, AV-11): pedirla sin tenerla es un error de
+    configuracion, no una razon para cobrar con otra.
+    """
+    if config.pasarela == "mercadopago":
+        raise RuntimeError("KC_PASARELA=mercadopago aun no tiene adaptador (T-059)")
+    if not config.pasarela_url:
+        return None
+    return PasarelaSimulada(
+        config.pasarela_url,
+        config.pasarela_clave_secreta.get_secret_value(),
+        config.pasarela_secreto_webhook.get_secret_value(),
+    )
+
+
+def crear_servicio_pagos(config: Config, redis: Any, reloj: Reloj) -> ServicioPagos | None:
+    pasarela = crear_pasarela(config)
+    if pasarela is None:
+        return None
+    return ServicioPagos(pasarela, Cortacircuitos(NOMBRE_CORTACIRCUITOS, redis, reloj))
+
+
+async def intento(
+    sesion: AsyncSession, intento_id: UUID, *, para_actualizar: bool = False
+) -> IntentoPago | None:
+    return await repositorio.obtener(sesion, intento_id, para_actualizar=para_actualizar)
+
+
+async def intento_por_clave(
+    sesion: AsyncSession, compra_id: UUID, clave_idempotencia: UUID
+) -> IntentoPago | None:
+    return await repositorio.por_clave(sesion, compra_id, clave_idempotencia)
+
+
+async def intentos_de_compra(sesion: AsyncSession, compra_id: UUID) -> list[IntentoPago]:
+    return await repositorio.de_compra(sesion, compra_id)

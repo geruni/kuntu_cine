@@ -4,6 +4,7 @@
 
 | Tarea | Fecha | Rama | Resultado |
 |---|---|---|---|
+| T-021 Pagos: puerto e intentos | 2026-11-14 | `t-021-pagos-intentos` (fusionada) | `PasarelaPagos` (E03 §6) y `PasarelaSimulada` (HTTP al simulador, 3 s / 10 s); `ServicioPagos.cobrar` con la **misma** clave (`intento_pago.id`), 2 reintentos (0,5 y 1,5 s ± 20 %), presupuesto de 10 s y cortacircuitos `pasarela` en Redis (5 fallas, 30 s, semiabierto; los rechazos de negocio no cuentan); migración `0007` (`intento_pago` y sus 4 índices); `registrar_intento` (`IDEMPOTENCIA_EN_CURSO`, `ESTADO_INVALIDO`) y `aplicar_resultado` (`UPDATE … WHERE estado = 'en_proceso'`). **Batería de contrato del puerto** (14 casos) contra un falso y contra el simulador real. Contrato de import-linter `adaptadores` (CA-RNF-COM-02-1). Los criterios CA-RF-SIS-03-1 a 3 quedan **pendientes de T-023** en aceptación; en caja blanca pasan |
 | T-020 Web: asientos | 2026-11-13 | `t-020-web-asientos` (fusionada) | Pantalla `/funcion/:id/asientos` (bajo demanda): mapa accesible (cuadrícula ARIA, un botón por asiento dibujado en SVG, foco itinerante, color y forma, leyenda, vista de lista), canal `funcion:<id>` con versión por asiento, sugerencia, apartar con contador y liberar, `ASIENTO_NO_DISPONIBLE` y `ASIENTO_AISLADO` resaltados. **Pasan las 2 E2E de `fase2-asientos.spec.ts`** (CA-RF-CLI-03-2 y la parte del mapa de CA-RNF-USA-03-2), 5 veces seguidas sin fallar. 26 Vitest nuevas. Paquete inicial 106,9 KB |
 | T-019 Sugerencia de asientos | 2026-11-13 | `t-019-sugerencia-asientos` (fusionada) | `POST /funciones/{id}/sugerencias` (E07 §4) con la heurística de E09 §14 (`inventario/sugerencia.py`, dominio puro con puntajes exactos en `Fraction`), el acceso del mapa y el precio adulto del motor. Pasan las 6 de `test_fase2_sugerencias.py` (CA-RF-CLI-04-1 y 04-2). 13 unitarias nuevas (una de propiedades con `hypothesis`); cobertura de `inventario` 91,9 % |
 | T-018 Inventario: apartar, liberar, expirar | 2026-11-13 | `t-018-inventario-apartados` (fusionada) | Migración `0006`; `apartar` con `FOR UPDATE SKIP LOCKED`, reglas de E09 §3 (cantidad, restringidos, disponibilidad, aislado con S-13, uno por función), precios congelados, `liberar_apartado`, trabajo `expirar_apartados`, mapa, `asientos.cambiados` en vivo, canal `funcion:<id>` con `PASE_REQUERIDO`, rutas `/apartados`; `fila` mínima y `POST /api/prueba/pases`. **Integración: 200 corrutinas por la misma butaca → 1 ganador; 120 selecciones solapadas → sin interbloqueo ni doble asiento** |
@@ -27,7 +28,25 @@
 
 ## Tarea siguiente
 
-La que siga en G01 tras T-020 (fase 2: T-023 compras es la que más criterios desbloquea: 3 de apartados y 1 de precios).
+T-022 (entradas: emisión y QR) y luego T-023 (compras: el flujo completo), que desbloquea casi todas las de `test_fase3_*.py`.
+
+## Estado de las pruebas de la fase 3 (2026-11-14, tras T-021)
+
+`make probar-aceptacion -m fase3`: **0 pasan, 82 fallan, 21 errores, 1 omitida**. Todas fallan en `POST /compras` (`404`, T-023) o en rutas de tareas posteriores: es lo esperado. T-021 no tiene rutas propias; sus criterios se prueban de punta a punta cuando exista el pago (T-023).
+
+Lo que T-021 sí demuestra en caja blanca (`servidor/pruebas/integracion/pagos/`, con el **simulador real** en su propio proceso y Redis y PostgreSQL reales):
+
+| Criterio | Prueba |
+|---|---|
+| CA-RF-SIS-03-1 | `test_cobrar.py::test_cinco_cobros_caidos_abren…`: con `caida`, 5 cobros sin respuesta abren el circuito; el sexto `permitir_cobro` responde `PASARELA_NO_DISPONIBLE` con `Retry-After: 30` en < 100 ms y el simulador no registra ningún cargo |
+| CA-RF-SIS-03-2 | La misma prueba: a los 31 s (reloj de negocio), una llamada de prueba aprobada cierra el circuito |
+| CA-RF-SIS-03-3 | `test_error_500_pasajero…`: `error_500` por 1 s → aprobado por reintento y **1** cargo en el simulador |
+| Misma clave (G01 §4) | `test_cobro_hecho_sin_respuesta…`: tarjetas …0127 (cobra y responde 500) y …0135 (cobra y corta) → el reintento con la misma clave devuelve el mismo cargo; 1 cargo |
+| Rechazo de negocio (G01 §4) | `test_rechazos_de_negocio_no_abren…`: 6 `fondos_insuficientes` seguidos → cerrado |
+| RF-SIS-01 (base) | `test_intentos.py`: 10 inserciones simultáneas con la misma clave → 1 intento y 9 `IDEMPOTENCIA_EN_CURSO`; respuesta y aviso a la vez → uno solo resuelve; nunca 2 aprobados ni 2 con la misma referencia |
+| CA-RNF-COM-02-1 (parte) | `test_contrato_pasarela.py` (14 casos contra el simulador) y `unitarias/pagos/test_contrato_falsa.py` (los mismos 14 contra el falso); import-linter `adaptadores` KEPT. Falta "completa una compra" (T-023) |
+
+**Totales:** `make revisar` pasa; servidor **394 unitarias y 161 de integración**; cobertura de `pagos` en unitarias 75 %; `make invariantes` todas en `ok` (INV-05 y 07 siguen omitidas: falta `compra`); `make openapi` sin cambios (66 operaciones); la migración `0007` sube, baja y vuelve a subir.
 
 ## Estado de las pruebas de la fase 2 (2026-11-13, tras T-020)
 
@@ -680,6 +699,14 @@ T-002 a T-007 no tienen criterios CA propios que ya se puedan probar por API. Su
    - Selección local de hasta 10 asientos, el máximo de `asiento_ids` en E07 §6. El tope real (`max_asientos_por_compra`) lo aplica el servidor.
    - En la pantalla no se suma el precio de la selección, porque el apartado puede fijar otro (E07 §4.1). Sí se muestra el `total_adulto` de la sugerencia, tal como llega.
 79. **E12 §6 — `PASE_REQUERIDO` sin haber tenido turno.** El único texto ("Tu turno para comprar venció. Vuelve a la fila…") supone un turno previo. Hasta T-036 la persona nunca tuvo uno. Se muestra igual ese texto, con un botón para volver a la película. También se muestra cuando la instantánea o el canal responden sin pase a mitad de la pantalla (`fin` con `pase_vencido`, E08 §3.3 regla 6). Conviene que T-036 decida si hace falta otro texto.
+
+80. **E08 §5.3 — la ventana de 300 s del aviso es de hora real.** `PasarelaSimulada.verificar_aviso` compara `t` con `time.time()`, no con `Reloj.ahora()`. El simulador firma con su hora real; si se usara el reloj de negocio, mover el reloj en una prueba (p. ej. `avanzar(601)`) volvería inválido todo aviso recién firmado. Es una regla de seguridad contra repeticiones, no de negocio. Lo usa T-024.
+81. **E08 §5.2 — `422 token_invalido` al cobrar.** E08 no dice cómo responde el simulador a un token vencido, usado o de otro medio (el simulador responde `422 token_invalido`). El adaptador lo traduce a `ResultadoCargo(estado='rechazado', motivo='token_invalido', reintentable=True, referencia_pasarela=None)`: la pasarela no cobró y el cliente lo corrige con otro token. No cuenta para el cortacircuitos. Cualquier otro `4xx` (p. ej. `401` por clave secreta equivocada) es `ErrorDeProveedor(reintentable=False)`: `cobrar` lo devuelve como **desconocido** (`None`) y el intento queda `en_proceso` (lo conservador), sin contar para el cortacircuitos.
+82. **E09 §5.4 — qué es "una falla" del cortacircuitos.** Se cuenta **una por operación** que terminó sin respuesta tras sus reintentos, no una por cada petición HTTP. Así "5 pagos fallidos; el sexto responde 503" (CA-RF-SIS-03-1) se cumple tal cual. Contando por petición, el circuito se abriría a mitad del segundo pago.
+83. **E09 §5.1 — el turno de prueba del semiabierto se toma en T1.** `permitir_cobro` va en T1, antes de crear el intento, como pide E09 ("no se crea intento"). En semiabierto esa llamada toma el único turno de prueba, y `cobrar` (después del `COMMIT`) no vuelve a pedirlo. Si T1 falla después de tomarlo (p. ej. `IDEMPOTENCIA_EN_CURSO`), el turno queda tomado hasta que vence (`turno_prueba_seg` = 30 s, de T-003) y mientras tanto los pagos reciben `PASARELA_NO_DISPONIBLE`. Es raro y se corrige solo.
+84. **E03 §6 — `ResultadoReembolso` y `AvisoPasarela` sin campos.** E03 los nombra pero no los define. Se usaron los campos del reembolso de E08 §5.2 (`estado`, `referencia_pasarela`, `clave_idempotencia`, `monto_centimos`, `referencia_cargo`, `motivo`) y, para el aviso, `evento_id`, `tipo`, `creado_en`, `cuerpo` y el cargo o el reembolso ya traducidos. `estado` del reembolso: `completado`, `pendiente` o `rechazado` (el simulador solo da `completado`).
+85. **E06 §7 — `intento_pago.compra_id` sin clave foránea todavía.** `compra` llega con T-023: la migración `0007` deja la columna sin FK y T-023 la agrega (E06 §1 regla 7, como en las migraciones anteriores). La restricción `UNIQUE (compra_id, clave_idempotencia)` se nombró `intento_pago_compra_clave_uq` para poder distinguirla de `intento_pago_en_proceso_uq` al traducir el error.
+86. **`KC_PASARELA=mercadopago` sin adaptador.** El arranque falla con un error de configuración en lugar de usar la simulada en silencio. El adaptador es opcional (T-059).
 
 ## Resumen de la sesión de la fase 1 (T-013 a T-015, 2026-11-13)
 

@@ -50,6 +50,9 @@ class Config(BaseSettings):
     # Pasarela (E02 §4, §12). Vacia = sin pasarela configurada (pruebas de caja blanca).
     pasarela: Literal["simulada", "mercadopago"] = "simulada"
     pasarela_url: str = ""
+    pasarela_clave_secreta: SecretStr = SecretStr("")
+    pasarela_clave_publica: str = ""  # la usa el navegador para tokenizar: no es secreta
+    pasarela_secreto_webhook: SecretStr = SecretStr("")
 
     # Correo (E02 §4, §12). Vacio = sin envio (pruebas de caja blanca).
     correo: Literal["smtp", "http"] = "smtp"
