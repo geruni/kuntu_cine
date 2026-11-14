@@ -4,6 +4,7 @@
 
 | Tarea | Fecha | Rama | Resultado |
 |---|---|---|---|
+| T-022 Entradas: emisión y QR | 2026-11-14 | `t-022-entradas-qr` (fusionada) | Migración `0008` (`llave_firma` y `entrada` con `entrada_viva_uq`; FK diferible `asiento_funcion.entrada_id`); llave Ed25519 creada al primer uso, privada cifrada con `plataforma.cripto`; `token_qr` con el formato exacto de E09 §9.1 (claves en orden, JSON compacto, base64url sin relleno) y verificación de §9.2; `entradas.emitir` y `anular` (outbox `entrada.emitida` / `entrada.anulada`); `GET /yo/entradas`, `GET /entradas/{id}` y `GET /entradas/llaves-publicas` [caché 300 s]. **Pasa CA-RF-CLI-09-1 `llaves_publicas_es_publica_y_con_cache`**; el resto de CA-RF-CLI-09-1 y 11-1 espera `POST /compras` (T-023). Unitarias: token alterado, con otra llave, `kid` desconocido o base64 no canónico no verifica (más una de propiedades) |
 | T-021 Pagos: puerto e intentos | 2026-11-14 | `t-021-pagos-intentos` (fusionada) | `PasarelaPagos` (E03 §6) y `PasarelaSimulada` (HTTP al simulador, 3 s / 10 s); `ServicioPagos.cobrar` con la **misma** clave (`intento_pago.id`), 2 reintentos (0,5 y 1,5 s ± 20 %), presupuesto de 10 s y cortacircuitos `pasarela` en Redis (5 fallas, 30 s, semiabierto; los rechazos de negocio no cuentan); migración `0007` (`intento_pago` y sus 4 índices); `registrar_intento` (`IDEMPOTENCIA_EN_CURSO`, `ESTADO_INVALIDO`) y `aplicar_resultado` (`UPDATE … WHERE estado = 'en_proceso'`). **Batería de contrato del puerto** (14 casos) contra un falso y contra el simulador real. Contrato de import-linter `adaptadores` (CA-RNF-COM-02-1). Los criterios CA-RF-SIS-03-1 a 3 quedan **pendientes de T-023** en aceptación; en caja blanca pasan |
 | T-020 Web: asientos | 2026-11-13 | `t-020-web-asientos` (fusionada) | Pantalla `/funcion/:id/asientos` (bajo demanda): mapa accesible (cuadrícula ARIA, un botón por asiento dibujado en SVG, foco itinerante, color y forma, leyenda, vista de lista), canal `funcion:<id>` con versión por asiento, sugerencia, apartar con contador y liberar, `ASIENTO_NO_DISPONIBLE` y `ASIENTO_AISLADO` resaltados. **Pasan las 2 E2E de `fase2-asientos.spec.ts`** (CA-RF-CLI-03-2 y la parte del mapa de CA-RNF-USA-03-2), 5 veces seguidas sin fallar. 26 Vitest nuevas. Paquete inicial 106,9 KB |
 | T-019 Sugerencia de asientos | 2026-11-13 | `t-019-sugerencia-asientos` (fusionada) | `POST /funciones/{id}/sugerencias` (E07 §4) con la heurística de E09 §14 (`inventario/sugerencia.py`, dominio puro con puntajes exactos en `Fraction`), el acceso del mapa y el precio adulto del motor. Pasan las 6 de `test_fase2_sugerencias.py` (CA-RF-CLI-04-1 y 04-2). 13 unitarias nuevas (una de propiedades con `hypothesis`); cobertura de `inventario` 91,9 % |
@@ -28,7 +29,20 @@
 
 ## Tarea siguiente
 
-T-022 (entradas: emisión y QR) y luego T-023 (compras: el flujo completo), que desbloquea casi todas las de `test_fase3_*.py`.
+T-023 (compras: el flujo completo), que desbloquea casi todas las de `test_fase3_*.py`. Debe agregar las FK pendientes de las dudas 85 y 96 y registrar `entradas.registrar_codigos_compra`.
+
+## Estado de las pruebas (2026-11-14, tras T-022)
+
+`make probar-aceptacion` (todas las fases, entorno recién levantado): **138 pasan, 91 fallan, 21 errores, 2 omitidas**.
+
+| Grupo | Resultado | Por qué fallan |
+|---|---|---|
+| Fases 0 a 2 | 10 fallan (antes 11) | Las mismas de la tabla de T-019 menos `05_3`: la verificadora la corrigió (E-5 a E-7), así que **la duda 74 queda resuelta**. Siguen: CA-RF-GER-16-1 (T-046/T-047), 7.4 (T-041), CA-RNF-USA-04-1 (duda 59), 3 de apartados (T-023) y 1 (T-042), 3 de precios (T-023, T-027, T-046) |
+| Fase 3 | **1 pasa** (`test_CA_RF_CLI_09_1_llaves_publicas_es_publica_y_con_cache`); 81 fallan y 21 errores; 1 omitida | Todas en `POST /compras` (`404`, T-023) o en rutas de tareas posteriores: lo esperado |
+
+**Caja blanca de T-022:** `servidor/pruebas/unitarias/entradas/` (26: formato exacto con el ejemplo de E09 §9.1, determinismo, alteración de carga o firma, otra llave, `kid` desconocido, último carácter no canónico, cargas mal formadas firmadas → `QR_ILEGIBLE`, banderas, RN-31, orden por omisión y una de propiedades con 400 ejemplos) y `servidor/pruebas/integracion/entradas/test_entradas.py` (2: emitir y ver con token que verifica contra `GET /entradas/llaves-publicas`, B no ve lo de A, permisos de taquilla por sede, `entrada_viva_uq`, anular idempotente y volver a emitir, eventos de la bandeja, INV-02; llave única con 5 a la vez, privada nunca en claro, AAD y rotación `solo_verificacion` / `retirada`).
+
+**Totales:** `make revisar` pasa; servidor **420 unitarias y 163 de integración**; `make invariantes` todas en `ok` (INV-02 ya se ejecuta con `entrada`); `make openapi` regenerado (**69 operaciones**, 3 nuevas, con `x-kc-acceso` `publico`, `cliente` y `sesion`); la migración `0008` sube, baja y vuelve a subir.
 
 ## Estado de las pruebas de la fase 3 (2026-11-14, tras T-021)
 
@@ -669,7 +683,7 @@ T-002 a T-007 no tienen criterios CA propios que ya se puedan probar por API. Su
    - **E09 §4.1 `antifraude.verificar_limite('apartar')`:** no se llama; llega con `antifraude`.
    - **Regla 2 de E09 §3 (límite por cuenta en preventa):** llega con las preventas (T-037).
    - **Fila sin Redis:** en `general` se deja pasar. En una preventa la excepción sube como `500`: E09 §6.6 pide `503` con `Retry-After: 5`, pero E02 §11 no tiene un código para eso. Se resuelve en T-036/T-037.
-74. **`test_CA_RF_CLI_05_3_delete_libera_de_inmediato` contradice E09 §3.1.** La prueba aparta E-1, E-2 y E-3 en una función vacía. E-4 es el último asiento del segmento 1–4 (V03 §3.2; `SEGMENTOS_REGULAR` de `kc/asientos.py`). Sus vecinos son E-3 (de la selección) y el borde, que E09 §3.1 cuenta como ocupado: E-4 queda **aislado**, y hay alternativas en toda la sala. El servidor responde `ASIENTO_AISLADO` y la prueba espera `201`. Se pide a la verificadora elegir, por ejemplo, E-1 a E-4, o E-5 a E-7 con E-8 libre al lado. No se modificó la prueba.
+74. **(Resuelta el 2026-11-14: la verificadora cambió la prueba a E-5 a E-7.) `test_CA_RF_CLI_05_3_delete_libera_de_inmediato` contradice E09 §3.1.** La prueba aparta E-1, E-2 y E-3 en una función vacía. E-4 es el último asiento del segmento 1–4 (V03 §3.2; `SEGMENTOS_REGULAR` de `kc/asientos.py`). Sus vecinos son E-3 (de la selección) y el borde, que E09 §3.1 cuenta como ocupado: E-4 queda **aislado**, y hay alternativas en toda la sala. El servidor responde `ASIENTO_AISLADO` y la prueba espera `201`. Se pide a la verificadora elegir, por ejemplo, E-1 a E-4, o E-5 a E-7 con E-8 libre al lado. No se modificó la prueba.
 75. **T-018 — detalles que E07 §6 no fija.** Decisiones conservadoras:
    - Un `asiento_id` repetido en el pedido → `LIMITE_ASIENTOS` (regla 1, "cantidad"); un asiento que no es de la sala de la función → `ASIENTO_NO_DISPONIBLE` con ese id.
    - `DELETE` de un apartado que ya no está activo → `ESTADO_INVALIDO`. `GET` o `DELETE` de un apartado ajeno → `NO_ENCONTRADO` (V01 §5).
@@ -707,6 +721,27 @@ T-002 a T-007 no tienen criterios CA propios que ya se puedan probar por API. Su
 84. **E03 §6 — `ResultadoReembolso` y `AvisoPasarela` sin campos.** E03 los nombra pero no los define. Se usaron los campos del reembolso de E08 §5.2 (`estado`, `referencia_pasarela`, `clave_idempotencia`, `monto_centimos`, `referencia_cargo`, `motivo`) y, para el aviso, `evento_id`, `tipo`, `creado_en`, `cuerpo` y el cargo o el reembolso ya traducidos. `estado` del reembolso: `completado`, `pendiente` o `rechazado` (el simulador solo da `completado`).
 85. **E06 §7 — `intento_pago.compra_id` sin clave foránea todavía.** `compra` llega con T-023: la migración `0007` deja la columna sin FK y T-023 la agrega (E06 §1 regla 7, como en las migraciones anteriores). La restricción `UNIQUE (compra_id, clave_idempotencia)` se nombró `intento_pago_compra_clave_uq` para poder distinguirla de `intento_pago_en_proceso_uq` al traducir el error.
 86. **`KC_PASARELA=mercadopago` sin adaptador.** El arranque falla con un error de configuración en lugar de usar la simulada en silencio. El adaptador es opcional (T-059).
+87. **E06 §8 — `token_qr` no se guarda.** La tabla `entrada` no tiene columna para el token. Como Ed25519 es determinista (RFC 8032), se vuelve a firmar con la llave `kid` de la entrada cada vez que se muestra: siempre sale el mismo token. Si la llave de esa entrada pasa a `retirada` (sin privada), la entrada vigente se muestra con `token_qr: null`; la rotación de llaves no tiene tarea propia en G01.
+88. **E09 §9 — quién crea la primera `llave_firma`.** Ni E06 ni V03 lo dicen. La primera operación que la necesita (emitir o `GET /entradas/llaves-publicas`) crea `k1` si no hay llave `activa`; dos a la vez no crean dos (`llave_firma_activa_uq` + `ON CONFLICT DO NOTHING`). Así funciona igual en `local`, `prueba` (el reinicio vacía la tabla) y `demo`. Los `kid` siguen `k1`, `k2`… La privada se guarda cifrada con `plataforma.cripto` (AAD `llave_firma.clave_privada_cifrada`).
+89. **E09 §9.2 — base64url estricto.** Al verificar se exige la forma canónica de base64url (re-codificar debe dar el mismo texto). Sin eso, los bits sobrantes del último carácter dejaban tokens "alterados" que seguían verificando. El lector del navegador (T-034) debería hacer lo mismo.
+90. **E07 §7 — piezas de la vista que son de módulos de arriba.** `funcion` (`funcion_resumen`) es de `cartelera` (N7) y `codigo_compra` de `compras` (N6); `entradas` (N5) no puede importarlos. Se registran desde `principal` (`registrar_resumen_funciones`, `registrar_codigos_compra`), como en las dudas 50 y 70. Se pide agregarlos a la tabla de E03 §7.3. Hasta T-023, `codigo_compra` es `null`; `oferta_reventa_id` es `null` hasta T-040. El `funcion_resumen` trae el `precio_desde` y la disponibilidad de ese momento, como en la cartelera.
+91. **E07 §7 — `revendible`.** Se calcula con lo que depende de la entrada (RN-31, E09 §11.1): `vigente`, tipo revendible (`tipo_entrada.revendible`, solo `adulto`), no cortesía y venta web abierta. El tope de ofertas por persona y función no es de la entrada: lo revisa `POST /reventas` (T-040).
+92. **E07 §7 — orden por omisión de `GET /yo/entradas`.** "Las de funciones no terminadas primero": las no terminadas por inicio ascendente (la más próxima primero) y después las terminadas por inicio descendente (la más reciente primero); empate por asiento. No hay paginación: E07 responde `{items}` sin cursor.
+93. **E07 §7 — `GET /entradas/{id}` para el personal.** Un cliente que pide una entrada ajena recibe `NO_ENCONTRADO`. El personal necesita `taquilla.vender` en la sede de la función (leída de la base): sin el permiso o en otra sede, `SIN_PERMISO`. Si la entrada no existe, el personal recibe primero la revisión del permiso (sin sede) y después `NO_ENCONTRADO`, para no revelar existencia a quien no puede verla.
+94. **E05 §2.2 — motivos de `anular`.** `entradas.anular` acepta `reembolso` y `funcion_cancelada` (desde `vigente`) y `revendida` (desde `en_reventa`), los únicos que nombra E05. El cambio de función (RN-29, T-041) necesitará otro motivo (¿`cambio_funcion`?), que no está en E02: se pide fijarlo. Es idempotente: lo que ya no está en el estado de origen no se toca. Publica `entrada.anulada`; `emitir` publica `entrada.emitida` (E08 §1.2).
+95. **Cortesías en `emitir`.** Quedó el parámetro `cortesia_id` (precio 0, `t = CO`, `requiere_documento = false`), sin probar a fondo: lo completa T-042. Se eligió `requiere_documento = false` porque una cortesía no es tarifa reducida (RN-17); confirmar.
+96. **E06 §8 — claves foráneas pendientes.** `entrada.compra_id` y `compra_item_id` (T-023) y `cortesia_id` (T-042) quedan sin FK hasta que existan sus tablas, igual que `intento_pago.compra_id` (duda 85). `asiento_funcion.entrada_id → entrada(id)` ya se agregó, diferible como pide E06 §8.
+
+## Resumen de la sesión de la fase 3, sesión 1 (T-021 y T-022, 2026-11-14)
+
+- **Hechas:** T-021 (pagos: puerto e intentos) y T-022 (entradas: emisión y QR). Cada una en su rama desde `main` y fusionada con `--no-ff`.
+- **Aceptación:** 138 pasan. En fase 3 pasa la de llaves públicas; el resto espera T-023, como se esperaba.
+- **Caja blanca:** servidor 420 unitarias y 163 de integración (antes 353 y 134 tras T-019). La batería de contrato del puerto corre contra el simulador real en un subproceso.
+- **Sin probar de punta a punta:** CA-RF-SIS-03-1 a 3 y CA-RNF-COM-02-1 por la API (falta `POST /compras/{id}/pagos`, T-023); solo están en caja blanca. Las cortesías en `emitir` (duda 95). `verificar_aviso` está probado por la batería, pero la ruta del aviso es de T-024.
+- **Sin dependencias nuevas.**
+- **Fuera de esta sesión:** la rama `t-020a-sistema-de-diseno` (7 commits) no estaba fusionada en `main` al empezar; T-021 y T-022 salieron de `main` sin ella, como se pidió. No se tocó.
+- **Sin publicar:** nada se subió a GitHub.
+- **Dudas nuevas:** de la 80 a la 96. Las más importantes de revisar: 82 (cómo se cuentan las fallas del cortacircuitos), 83 (turno de prueba tomado en T1), 88 (quién crea la primera llave), 89 (base64url estricto, también para el lector de T-034), 90 (registros nuevos para E03 §7.3) y 94 (motivo de anulación del cambio de función).
 
 ## Resumen de la sesión de la fase 1 (T-013 a T-015, 2026-11-13)
 

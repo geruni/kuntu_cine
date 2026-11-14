@@ -92,6 +92,12 @@ async def tipos_entrada(sesion: AsyncSession) -> tuple[dominio.TipoEntrada, ...]
     return tuple(_tipo_dominio(f) for f in filas)
 
 
+async def datos_tipos(sesion: AsyncSession) -> dict[str, Any]:
+    """Por codigo: ``abreviatura, nombre, requiere_documento, documento_texto, revendible,
+    activo``… (para emitir y mostrar entradas)."""
+    return {f.codigo: f for f in await repositorio.tipos(sesion)}
+
+
 async def listar_tipos(sesion: AsyncSession) -> dict[str, Any]:
     return {"items": [vista_tipo(f) for f in await repositorio.tipos(sesion)]}
 

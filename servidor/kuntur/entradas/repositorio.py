@@ -1,0 +1,136 @@
+"""SQL de ``entradas``: ``llave_firma`` y ``entrada`` (E06 §8). Solo tablas propias: lo que hace
+falta de la funcion se pide a la fachada de ``catalogo``."""
+
+from collections.abc import Sequence
+from datetime import datetime
+from typing import Any
+from uuid import UUID
+
+from sqlalchemy import Row, text
+from sqlalchemy.ext.asyncio import AsyncSession
+
+# --- llave_firma ------------------------------------------------------------------------
+
+
+async def llave_activa(sesion: AsyncSession) -> Row[Any] | None:
+    return (
+        await sesion.execute(
+            text(
+                "SELECT kid, clave_publica, clave_privada_cifrada FROM llave_firma "
+                "WHERE estado = 'activa'"
+            )
+        )
+    ).one_or_none()
+
+
+async def llave(sesion: AsyncSession, kid: str) -> Row[Any] | None:
+    return (
+        await sesion.execute(
+            text(
+                "SELECT kid, estado, clave_publica, clave_privada_cifrada FROM llave_firma "
+                "WHERE kid = :kid"
+            ),
+            {"kid": kid},
+        )
+    ).one_or_none()
+
+
+async def llaves_publicas(sesion: AsyncSession) -> list[Row[Any]]:
+    filas = await sesion.execute(
+        text(
+            "SELECT kid, algoritmo, clave_publica FROM llave_firma "
+            "WHERE estado IN ('activa','solo_verificacion') ORDER BY creada_en, kid"
+        )
+    )
+    return list(filas)
+
+
+async def kids(sesion: AsyncSession) -> list[str]:
+    return list((await sesion.execute(text("SELECT kid FROM llave_firma"))).scalars())
+
+
+async def insertar_llave_si_no_hay_activa(
+    sesion: AsyncSession, kid: str, publica: bytes, privada_cifrada: bytes, ahora: datetime
+) -> bool:
+    """Falso si otra transaccion ya creo la llave activa (o ese ``kid``): gana la primera."""
+    resultado = await sesion.execute(
+        text(
+            "INSERT INTO llave_firma (kid, clave_publica, clave_privada_cifrada, estado, "
+            "creada_en) VALUES (:kid, :pub, :priv, 'activa', :ahora) ON CONFLICT DO NOTHING"
+        ),
+        {"kid": kid, "pub": publica, "priv": privada_cifrada, "ahora": ahora},
+    )
+    return bool(getattr(resultado, "rowcount", 0))
+
+
+# --- entrada ----------------------------------------------------------------------------
+
+_COLUMNAS = (
+    "id, compra_id, compra_item_id, cortesia_id, funcion_id, asiento_id, asiento_etiqueta, "
+    "cuenta_id, tipo_entrada, es_cortesia, precio_centimos, estado, requiere_documento, "
+    "entrada_origen_id, motivo_anulacion, fuera, kid, emitida_en, usada_en, anulada_en"
+)
+
+
+async def insertar(sesion: AsyncSession, filas: Sequence[dict[str, Any]]) -> None:
+    """Protegido por ``entrada_viva_uq`` (INV-01): un asiento vivo dos veces es un error."""
+    await sesion.execute(
+        text(
+            "INSERT INTO entrada (id, compra_id, compra_item_id, cortesia_id, funcion_id, "
+            "asiento_id, asiento_etiqueta, cuenta_id, tipo_entrada, es_cortesia, "
+            "precio_centimos, estado, requiere_documento, entrada_origen_id, kid, emitida_en) "
+            "VALUES (:id, :compra_id, :compra_item_id, :cortesia_id, :funcion_id, :asiento_id, "
+            ":asiento_etiqueta, :cuenta_id, :tipo_entrada, :es_cortesia, :precio_centimos, "
+            "'vigente', :requiere_documento, :entrada_origen_id, :kid, :emitida_en)"
+        ),
+        list(filas),
+    )
+
+
+async def por_ids(sesion: AsyncSession, ids: Sequence[UUID]) -> list[Row[Any]]:
+    filas = await sesion.execute(
+        text(f"SELECT {_COLUMNAS} FROM entrada WHERE id = ANY(:ids) ORDER BY id"),  # noqa: S608
+        {"ids": list(ids)},
+    )
+    return list(filas)
+
+
+async def de_cuenta(sesion: AsyncSession, cuenta_id: UUID, estado: str | None) -> list[Row[Any]]:
+    filtro = "" if estado is None else " AND estado = :estado"
+    filas = await sesion.execute(
+        text(
+            f"SELECT {_COLUMNAS} FROM entrada WHERE cuenta_id = :c{filtro} "  # noqa: S608
+            "ORDER BY emitida_en, asiento_etiqueta, id"
+        ),
+        {"c": cuenta_id, "estado": estado},
+    )
+    return list(filas)
+
+
+async def de_compra(sesion: AsyncSession, compra_id: UUID) -> list[Row[Any]]:
+    filas = await sesion.execute(
+        text(
+            f"SELECT {_COLUMNAS} FROM entrada WHERE compra_id = :c "  # noqa: S608
+            "ORDER BY asiento_etiqueta, id"
+        ),
+        {"c": compra_id},
+    )
+    return list(filas)
+
+
+async def anular(
+    sesion: AsyncSession, ids: Sequence[UUID], origenes: Sequence[str], motivo: str, ahora: datetime
+) -> list[Row[Any]]:
+    """``<origen> → anulada`` en orden de ``id`` (orden de bloqueo fijo). Devuelve las que cambio:
+    las que ya no estaban en un estado de origen no se tocan."""
+    filas = await sesion.execute(
+        text(
+            "WITH objetivo AS (SELECT id FROM entrada WHERE id = ANY(:ids) "
+            "AND estado = ANY(:origenes) ORDER BY id FOR UPDATE) "
+            "UPDATE entrada e SET estado = 'anulada', motivo_anulacion = :motivo, "
+            "anulada_en = :ahora FROM objetivo o WHERE e.id = o.id "
+            "AND e.estado = ANY(:origenes) RETURNING e.id, e.funcion_id"
+        ),
+        {"ids": list(ids), "origenes": list(origenes), "motivo": motivo, "ahora": ahora},
+    )
+    return list(filas)

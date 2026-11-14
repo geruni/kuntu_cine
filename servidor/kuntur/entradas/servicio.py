@@ -1,0 +1,368 @@
+"""Entradas: llaves de firma, emision, anulacion y vistas (E09 §9, E06 §8, E07 §7).
+
+- La llave privada Ed25519 vive solo cifrada en ``llave_firma`` (AES-256-GCM con
+  ``KC_CLAVE_DATOS``, E10 §6) y nunca sale del servidor (CS-15). Si no hay llave ``activa``, la
+  primera operacion que la necesita la crea; dos a la vez no crean dos (``llave_firma_activa_uq``).
+- ``token_qr`` no se guarda: Ed25519 es determinista y se vuelve a firmar al mostrar la entrada.
+- Las transiciones son las de E05 §2.2, escritas como ``UPDATE … WHERE estado = <origen>``.
+"""
+
+import re
+from collections.abc import Awaitable, Callable, Sequence
+from dataclasses import dataclass
+from datetime import datetime
+from typing import Any, Literal
+from uuid import UUID
+
+import uuid6
+from cryptography.hazmat.primitives import serialization
+from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from kuntur.catalogo import fachada as catalogo
+from kuntur.entradas import dominio, repositorio
+from kuntur.plataforma import outbox
+from kuntur.plataforma.cripto import Cifrador
+from kuntur.plataforma.dinero import a_texto
+from kuntur.plataforma.errores import ErrorDeNegocio
+from kuntur.plataforma.reloj import en_lima
+from kuntur.precios import fachada as precios
+
+AAD_PRIVADA = "llave_firma.clave_privada_cifrada"  # E10 §6: "<tabla>.<columna>"
+EstadoEntrada = Literal["vigente", "en_reventa", "usada", "anulada", "vencida"]
+MotivoAnulacion = Literal["reembolso", "funcion_cancelada", "revendida"]
+
+# E05 §2.2: desde donde se anula segun el motivo.
+_ORIGEN_ANULACION: dict[str, tuple[str, ...]] = {
+    "reembolso": ("vigente",),
+    "funcion_cancelada": ("vigente",),
+    "revendida": ("en_reventa",),
+}
+
+# --- complementos de modulos de nivel superior (E03 §7.3) ---------------------------------
+# La vista de E07 §7 lleva ``funcion_resumen`` (de cartelera, N7) y ``codigo_compra`` (de compras,
+# N6). entradas (N5) no puede importarlos: ``principal`` registra quien los da.
+
+ResumenFunciones = Callable[[AsyncSession, Sequence[UUID], datetime], Awaitable[dict[UUID, Any]]]
+CodigosCompra = Callable[[AsyncSession, Sequence[UUID]], Awaitable[dict[UUID, str]]]
+_resumen_funciones: list[ResumenFunciones] = []
+_codigos_compra: list[CodigosCompra] = []
+
+
+def registrar_resumen_funciones(fuente: ResumenFunciones) -> None:
+    _resumen_funciones[:] = [fuente]
+
+
+def registrar_codigos_compra(fuente: CodigosCompra) -> None:
+    _codigos_compra[:] = [fuente]
+
+
+# --- llaves -----------------------------------------------------------------------------
+
+
+@dataclass(frozen=True)
+class Firmador:
+    """Firma con la llave activa. Se crea por peticion: la llave privada no queda en memoria."""
+
+    kid: str
+    _privada: Ed25519PrivateKey
+
+    def firmar(self, carga: dominio.CargaQR) -> str:
+        return dominio.firmar(carga, self.kid, self._privada.sign)
+
+
+def _privada(cifrador: Cifrador, cifrada: bytes) -> Ed25519PrivateKey:
+    return Ed25519PrivateKey.from_private_bytes(cifrador.descifrar_bytes(cifrada, AAD_PRIVADA))
+
+
+def _siguiente_kid(existentes: Sequence[str]) -> str:
+    numeros = [int(m.group(1)) for k in existentes if (m := re.fullmatch(r"k(\d+)", k))]
+    return f"k{max(numeros, default=0) + 1}"
+
+
+async def asegurar_llave_activa(sesion: AsyncSession, cifrador: Cifrador, ahora: datetime) -> str:
+    """El ``kid`` de la llave activa; la crea si no hay ninguna."""
+    fila = await repositorio.llave_activa(sesion)
+    if fila is not None:
+        return str(fila.kid)
+    privada = Ed25519PrivateKey.generate()
+    crudo_privado = privada.private_bytes(
+        serialization.Encoding.Raw, serialization.PrivateFormat.Raw, serialization.NoEncryption()
+    )
+    publica = privada.public_key().public_bytes(
+        serialization.Encoding.Raw, serialization.PublicFormat.Raw
+    )
+    await repositorio.insertar_llave_si_no_hay_activa(
+        sesion,
+        _siguiente_kid(await repositorio.kids(sesion)),
+        publica,
+        cifrador.cifrar(crudo_privado, AAD_PRIVADA),
+        ahora,
+    )
+    # Si otra transaccion la creo a la vez, esta consulta (READ COMMITTED) ya la ve.
+    fila = await repositorio.llave_activa(sesion)
+    if fila is None:
+        raise RuntimeError("no se pudo crear la llave de firma activa")
+    return str(fila.kid)
+
+
+async def firmador_activo(sesion: AsyncSession, cifrador: Cifrador, ahora: datetime) -> Firmador:
+    kid = await asegurar_llave_activa(sesion, cifrador, ahora)
+    fila = await repositorio.llave(sesion, kid)
+    assert fila is not None and fila.clave_privada_cifrada is not None  # noqa: S101
+    return Firmador(kid, _privada(cifrador, fila.clave_privada_cifrada))
+
+
+async def _firmador_de(sesion: AsyncSession, cifrador: Cifrador, kid: str) -> Firmador | None:
+    """La llave con la que se emitio la entrada. ``None`` si ya se retiro (sin privada)."""
+    fila = await repositorio.llave(sesion, kid)
+    if fila is None or fila.clave_privada_cifrada is None or fila.estado == "retirada":
+        return None
+    return Firmador(kid, _privada(cifrador, fila.clave_privada_cifrada))
+
+
+async def llaves_publicas(
+    sesion: AsyncSession, cifrador: Cifrador, ahora: datetime
+) -> dict[str, Any]:
+    """``GET /entradas/llaves-publicas`` (E07 §7): las ``activa`` y ``solo_verificacion``."""
+    await asegurar_llave_activa(sesion, cifrador, ahora)
+    return {
+        "llaves": [
+            {
+                "kid": f.kid,
+                "algoritmo": f.algoritmo,
+                "clave_publica": dominio.b64url(f.clave_publica),
+            }
+            for f in await repositorio.llaves_publicas(sesion)
+        ]
+    }
+
+
+async def llaves_para_verificar(sesion: AsyncSession) -> dict[str, bytes]:
+    """``kid`` → llave publica cruda, para ``dominio.verificar`` (ingreso, T-032)."""
+    return {f.kid: bytes(f.clave_publica) for f in await repositorio.llaves_publicas(sesion)}
+
+
+# --- emision y anulacion ----------------------------------------------------------------
+
+
+@dataclass(frozen=True)
+class EntradaPorEmitir:
+    funcion_id: UUID
+    asiento_id: UUID
+    asiento_etiqueta: str
+    tipo_entrada: str
+    precio_centimos: int
+    compra_item_id: UUID | None = None
+
+
+async def emitir(
+    sesion: AsyncSession,
+    cifrador: Cifrador,
+    items: Sequence[EntradaPorEmitir],
+    *,
+    cuenta_id: UUID | None,
+    ahora: datetime,
+    compra_id: UUID | None = None,
+    cortesia_id: UUID | None = None,
+    entrada_origen_id: UUID | None = None,
+) -> list[UUID]:
+    """Crea las entradas ``vigente`` en la transaccion de quien llama y publica
+    ``entrada.emitida`` por cada una (outbox). Devuelve los ``id`` en el orden de ``items``.
+
+    Un asiento que ya tiene una entrada viva viola ``entrada_viva_uq`` (INV-01) y la transaccion
+    entera se revierte: nunca se vende un asiento dos veces.
+    """
+    if not items:
+        return []
+    tipos = await precios.datos_tipos(sesion)
+    es_cortesia = cortesia_id is not None
+    kid = await asegurar_llave_activa(sesion, cifrador, ahora)
+    filas: list[dict[str, Any]] = []
+    for item in items:
+        tipo = tipos.get(item.tipo_entrada)
+        if tipo is None:
+            raise ErrorDeNegocio("VALIDACION", f"No existe el tipo de entrada {item.tipo_entrada}.")
+        if es_cortesia != (item.precio_centimos == 0) or item.precio_centimos < 0:
+            raise ErrorDeNegocio("VALIDACION", "Precio de entrada invalido.")
+        filas.append(
+            {
+                "id": uuid6.uuid7(),
+                "compra_id": compra_id,
+                "compra_item_id": item.compra_item_id,
+                "cortesia_id": cortesia_id,
+                "funcion_id": item.funcion_id,
+                "asiento_id": item.asiento_id,
+                "asiento_etiqueta": item.asiento_etiqueta,
+                "cuenta_id": cuenta_id,
+                "tipo_entrada": item.tipo_entrada,
+                "es_cortesia": es_cortesia,
+                "precio_centimos": item.precio_centimos,
+                # Una cortesia no es tarifa reducida: no hay documento que verificar (RN-17).
+                "requiere_documento": bool(tipo.requiere_documento) and not es_cortesia,
+                "entrada_origen_id": entrada_origen_id,
+                "kid": kid,
+                "emitida_en": ahora,
+            }
+        )
+    await repositorio.insertar(sesion, filas)
+    ids: list[UUID] = [f["id"] for f in filas]
+    for fila in filas:
+        await outbox.publicar(
+            sesion,
+            "entrada.emitida",
+            str(fila["id"]),
+            {
+                "entrada_id": str(fila["id"]),
+                "funcion_id": str(fila["funcion_id"]),
+                "cuenta_id": None if cuenta_id is None else str(cuenta_id),
+            },
+            ahora=ahora,
+        )
+    return ids
+
+
+async def anular(
+    sesion: AsyncSession, entrada_ids: Sequence[UUID], motivo: MotivoAnulacion, ahora: datetime
+) -> list[UUID]:
+    """``vigente → anulada`` (``reembolso``, ``funcion_cancelada``) o ``en_reventa → anulada``
+    (``revendida``), E05 §2.2. Idempotente: devuelve solo las que cambio ahora; las demas (ya
+    anuladas, usadas, vencidas…) no se tocan. Publica ``entrada.anulada`` por cada una."""
+    origenes = _ORIGEN_ANULACION.get(motivo)
+    if origenes is None:
+        raise ValueError(f"motivo de anulacion desconocido: {motivo}")
+    cambiadas = await repositorio.anular(sesion, sorted(set(entrada_ids)), origenes, motivo, ahora)
+    for fila in cambiadas:
+        await outbox.publicar(
+            sesion,
+            "entrada.anulada",
+            fila.id,
+            {"entrada_id": str(fila.id), "funcion_id": str(fila.funcion_id), "motivo": motivo},
+            ahora=ahora,
+        )
+    return [f.id for f in cambiadas]
+
+
+# --- vistas (E07 §7) --------------------------------------------------------------------
+
+
+def carga_de(entrada: Any, funcion: Any, tipo: Any) -> dominio.CargaQR:
+    return dominio.CargaQR(
+        e=entrada.id,
+        f=entrada.funcion_id,
+        s=funcion.sede_codigo,
+        l=int(funcion.sala_numero),
+        a=entrada.asiento_etiqueta,
+        t=dominio.ABREVIATURA_CORTESIA if entrada.es_cortesia else tipo.abreviatura,
+        d=dominio.banderas(
+            requiere_documento=entrada.requiere_documento, clasificacion=funcion.clasificacion
+        ),
+        i=dominio.segundos_unix(funcion.inicia_en),
+        m=dominio.segundos_unix(entrada.emitida_en),
+    )
+
+
+async def _vistas(
+    sesion: AsyncSession, cifrador: Cifrador, entradas: Sequence[Any], ahora: datetime
+) -> list[dict[str, Any]]:
+    if not entradas:
+        return []
+    funcion_ids = sorted({e.funcion_id for e in entradas})
+    funciones = await catalogo.funciones_para_entradas(sesion, funcion_ids)
+    tipos = await precios.datos_tipos(sesion)
+    resumenes = (
+        await _resumen_funciones[0](sesion, funcion_ids, ahora) if _resumen_funciones else {}
+    )
+    compra_ids = sorted({e.compra_id for e in entradas if e.compra_id is not None})
+    codigos = await _codigos_compra[0](sesion, compra_ids) if _codigos_compra and compra_ids else {}
+    firmadores: dict[str, Firmador | None] = {}
+    vistas = []
+    for e in entradas:
+        funcion, tipo = funciones[e.funcion_id], tipos[e.tipo_entrada]
+        token = None
+        # RN-33: una entrada en reventa (o en cualquier estado que no sea vigente) no muestra QR.
+        if e.estado == "vigente":
+            if e.kid not in firmadores:
+                firmadores[e.kid] = await _firmador_de(sesion, cifrador, e.kid)
+            firmador = firmadores[e.kid]
+            token = None if firmador is None else firmador.firmar(carga_de(e, funcion, tipo))
+        vistas.append(
+            {
+                "id": str(e.id),
+                "estado": e.estado,
+                "compra_id": None if e.compra_id is None else str(e.compra_id),
+                "codigo_compra": codigos.get(e.compra_id) if e.compra_id else None,
+                "funcion": resumenes.get(e.funcion_id) or {"id": str(e.funcion_id)},
+                "asiento_etiqueta": e.asiento_etiqueta,
+                "tipo_entrada": e.tipo_entrada,
+                "es_cortesia": e.es_cortesia,
+                "precio": a_texto(e.precio_centimos),
+                "requiere_documento": e.requiere_documento,
+                "documento_texto": tipo.documento_texto if e.requiere_documento else None,
+                "token_qr": token,
+                "revendible": revendible(e, funcion, tipo, ahora),
+                "oferta_reventa_id": None,  # llega con la reventa (T-040)
+                "emitida_en": en_lima(e.emitida_en),
+            }
+        )
+    return vistas
+
+
+def revendible(entrada: Any, funcion: Any, tipo: Any, ahora: datetime) -> bool:
+    """RN-31 (E05 §2.2, E09 §11.1) en lo que depende de la entrada: ``vigente``, tipo revendible
+    (``adulto``), no cortesia y venta web abierta. El tope de ofertas por persona y funcion lo
+    revisa ``POST /reventas``."""
+    return (
+        entrada.estado == "vigente"
+        and bool(tipo.revendible)
+        and not entrada.es_cortesia
+        and catalogo.dominio.venta_web_abierta(funcion.estado, funcion.inicia_en, ahora)
+    )
+
+
+def _orden_por_omision(vistas_y_filas: list[tuple[Any, Any]], ahora: datetime) -> list[Any]:
+    """E07 §7: primero las de funciones no terminadas (la mas proxima primero); despues las de
+    funciones terminadas (la mas reciente primero)."""
+    pendientes = [(f, e) for f, e in vistas_y_filas if f.termina_en > ahora]
+    terminadas = [(f, e) for f, e in vistas_y_filas if f.termina_en <= ahora]
+    pendientes.sort(key=lambda p: (p[0].inicia_en, p[1].asiento_etiqueta, p[1].id))
+    terminadas.sort(key=lambda p: (-p[0].inicia_en.timestamp(), p[1].asiento_etiqueta, p[1].id))
+    return [e for _, e in pendientes + terminadas]
+
+
+async def de_cuenta(
+    sesion: AsyncSession,
+    cifrador: Cifrador,
+    cuenta_id: UUID,
+    estado: EstadoEntrada | None,
+    ahora: datetime,
+) -> dict[str, Any]:
+    """``GET /yo/entradas`` (RF-CLI-11): solo las de la cuenta."""
+    filas = await repositorio.de_cuenta(sesion, cuenta_id, estado)
+    funciones = await catalogo.funciones_para_entradas(
+        sesion, sorted({e.funcion_id for e in filas})
+    )
+    ordenadas = _orden_por_omision([(funciones[e.funcion_id], e) for e in filas], ahora)
+    return {"items": await _vistas(sesion, cifrador, ordenadas, ahora)}
+
+
+async def vistas_de_compra(
+    sesion: AsyncSession, cifrador: Cifrador, compra_id: UUID, ahora: datetime
+) -> list[dict[str, Any]]:
+    """Las entradas de una compra (para la vista de la compra y el correo, T-023 y T-027)."""
+    return await _vistas(sesion, cifrador, await repositorio.de_compra(sesion, compra_id), ahora)
+
+
+async def una(
+    sesion: AsyncSession, cifrador: Cifrador, entrada_id: UUID, ahora: datetime
+) -> tuple[Any, Any, dict[str, Any]] | None:
+    """``(entrada, funcion, vista)`` o ``None``. La autorizacion la decide el router."""
+    filas = await repositorio.por_ids(sesion, [entrada_id])
+    if not filas:
+        return None
+    (entrada,) = filas
+    funcion = (await catalogo.funciones_para_entradas(sesion, [entrada.funcion_id]))[
+        entrada.funcion_id
+    ]
+    (vista,) = await _vistas(sesion, cifrador, filas, ahora)
+    return entrada, funcion, vista

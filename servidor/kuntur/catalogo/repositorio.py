@@ -304,6 +304,19 @@ async def funcion(
     ).one_or_none()
 
 
+async def funciones_para_entradas(sesion: AsyncSession, ids: Sequence[UUID]) -> list[Row[Any]]:
+    filas = await sesion.execute(
+        text(
+            "SELECT f.id, f.sede_id, d.codigo AS sede_codigo, s.numero AS sala_numero, "
+            "p.clasificacion, f.inicia_en, f.termina_en, f.estado FROM funcion f "
+            "JOIN pelicula p ON p.id = f.pelicula_id JOIN sala s ON s.id = f.sala_id "
+            "JOIN sede d ON d.id = f.sede_id WHERE f.id = ANY(:ids)"
+        ),
+        {"ids": list(ids)},
+    )
+    return list(filas)
+
+
 async def funciones_de_sede(
     sesion: AsyncSession, sede_id: UUID, desde: datetime, hasta: datetime
 ) -> list[Row[Any]]:
