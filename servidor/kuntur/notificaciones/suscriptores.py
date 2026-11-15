@@ -5,7 +5,7 @@ aguantar dos entregas del mismo evento (F19). La hora es la del evento (el suscr
 reloj). El ``tipo`` de cada notificacion es el nombre del evento que la origino (E06 §11).
 
 Lo que todavia no se publica no tiene suscriptor aqui: ``funcion.cancelada`` (T-041), ``oferta.*``
-(T-040), ``aforo.umbral_alcanzado`` (T-032), ``reclamo.registrado`` (T-047),
+(T-040), ``reclamo.registrado`` (T-047),
 ``cuenta.eliminada`` y ``antifraude.alerta_creada`` (T-043).
 """
 
@@ -14,7 +14,9 @@ from uuid import UUID
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from kuntur.cuentas import fachada as cuentas
 from kuntur.notificaciones import servicio
+from kuntur.plataforma import bd
 from kuntur.plataforma.dinero import a_texto
 from kuntur.plataforma.outbox import Evento
 
@@ -58,6 +60,11 @@ MENSAJES: dict[str, tuple[str, str, str | None]] = {
     "caja.diferencia_registrada": (
         "Diferencia de caja",
         "Un turno de caja cerró con una diferencia de S/ {monto} respecto de lo esperado.",
+        None,
+    ),
+    "aforo.umbral_alcanzado": (
+        "Aforo al {porcentaje} %",
+        "La sala {sala} llegó a {dentro} de {capacidad} personas dentro.",
         None,
     ),
     "conciliacion.diferencia_detectada": (
@@ -238,6 +245,51 @@ async def diferencia_de_caja(sesion: AsyncSession, evento: Evento) -> None:
     )  # fmt: skip
 
 
+def porcentaje(dentro: int, capacidad: int) -> int:
+    """Entero hacia abajo: 54 de 60 es 90 (E08 §3.2 ``aforo.alerta``)."""
+    return 0 if capacidad <= 0 else (dentro * 100) // capacidad
+
+
+async def aforo_umbral(sesion: AsyncSession, evento: Evento) -> None:
+    """RN-38: bandeja a los ``supervisor_sede`` de la sede (sin correo, E08 §2) y ``aforo.alerta``
+    en ``aforo:<sede_id>`` despues del ``COMMIT``. Si el evento llega dos veces, la segunda no crea
+    notificaciones ni repite la alerta."""
+    datos = evento.datos
+    sede_id = UUID(str(datos["sede_id"]))
+    dentro, capacidad = int(datos["dentro"]), int(datos["capacidad"])
+    pct = porcentaje(dentro, capacidad)
+    sala = datos.get("sala_numero")
+    titulo, cuerpo, _ = _texto(
+        evento.tipo, porcentaje=str(pct), sala=str(sala if sala is not None else "?"),
+        dentro=str(dentro), capacidad=str(capacidad),
+    )  # fmt: skip
+    supervisores = await cuentas.cuentas_con_rol(sesion, "supervisor_sede", sede_id)
+    nuevas = False
+    for cuenta_id in supervisores:
+        nuevas |= await servicio.notificar(
+            sesion, cuenta_id, evento.tipo, titulo, cuerpo,
+            _ids(datos, "funcion_id", "sede_id", "dentro", "capacidad"),
+            f"{evento.id}:{cuenta_id}", evento.creado_en,
+        )  # fmt: skip
+    if supervisores and not nuevas:
+        return  # ya se entrego antes: ni bandeja ni alerta otra vez
+    vivo = servicio.config().vivo
+    if vivo is None:
+        return
+    alerta = {
+        "funcion_id": str(datos["funcion_id"]),
+        "sala_numero": sala,
+        "dentro": dentro,
+        "capacidad": capacidad,
+        "porcentaje": pct,
+    }
+
+    async def avisar() -> None:
+        await vivo.publicar(f"aforo:{sede_id}", "aforo.alerta", alerta)
+
+    bd.al_confirmar(sesion, avisar)
+
+
 SUSCRIPTORES = {
     "compra.completada": compra,
     "compra.fallida": compra,
@@ -249,4 +301,5 @@ SUSCRIPTORES = {
     "aprobacion.resuelta": aprobacion_resuelta,
     "conciliacion.diferencia_detectada": diferencia_detectada,
     "caja.diferencia_registrada": diferencia_de_caja,
+    "aforo.umbral_alcanzado": aforo_umbral,
 }

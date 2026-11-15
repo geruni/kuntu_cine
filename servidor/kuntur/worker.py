@@ -222,6 +222,7 @@ def trabajos_del_sistema() -> list[Trabajo]:
         Trabajo("procesar_reembolsos", pagos.procesar_reembolsos, cada_seg=30.0),
         Trabajo("emitir_comprobantes", comprobantes.emitir_comprobantes, cada_seg=2.0),
         Trabajo("enviar_correos", notificaciones.enviar_correos, cada_seg=2.0),
+        Trabajo("vencer_entradas", entradas.vencer_entradas, cada_seg=300.0),
     ]
 
 

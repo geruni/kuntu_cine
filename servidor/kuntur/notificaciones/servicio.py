@@ -137,9 +137,11 @@ async def notificar_rol(
     ahora: datetime,
     *,
     excepto: UUID | None = None,
+    sede_id: UUID | None = None,
 ) -> list[UUID]:
-    """A todo el personal activo con ``rol`` (salvo ``excepto``). Devuelve a quienes."""
-    destinatarios = [c for c in await cuentas.cuentas_con_rol(sesion, rol) if c != excepto]
+    """A todo el personal activo con ``rol`` (salvo ``excepto``; con ``sede_id``, solo el de esa
+    sede). Devuelve a quienes."""
+    destinatarios = [c for c in await cuentas.cuentas_con_rol(sesion, rol, sede_id) if c != excepto]
     for cuenta_id in destinatarios:
         await notificar(
             sesion, cuenta_id, tipo, titulo, cuerpo, datos, f"{clave_base}:{cuenta_id}", ahora

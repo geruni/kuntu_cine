@@ -152,7 +152,9 @@ async def correo_de(sesion: AsyncSession, cuenta_id: UUID) -> str | None:
     return await repositorio.correo_activo(sesion, cuenta_id)
 
 
-async def cuentas_con_rol(sesion: AsyncSession, rol: str) -> list[UUID]:
+async def cuentas_con_rol(
+    sesion: AsyncSession, rol: str, sede_id: UUID | None = None
+) -> list[UUID]:
     """Para ``notificaciones``: el personal activo con ese rol (E08 §2: "a finanzas", "a los
-    gerentes")."""
-    return await repositorio.personal_activo_con_rol(sesion, rol)
+    gerentes"); con ``sede_id``, solo el de esa sede ("a los supervisores de la sede")."""
+    return await repositorio.personal_activo_con_rol(sesion, rol, sede_id)

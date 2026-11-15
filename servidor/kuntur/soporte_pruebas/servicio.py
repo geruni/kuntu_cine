@@ -24,6 +24,7 @@ from kuntur.catalogo import fachada as catalogo
 from kuntur.compras import fachada as compras
 from kuntur.cuentas import fachada as cuentas
 from kuntur.fila import fachada as fila
+from kuntur.ingreso import fachada as ingreso
 from kuntur.pagos import fachada as pagos
 from kuntur.parametros import fachada as parametros
 from kuntur.plataforma import outbox
@@ -147,6 +148,7 @@ async def reiniciar(
     # Redis solo guarda estado reconstruible (E03 §1): vaciarlo pone el reloj en desfase 0 y borra
     # las fallas activas, la fila, las caches y los limites.
     await redis.flushdb()
+    ingreso.olvidar_llaves()  # el reinicio crea otra llave k1: no verificar con la vieja
     for accion in AL_REINICIAR:
         await accion(config)
     await reloj.sincronizar()

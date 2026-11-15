@@ -159,3 +159,62 @@ async def anular(
         {"ids": list(ids), "origenes": list(origenes), "motivo": motivo, "ahora": ahora},
     )
     return list(filas)
+
+
+# --- ingreso (E09 §10.1) y vencimiento (E05 §2.2) ------------------------------------------
+
+
+async def marcar_usada(sesion: AsyncSession, entrada_id: UUID, ahora: datetime) -> bool:
+    r = await sesion.execute(
+        text(
+            "UPDATE entrada SET estado = 'usada', usada_en = :ahora "
+            "WHERE id = :id AND estado = 'vigente'"
+        ),
+        {"id": entrada_id, "ahora": ahora},
+    )
+    return bool(getattr(r, "rowcount", 0))
+
+
+async def cambiar_fuera(sesion: AsyncSession, entrada_id: UUID, fuera: bool) -> bool:
+    r = await sesion.execute(
+        text(
+            "UPDATE entrada SET fuera = :fuera "
+            "WHERE id = :id AND estado = 'usada' AND fuera = NOT :fuera"
+        ),
+        {"id": entrada_id, "fuera": fuera},
+    )
+    return bool(getattr(r, "rowcount", 0))
+
+
+async def de_funciones(sesion: AsyncSession, funcion_ids: Sequence[UUID]) -> list[Row[Any]]:
+    filas = await sesion.execute(
+        text(
+            "SELECT id, funcion_id, asiento_etiqueta, estado, tipo_entrada, requiere_documento, "
+            "fuera FROM entrada WHERE funcion_id = ANY(:f) "
+            "ORDER BY funcion_id, asiento_etiqueta, id"
+        ),
+        {"f": list(funcion_ids)},
+    )
+    return list(filas)
+
+
+async def funciones_con_vigentes(sesion: AsyncSession) -> list[UUID]:
+    filas = await sesion.execute(
+        text("SELECT DISTINCT funcion_id FROM entrada WHERE estado = 'vigente'")
+    )
+    return list(filas.scalars())
+
+
+async def vencer_lote(sesion: AsyncSession, funcion_ids: Sequence[UUID], limite: int) -> list[UUID]:
+    """``vigente → vencida`` de hasta ``limite`` entradas. ``SKIP LOCKED``: una entrada que una
+    puerta esta validando ahora no se espera; la toma el siguiente ciclo si sigue vigente."""
+    filas = await sesion.execute(
+        text(
+            "WITH objetivo AS (SELECT id FROM entrada WHERE funcion_id = ANY(:f) "
+            "AND estado = 'vigente' ORDER BY id LIMIT :limite FOR UPDATE SKIP LOCKED) "
+            "UPDATE entrada e SET estado = 'vencida' FROM objetivo o "
+            "WHERE e.id = o.id AND e.estado = 'vigente' RETURNING e.id"
+        ),
+        {"f": list(funcion_ids), "limite": limite},
+    )
+    return list(filas.scalars())
