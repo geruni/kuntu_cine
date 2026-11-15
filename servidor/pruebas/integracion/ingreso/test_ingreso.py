@@ -197,6 +197,12 @@ async def test_vencer_entradas_por_lotes(sistema: Sistema) -> None:
     assert r.status_code == 200, r.text
     sql = "SELECT count(*) FROM entrada WHERE funcion_id = :f AND estado = 'vigente'"
     assert await _uno(sistema, sql, f=UUID(fn)) == 2, "la funcion no termino: nada vence"
+    sql_v = (
+        "SELECT array_agg(af.version ORDER BY e.asiento_etiqueta) FROM entrada e "
+        "JOIN asiento_funcion af ON af.funcion_id = e.funcion_id AND af.asiento_id = e.asiento_id "
+        "WHERE e.funcion_id = :f"
+    )
+    antes = await _uno(sistema, sql_v, f=UUID(fn))
     termina = await _uno(sistema, "SELECT termina_en FROM funcion WHERE id = :f", f=UUID(fn))
     await sistema.avanzar(int((termina - sistema.app.state.reloj.ahora()).total_seconds()) + 1)
     r = await sistema.http.post("/api/prueba/trabajos/vencer_entradas")
@@ -206,15 +212,52 @@ async def test_vencer_entradas_por_lotes(sistema: Sistema) -> None:
         "WHERE funcion_id = :f"
     )
     assert await _uno(sistema, sql, f=UUID(fn)) == "usada,vencida,vencida"
-    # Duda 159: E05 no tiene transicion del asiento al vencer la entrada, y INV-02 exige que un
-    # asiento vendido apunte a una entrada viva. Solo esos dos asientos violan INV-02.
+    # Duda 159: el asiento de una entrada vencida vuelve a libre en la misma transaccion, con
+    # version + 1; el de la usada sigue vendido. INV-02 queda en cero filas.
+    sql = (
+        "SELECT string_agg(af.estado || ':' || coalesce(af.entrada_id::text, '-') || ':' "
+        "|| af.version, ',' ORDER BY e.asiento_etiqueta) FROM entrada e JOIN asiento_funcion af "
+        "ON af.funcion_id = e.funcion_id AND af.asiento_id = e.asiento_id WHERE e.funcion_id = :f"
+    )
+    estados = (await _uno(sistema, sql, f=UUID(fn))).split(",")
+    assert estados[0].startswith("vendido:") and not estados[0].startswith("vendido:-")
+    assert [x.rsplit(":", 1)[0] for x in estados[1:]] == ["libre:-", "libre:-"], estados
+    assert await _uno(sistema, sql_v, f=UUID(fn)) == [antes[0], antes[1] + 1, antes[2] + 1]
     r = (await sistema.http.get("/api/prueba/invariantes")).json()
-    assert [v["id"] for v in r["violaciones"]] == ["INV-02"], r
-    vencidas = {
-        str(a)
-        for a in (
-            await _filas(sistema, "SELECT asiento_id FROM entrada WHERE funcion_id = :f "
-                         "AND estado = 'vencida'", f=UUID(fn))
+    assert r == {"ok": True}, r
+    # Otra pasada no hace nada.
+    r = await sistema.http.post("/api/prueba/trabajos/vencer_entradas")
+    assert r.status_code == 200, r.text
+    assert (await sistema.http.get("/api/prueba/invariantes")).json() == {"ok": True}
+
+
+async def test_vencer_entradas_salta_un_asiento_bloqueado(sistema: Sistema) -> None:
+    """Duda 159: si otra transaccion tiene el asiento (una devolucion en curso), el trabajo no la
+    espera: deja esa entrada vigente con su asiento vendido y vence las demas."""
+    fn = await _fn(sistema)
+    await _tokens(sistema, fn, ["E-1", "E-2"])
+    termina = await _uno(sistema, "SELECT termina_en FROM funcion WHERE id = :f", f=UUID(fn))
+    await sistema.avanzar(int((termina - sistema.app.state.reloj.ahora()).total_seconds()) + 1)
+    sql = (
+        "SELECT string_agg(e.estado || '/' || af.estado, ',' ORDER BY e.asiento_etiqueta) "
+        "FROM entrada e JOIN asiento_funcion af ON af.funcion_id = e.funcion_id "
+        "AND af.asiento_id = e.asiento_id WHERE e.funcion_id = :f"
+    )
+    async with sistema.bd.transaccion() as s:
+        await s.execute(
+            text(
+                "SELECT 1 FROM asiento_funcion af JOIN entrada e ON e.funcion_id = af.funcion_id "
+                "AND e.asiento_id = af.asiento_id WHERE e.funcion_id = :f "
+                "AND e.asiento_etiqueta = 'E-1' FOR UPDATE OF af"
+            ),
+            {"f": UUID(fn)},
         )
-    }  # fmt: skip
-    assert {fila[1] for fila in r["violaciones"][0]["filas"]} == vencidas, r
+        r = await asyncio.wait_for(
+            sistema.http.post("/api/prueba/trabajos/vencer_entradas"), timeout=20
+        )
+        assert r.status_code == 200, r.text
+    assert await _uno(sistema, sql, f=UUID(fn)) == "vigente/vendido,vencida/libre"
+    r = await sistema.http.post("/api/prueba/trabajos/vencer_entradas")
+    assert r.status_code == 200, r.text
+    assert await _uno(sistema, sql, f=UUID(fn)) == "vencida/libre,vencida/libre"
+    await _invariantes(sistema)

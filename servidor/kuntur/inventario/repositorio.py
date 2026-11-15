@@ -274,3 +274,49 @@ async def liberar_vendidos(
         {"f": funcion_id, "e": list(entrada_ids), "ahora": ahora},
     )
     return list(filas)
+
+
+async def bloquear_vendidos_sin_espera(
+    sesion: AsyncSession, asientos: Sequence[tuple[UUID, UUID, UUID]]
+) -> list[Row[Any]]:
+    """Como ``bloquear_vendidos``, pero de varias funciones y con ``SKIP LOCKED``: lo usa un
+    trabajo de fondo, que no debe esperar a una devolucion en curso. ``asientos``: ternas
+    (funcion, asiento, entrada); se busca por la clave primaria y se exige que siga vendido a
+    esa entrada."""
+    filas = await sesion.execute(
+        text(
+            "SELECT af.funcion_id, af.asiento_id, af.entrada_id FROM asiento_funcion af "
+            "JOIN unnest(CAST(:f AS uuid[]), CAST(:a AS uuid[]), CAST(:e AS uuid[])) "
+            "AS x(f, a, e) ON af.funcion_id = x.f AND af.asiento_id = x.a "
+            "WHERE af.entrada_id = x.e AND af.estado = 'vendido' "
+            "ORDER BY af.asiento_id, af.funcion_id FOR UPDATE OF af SKIP LOCKED"
+        ),
+        {
+            "f": [t[0] for t in asientos],
+            "a": [t[1] for t in asientos],
+            "e": [t[2] for t in asientos],
+        },
+    )
+    return list(filas)
+
+
+async def liberar_vendidos_de(
+    sesion: AsyncSession, asientos: Sequence[tuple[UUID, UUID, UUID]], ahora: datetime
+) -> int:
+    """``vendido → libre`` de esas ternas (funcion, asiento, entrada), ya bloqueadas."""
+    filas = await sesion.execute(
+        text(
+            "UPDATE asiento_funcion af SET estado = 'libre', entrada_id = NULL, "
+            "version = af.version + 1, actualizado_en = :ahora "
+            "FROM unnest(CAST(:f AS uuid[]), CAST(:a AS uuid[]), CAST(:e AS uuid[])) "
+            "AS x(f, a, e) WHERE af.funcion_id = x.f AND af.asiento_id = x.a "
+            "AND af.entrada_id = x.e AND af.estado = 'vendido' RETURNING af.asiento_id"
+        ),
+        {
+            "f": [t[0] for t in asientos],
+            "a": [t[1] for t in asientos],
+            "e": [t[2] for t in asientos],
+            "ahora": ahora,
+        },
+    )
+    return len(list(filas))

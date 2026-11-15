@@ -199,22 +199,47 @@ async def de_funciones(sesion: AsyncSession, funcion_ids: Sequence[UUID]) -> lis
 
 
 async def funciones_con_vigentes(sesion: AsyncSession) -> list[UUID]:
+    """Funciones con alguna entrada ``vigente``. Recorre el indice parcial ``entrada_vigente_idx``
+    (0015) saltando de funcion en funcion: un ``DISTINCT`` leeria todas sus filas."""
     filas = await sesion.execute(
-        text("SELECT DISTINCT funcion_id FROM entrada WHERE estado = 'vigente'")
+        text(
+            "WITH RECURSIVE f(id) AS ("
+            "(SELECT funcion_id FROM entrada WHERE estado = 'vigente' "
+            "ORDER BY funcion_id LIMIT 1) "
+            "UNION ALL "
+            "SELECT (SELECT e.funcion_id FROM entrada e WHERE e.estado = 'vigente' "
+            "AND e.funcion_id > f.id ORDER BY e.funcion_id LIMIT 1) FROM f WHERE f.id IS NOT NULL"
+            ") SELECT id FROM f WHERE id IS NOT NULL"
+        )
     )
     return list(filas.scalars())
 
 
-async def vencer_lote(sesion: AsyncSession, funcion_ids: Sequence[UUID], limite: int) -> list[UUID]:
-    """``vigente → vencida`` de hasta ``limite`` entradas. ``SKIP LOCKED``: una entrada que una
-    puerta esta validando ahora no se espera; la toma el siguiente ciclo si sigue vigente."""
+async def candidatas_a_vencer(
+    sesion: AsyncSession, funcion_ids: Sequence[UUID], limite: int
+) -> list[Row[Any]]:
+    """Hasta ``limite`` entradas ``vigente`` de esas funciones, **sin bloquear**: primero se
+    bloquean sus asientos (orden ``asiento_funcion`` → ``entrada``)."""
     filas = await sesion.execute(
         text(
-            "WITH objetivo AS (SELECT id FROM entrada WHERE funcion_id = ANY(:f) "
-            "AND estado = 'vigente' ORDER BY id LIMIT :limite FOR UPDATE SKIP LOCKED) "
+            "SELECT id, funcion_id, asiento_id FROM entrada WHERE funcion_id = ANY(:f) "
+            "AND estado = 'vigente' ORDER BY id LIMIT :limite"
+        ),
+        {"f": list(funcion_ids), "limite": limite},
+    )
+    return list(filas)
+
+
+async def vencer(sesion: AsyncSession, entrada_ids: Sequence[UUID]) -> list[UUID]:
+    """``vigente → vencida``. ``SKIP LOCKED``: una entrada que una puerta esta validando ahora no
+    se espera; la toma el siguiente ciclo si sigue vigente."""
+    filas = await sesion.execute(
+        text(
+            "WITH objetivo AS (SELECT id FROM entrada WHERE id = ANY(CAST(:e AS uuid[])) "
+            "AND estado = 'vigente' ORDER BY id FOR UPDATE SKIP LOCKED) "
             "UPDATE entrada e SET estado = 'vencida' FROM objetivo o "
             "WHERE e.id = o.id AND e.estado = 'vigente' RETURNING e.id"
         ),
-        {"f": list(funcion_ids), "limite": limite},
+        {"e": list(entrada_ids)},
     )
     return list(filas.scalars())

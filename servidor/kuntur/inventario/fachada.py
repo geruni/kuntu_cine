@@ -46,10 +46,12 @@ __all__ = [
     "asientos_congelados",
     "bloquear_asientos_de_apartado",
     "bloquear_vendidos",
+    "bloquear_vendidos_sin_espera",
     "crear_asientos_de_funciones",
     "dominio",
     "liberar_apartado",
     "liberar_vendidos",
+    "liberar_vendidos_de",
     "mapa",
     "marcar_vendidos",
     "ocupaciones",
@@ -77,3 +79,20 @@ async def ocupaciones(sesion: AsyncSession, funcion_ids: Sequence[UUID]) -> dict
             Decimal(1) if disponible <= 0 else Decimal(int(f.ocupados)) / Decimal(disponible)
         )
     return resultado
+
+
+async def bloquear_vendidos_sin_espera(
+    sesion: AsyncSession, asientos: Sequence[tuple[UUID, UUID, UUID]]
+) -> set[UUID]:
+    """Bloquea (``FOR UPDATE SKIP LOCKED``, orden ``asiento_id``) los asientos vendidos de las
+    ternas (funcion, asiento, entrada) y devuelve las entradas cuyos asientos quedaron
+    bloqueados. Las demas las tiene otra transaccion: se dejan para despues (duda 159)."""
+    return {f.entrada_id for f in await repositorio.bloquear_vendidos_sin_espera(sesion, asientos)}
+
+
+async def liberar_vendidos_de(
+    sesion: AsyncSession, asientos: Sequence[tuple[UUID, UUID, UUID]], ahora: datetime
+) -> int:
+    """``vendido → libre`` (``entrada_id`` nulo, ``version + 1``) de asientos ya bloqueados con
+    ``bloquear_vendidos_sin_espera``. No publica ``asientos.cambiados``: quien llama decide."""
+    return await repositorio.liberar_vendidos_de(sesion, asientos, ahora)
