@@ -29,7 +29,7 @@ function useVersionNueva(): (() => void) | null {
 }
 
 export function Diseno() {
-  const { cuenta, salir } = useSesion()
+  const { cuenta, sinConexion, salir } = useSesion()
   const enLinea = useEnLinea()
   const actualizar = useVersionNueva()
   const ubicacion = useLocation()
@@ -48,6 +48,8 @@ export function Diseno() {
           Kuntur <span>Cines</span>
         </Link>
         <div className="cuenta">
+          {/* Sin conexión la sesión no se confirma, pero las entradas guardadas sí se ven (E12 §7). */}
+          {(cuenta || sinConexion) && <Link to="/entradas">Mis entradas</Link>}
           {cuenta ? (
             <>
               <Link to="/cuenta" aria-label={`Mi cuenta, ${cuenta.nombre}`}>
@@ -68,7 +70,8 @@ export function Diseno() {
           )}
         </div>
       </header>
-      {!enLinea && (
+      {/* Mis entradas muestra su propia franja, con la hora de la última actualización. */}
+      {!enLinea && ubicacion.pathname !== '/entradas' && (
         <div className="franja sin-red" role="status">
           {MENSAJE_SIN_CONEXION}
         </div>

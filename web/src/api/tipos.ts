@@ -140,6 +140,58 @@ export interface Apartado {
   }[]
 }
 
+/** Estado de la compra (E02 §6, E05 §2.3). */
+export type EstadoCompra = 'iniciada' | 'cobrada' | 'completada' | 'fallida' | 'expirada' | 'reembolsando' | 'reembolsada'
+
+/** E07 §6.2 `pago`: el último intento. */
+export interface PagoDeCompra {
+  intento_pago_id: string
+  medio: 'yape' | 'tarjeta' | 'efectivo'
+  estado: 'en_proceso' | 'aprobado' | 'rechazado'
+  motivo_rechazo: string | null
+  reintentable: boolean | null
+}
+
+/** E07 §7 */
+export interface Entrada {
+  id: string
+  estado: string
+  compra_id: string
+  codigo_compra: string | null
+  funcion: FuncionResumen | { id: string }
+  asiento_etiqueta: string
+  tipo_entrada: string
+  es_cortesia: boolean
+  precio: Soles
+  requiere_documento: boolean
+  documento_texto: string | null
+  /** Solo con `estado = "vigente"`. Nunca se registra en consola. */
+  token_qr: string | null
+  revendible: boolean
+  oferta_reventa_id: string | null
+  emitida_en: string
+}
+
+/** E07 §6.2 */
+export interface Compra {
+  id: string
+  codigo: string
+  canal: string
+  origen: string
+  estado: EstadoCompra
+  funcion: FuncionResumen | { id: string }
+  total: Soles
+  vence_en: string
+  items: { asiento_id: string; etiqueta: string | null; tipo_entrada: string; precio: Soles }[]
+  comprobante_solicitado: { tipo: 'boleta' | 'factura' }
+  pago: PagoDeCompra | null
+  intentos_restantes: number
+  entradas: Entrada[]
+  reembolsos: { id: string; motivo: string; monto: Soles; medio: string; estado: string; creado_en: string; completado_en: string | null }[]
+  comprobantes: { id: string; tipo: string; serie: string | null; numero: number | null; estado: string; total: Soles }[]
+  motivo_fin: string | null
+}
+
 /** Respuesta de cada operacion, por "METODO /ruta" (las mismas claves que acceso.ts). */
 export interface Respuestas {
   'GET /api/v1/yo': Cuenta
@@ -165,4 +217,11 @@ export interface Respuestas {
   'POST /api/v1/apartados': Apartado
   'GET /api/v1/apartados/{apartado_id}': Apartado
   'DELETE /api/v1/apartados/{apartado_id}': undefined
+  'POST /api/v1/compras': Compra
+  'GET /api/v1/compras/{compra_id}': Compra
+  // 200 o 202 (pago en proceso): en los dos casos, la compra (E07 §6.3).
+  'POST /api/v1/compras/{compra_id}/pagos': Compra
+  'GET /api/v1/yo/compras': Lista<Compra> & { cursor_siguiente: string | null }
+  'GET /api/v1/yo/entradas': Lista<Entrada>
+  'GET /api/v1/entradas/{entrada_id}': Entrada
 }
