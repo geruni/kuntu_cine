@@ -3601,6 +3601,85 @@
         "x-kc-acceso": "permiso:ingreso.validar"
       }
     },
+    "/api/v1/ingreso/sincronizaciones": {
+      "post": {
+        "tags": [
+          "ingreso"
+        ],
+        "summary": "Sincronizar",
+        "operationId": "sincronizar_api_v1_ingreso_sincronizaciones_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PedidoSincronizacion"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "type": "object",
+                  "title": "Response Sincronizar Api V1 Ingreso Sincronizaciones Post"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "x-kc-acceso": "permiso:ingreso.validar"
+      }
+    },
+    "/api/v1/ingreso/latidos": {
+      "post": {
+        "tags": [
+          "ingreso"
+        ],
+        "summary": "Latido",
+        "operationId": "latido_api_v1_ingreso_latidos_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PedidoLatido"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "x-kc-acceso": "permiso:ingreso.validar"
+      }
+    },
     "/api/v1/sedes/{sede_id}/aforo": {
       "get": {
         "tags": [
@@ -5383,6 +5462,38 @@
         ],
         "title": "PedidoItem"
       },
+      "PedidoLatido": {
+        "properties": {
+          "dispositivo_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Dispositivo Id"
+          },
+          "pendientes": {
+            "type": "integer",
+            "maximum": 1000000.0,
+            "minimum": 0.0,
+            "title": "Pendientes"
+          },
+          "funciones_activas": {
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "type": "array",
+            "maxItems": 50,
+            "title": "Funciones Activas"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "dispositivo_id",
+          "pendientes",
+          "funciones_activas"
+        ],
+        "title": "PedidoLatido"
+      },
       "PedidoMarketing": {
         "properties": {
           "otorgado": {
@@ -5823,6 +5934,30 @@
         ],
         "title": "PedidoSimulacion"
       },
+      "PedidoSincronizacion": {
+        "properties": {
+          "dispositivo_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Dispositivo Id"
+          },
+          "validaciones": {
+            "items": {
+              "$ref": "#/components/schemas/ValidacionHecha"
+            },
+            "type": "array",
+            "maxItems": 500,
+            "title": "Validaciones"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "dispositivo_id",
+          "validaciones"
+        ],
+        "title": "PedidoSincronizacion"
+      },
       "PedidoSugerencia": {
         "properties": {
           "cantidad": {
@@ -6128,6 +6263,88 @@
           "ajuste_pct"
         ],
         "title": "ReglaEntrada"
+      },
+      "ValidacionHecha": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "tipo": {
+            "type": "string",
+            "enum": [
+              "ingreso",
+              "salida",
+              "reingreso"
+            ],
+            "title": "Tipo"
+          },
+          "entrada_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Entrada Id"
+          },
+          "funcion_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Funcion Id"
+          },
+          "resultado": {
+            "type": "string",
+            "enum": [
+              "aceptada",
+              "rechazada"
+            ],
+            "title": "Resultado"
+          },
+          "motivo_rechazo": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Motivo Rechazo"
+          },
+          "ocurrida_en": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Ocurrida En"
+          },
+          "hlc": {
+            "type": "string",
+            "pattern": "^\\d{13}-\\d{6}-[0-9A-Fa-f-]{36}$",
+            "title": "Hlc"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "id",
+          "tipo",
+          "resultado",
+          "ocurrida_en",
+          "hlc"
+        ],
+        "title": "ValidacionHecha",
+        "description": "E07 §8.3. Una aceptada trae su entrada y no trae motivo; una rechazada trae un motivo de\nE02 §11 (con QR ilegible o falso, sin entrada)."
       },
       "ValidationError": {
         "properties": {

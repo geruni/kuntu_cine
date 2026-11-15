@@ -111,3 +111,48 @@ def porcentaje(dentro: int, capacidad: int) -> int:
 def en_alerta(dentro: int, capacidad: int, pct: int) -> bool:
     """RN-38 con aritmetica entera (sin ``float``): ``dentro / capacidad >= pct / 100``."""
     return capacidad > 0 and dentro * 100 >= capacidad * pct
+
+
+# --- sincronizacion de lo validado sin conexion (E09 §10.3, RN-39, S-31) ---------------------
+
+Conflicto = Literal["ninguno", "duplicada", "entrada_no_vigente"]  # E06 §8, validacion.conflicto
+CambioEntrada = Literal["usada", "salida", "reingreso"]
+
+_NO_VIGENTES = frozenset({"anulada", "en_reventa", "vencida"})
+# (ingresos, salidas, reingresos) que suma cada tipo: lo que paso en la puerta, pase lo que pase
+# con la entrada.
+AFORO_POR_TIPO: dict[TipoValidacion, tuple[int, int, int]] = {
+    "ingreso": (1, 0, 0),
+    "salida": (0, 1, 0),
+    "reingreso": (0, 0, 1),
+}
+
+
+@dataclass(frozen=True)
+class Sincronizada:
+    conflicto: Conflicto
+    cambio: CambioEntrada | None  # que hacerle a la entrada; None: nada
+    aforo: tuple[int, int, int]
+
+
+def decidir_sincronizada(tipo: TipoValidacion, estado: str | None, fuera: bool) -> Sincronizada:
+    """Una validacion **aceptada** sin conexion. Nunca se rechaza (RN-39): la persona ya entro o
+    salio, asi que el aforo se mueve siempre (S-31) y lo raro queda como ``conflicto``.
+
+    ``estado`` es el de la entrada bloqueada; ``None`` si la base no la tiene (duda 163).
+    Para ``salida`` y ``reingreso`` E09 §10.3 no define conflictos: se marca
+    ``entrada_no_vigente`` cuando la entrada esta anulada, en reventa, vencida o no existe
+    (duda 164)."""
+    movimiento = AFORO_POR_TIPO[tipo]
+    if estado is None or estado in _NO_VIGENTES:
+        return Sincronizada("entrada_no_vigente", None, movimiento)
+    if tipo == "ingreso":
+        if estado == "vigente":
+            return Sincronizada("ninguno", "usada", movimiento)
+        return Sincronizada("duplicada", None, movimiento)
+    # Solo una entrada usada tiene salida o reingreso; si ``fuera`` ya vale lo pedido, no cambia.
+    if tipo == "salida":
+        cambio: CambioEntrada | None = "salida" if estado == "usada" and not fuera else None
+    else:
+        cambio = "reingreso" if estado == "usada" and fuera else None
+    return Sincronizada("ninguno", cambio, movimiento)

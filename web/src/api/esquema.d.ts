@@ -1154,6 +1154,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/ingreso/sincronizaciones": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Sincronizar */
+        post: operations["sincronizar_api_v1_ingreso_sincronizaciones_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/ingreso/latidos": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Latido */
+        post: operations["latido_api_v1_ingreso_latidos_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/sedes/{sede_id}/aforo": {
         parameters: {
             query?: never;
@@ -1738,6 +1772,18 @@ export interface components {
             /** Tipo Entrada */
             tipo_entrada: string;
         };
+        /** PedidoLatido */
+        PedidoLatido: {
+            /**
+             * Dispositivo Id
+             * Format: uuid
+             */
+            dispositivo_id: string;
+            /** Pendientes */
+            pendientes: number;
+            /** Funciones Activas */
+            funciones_activas: string[];
+        };
         /** PedidoMarketing */
         PedidoMarketing: {
             /** Otorgado */
@@ -1899,6 +1945,16 @@ export interface components {
              */
             semana_inicio: string;
         };
+        /** PedidoSincronizacion */
+        PedidoSincronizacion: {
+            /**
+             * Dispositivo Id
+             * Format: uuid
+             */
+            dispositivo_id: string;
+            /** Validaciones */
+            validaciones: components["schemas"]["ValidacionHecha"][];
+        };
         /** PedidoSugerencia */
         PedidoSugerencia: {
             /** Cantidad */
@@ -2013,6 +2069,41 @@ export interface components {
             condiciones?: {
                 [key: string]: unknown;
             };
+        };
+        /**
+         * ValidacionHecha
+         * @description E07 §8.3. Una aceptada trae su entrada y no trae motivo; una rechazada trae un motivo de
+         *     E02 §11 (con QR ilegible o falso, sin entrada).
+         */
+        ValidacionHecha: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Tipo
+             * @enum {string}
+             */
+            tipo: "ingreso" | "salida" | "reingreso";
+            /** Entrada Id */
+            entrada_id?: string | null;
+            /** Funcion Id */
+            funcion_id?: string | null;
+            /**
+             * Resultado
+             * @enum {string}
+             */
+            resultado: "aceptada" | "rechazada";
+            /** Motivo Rechazo */
+            motivo_rechazo?: string | null;
+            /**
+             * Ocurrida En
+             * Format: date-time
+             */
+            ocurrida_en: string;
+            /** Hlc */
+            hlc: string;
         };
         /** ValidationError */
         ValidationError: {
@@ -4516,6 +4607,72 @@ export interface operations {
                         [key: string]: unknown;
                     };
                 };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    sincronizar_api_v1_ingreso_sincronizaciones_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PedidoSincronizacion"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    latido_api_v1_ingreso_latidos_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PedidoLatido"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Validation Error */
             422: {

@@ -4,6 +4,8 @@
 
 | Tarea | Fecha | Rama | Resultado |
 |---|---|---|---|
+| T-033 Sincronización y lectores | 2026-11-15 | `t-033-sincronizacion` (fusionada) | `POST /ingreso/sincronizaciones` (E09 §10.3: una transacción por validación en orden de `hlc`, máx. 500; `id` repetido → `ya_registrada` sin efecto, también a la vez; nunca rechaza una aceptada: `vigente → usada`, `usada` → `duplicada` con `conflicto_con_id`, anulada/en reventa/vencida → `entrada_no_vigente`, el aforo se mueve siempre (S-31) y `dentro` se recalcula; salida y reingreso mueven `fuera`; las rechazadas solo se registran; `modo = 'sin_conexion'`, `recibida_en = Reloj.ahora()`; alerta del 90 % una sola vez; un `aforo.actualizado` por función tras el `COMMIT`; `ultima_sincronizacion_en`). `POST /ingreso/latidos` (`204`; `ultimo_latido_en`, `pendientes_reportados`, `funciones_activas`). `conteo_completo` ya usaba esos campos. **Aceptación de T-033: 11 de 11 pasan** |
+| T-032b Arreglos de `vencer_entradas` | 2026-11-15 | `t-032b-arreglos` (fusionada) | Duda 159: al vencer, el asiento pasa `vendido → libre` en el mismo lote y la misma transacción (orden `asiento_funcion` → `entrada`, `SKIP LOCKED`). Duda 153: migración `0015` con el índice parcial `entrada_vigente_idx`, que la consulta usa (*Index Only Scan*). INV-02 queda en cero filas |
 | T-032 Ingreso en línea y aforo | 2026-11-15 | `t-032-ingreso-aforo` (fusionada) | Migración `0014` (`dispositivo`, `validacion`); `POST /ingreso/dispositivos` (repetir no duplica), `GET /ingreso/funciones` (ventana que toca las próximas 6 h), `GET /ingreso/manifiesto` (todas las entradas, parámetros y llaves, sin datos personales, `requiere_documento` actual: duda 137), `POST /ingreso/validaciones` (E09 §10.1 completo: ingreso, salida, reingreso; `entrada FOR UPDATE` → `aforo_funcion`; mismo `id` → mismo resultado, también a la vez; rechazos registrados), `GET /sedes/{id}/aforo` y `GET /sedes/{id}/lectores`; canal `aforo:<sede_id>` (`aforo.ver` de la sede), `aforo.actualizado` tras el `COMMIT`; alerta al 90 % una sola vez (outbox `aforo.umbral_alcanzado` → bandeja de los supervisores de la sede + `aforo.alerta`); trabajo `vencer_entradas` (5 min, lotes de 500 con `SKIP LOCKED`); llaves públicas en memoria. **Aceptación de T-032: 34 de 36 pasan**; las 2 que fallan son `ENTRADA_EN_REVENTA` (T-040) y una prueba que no altera la carga (duda 143). p99 de 200 validaciones: **25 ms** |
 | T-030 Caja y venta en taquilla | 2026-11-15 | `t-030-caja-taquilla` (fusionada) | Módulo `caja` (N4) con migración `0013` (`turno_caja`, `movimiento_caja`; FK pendientes `apartado.turno_caja_id` y `compra.turno_caja_id`); `/taquilla/turnos` (abrir, actual con arqueo parcial y `movimientos`, cierre con RN-46, auditoría `caja.turno_abierto` / `caja.turno_cerrado`, outbox `caja.diferencia_registrada` → bandeja de finanzas); canal `taquilla` en `POST /apartados`, `POST /compras` y `POST /compras/{id}/pagos` (permiso y sede de la función leída de la base, ventana de RN-06, turno abierto, venta anónima con `cuenta_id` nulo, `correo_entrega`); **efectivo en una sola transacción** (intento `aprobado` con pasarela `caja` → `cobrada` → cuerpo de T3 → movimiento `venta`) con `vuelto`; movimiento `venta` también para Yape y tarjeta en taquilla; `GET /taquilla/compras?codigo=`; `POST /taquilla/reembolsos/{id}/pago-en-efectivo` (una sola vez, salida de caja, auditoría `reembolso.pagado_en_taquilla`); `POST /taquilla/entradas/{id}/regularizacion` (compra de origen `regularizacion`, cuerpo de T3 con `entradas.regularizar` y movimiento `diferencia_tarifa`; diferencia 0 → `200 entrada`) y su expiración en `expirar_apartados`; correo a `correo_entrega` (destino cifrado). **Aceptación de la fase 4: 30 de 34 pasan**; las 4 que fallan esperan T-046, T-032 (×2) y T-042 |
 | T-028 Web: pago y mis entradas | 2026-11-15 | `t-028-web-pago` (fusionada) | Pasos 3 (`/compra/entradas`: tipo por asiento con `tipos_permitidos` y precio, aviso de documento de RN-17, boleta por defecto, "Necesito factura" con RUC verificado, DNI sobre S/ 700 o tras `DOCUMENTO_REQUERIDO`), 4 (`/compra/:id/pago`: Yape o tarjeta tokenizados en el navegador contra `/simulador/pasarela/v1/tokens`, `Idempotency-Key` y token guardados en `sessionStorage` por compra) y 5 (`/compra/:id`: "Estamos confirmando tu pago" con `compra:<id>` y sondeo de 5 s, completada con QR, reembolsando, reembolsada, fallida, expirada); barra fija con contador y total; "Tu apartado venció". Mis entradas (`/entradas`, IndexedDB `kc-datos`, franja "Sin conexión…"), detalle de entrada (`/entradas/:id`) e historial (`/compras`). QR en SVG con `uqr` 0.1.3 (dependencia nueva, trozo bajo demanda). Paquete inicial **108 KB**. E2E de fase 3: **3 de 4** en Chromium, Firefox y WebKit; la cuarta solo espera la cabecera CSP del proxy (T-039) |
@@ -37,7 +39,47 @@
 
 ## Tarea siguiente
 
-Fase 4: T-030 y T-032 hechas. T-033 (sincronización, latidos y `conteo_completo`) parte de `ingreso/servicio.py`: `_conteo_completo` ya aplica la regla de E09 §10.4 sobre `dispositivo.ultimo_latido_en`, `pendientes_reportados` y `funciones_activas`, que hoy nadie escribe. Faltan `POST /ingreso/sincronizaciones` y `POST /ingreso/latidos`. T-034 usa el manifiesto y `POST /ingreso/validaciones` tal cual. Siguen pendientes con quien corresponda las dudas 115 a 117, 122, 125 a 142 y las nuevas 143 a 160. Piden decisión del diseño la 143 (prueba) y la 159 (INV-02 frente a `vencida`).
+Fase 4: T-029, T-030, T-032 y T-033 hechas. Sigue T-034 (lector de puerta en la web): usa el manifiesto, `POST /ingreso/validaciones`, `POST /ingreso/sincronizaciones` y `POST /ingreso/latidos` tal cual. Lo que el lector debe saber de la sincronización: el `hlc` tiene que terminar en su `dispositivo_id` (duda 168), un ítem mal formado hace `422` a toda la petición, y los resultados vuelven en el orden en que se mandaron. T-035 (tablero de aforo) puede leer `GET /sedes/{id}/aforo`, `GET /sedes/{id}/lectores` y el canal `aforo:<sede_id>`. Siguen pendientes con quien corresponda las dudas 115 a 117, 122, 125 a 158, 160 y las nuevas 161 a 170. La 159 y la 153 se resolvieron en esta sesión; falta reflejarlas en E05 §2.1 y E06 §8. Piden corregir una prueba la 143 y la 170 (la de precios depende de la hora).
+
+## Estado de las pruebas (2026-11-15, tras T-033)
+
+**Aceptación de T-033** (`test_fase4_sincronizacion.py`): **11 de 11 pasan**.
+
+**Ingreso y aforo** (`test_fase4_ingreso.py` y `test_fase4_aforo.py`): **34 pasan y 2 fallan**. Son las mismas 2 de antes: `ENTRADA_EN_REVENTA` (espera T-040) y la carga alterada (duda 143).
+
+**Taquilla y caja** (`test_fase4_taquilla.py` y `test_fase4_caja.py`): **32 pasan y 2 fallan**. Son las mismas 2 de antes: la cortesía (T-042) y la auditoría del cierre (T-046).
+
+**Regresión de la fase 3** (`-m "fase3 and not lento"`): se corrió 4 veces en la sesión, con resultados distintos.
+
+| Corrida | Pasan | Fallan | Errores | Fallos fuera de los 8 conocidos |
+|---|---|---|---|---|
+| 1 (parte 1) | 72 | 9 | 0 | F03 |
+| 2 (parte 2) | 70 | 8 | 3 | ninguno (no quedó anotado cuáles fueron los 3 errores) |
+| 3 | 69 | 11 | 1 | no se anotaron (el error fue CB-29 de reembolsos) |
+| 4 | 69 | 12 | 0 | LEG-02-1, F11, F03, CLI-07-2 |
+
+Los 8 conocidos son: CA-RF-SIS-02-1/2 (×4), F09 y F13 (duda 115), F16 (T-041) y `diferencia…resuelta_sola` (T-046). Lo que se averiguó de los demás:
+- **`test_CA_RF_CLI_07_2_yape_sobre_el_maximo…`:** depende de la hora a la que se corre (duda 170): hoy, domingo después de las 17:00 de Lima, falla también sola. No es del servidor.
+- **F03:** pasa 6 de 6 veces sola, en la secuencia F09 → F13 → F03 y en una de las corridas completas. Cuando falla, la compra llegó a `completada` (asientos `vendido`) aunque se inyectó `matar:una_vez` después de cobrar.
+- **F11:** un `502` de nginx mientras la API reiniciaba tras `matar`.
+- **LEG-02-1:** la conexión se cortó dentro de httpx.
+- **CB-29:** un error en la preparación.
+
+Ninguna de estas pruebas pasa por `ingreso`. El único cambio de la sesión que tocan es el de `vencer_entradas`, y solo afecta funciones ya terminadas (las de estas pruebas empiezan unos 20 días después). **No se demostró la causa**: se registran como intermitentes. No se corrió la regresión en `main` antes de los cambios para comparar.
+
+**Caja blanca:**
+- unitarias: **633** (antes 608); las nuevas son `ingreso/test_sincronizacion.py`;
+- integración: **210** recolectadas (antes 199). En esta sesión se corrieron `ingreso` y `entradas` (20 pasan) y después la suite completa: **210 pasan**. Las nuevas:
+  - `ingreso/test_ingreso.py`: `vencer_entradas` exige invariantes `ok`, asientos libres y `version + 1`; un asiento bloqueado por otra transacción se salta sin esperarla;
+  - `ingreso/test_sincronizacion.py` (10): dos lectores sincronizan la misma entrada a la vez (una `ninguno`, otra `duplicada` con `conflicto_con_id`, aforo +2); el `id` repetido (4 lotes a la vez, repetido en la misma petición, desde otro lector); la duplicada de una usada en línea apunta a la validación en línea; el aforo se recalcula y nunca es negativo; el orden de `hlc` con los resultados en el orden pedido; rechazadas y anulada; función de otra sede; alerta del 90 %; pedidos inválidos (501, `hlc` de otro lector, formato, coherencia, campo extra, dispositivo inexistente, `pendientes` negativo); latidos y `conteo_completo` (59 s sí, 60 s no, sin funciones activas no cuenta).
+
+**Además:** `make revisar` pasa (import-linter acepta `entradas → inventario`). `make invariantes` en `ok`, con INV-13 y 14 omitidas porque faltan sus tablas. `make openapi` regenerado: **94 operaciones**.
+
+**Sin probar:**
+- el lector real (T-034);
+- `aforo.actualizado` tras una sincronización: el código es el de T-032 y se llama una vez por función, pero ninguna prueba lee el SSE después de sincronizar;
+- la sincronización con 500 validaciones de entradas distintas: solo se probó con 500 repeticiones del mismo `id`, sin medir el tiempo;
+- `vencer_entradas` con el volumen de E06 §15: solo se miró el plan de la consulta.
 
 ## Estado de las pruebas (2026-11-15, tras T-032)
 
@@ -1091,6 +1133,70 @@ T-002 a T-007 no tienen criterios CA propios que ya se puedan probar por API. Su
 
       No se publica `asientos.cambiados`: la función ya terminó. Una entrada cuyo asiento tiene otra transacción (una devolución en curso) se deja para el ciclo siguiente. Una entrada `vigente` sin asiento `vendido` (INV-02 ya roto por otra causa) no vence nunca: es lo conservador, y la invariante lo muestra. `entradas` (N5) importa `inventario` (N4): import-linter lo acepta. **Sigue pendiente reflejarlo en E05 §2.1** (la transición del asiento al vencer); `docs/diseno/` no se editó.
 160. **La validación no usa la sesión de la petición.** `POST /ingreso/validaciones` abre sus propias transacciones (`bd.transaccion()`): la que pierde la carrera del mismo `id` se revierte y la respuesta se lee después en otra. Los rechazos por firma o QR se registran en una transacción corta, sin bloquear la entrada.
+161. **Sincronización: una validación aceptada de una función de otra sede, o que no existe.** Se registra con `conflicto = 'entrada_no_vigente'` y no tiene ningún efecto: ni la entrada ni el aforo cambian. La sede sale del dispositivo y de la función, leídos de la base. El personal de una sede no toca datos de otra (E10 §3), y rechazar toda la petición trabaría la cola del lector. Sin conexión no debería pasar, porque el lector rechaza con `OTRA_SEDE`. E09 §10.3 no lo cubre.
+162. **El mismo `id` desde otro lector, al sincronizar.** Responde `ya_registrada` con `conflicto: null`, sin efecto y sin mostrar el conflicto ajeno. En línea es `IDEMPOTENCIA_CONFLICTO` (duda 148), pero aquí tumbaría el lote entero. Del mismo lector, `ya_registrada` muestra el conflicto guardado.
+163. **De qué función es la validación.** De la entrada, leída de la base. El `funcion_id` del lector solo se usa si la base no tiene la entrada.
+    - Una aceptada de una entrada que no existe: `entrada_id` nulo (la FK no admite otra cosa) y `entrada_no_vigente`. Si la función existe y es de la sede, el aforo se mueve igual (S-31).
+    - Una rechazada con una entrada o una función que no existen: se guardan como nulas.
+164. **Salida y reingreso sin conexión: conflictos.** E09 §10.3 solo define conflictos para el ingreso.
+    - Se marca `entrada_no_vigente` si la entrada está anulada, en reventa, vencida o no existe.
+    - En los demás casos, `ninguno`: por ejemplo, la salida de una `vigente` cuyo ingreso todavía no subió, o una salida con `fuera` ya verdadero.
+    - El aforo se mueve siempre, como pide §10.3. `fuera` solo cambia en una `usada`, con `WHERE estado = 'usada' AND fuera = NOT :fuera`.
+    - Si la salida llega antes que el ingreso, `dentro = max(…, 0)` la absorbe y se recalcula cuando llega el ingreso.
+165. **La sincronización también dispara la alerta del 90 %.** E09 §10.3 no lo dice. Se aplica la regla de RN-38: la primera vez que se cruza el umbral, `aforo.umbral_alcanzado` por la bandeja de salida, con la misma función que la validación en línea.
+166. **Latidos: lo que E07 §8 no fija.**
+    - `pendientes` va de 0 a 1 000 000.
+    - `funciones_activas` admite como mucho 50 (igual que en la validación) y se guarda sin repetir. No se comprueba que existan ni que sean de la sede: `conteo_completo` solo mira las de la sede con aforo abierto.
+    - Un dispositivo inexistente da `NO_ENCONTRADO` y uno de otra sede, `SIN_PERMISO`, como en la validación.
+    - La sincronización no cuenta como latido.
+167. **Los 60 s de `en_linea` (duda 48 de la verificadora).**
+    - Corren con el reloj de negocio (`Reloj.ahora()`), como todo lo demás; en producción es el reloj real.
+    - A los 60 s exactos el lector ya no está en línea: E07 §8 dice "hace menos de 60 s".
+    - Un lector que nunca mandó latido tiene `funciones_activas` vacío y no cuenta para `conteo_completo`.
+    - Un lector que dejó de mandar latidos sigue contando mientras alguna de sus últimas funciones activas tenga el aforo abierto.
+168. **Forma del pedido de sincronización.**
+    - El `hlc` debe tener el ancho fijo de E02 §14 y terminar en el `dispositivo_id` de la petición.
+    - Una aceptada lleva `entrada_id` y no lleva `motivo_rechazo`. Una rechazada lleva un motivo de la puerta de E02 §11; `entrada_id` y `funcion_id` son opcionales (un QR ilegible no los tiene).
+    - Si un ítem no cumple, toda la petición da `422 VALIDACION` y no se aplica nada. No es rechazar lo que el lector aceptó: el pedido está mal formado.
+    - 501 o más validaciones → `VALIDACION`.
+169. **Sincronización: detalles que E07 §8.3 no fija.**
+    - Los resultados van en el orden de la petición. El procesamiento va en orden de `hlc`; con el mismo `hlc`, en el orden de la petición.
+    - El mismo `id` dos veces en una petición: la primera `registrada`, la segunda `ya_registrada`.
+    - `personal_id` es quien sincroniza: E07 §8.3 no manda quién validó.
+    - `ultima_sincronizacion_en` se actualiza también con una lista vacía.
+    - Se publica un solo `aforo.actualizado` por función, con el aforo final, después del último `COMMIT`; no uno por validación.
+    - La entrada se bloquea **antes** de mirar si el `id` existe: así, dos envíos del mismo `id` a la vez se ordenan en ese bloqueo. Si aun así chocan en el `INSERT`, la transacción se revierte entera.
+170. **`test_CA_RF_CLI_07_2_yape_sobre_el_maximo…` (fase 3) depende de la hora a la que se corre.** `Apoyo.funcion()` crea la función a "ahora + 20 días + 1 h" (o más días). Si eso cae un sábado después de las 18:00 de Lima, se aplica "sábado noche +15 %" (V03 §3) y el total es `20.50`, no `18.00`. Pasa, por ejemplo, un domingo después de las 17:00. Se pide fijar la hora de la función o no exigir el monto exacto. El servidor no se tocó.
+
+## Resumen de la sesión de la fase 4, sesión 3 (T-032b y T-033, 2026-11-15)
+
+- **Parte 1, `t-032b-arreglos`** (fusionada con `--no-ff`), autorizada por la persona responsable:
+  - **Duda 159:** `vencer_entradas` libera el asiento de cada entrada que vence (`vendido → libre`, `entrada_id = NULL`, `version + 1`) en el mismo lote y la misma transacción:
+    1. lee las candidatas sin bloquear;
+    2. bloquea los asientos con la nueva `inventario.bloquear_vendidos_sin_espera` (`SKIP LOCKED`, orden `asiento_id`);
+    3. hace `UPDATE … WHERE estado = 'vigente'` en la entrada;
+    4. libera los asientos con `inventario.liberar_vendidos_de`.
+
+    No publica `asientos.cambiados`. La prueba de integración exige ahora invariantes en `ok`.
+  - **Duda 153:** la migración `0015` agrega `entrada_vigente_idx`. La consulta usa una CTE recursiva que salta de función en función por el índice.
+  - Las dos dudas quedaron anotadas con lo decidido. Falta reflejarlas en E05 §2.1 y E06 §8; `docs/diseno/` no se editó.
+- **Parte 2, `t-033-sincronizacion`** (fusionada con `--no-ff`): T-033 completa, como se resume en la tabla de tareas. Se reusó lo de T-032 tal como estaba:
+  - `_dispositivo_de`, `insertar_validacion` (ahora con `conflicto` y `conflicto_con_id`) y `mover_aforo`, que ya recalculaba `dentro` sobre los contadores;
+  - `marcar_alerta` (ahora en `_alertar_si_cruza`, común con la validación en línea), `entradas.marcar_usada`, `cambiar_fuera` y `obtener(bloquear=True)`, y `_conteo_completo`.
+
+  La regla de la sincronización es pura (`dominio.decidir_sincronizada`) y tiene unitarias, también de propiedades.
+- **Pruebas:** se detallan en "Estado de las pruebas (tras T-033)".
+  - T-033: 11 de 11 de aceptación.
+  - Fase 4: sin cambios en lo que falla.
+  - Regresión de la fase 3: intermitente en pruebas de pagos que matan la API, más una que depende de la hora (duda 170). No se demostró la causa.
+- **Sin probar:** el lector real (T-034), el SSE después de sincronizar y el volumen.
+- **No se tocaron** las dudas 143 a 145: piden cambios en `pruebas/` o en `docs/diseno/`.
+- **Sin dependencias nuevas.** No se publicó nada.
+- **Dudas nuevas:** de la 161 a la 170. Las que más conviene revisar:
+  - 161: función de otra sede;
+  - 164: conflictos de salida y reingreso;
+  - 168: un ítem mal formado tumba toda la petición;
+  - 170: la prueba de precios depende de la hora.
 
 ## Resumen de la sesión de la fase 4, sesión 2 (T-032, 2026-11-15)
 
