@@ -1,0 +1,13 @@
+[project]
+name = "kuntur-carga"
+version = "0.1.0"
+description = "Generador de carga de Kuntur Cines (V01 §4, ADR-17)"
+requires-python = ">=3.12"
+dependencies = [
+    "aiohttp>=3.10",
+    "uvloop>=0.21",
+    "psutil>=6.0",
+]
+
+[tool.uv]
+package = false

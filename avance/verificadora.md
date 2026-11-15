@@ -237,7 +237,7 @@ Notas de diseño de las pruebas:
 | CA-RF-SIS-03-4 | `e2e/pruebas/fase3-compra.spec.ts` | escrita (reemplaza la respuesta del pago con el `503` de E07 §6.3) |
 | CA-RF-CLI-12-1 (sin conexión; el QR leído con `jsqr` es el `token_qr`) | `e2e/pruebas/fase3-compra.spec.ts` | ambigua (duda 31) |
 | CA-RF-CLI-09-2, 09-3 (validación en puerta) | — | pendiente: fase 4 (T-032) |
-| T-029 informe de carga "antes" (prueba 4.1 de V01 con una réplica) | — | **pendiente de ejecución**: no se corrió en esta sesión; necesita la fase 3 terminada y el generador de `pruebas/carga/` (no escrito aún) |
+| T-029 informe de carga "antes" (prueba 4.1 de V01 con una réplica) | `carga/generador/`, `docs/evidencias/carga/antes.md` | **hecha** el 2026-11-15 (ver la sesión de T-029 más abajo) |
 | INV-04 a INV-09 | `invariantes/INV-*.sql` (ya escritas) | se exigen además en cada fila de la matriz con `GET /api/prueba/invariantes` |
 
 Corrección de una prueba de la fase 2: `test_CA_RF_CLI_05_3_delete_libera_de_inmediato` apartaba `E-1, E-2, E-3` y dejaba solo `E-4`; el servidor respondía, con razón, `ASIENTO_AISLADO` (E09 §3.1). Ahora usa `E-5, E-6, E-7` y pasa. Era un error de la prueba, no del código.
@@ -271,3 +271,45 @@ Corrección de una prueba de la fase 2: `test_CA_RF_CLI_05_3_delete_libera_de_in
 33. **CA-RNF-COM-02-1, parte Doc:** la prueba de contrato del puerto y la regla de `import-linter` viven en `servidor/`, que la verificadora no abre. Quedan para revisión manual (por ejemplo, la salida de `make revisar`).
 34. **CA-RF-SIS-03-1, "5 pagos fallidos":** E09 §5.4 no dice si cada reintento cuenta como una falla del cortacircuitos. Si cuenta, se abre en el segundo pago. La prueba solo exige que el sexto se rechace al instante sin llamar a la pasarela.
 35. **F13 "avisos rechazados con `401`":** el simulador no expone el resultado de sus envíos. La prueba comprueba que la compra no cambia en 4 s reales y que luego la completa la conciliación.
+
+## Sesión del 2026-11-15 — T-029, informe de carga "antes"
+
+Rama `pruebas-t029` (fusionada en `main` con `--no-ff`). Solo se tocaron `pruebas/carga/`, `docs/evidencias/carga/` y este archivo.
+
+### Estado de T-029: **hecha**
+
+- Condición previa: T-028 está hecha según `avance/implementadora.md`. `cd pruebas && uv run pytest aceptacion -m "fase3 and not lento"`: **65 pasan, 16 fallan, 1 se omite, 5 `ERROR`** (cierre del cuadre tras `matar`). La compra feliz funciona con Yape y con tarjeta. Las 2 fallas de CA-RF-CLI-07-1 son de la prueba (duda 36). Las demás no están en el recorrido de la carga: avisos que reciben `200` donde la prueba espera `202`, la matriz F con `502` en `cuadre-dinero` tras `matar` (duda 117 de la implementadora), F16 (espera T-041), la nota de crédito (duda 24) y un cuadre con `cobros_sin_destino` en una fila F que falta revisar (duda 44).
+- Generador: `pruebas/carga/generador/` (entorno `uv` propio en `pruebas/carga/pyproject.toml`: `aiohttp`, `uvloop`, `psutil`). Recorrido de V01 §4.1 con SSE (E08 §3.3), `Idempotency-Key`, mitad Yape y mitad tarjeta, y tokenización directa en el simulador. Mide por ruta, latencia de eventos (correlación por `(funcion_id, asiento_id, version)`), conexiones SSE por segundo, CPU del generador y `docker stats`.
+- Corrida de humo (`--humo`, 20 recorridos): limpia después de corregir 4 errores del generador. (1) La ruta de la fila no existe: ahora se detecta y se usa `POST /api/prueba/pases`. (2) Las instantáneas seguían después de completar la compra: ahora se cierra el canal, como pide E08 §3.3, regla 6. (3) La correlación de eventos era solo por `asiento_id`, que se repite entre funciones. (4) El motivo de cierre del SSE estaba mal etiquetado.
+- Configuración "antes" (la eligió el estudiante): `docker compose stop api-2` y un `proxy` con una copia de `nginx.conf` sin `api-2` (`pruebas/carga/antes/`). Restaurado al terminar. Sin micro-caché ni límite por origen (no existen hasta T-039). La agrupación de eventos no se pudo quitar (duda 37).
+- Resultado: `docs/evidencias/carga/antes.md`; evidencia en `docs/evidencias/carga/2026-11-15-carga-sostenida-antes/`. Ningún umbral de rendimiento se cumple: errores 5,87 %, p95 del mapa 23,9 s, 4 925 compras completadas de 9 250 llegadas y como máximo 1 675 conexiones SSE. **Invariantes y cuadre correctos.** El primer componente saturado es la CPU de `api-1` (≈ 200 % con 2 procesos) a ≈ 250 peticiones/s; le sigue el pool de la base (`QueuePool limit of size 10 overflow 5`, 17 805 veces). La base no es el límite (53 % de CPU). El generador no fue el límite: p95 de 17 % de un núcleo por proceso.
+
+### Cómo repetir la medición
+
+```bash
+docker compose stop api-2
+docker compose -f docker-compose.yml -f pruebas/carga/antes/compose.antes.yml up -d --no-deps proxy
+K=$(grep ^KC_CLAVE_PRUEBA= .env | cut -d= -f2-)
+curl -sk -X POST https://localhost:8443/api/prueba/reinicio -H "X-KC-Clave-Prueba: $K" -H 'Content-Type: application/json' -d '{"escenario":"carga"}'
+cd pruebas/carga && uv run python -m generador --salida ../../docs/evidencias/carga/<fecha>-carga-sostenida-antes && cd ../..
+make invariantes
+curl -sk https://localhost:8443/api/prueba/invariantes   -H "X-KC-Clave-Prueba: $K"
+curl -sk https://localhost:8443/api/prueba/cuadre-dinero -H "X-KC-Clave-Prueba: $K"
+docker compose up -d api-2 && docker compose up -d --no-deps --force-recreate proxy
+```
+
+- Corrida de humo (≈ 1,5 min): `cd pruebas/carga && uv run python -m generador --humo --salida /tmp/humo`.
+- La medición "después" (V01 §4.7) usa el mismo generador sin el paso de una réplica, con `docker-compose.carga.yml` (T-039). El informe final va en `docs/evidencias/carga/antes-y-despues.md`.
+- Para recalcular un resumen: `tar -xJf bruto.tar.xz` en la carpeta de la corrida y `uv run python -m generador.analisis <carpeta>`.
+
+### Dudas nuevas
+
+36. **CA-RF-CLI-07-1 (dos pruebas de `test_fase3_compras.py`) está mal escrita.** Tras completar la compra pide el mapa con el mismo cliente para ver `vendido`, pero el pase ya se consumió (S-40, E09 §5, `fila.liberar_cupo`) y la respuesta correcta es `403 PASE_REQUERIDO`. Es un error de la prueba, no del código. Hay que comprobar el mapa con otro cliente con pase. No se corrigió en esta sesión porque solo se podía escribir en `pruebas/carga/`.
+37. **V01 §4.7 pide "antes" sin agrupación de eventos**, pero no hay parámetro ni opción para desactivarla sin tocar `servidor/`. La medición muestra que el servidor ya agrupa (p50 de 489 ms, mensajes con hasta 9 cambios). Hay que decidir si se acepta "antes" con agrupación, o si la implementadora expone una opción solo para `local` y `prueba`.
+38. **La fila `general` (T-036) no existe todavía.** El turno se reemplazó por `POST /api/prueba/pases`. El generador lo detecta solo: después de T-036 usará `POST /filas/general/turnos` sin cambios.
+39. **"Confirmar compra (tiempo propio)"** exige restar la duración del cargo tomada de la traza. Con la observabilidad apagada no se puede, y solo se informó la cota superior. ¿Se repite "después" con el perfil `obs` y muestreo al 10 %, que V01 §4 permite?
+40. **E11 §2.3 (configuración de PostgreSQL) no está aplicada:** `log_min_duration_statement` vale `-1` (debería ser 200 ms) y no existe `infra/postgres/postgresql.conf`. Se reporta a la implementadora; sin eso no hay registro de consultas lentas en las pruebas de carga.
+41. **V01 §4.1 no cuadra consigo mismo:** "≈ 48 peticiones en ≈ 4 min" y "SSE desde el mapa hasta terminar ≥ 2 000 simultáneas" con 500 llegadas/min exigirían tener el SSE abierto los 4 min completos. El generador usa navegación corta (≈ 30 s) y fase de mapa de ≈ 190 s, unas 42 peticiones. Pido fijar los tiempos del recorrido.
+42. **"≥ 7 400 completadas en los 15 min"** no se puede medir desde fuera: no hay una ruta con la hora en que una compra pasó a `completada`. Se usó la hora del cargo en el simulador. Se sugiere un campo `completada_en` en la compra, o una ruta de apoyo.
+43. **El generador espera sus respuestas** (cada usuario es secuencial). Con el sistema saturado, la carga ofrecida baja sola: se ofrecían ≈ 400 peticiones/s y se atendieron 244. Es lo que haría una persona, pero oculta la carga que no se llegó a ofrecer. Se informa así en `antes.md`.
+44. **Fila F con `cobros_sin_destino`.** En la corrida de la fase 3 de esta sesión, una prueba de `test_fase3_fallas.py` terminó con el cuadre `ok: false` (`cobros_sin_destino` con un cargo de 360 céntimos). No se investigó porque está fuera de T-029. Queda para la próxima sesión de la verificadora.

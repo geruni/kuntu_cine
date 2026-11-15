@@ -1,0 +1,21 @@
+2026-11-15T03:23:58-05:00
+ok    pruebas/invariantes/INV-01.sql
+ok    pruebas/invariantes/INV-02.sql
+ok    pruebas/invariantes/INV-03.sql
+ok    pruebas/invariantes/INV-04.sql
+ok    pruebas/invariantes/INV-05.sql
+ok    pruebas/invariantes/INV-06.sql
+ok    pruebas/invariantes/INV-07.sql
+ok    pruebas/invariantes/INV-08.sql
+ok    pruebas/invariantes/INV-09.sql
+ok    pruebas/invariantes/INV-10.sql
+ok    pruebas/invariantes/INV-11.sql
+ok    pruebas/invariantes/INV-12.sql
+INV-13 omitido: faltan tablas (oferta_reventa, entrada)
+ok    pruebas/invariantes/INV-13.sql
+INV-14 omitido: faltan tablas (cortesia_asiento, cortesia, funcion, parametro)
+ok    pruebas/invariantes/INV-14.sql
+ok    pruebas/invariantes/INV-15.sql
+ok    pruebas/invariantes/INV-16.sql
+INV-18 omitido: faltan tablas (entrada, validacion)
+ok    pruebas/invariantes/INV-18.sql
