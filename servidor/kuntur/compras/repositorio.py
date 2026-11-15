@@ -14,8 +14,9 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 _COLUMNAS = (
-    "id, codigo, canal, origen, cuenta_id, turno_caja_id, funcion_id, apartado_id, estado, "
-    "total_centimos, comprobante_tipo, receptor_doc_tipo, vence_en, rechazos, motivo_fin, "
+    "id, codigo, canal, origen, cuenta_id, turno_caja_id, funcion_id, apartado_id, "
+    "entrada_regularizada_id, estado, total_centimos, comprobante_tipo, receptor_doc_tipo, "
+    "vence_en, rechazos, motivo_fin, "
     "creado_en, cobrada_en, completada_en, finalizada_en"
 )
 
@@ -35,15 +36,21 @@ async def insertar(sesion: AsyncSession, datos: dict[str, Any]) -> None:
         async with sesion.begin_nested():
             await sesion.execute(
                 text(
-                    "INSERT INTO compra (id, codigo, canal, origen, cuenta_id, funcion_id, "
-                    "apartado_id, estado, total_centimos, comprobante_tipo, receptor_doc_tipo, "
-                    "receptor_doc_cifrado, receptor_nombre, correo_entrega, vence_en, creado_en) "
-                    "VALUES (:id, :codigo, :canal, 'venta', :cuenta_id, :funcion_id, :apartado_id, "
-                    "'iniciada', :total_centimos, :comprobante_tipo, :receptor_doc_tipo, "
-                    ":receptor_doc_cifrado, :receptor_nombre, :correo_entrega, :vence_en, "
-                    ":creado_en)"
+                    "INSERT INTO compra (id, codigo, canal, origen, cuenta_id, turno_caja_id, "
+                    "funcion_id, apartado_id, entrada_regularizada_id, estado, total_centimos, "
+                    "comprobante_tipo, receptor_doc_tipo, receptor_doc_cifrado, receptor_nombre, "
+                    "correo_entrega, vence_en, creado_en) VALUES (:id, :codigo, :canal, :origen, "
+                    ":cuenta_id, :turno_caja_id, :funcion_id, :apartado_id, "
+                    ":entrada_regularizada_id, 'iniciada', :total_centimos, :comprobante_tipo, "
+                    ":receptor_doc_tipo, :receptor_doc_cifrado, :receptor_nombre, "
+                    ":correo_entrega, :vence_en, :creado_en)"
                 ),
-                datos,
+                {
+                    "origen": "venta",
+                    "turno_caja_id": None,
+                    "entrada_regularizada_id": None,
+                    **datos,
+                },
             )
     except IntegrityError as exc:
         texto = str(exc.orig)
@@ -217,3 +224,60 @@ async def para_cuadre(sesion: AsyncSession, intento_ids: Sequence[UUID]) -> dict
         {"ids": list(intento_ids)},
     )
     return {f.intento_id: f for f in filas}
+
+
+async def por_codigo(sesion: AsyncSession, codigo: str) -> Row[Any] | None:
+    return (
+        await sesion.execute(
+            text(f"SELECT {_COLUMNAS} FROM compra WHERE codigo = :c"),  # noqa: S608
+            {"c": codigo},
+        )
+    ).one_or_none()
+
+
+async def item(sesion: AsyncSession, item_id: UUID) -> Row[Any] | None:
+    return (
+        await sesion.execute(
+            text(
+                "SELECT id, compra_id, asiento_id, tipo_entrada, precio_centimos, "
+                "precio_adulto_centimos FROM compra_item WHERE id = :id"
+            ),
+            {"id": item_id},
+        )
+    ).one_or_none()
+
+
+async def correo_entrega(sesion: AsyncSession, compra_id: UUID) -> str | None:
+    """Solo para encolar el correo de una compra de taquilla (E08 §2 regla 1). Nunca se registra."""
+    valor = (
+        await sesion.execute(
+            text("SELECT correo_entrega FROM compra WHERE id = :id"), {"id": compra_id}
+        )
+    ).scalar_one_or_none()
+    return None if valor is None else str(valor)
+
+
+async def regularizacion_abierta(sesion: AsyncSession, entrada_id: UUID) -> bool:
+    """Ya hay una regularizacion de esa entrada en curso (``iniciada`` o ``cobrada``)."""
+    return (
+        await sesion.execute(
+            text(
+                "SELECT 1 FROM compra WHERE entrada_regularizada_id = :e "
+                "AND estado IN ('iniciada','cobrada') LIMIT 1"
+            ),
+            {"e": entrada_id},
+        )
+    ).first() is not None
+
+
+async def regularizaciones_vencidas(sesion: AsyncSession, ahora: datetime, n: int) -> list[UUID]:
+    """E09 §4.3: las compras de regularizacion ``iniciada`` con ``vence_en <= ahora`` (sin apartado
+    que las expire)."""
+    filas = await sesion.execute(
+        text(
+            "SELECT id FROM compra WHERE origen = 'regularizacion' AND estado = 'iniciada' "
+            "AND vence_en <= :ahora ORDER BY vence_en LIMIT :n"
+        ),
+        {"ahora": ahora, "n": n},
+    )
+    return list(filas.scalars())

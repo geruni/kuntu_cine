@@ -5,8 +5,8 @@ aguantar dos entregas del mismo evento (F19). La hora es la del evento (el suscr
 reloj). El ``tipo`` de cada notificacion es el nombre del evento que la origino (E06 §11).
 
 Lo que todavia no se publica no tiene suscriptor aqui: ``funcion.cancelada`` (T-041), ``oferta.*``
-(T-040), ``aforo.umbral_alcanzado`` (T-032), ``caja.diferencia_registrada`` (T-030),
-``reclamo.registrado`` (T-047), ``cuenta.eliminada`` y ``antifraude.alerta_creada`` (T-043).
+(T-040), ``aforo.umbral_alcanzado`` (T-032), ``reclamo.registrado`` (T-047),
+``cuenta.eliminada`` y ``antifraude.alerta_creada`` (T-043).
 """
 
 from typing import Any
@@ -53,6 +53,11 @@ MENSAJES: dict[str, tuple[str, str, str | None]] = {
     "aprobacion.resuelta": (
         "Tu solicitud fue resuelta",
         "Tu solicitud de aprobación ({tipo}) quedó {estado}.",
+        None,
+    ),
+    "caja.diferencia_registrada": (
+        "Diferencia de caja",
+        "Un turno de caja cerró con una diferencia de S/ {monto} respecto de lo esperado.",
         None,
     ),
     "conciliacion.diferencia_detectada": (
@@ -112,11 +117,15 @@ def _cuenta(datos: Any) -> UUID | None:
 async def compra(sesion: AsyncSession, evento: Evento) -> None:
     """``compra.completada``, ``fallida``, ``reembolsando`` y ``reembolsada``.
 
-    Sin cuenta (taquilla) no hay bandeja; el correo a ``correo_entrega`` llega con la taquilla
-    (T-030; E08 §2 regla 1). En ``regularizacion`` no hay correo (E08 §1.2).
+    Sin cuenta (venta de taquilla, RN-26) no hay bandeja: solo el correo a ``correo_entrega``, si
+    el cajero lo anoto (E08 §2 regla 1). En ``regularizacion`` no hay correo (E08 §1.2); esas
+    compras nunca tienen ``correo_entrega``.
     """
     cuenta_id = _cuenta(evento.datos)
     if cuenta_id is None:
+        plantilla = MENSAJES[evento.tipo][2]
+        if plantilla is not None and evento.datos.get("origen") != "regularizacion":
+            await _a_correo_entrega(sesion, evento, plantilla)
         return
     datos = _ids(evento.datos, "compra_id", "funcion_id", "monto_centimos")
     monto = evento.datos.get("monto_centimos")
@@ -127,6 +136,24 @@ async def compra(sesion: AsyncSession, evento: Evento) -> None:
         datos,
         con_correo=evento.datos.get("origen") != "regularizacion",
         monto=a_texto(int(monto)) if monto is not None else "",
+    )
+
+
+async def _a_correo_entrega(sesion: AsyncSession, evento: Evento, plantilla: str) -> None:
+    """Sin ``correo_entrega`` no hay correo (E08 §2 regla 1)."""
+    compra_id = evento.datos.get("compra_id")
+    if compra_id is None:
+        return
+    destino = await servicio.correo_de_compra(sesion, UUID(str(compra_id)))
+    if destino is None:
+        return
+    await servicio.encolar_correo_a(
+        sesion,
+        destino,
+        plantilla,
+        _ids(evento.datos, "compra_id", "comprobante_id", "monto_centimos"),
+        f"{evento.id}:{plantilla}:compra",
+        evento.creado_en,
     )
 
 
@@ -149,6 +176,7 @@ async def comprobante_emitido(sesion: AsyncSession, evento: Evento) -> None:
         return
     cuenta_id = await servicio.cuenta_de_compra(sesion, UUID(str(evento.datos["compra_id"])))
     if cuenta_id is None:
+        await _a_correo_entrega(sesion, evento, "comprobante_emitido")
         return
     await servicio.encolar_correo(
         sesion,
@@ -198,6 +226,18 @@ async def diferencia_detectada(sesion: AsyncSession, evento: Evento) -> None:
     )  # fmt: skip
 
 
+async def diferencia_de_caja(sesion: AsyncSession, evento: Evento) -> None:
+    """RN-46, CB-65: bandeja de ``finanzas`` (E08 §2: sin correo)."""
+    diferencia = int(evento.datos.get("diferencia_centimos", 0))
+    signo = "-" if diferencia < 0 else ""
+    titulo, cuerpo, _ = _texto(evento.tipo, monto=signo + a_texto(abs(diferencia)))
+    await servicio.notificar_rol(
+        sesion, "finanzas", evento.tipo, titulo, cuerpo,
+        _ids(evento.datos, "turno_caja_id", "sede_id", "diferencia_centimos"), str(evento.id),
+        evento.creado_en,
+    )  # fmt: skip
+
+
 SUSCRIPTORES = {
     "compra.completada": compra,
     "compra.fallida": compra,
@@ -208,4 +248,5 @@ SUSCRIPTORES = {
     "aprobacion.solicitada": aprobacion_solicitada,
     "aprobacion.resuelta": aprobacion_resuelta,
     "conciliacion.diferencia_detectada": diferencia_detectada,
+    "caja.diferencia_registrada": diferencia_de_caja,
 }

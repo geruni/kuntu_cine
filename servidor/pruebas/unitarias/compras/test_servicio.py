@@ -8,6 +8,7 @@ from uuid import uuid4
 
 import pytest
 
+from kuntur.caja import fachada as caja
 from kuntur.catalogo import fachada as catalogo
 from kuntur.compras import repositorio, servicio
 from kuntur.cuentas.fachada import Usuario
@@ -29,7 +30,7 @@ def _funcion(estado: str = "en_venta", **otros: Any) -> Any:
 
 @pytest.fixture
 def entorno(monkeypatch: pytest.MonkeyPatch) -> dict[str, Any]:
-    estado: dict[str, Any] = {"funcion": _funcion(), "pase": True, "apartado": None}
+    estado: dict[str, Any] = {"funcion": _funcion(), "pase": True, "apartado": None, "turno": None}
 
     async def obtener(*_: Any) -> Any:
         return estado["funcion"]
@@ -42,6 +43,7 @@ def entorno(monkeypatch: pytest.MonkeyPatch) -> dict[str, Any]:
     async def apartar(
         _s: Any, funcion: Any, ids: Any, titular: Any, ambito: str, ahora: Any
     ) -> Any:
+        estado["titular"] = titular
         cambio = inventario.Cambio(ids[0], "apartado", 1)
         return inventario.Resultado(
             {"id": "x"}, funcion.id, [cambio], ahora + timedelta(seconds=480)
@@ -56,8 +58,20 @@ def entorno(monkeypatch: pytest.MonkeyPatch) -> dict[str, Any]:
     async def vista(_s: Any, ap: Any) -> dict[str, Any]:
         return {"id": str(ap.id)}
 
-    async def valor(*_: Any) -> int:
-        return 120
+    async def valor(_s: Any, clave: str) -> int:
+        return 20 if clave == "taquilla_venta_hasta_min" else 120
+
+    async def exigir_turno(_s: Any, usuario: Any) -> Any:
+        if estado["turno"] is None:
+            raise ErrorDeNegocio("TURNO_CAJA_REQUERIDO")
+        return estado["turno"]
+
+    async def turno(_s: Any, turno_id: Any) -> Any:
+        t = estado["turno"]
+        return t if t is not None and t.id == turno_id else None
+
+    monkeypatch.setattr(caja, "exigir_turno", exigir_turno)
+    monkeypatch.setattr(caja, "turno", turno)
 
     monkeypatch.setattr(catalogo, "obtener_funcion", obtener)
     monkeypatch.setattr(fila, "exigir_pase", exigir_pase)
@@ -110,8 +124,40 @@ async def test_personal(entorno: dict[str, Any]) -> None:
         return Usuario(uuid4(), uuid4(), "personal", rol, sede, AHORA, False)
 
     assert await _codigo(_apartar(personal("gerencia_comercial", None))) == "SIN_PERMISO"
+    assert await _codigo(_apartar(personal("cajero", uuid4()))) == "SIN_PERMISO"  # otra sede
     cajero = personal("cajero", entorno["funcion"].sede_id)
     assert await _codigo(_apartar(cajero)) == "TURNO_CAJA_REQUERIDO"
+
+
+async def test_taquilla_aparta_con_su_turno_sin_pase(entorno: dict[str, Any]) -> None:
+    sede = entorno["funcion"].sede_id
+    cajero = Usuario(uuid4(), uuid4(), "personal", "cajero", sede, AHORA, False)
+    entorno["turno"] = caja.Turno(uuid4(), cajero.cuenta_id, sede, "abierto")
+    entorno["pase"] = False  # el cajero no hace cola
+    _, posterior = await _apartar(cajero)
+    t = entorno["titular"]
+    assert (t.canal, t.cuenta_id, t.turno_caja_id) == ("taquilla", None, entorno["turno"].id)
+    assert posterior.cupo is None and posterior.cambios
+
+
+@pytest.mark.parametrize(
+    ("estado", "minutos", "vende"),
+    [("en_venta", -60, True), ("en_curso", 20, True), ("en_curso", 21, False),
+     ("finalizada", 0, False), ("cancelada", -60, False), ("programada", -60, False)],
+)  # fmt: skip
+async def test_ventana_de_taquilla_RN_06(
+    entorno: dict[str, Any], estado: str, minutos: int, vende: bool
+) -> None:
+    """E05 §2.4: hasta ``inicia_en + taquilla_venta_hasta_min`` (20), inclusive."""
+    f = _funcion(estado)
+    f.inicia_en = AHORA - timedelta(minutes=minutos)
+    entorno["funcion"] = f
+    cajero = Usuario(uuid4(), uuid4(), "personal", "cajero", f.sede_id, AHORA, False)
+    entorno["turno"] = caja.Turno(uuid4(), cajero.cuenta_id, f.sede_id, "abierto")
+    if vende:
+        await _apartar(cajero)
+    else:
+        assert await _codigo(_apartar(cajero)) == "VENTA_CERRADA"
 
 
 async def test_obtener_y_cancelar(entorno: dict[str, Any]) -> None:

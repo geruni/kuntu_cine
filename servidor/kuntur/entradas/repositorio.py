@@ -95,6 +95,31 @@ async def por_ids(sesion: AsyncSession, ids: Sequence[UUID]) -> list[Row[Any]]:
     return list(filas)
 
 
+async def obtener(
+    sesion: AsyncSession, entrada_id: UUID, *, bloquear: bool = False
+) -> Row[Any] | None:
+    sufijo = " FOR UPDATE" if bloquear else ""
+    return (
+        await sesion.execute(
+            text(f"SELECT {_COLUMNAS} FROM entrada WHERE id = :id{sufijo}"),  # noqa: S608
+            {"id": entrada_id},
+        )
+    ).one_or_none()
+
+
+async def regularizar(sesion: AsyncSession, entrada_id: UUID) -> bool:
+    """RN-17: pasa a ``adulto`` sin documento. El precio no cambia (E09 §17.3)."""
+    r = await sesion.execute(
+        text(
+            "UPDATE entrada SET tipo_entrada = 'adulto', requiere_documento = false "
+            "WHERE id = :id AND estado = 'vigente' AND tipo_entrada <> 'adulto' "
+            "AND NOT es_cortesia"
+        ),
+        {"id": entrada_id},
+    )
+    return bool(getattr(r, "rowcount", 0))
+
+
 async def de_cuenta(sesion: AsyncSession, cuenta_id: UUID, estado: str | None) -> list[Row[Any]]:
     filtro = "" if estado is None else " AND estado = :estado"
     filas = await sesion.execute(

@@ -254,6 +254,11 @@ async def apartar(
 # --- liberar y expirar (E09 §4.2, §4.3) ---------------------------------------------------
 
 
+async def apartados_activos_de_turno(sesion: AsyncSession, turno_caja_id: UUID) -> int:
+    """Para el cierre de caja (E09 §17.2): no se cierra un turno con apartados ``activo``."""
+    return await repositorio.activos_de_turno(sesion, turno_caja_id)
+
+
 async def liberar_apartado(
     sesion: AsyncSession, apartado_id: UUID, motivo: MotivoLiberacion, ahora: datetime
 ) -> list[Cambio] | None:

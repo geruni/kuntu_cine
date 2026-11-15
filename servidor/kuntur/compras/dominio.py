@@ -28,6 +28,8 @@ PESOS_RUC = (5, 4, 3, 2, 7, 6, 5, 4, 3, 2)
 MOTIVO_APARTADO_VENCIDO = "apartado_vencido"
 MOTIVO_APARTADO_CANCELADO = "apartado_cancelado"
 MOTIVO_FALLA_POST_COBRO = "falla_post_cobro"
+# Regularizacion (E09 §17.3) que nadie pago antes de su ``vence_en`` (no tiene apartado).
+MOTIVO_VENCIDA = "vencida"
 
 
 def nuevo_codigo() -> str:

@@ -41,6 +41,8 @@ class Registro:
         self.correos: list[tuple[UUID, str, str]] = []
         self.cuenta = cuenta_de_compra
         self.rol = rol or []
+        self.correo_entrega: str | None = None
+        self.a_destino: list[tuple[str, str, str, Any]] = []
 
     async def notificar(self, _s: Any, cuenta: UUID, tipo: str, titulo: str, cuerpo: str,
                         datos: Any, clave: str, ahora: Any) -> bool:  # fmt: skip
@@ -54,6 +56,14 @@ class Registro:
 
     async def de_compra(self, _s: Any, _c: UUID) -> UUID | None:
         return self.cuenta
+
+    async def correo_de(self, _s: Any, _c: UUID) -> str | None:
+        return self.correo_entrega
+
+    async def encolar_a(self, _s: Any, destino: str, plantilla: str, datos: Any, clave: str,
+                        ahora: Any) -> bool:  # fmt: skip
+        self.a_destino.append((destino, plantilla, clave, datos))
+        return True
 
     async def notificar_rol(self, s: Any, rol: str, tipo: str, titulo: str, cuerpo: str,
                             datos: Any, clave: str, ahora: Any, *, excepto: Any = None
@@ -71,6 +81,8 @@ def reg(monkeypatch: pytest.MonkeyPatch) -> Registro:
     monkeypatch.setattr(servicio, "encolar_correo", r.encolar)
     monkeypatch.setattr(servicio, "cuenta_de_compra", r.de_compra)
     monkeypatch.setattr(servicio, "notificar_rol", r.notificar_rol)
+    monkeypatch.setattr(servicio, "correo_de_compra", r.correo_de)
+    monkeypatch.setattr(servicio, "encolar_correo_a", r.encolar_a)
     return r
 
 
@@ -92,8 +104,52 @@ async def test_regularizacion_sin_correo_y_taquilla_sin_nada(reg: Registro) -> N
         SESION,
         _ev("compra.completada", compra_id="c", cuenta_id=str(cuenta), origen="regularizacion"),
     )
-    await suscriptores.compra(SESION, _ev("compra.completada", compra_id="c", cuenta_id=None))
-    assert len(reg.notificadas) == 1 and reg.correos == []
+    await suscriptores.compra(
+        SESION, _ev("compra.completada", compra_id=str(uuid4()), cuenta_id=None)
+    )
+    assert len(reg.notificadas) == 1 and reg.correos == [] and reg.a_destino == []
+
+
+async def test_taquilla_con_correo_de_entrega(reg: Registro) -> None:
+    """E08 §2 regla 1: sin cuenta no hay bandeja; con ``correo_entrega``, si hay correo."""
+    reg.correo_entrega = "alguien@ejemplo.pe"
+    ev = _ev("compra.completada", compra_id=str(uuid4()), cuenta_id=None, canal="taquilla",
+             origen="venta")  # fmt: skip
+    await suscriptores.compra(SESION, ev)
+    await suscriptores.compra(SESION, ev)  # F19: dos entregas, la misma clave
+    assert reg.notificadas == []
+    assert {(d, p, c) for d, p, c, _ in reg.a_destino} == {
+        ("alguien@ejemplo.pe", "compra_completada", f"{ev.id}:compra_completada:compra")
+    }
+    reg.cuenta = None
+    em = _ev("comprobante.emitido", compra_id=str(uuid4()), comprobante_id="b")
+    await suscriptores.comprobante_emitido(SESION, em)
+    assert reg.a_destino[-1][1] == "comprobante_emitido"
+    assert reg.a_destino[-1][3] == {"compra_id": em.datos["compra_id"], "comprobante_id": "b"}
+
+
+async def test_diferencia_de_caja_a_finanzas(monkeypatch: pytest.MonkeyPatch) -> None:
+    f1, f2 = uuid4(), uuid4()
+    r = Registro(rol=[f1, f2])
+    cuerpos: list[str] = []
+
+    async def notificar(_s: Any, cuenta: UUID, tipo: str, titulo: str, cuerpo: str,
+                        *_: Any) -> bool:  # fmt: skip
+        r.notificadas.append((cuenta, tipo, titulo))
+        cuerpos.append(cuerpo)
+        return True
+
+    monkeypatch.setattr(r, "notificar", notificar)
+    monkeypatch.setattr(servicio, "notificar_rol", r.notificar_rol)
+    ev = _ev("caja.diferencia_registrada", turno_caja_id="t", sede_id="s",
+             diferencia_centimos=-600)  # fmt: skip
+    await suscriptores.diferencia_de_caja(SESION, ev)
+    assert {c for c, _, _ in r.notificadas} == {f1, f2}
+    assert all(t == "caja.diferencia_registrada" for _, t, _ in r.notificadas)
+    assert (
+        cuerpos[0]
+        == "Un turno de caja cerró con una diferencia de S/ -6.00 respecto de lo esperado."
+    )
 
 
 async def test_reembolsada_lleva_el_monto(reg: Registro, monkeypatch: pytest.MonkeyPatch) -> None:

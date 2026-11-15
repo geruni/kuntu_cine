@@ -124,6 +124,16 @@ async def expirar_apartados(ctx: Any) -> bool:
             _registro.exception("expirar_apartado_fallo", apartado_id=str(apartado_id))
     if liberados:
         _registro.info("apartados_vencidos", cantidad=liberados)
+    # E09 §4.3: el mismo trabajo expira las regularizaciones 'iniciada' vencidas (sin apartado).
+    async with entorno.bd.transaccion() as sesion:
+        regularizaciones = await repositorio.regularizaciones_vencidas(
+            sesion, entorno.reloj.ahora(), LOTE
+        )
+    for compra_id in regularizaciones:
+        try:
+            await flujo.expirar_regularizacion(entorno, compra_id)
+        except Exception:
+            _registro.exception("expirar_regularizacion_fallo", compra_id=str(compra_id))
     return len(candidatos) >= inventario.LOTE_EXPIRAR and liberados > 0
 
 

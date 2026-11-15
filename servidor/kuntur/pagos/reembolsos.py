@@ -23,6 +23,7 @@ from kuntur.pagos import repositorio as repositorio_intentos
 from kuntur.pagos.puertos import ResultadoCargo
 from kuntur.plataforma import outbox
 from kuntur.plataforma.dinero import a_texto
+from kuntur.plataforma.errores import ErrorDeNegocio
 from kuntur.plataforma.reloj import en_lima
 
 MOTIVO_SIN_COMPRA = "pago_sin_compra"
@@ -242,6 +243,37 @@ async def completar(
         ahora=ahora,
     )
     return True
+
+
+async def pagar_en_taquilla(
+    sesion: AsyncSession, reembolso_id: UUID, actor: auditoria.Actor, ahora: datetime
+) -> Reembolso:
+    """``pendiente_en_taquilla → completado`` (RN-27, CB-30): el cajero entrega el efectivo.
+
+    Una sola vez: la segunda llamada encuentra el reembolso ``completado`` y responde
+    ``ESTADO_INVALIDO``. ``completar`` publica ``reembolso.completado`` (la compra pasa a
+    ``reembolsada`` y se pide la nota de credito, como con cualquier reembolso).
+    """
+    r = await obtener(sesion, reembolso_id, para_actualizar=True)
+    if r is None:
+        raise ErrorDeNegocio("NO_ENCONTRADO", "No existe ese reembolso.")
+    if r.estado != "pendiente_en_taquilla" or r.medio != "efectivo":
+        raise ErrorDeNegocio("ESTADO_INVALIDO", f"El reembolso esta {r.estado}.")
+    if not await completar(sesion, r.id, None, ahora, desde="pendiente_en_taquilla"):
+        raise ErrorDeNegocio("ESTADO_INVALIDO", "El reembolso ya no esta pendiente en taquilla.")
+    await auditoria.registrar(
+        sesion,
+        actor,
+        "reembolso.pagado_en_taquilla",
+        "reembolso",
+        str(r.id),
+        {"compra_id": None if r.compra_id is None else str(r.compra_id),
+         "monto_centimos": r.monto_centimos},
+        ahora=ahora,
+    )  # fmt: skip
+    hecho = await obtener(sesion, r.id)
+    assert hecho is not None  # noqa: S101
+    return hecho
 
 
 async def confirmar_reembolso(

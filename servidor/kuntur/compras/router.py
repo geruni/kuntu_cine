@@ -6,18 +6,21 @@ from datetime import datetime
 from typing import Annotated, Any
 from uuid import UUID
 
-from fastapi import APIRouter, Header, Query, Request, Response
+from fastapi import APIRouter, Depends, Header, Query, Request, Response
 from fastapi.responses import JSONResponse
 
 from kuntur.compras import flujo, servicio
 from kuntur.compras.esquemas import PedidoApartado, PedidoCompra, PedidoPago
-from kuntur.cuentas.fachada import Cliente, ConSesion, ConSesionAparte
+from kuntur.cuentas.fachada import Cliente, ConSesion, ConSesionAparte, Usuario, requiere
 from kuntur.fila import fachada as fila
 from kuntur.plataforma import bd
 from kuntur.plataforma.bd import SesionBD
 from kuntur.plataforma.errores import ErrorDeNegocio
 
 router = APIRouter(tags=["compras"])
+
+# La sede se mira despues, con la del recurso leida de la base (E10 §3 regla 2).
+Cajero = Annotated[Usuario, Depends(requiere("taquilla.vender"))]
 
 
 def _entorno(request: Request) -> flujo.Entorno:
@@ -128,6 +131,7 @@ async def pagar(
         clave=idempotency_key,
         medio=pedido.medio,
         token=pedido.token,
+        monto_recibido=pedido.monto_recibido,
     )
     return JSONResponse(respuesta.compra, status_code=respuesta.estado)
 
@@ -185,3 +189,38 @@ async def mis_compras(
         "items": items,
         "cursor_siguiente": None if siguiente is None else _escribir_cursor(siguiente),
     }
+
+
+# --- taquilla (E07 §6, §11) ----------------------------------------------------------------
+
+
+@router.get("/taquilla/compras")
+async def buscar_en_taquilla(
+    usuario: Cajero,
+    request: Request,
+    sesion: SesionBD,
+    codigo: Annotated[str, Query(min_length=1, max_length=20)],
+) -> dict[str, Any]:
+    """RF-TAQ-03: una compra de la sede por su codigo ``KC-…``."""
+    return await flujo.buscar_por_codigo(sesion, _entorno(request), usuario, codigo)
+
+
+@router.post("/taquilla/reembolsos/{reembolso_id}/pago-en-efectivo")
+async def pagar_reembolso_en_efectivo(
+    reembolso_id: UUID, usuario: Cajero, request: Request, sesion: SesionBD
+) -> dict[str, Any]:
+    """RN-27: entrega en efectivo un reembolso ``pendiente_en_taquilla`` (una sola vez)."""
+    return await flujo.pagar_reembolso_en_efectivo(
+        sesion, usuario, reembolso_id, request.app.state.reloj.ahora()
+    )
+
+
+@router.post("/taquilla/entradas/{entrada_id}/regularizacion", status_code=201)
+async def regularizar(
+    entrada_id: UUID, usuario: Cajero, request: Request, sesion: SesionBD
+) -> JSONResponse:
+    """RN-17: ``201 compra`` (origen ``regularizacion``) o ``200 entrada`` si la diferencia es 0."""
+    resultado = await flujo.regularizar(
+        sesion, _entorno(request), usuario, entrada_id, request.app.state.reloj.ahora()
+    )
+    return JSONResponse(resultado.cuerpo, status_code=resultado.estado)

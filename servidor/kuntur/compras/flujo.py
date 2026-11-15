@@ -23,6 +23,8 @@ import structlog
 import uuid6
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from kuntur.auditoria import fachada as auditoria
+from kuntur.caja import fachada as caja
 from kuntur.catalogo import fachada as catalogo
 from kuntur.compras import dominio, repositorio
 from kuntur.comprobantes import fachada as comprobantes
@@ -35,7 +37,7 @@ from kuntur.parametros import fachada as parametros
 from kuntur.plataforma import outbox
 from kuntur.plataforma.bd import BaseDatos
 from kuntur.plataforma.cripto import Cifrador
-from kuntur.plataforma.dinero import a_texto
+from kuntur.plataforma.dinero import a_texto, desde_texto
 from kuntur.plataforma.errores import ErrorDeNegocio
 from kuntur.plataforma.fallas import PuntosDeFalla
 from kuntur.plataforma.reloj import ZONA_LIMA, Reloj, en_lima
@@ -155,6 +157,42 @@ def _propia(compra: Any, usuario: Usuario) -> Any:
     return compra
 
 
+async def _de_taquilla(
+    sesion: AsyncSession, usuario: Usuario, compra: Any
+) -> tuple[Any, caja.Turno]:
+    """Una compra de taquilla para el cajero que la cobra: ``taquilla.vender`` de la sede de la
+    funcion (de la base), turno abierto y que la compra sea de ese turno. Devuelve el turno.
+
+    Una compra de otro turno (p. ej. una regularizacion que quedo de un turno ya cerrado) se
+    rechaza con ``ESTADO_INVALIDO``: su dinero iria al arqueo de otro turno (duda 135).
+    """
+    sede_id = (
+        usuario.sede_id if compra is None else (await _funcion(sesion, compra.funcion_id)).sede_id
+    )
+    exigir_permiso(usuario, "taquilla.vender", sede_id)
+    if compra is None or compra.canal != "taquilla":
+        raise _no_existe()
+    turno = await caja.exigir_turno(sesion, usuario)
+    if compra.turno_caja_id != turno.id:
+        raise ErrorDeNegocio("ESTADO_INVALIDO", "La compra es de otro turno de caja.")
+    return compra, turno
+
+
+def _correo_entrega(correo: str | None) -> str | None:
+    """Solo forma basica: el proveedor rechaza lo que no se pueda entregar (duda 134)."""
+    if correo is None or not correo.strip():
+        return None
+    correo = correo.strip()
+    usuario, arroba, dominio_correo = correo.rpartition("@")
+    if not arroba or not usuario or "." not in dominio_correo or any(c.isspace() for c in correo):
+        raise ErrorDeNegocio(
+            "VALIDACION",
+            "El correo de entrega no es valido.",
+            errores=[{"campo": "correo_entrega", "mensaje": "Correo invalido"}],
+        )
+    return correo
+
+
 # --- vista (E07 §6.2) ----------------------------------------------------------------------
 
 
@@ -249,11 +287,19 @@ async def codigos_de(sesion: AsyncSession, compra_ids: Sequence[UUID]) -> dict[U
 # --- comprobantes (E09 §17.1; comprobantes es N4: se lo pasa principal) -----------------
 
 
-def _linea(tipo_entrada: str, titulo: str, inicia_en: datetime, etiqueta: str | None) -> str:
+def _linea(
+    tipo_entrada: str,
+    titulo: str,
+    inicia_en: datetime,
+    etiqueta: str | None,
+    *,
+    regularizacion: bool = False,
+) -> str:
     momento = inicia_en.astimezone(ZONA_LIMA).strftime("%d/%m %H:%M")
     tipo = tipo_entrada.replace("_", " ")
     titulo = titulo if len(titulo) <= 150 else titulo[:149] + "…"
-    return f"Entrada {tipo} - {titulo} - {momento} - {etiqueta or '?'}"
+    concepto = f"Diferencia de tarifa a {tipo}" if regularizacion else f"Entrada {tipo}"
+    return f"{concepto} - {titulo} - {momento} - {etiqueta or '?'}"
 
 
 def datos_para_comprobante(cifrador_datos: Cifrador) -> comprobantes.FuenteVenta:
@@ -287,6 +333,7 @@ def datos_para_comprobante(cifrador_datos: Cifrador) -> comprobantes.FuenteVenta
                         funcion.titulo,
                         funcion.inicia_en,
                         etiquetas.get(i.asiento_id),
+                        regularizacion=compra.origen == "regularizacion",
                     ),
                     "cantidad": 1,
                     "precio_centimos": i.precio_centimos,
@@ -354,6 +401,8 @@ async def crear(
 ) -> dict[str, Any]:
     """``POST /compras``: la compra ``iniciada`` sobre un apartado activo (E05 §2.3)."""
     ap = await inventario.apartado_de(sesion, pedido.apartado_id, bloquear=True)
+    turno: caja.Turno | None = None
+    correo_entrega: str | None = None
     if usuario.es_cliente:
         if ap is None or ap.cuenta_id is None or ap.cuenta_id != usuario.cuenta_id:
             raise ErrorDeNegocio("NO_ENCONTRADO", "No existe ese apartado.")
@@ -364,10 +413,15 @@ async def crear(
                 errores=[{"campo": "correo_entrega", "mensaje": "Solo taquilla"}],
             )
     else:
-        # Taquilla: la venta en caja llega con su tarea (no hay turnos de caja aun; duda 73).
+        # Taquilla (E07 §11): el apartado es del turno abierto del cajero, en su sede.
         funcion = None if ap is None else await _funcion(sesion, ap.funcion_id)
-        exigir_permiso(usuario, "taquilla.vender", None if funcion is None else funcion.sede_id)
-        raise ErrorDeNegocio("TURNO_CAJA_REQUERIDO")
+        exigir_permiso(
+            usuario, "taquilla.vender", usuario.sede_id if funcion is None else funcion.sede_id
+        )
+        turno = await caja.exigir_turno(sesion, usuario)
+        if ap is None or ap.canal != "taquilla" or ap.turno_caja_id != turno.id:
+            raise ErrorDeNegocio("NO_ENCONTRADO", "No existe ese apartado.")
+        correo_entrega = _correo_entrega(pedido.correo_entrega)
     if await repositorio.de_apartado(sesion, ap.id) is not None:
         raise ErrorDeNegocio("ESTADO_INVALIDO", "El apartado ya tiene una compra.")
     if ap.estado != "activo" or ahora >= ap.vence_en:
@@ -400,8 +454,10 @@ async def crear(
     compra_id = uuid6.uuid7()
     datos = {
         "id": compra_id,
-        "canal": "web",
-        "cuenta_id": usuario.cuenta_id,
+        "canal": "web" if turno is None else "taquilla",
+        # Venta anonima en taquilla (RN-26): sin cuenta (E06 §7 lo exige).
+        "cuenta_id": usuario.cuenta_id if turno is None else None,
+        "turno_caja_id": None if turno is None else turno.id,
         "funcion_id": ap.funcion_id,
         "apartado_id": ap.id,
         "total_centimos": total,
@@ -412,7 +468,7 @@ async def crear(
         else entorno.cifrador_datos.cifrar(comprobante.documento, AAD_DOCUMENTO),
         "receptor_nombre": comprobante.razon_social,
         # En web se usa el correo de la cuenta (E07 §6.2): no se copia aqui.
-        "correo_entrega": None,
+        "correo_entrega": correo_entrega,
         "vence_en": ap.vence_en,
         "creado_en": ahora,
     }
@@ -496,16 +552,23 @@ async def pagar(
     clave: UUID,
     medio: str,
     token: str | None,
+    monto_recibido: str | None = None,
 ) -> Respuesta:
     if medio == "efectivo":
-        # Efectivo solo en taquilla (E07 §6.3), que llega con su tarea.
+        # Efectivo solo en taquilla (E07 §6.3, RN-22).
         if usuario.es_cliente:
             raise ErrorDeNegocio(
                 "VALIDACION",
                 "El efectivo se paga en taquilla.",
                 errores=[{"campo": "medio", "mensaje": "Solo en taquilla"}],
             )
-        raise ErrorDeNegocio("TURNO_CAJA_REQUERIDO")
+        if monto_recibido is None:
+            raise ErrorDeNegocio(
+                "VALIDACION",
+                "Falta el monto recibido.",
+                errores=[{"campo": "monto_recibido", "mensaje": "Requerido"}],
+            )
+        return await _pagar_en_efectivo(entorno, usuario, compra_id, clave, monto_recibido)
     if not token:
         raise ErrorDeNegocio(
             "VALIDACION", "Falta el token.", errores=[{"campo": "token", "mensaje": "Requerido"}]
@@ -516,7 +579,11 @@ async def pagar(
     ahora = entorno.reloj.ahora()
     reanudar_emision = False
     async with entorno.bd.transaccion() as sesion:
-        compra = _propia(await repositorio.obtener(sesion, compra_id, bloquear=True), usuario)
+        compra = await repositorio.obtener(sesion, compra_id, bloquear=True)
+        if usuario.es_cliente:
+            compra = _propia(compra, usuario)
+        else:
+            compra, _ = await _de_taquilla(sesion, usuario, compra)
         previo = await pagos.intento_por_clave(sesion, compra.id, clave)
         if previo is not None:
             if not pagos.misma_peticion(previo, medio, token):
@@ -585,6 +652,70 @@ async def pagar(
     # conciliacion (E09 §5.1). Nunca se marca rechazado por tiempo.
     desconocido = resultado is None or resultado.estado == "pendiente"
     return await _responder(entorno, compra.id, intento_id, desconocido=desconocido)
+
+
+async def _pagar_en_efectivo(
+    entorno: Entorno, usuario: Usuario, compra_id: UUID, clave: UUID, monto_recibido: str
+) -> Respuesta:
+    """Efectivo en taquilla (E09 §5.3): **una sola transaccion** crea el intento ``aprobado``
+    (pasarela ``caja``), pasa la compra a ``cobrada`` y ejecuta el cuerpo de T3 (entradas y
+    movimiento de caja). No hay sistema externo que llamar.
+
+    ``monto_recibido`` menor al total es ``VALIDACION`` y no crea intento. La misma clave con el
+    mismo monto responde lo mismo (con el mismo ``vuelto``); con otro monto,
+    ``IDEMPOTENCIA_CONFLICTO``.
+    """
+    recibido = desde_texto(monto_recibido, "monto_recibido")
+    ahora = entorno.reloj.ahora()
+    avisos = Avisos()
+    async with entorno.bd.transaccion() as sesion:
+        compra, _ = await _de_taquilla(
+            sesion, usuario, await repositorio.obtener(sesion, compra_id, bloquear=True)
+        )
+        previo = await pagos.intento_por_clave(sesion, compra.id, clave)
+        if previo is not None:
+            if not pagos.misma_peticion(previo, "efectivo", monto_recibido):
+                raise ErrorDeNegocio("IDEMPOTENCIA_CONFLICTO")
+        else:
+            intentos = await pagos.intentos_de_compra(sesion, compra.id)
+            dominio.exigir_pagable(
+                estado=compra.estado,
+                hay_en_proceso=any(i.estado == "en_proceso" for i in intentos),
+                vence_en=compra.vence_en,
+                ahora=ahora,
+                medio="efectivo",
+                total_centimos=compra.total_centimos,
+                yape_max_centimos=0,  # no aplica al efectivo
+            )
+            if recibido < compra.total_centimos:
+                raise ErrorDeNegocio(
+                    "VALIDACION",
+                    "El monto recibido es menor al total.",
+                    errores=[{"campo": "monto_recibido", "mensaje": "Menor al total"}],
+                )
+            await pagos.registrar_efectivo(
+                sesion,
+                compra_id=compra.id,
+                clave_idempotencia=clave,
+                monto_centimos=compra.total_centimos,
+                monto_recibido=monto_recibido,
+                ahora=ahora,
+            )
+            if not await repositorio.pasar(sesion, compra.id, "iniciada", "cobrada", ahora):
+                raise RuntimeError("la compra dejo de estar iniciada con el bloqueo tomado")
+            await outbox.publicar(
+                sesion, "compra.cobrada", compra.id, {"compra_id": str(compra.id)}, ahora=ahora
+            )
+            await _cuerpo_t3(sesion, entorno, compra, ahora, avisos)
+            await entorno.fallas.punto("durante_emision")  # dentro de la transaccion: ROLLBACK
+    if previo is None:
+        await entorno.fallas.punto("despues_de_emitir")
+        await publicar(entorno, avisos)
+    async with entorno.bd.transaccion() as sesion:
+        final: Any = await repositorio.obtener(sesion, compra_id)
+        cuerpo = await vista(sesion, entorno, final, entorno.reloj.ahora())
+    cuerpo["vuelto"] = a_texto(recibido - final.total_centimos)
+    return Respuesta(200, cuerpo)
 
 
 # --- T2 (E09 §5.2) -------------------------------------------------------------------------
@@ -715,13 +846,104 @@ async def emitir(entorno: Entorno, compra_id: UUID) -> None:
         compra = await repositorio.obtener(sesion, compra_id, bloquear=True)
         if compra is None or compra.estado != "cobrada":
             return
-        if compra.origen != "venta":
-            # Reventa (§11.3) y regularizacion (§17.3) llegan con sus tareas.
-            raise NotImplementedError(f"emision de origen {compra.origen}")
-        await _emitir_venta(sesion, entorno, compra, ahora, avisos)
+        await _cuerpo_t3(sesion, entorno, compra, ahora, avisos)
         await entorno.fallas.punto("durante_emision")  # dentro de T3: provoca ROLLBACK
     await entorno.fallas.punto("despues_de_emitir")
     await publicar(entorno, avisos)
+
+
+async def _cuerpo_t3(
+    sesion: AsyncSession, entorno: Entorno, compra: Any, ahora: datetime, avisos: Avisos
+) -> None:
+    """El cuerpo de T3 segun el origen, sobre una compra ``cobrada`` ya bloqueada."""
+    if compra.origen == "venta":
+        await _emitir_venta(sesion, entorno, compra, ahora, avisos)
+    elif compra.origen == "regularizacion":
+        await _emitir_regularizacion(sesion, compra, ahora, avisos)
+    else:
+        # Reventa (§11.3) llega con su tarea (T-040).
+        raise NotImplementedError(f"emision de origen {compra.origen}")
+
+
+async def _medio_aprobado(sesion: AsyncSession, compra_id: UUID) -> Any:
+    return next(
+        i for i in await pagos.intentos_de_compra(sesion, compra_id) if i.estado == "aprobado"
+    )
+
+
+async def _a_reembolsando(
+    sesion: AsyncSession, compra: Any, ahora: datetime, avisos: Avisos
+) -> None:
+    """``cobrada → reembolsando`` con el reembolso del total en la misma transaccion (E09 §5.3):
+    si se revierte, no queda ni la compra en reembolsando ni el reembolso."""
+    motivo = dominio.MOTIVO_FALLA_POST_COBRO
+    if not await repositorio.pasar(
+        sesion, compra.id, "cobrada", "reembolsando", ahora, motivo_fin=motivo
+    ):
+        raise RuntimeError("la compra dejo de estar cobrada con el bloqueo tomado")
+    aprobado = await _medio_aprobado(sesion, compra.id)
+    await pagos.solicitar_reembolso(
+        sesion, aprobado.id, compra.total_centimos, motivo, [], f"falla:{compra.id}", ahora
+    )
+    await outbox.publicar(
+        sesion,
+        "compra.reembolsando",
+        compra.id,
+        {
+            "compra_id": str(compra.id),
+            "cuenta_id": None if compra.cuenta_id is None else str(compra.cuenta_id),
+            "motivo": motivo,
+        },
+        ahora=ahora,
+    )
+    avisos.compra.append(actualizada(compra.id, "reembolsando", "aprobado", motivo))
+
+
+async def _emitir_regularizacion(
+    sesion: AsyncSession, compra: Any, ahora: datetime, avisos: Avisos
+) -> None:
+    """Cuerpo de T3 de ``origen = 'regularizacion'`` (E09 §17.3). Orden de bloqueo: ``compra`` (ya
+    tomada) → ``entrada``. El precio de la entrada no cambia."""
+    entrada = await entradas.obtener(sesion, compra.entrada_regularizada_id, bloquear=True)
+    ok = (
+        entrada is not None
+        and entrada.estado == "vigente"
+        and entrada.tipo_entrada != "adulto"
+        and not entrada.es_cortesia
+    )
+    if not ok or not await entradas.regularizar(sesion, entrada.id):
+        await _a_reembolsando(sesion, compra, ahora, avisos)
+        return
+    aprobado = await _medio_aprobado(sesion, compra.id)
+    await caja.registrar_movimiento(
+        sesion,
+        compra.turno_caja_id,
+        "diferencia_tarifa",
+        aprobado.medio,
+        compra.total_centimos,
+        ahora,
+        compra_id=compra.id,
+        entrada_id=entrada.id,
+    )
+    if not await repositorio.pasar(sesion, compra.id, "cobrada", "completada", ahora):
+        raise RuntimeError("la compra dejo de estar cobrada con el bloqueo tomado")
+    await outbox.publicar(
+        sesion,
+        "compra.completada",
+        compra.id,
+        {
+            "compra_id": str(compra.id),
+            "cuenta_id": None if compra.cuenta_id is None else str(compra.cuenta_id),
+            "funcion_id": str(compra.funcion_id),
+            "canal": compra.canal,
+            "origen": compra.origen,
+            "total_centimos": compra.total_centimos,
+            # No se emite ninguna entrada: la regularizada ya existia.
+            "entrada_ids": [],
+        },
+        ahora=ahora,
+    )
+    avisos.compra.append(actualizada(compra.id, "completada", "aprobado", None))
 
 
 async def _emitir_venta(
@@ -765,6 +987,18 @@ async def _emitir_venta(
             {i.asiento_id: e for i, e in zip(items, entrada_ids, strict=True)},
             ahora,
         )
+        if compra.canal == "taquilla":
+            # E09 §5.3: la venta entra al arqueo del turno con el medio con que se pago.
+            aprobado = await _medio_aprobado(sesion, compra.id)
+            await caja.registrar_movimiento(
+                sesion,
+                compra.turno_caja_id,
+                "venta",
+                aprobado.medio,
+                compra.total_centimos,
+                ahora,
+                compra_id=compra.id,
+            )
         if not await repositorio.pasar(sesion, compra.id, "cobrada", "completada", ahora):
             raise RuntimeError("la compra dejo de estar cobrada con el bloqueo tomado")
         await outbox.publicar(
@@ -785,36 +1019,10 @@ async def _emitir_venta(
         avisos.asientos_de(ap.funcion_id, cambios)
         avisos.compra.append(actualizada(compra.id, "completada", "aprobado", None))
     else:
-        motivo = dominio.MOTIVO_FALLA_POST_COBRO
-        if not await repositorio.pasar(
-            sesion, compra.id, "cobrada", "reembolsando", ahora, motivo_fin=motivo
-        ):
-            raise RuntimeError("la compra dejo de estar cobrada con el bloqueo tomado")
-        # En la misma transaccion: si se revierte, no queda ni la compra en reembolsando ni el
-        # reembolso (E09 §5.3).
-        aprobado = next(
-            i for i in await pagos.intentos_de_compra(sesion, compra.id) if i.estado == "aprobado"
-        )
-        await pagos.solicitar_reembolso(
-            sesion,
-            aprobado.id,
-            compra.total_centimos,
-            motivo,
-            [],
-            f"falla:{compra.id}",
-            ahora,
-        )
+        await _a_reembolsando(sesion, compra, ahora, avisos)
         if ap.estado == "activo":
             liberados = await inventario.liberar_apartado(sesion, ap.id, "fallido", ahora)
             avisos.asientos_de(ap.funcion_id, liberados or [])
-        await outbox.publicar(
-            sesion,
-            "compra.reembolsando",
-            compra.id,
-            {"compra_id": str(compra.id), "cuenta_id": cuenta, "motivo": motivo},
-            ahora=ahora,
-        )
-        avisos.compra.append(actualizada(compra.id, "reembolsando", "aprobado", motivo))
     if compra.cuenta_id is not None and compra.canal == "web":
         avisos.liberar_cupo = (ap.ambito_fila, compra.cuenta_id)
 
@@ -933,3 +1141,210 @@ async def al_completar_reembolso(sesion: AsyncSession, evento: outbox.Evento) ->
             },
             ahora=ahora,
         )
+
+
+# --- taquilla: buscar, reembolso en efectivo y regularizacion (E07 §6) ---------------------
+
+
+async def buscar_por_codigo(
+    sesion: AsyncSession, entorno: Entorno, usuario: Usuario, codigo: str
+) -> dict[str, Any]:
+    """``GET /taquilla/compras?codigo=`` (RF-TAQ-03): ``taquilla.vender`` de la sede de la funcion
+    de la compra. Sin compra, primero el permiso (sin sede) y despues ``NO_ENCONTRADO``, para no
+    revelar si existe en otra sede (como en la duda 93)."""
+    compra = await repositorio.por_codigo(sesion, codigo.strip().upper())
+    sede_id = (
+        usuario.sede_id if compra is None else (await _funcion(sesion, compra.funcion_id)).sede_id
+    )
+    exigir_permiso(usuario, "taquilla.vender", sede_id)
+    if compra is None:
+        raise _no_existe()
+    return await vista(sesion, entorno, compra, entorno.reloj.ahora())
+
+
+def _actor(usuario: Usuario) -> Any:
+    return auditoria.Actor(id=usuario.cuenta_id, rol=usuario.rol, sede_id=usuario.sede_id)
+
+
+async def pagar_reembolso_en_efectivo(
+    sesion: AsyncSession, usuario: Usuario, reembolso_id: UUID, ahora: datetime
+) -> dict[str, Any]:
+    """``POST /taquilla/reembolsos/{id}/pago-en-efectivo`` (RN-27, CB-30).
+
+    ``pendiente_en_taquilla → completado`` una sola vez, con la salida de caja (movimiento
+    ``reembolso``) en el turno abierto del cajero y la auditoria ``reembolso.pagado_en_taquilla``.
+    E07 no pone "(sede)" a esta ruta; se exige la sede de la funcion de la compra, lo mas
+    conservador (duda 136). Orden de bloqueo: ``compra`` → ``reembolso``.
+    """
+    r = await pagos.reembolso(sesion, reembolso_id)
+    compra = (
+        None
+        if r is None or r.compra_id is None
+        else await repositorio.obtener(sesion, r.compra_id, bloquear=True)
+    )
+    sede_id = (
+        usuario.sede_id if compra is None else (await _funcion(sesion, compra.funcion_id)).sede_id
+    )
+    exigir_permiso(usuario, "taquilla.vender", sede_id)
+    if r is None or compra is None:
+        raise ErrorDeNegocio("NO_ENCONTRADO", "No existe ese reembolso.")
+    turno = await caja.exigir_turno(sesion, usuario)
+    hecho = await pagos.pagar_en_taquilla(sesion, r.id, _actor(usuario), ahora)
+    await caja.registrar_movimiento(
+        sesion,
+        turno.id,
+        "reembolso",
+        "efectivo",
+        hecho.monto_centimos,
+        ahora,
+        compra_id=compra.id,
+        reembolso_id=hecho.id,
+    )
+    return pagos.vista_reembolso(hecho)
+
+
+@dataclass(frozen=True)
+class Regularizacion:
+    """``201 compra`` (hay diferencia que cobrar) o ``200 entrada`` (diferencia 0)."""
+
+    estado: Literal[200, 201]
+    cuerpo: dict[str, Any]
+
+
+async def regularizar(
+    sesion: AsyncSession, entorno: Entorno, usuario: Usuario, entrada_id: UUID, ahora: datetime
+) -> Regularizacion:
+    """``POST /taquilla/entradas/{id}/regularizacion`` (RN-17, E09 §17.3).
+
+    La diferencia es ``precio_adulto`` congelado al apartar (``compra_item``) menos lo que costo la
+    entrada; ambos son multiplos de 50. Se cobra como una compra de taquilla de origen
+    ``regularizacion`` que se paga con ``POST /compras/{id}/pagos``; al completarse, la entrada pasa
+    a ``adulto`` sin documento (cuerpo de T3).
+    """
+    entrada = await entradas.obtener(sesion, entrada_id)
+    funcion = None if entrada is None else await _funcion(sesion, entrada.funcion_id)
+    exigir_permiso(
+        usuario, "taquilla.vender", usuario.sede_id if funcion is None else funcion.sede_id
+    )
+    if entrada is None or funcion is None:
+        raise ErrorDeNegocio("NO_ENCONTRADO", "No existe esa entrada.")
+    turno = await caja.exigir_turno(sesion, usuario)
+    if entrada.estado != "vigente" or entrada.es_cortesia or entrada.tipo_entrada == "adulto":
+        raise ErrorDeNegocio("ESTADO_INVALIDO", "Esta entrada no se puede regularizar.")
+    cierre = timedelta(minutes=await parametros.valor(sesion, "ingreso_cierra_min_despues"))
+    if ahora > funcion.inicia_en + cierre:
+        raise ErrorDeNegocio("VENTA_CERRADA", "Ya cerro el ingreso de esta funcion.")
+    item = (
+        None
+        if entrada.compra_item_id is None
+        else await repositorio.item(sesion, entrada.compra_item_id)
+    )
+    if item is None:
+        # Sin precio adulto congelado no hay diferencia que calcular (no deberia pasar: las
+        # cortesias ya se rechazaron arriba).
+        raise ErrorDeNegocio("ESTADO_INVALIDO", "Esta entrada no se puede regularizar.")
+    adulto = int(item.precio_adulto_centimos)
+    diferencia = adulto - entrada.precio_centimos
+    if diferencia <= 0:
+        # Diferencia 0 (un tipo con 0 % de descuento, duda 52 de la verificadora): se regulariza
+        # sin compra. Una diferencia negativa no deberia existir (ningun descuento es negativo);
+        # si apareciera, no se devuelve nada: lo conservador es tratarla como 0 (duda 137).
+        await entradas.obtener(sesion, entrada.id, bloquear=True)
+        if not await entradas.regularizar(sesion, entrada.id):
+            raise ErrorDeNegocio("ESTADO_INVALIDO", "Esta entrada no se puede regularizar.")
+        hallada = await entradas.una(sesion, entorno.cifrador_entradas, entrada.id, ahora)
+        assert hallada is not None  # noqa: S101
+        return Regularizacion(200, hallada[2])
+    if await repositorio.regularizacion_abierta(sesion, entrada.id):
+        raise ErrorDeNegocio("ESTADO_INVALIDO", "Ya hay una regularizacion en curso.")
+
+    compra_id = uuid6.uuid7()
+    duracion = await parametros.valor(sesion, "apartado_duracion_seg")
+    datos = {
+        "id": compra_id,
+        "canal": "taquilla",
+        "origen": "regularizacion",
+        "cuenta_id": None,
+        "turno_caja_id": turno.id,
+        "funcion_id": entrada.funcion_id,
+        "apartado_id": None,
+        "entrada_regularizada_id": entrada.id,
+        "total_centimos": diferencia,
+        "comprobante_tipo": "boleta",
+        "receptor_doc_tipo": None,
+        "receptor_doc_cifrado": None,
+        "receptor_nombre": None,
+        "correo_entrega": None,
+        "vence_en": ahora + timedelta(seconds=duracion),
+        "creado_en": ahora,
+    }
+    for intento in range(INTENTOS_CODIGO):
+        try:
+            await repositorio.insertar(sesion, {**datos, "codigo": dominio.nuevo_codigo()})
+            break
+        except repositorio.CodigoRepetido:
+            if intento == INTENTOS_CODIGO - 1:
+                raise
+    await repositorio.insertar_items(
+        sesion,
+        [
+            {
+                "id": uuid6.uuid7(),
+                "compra_id": compra_id,
+                "asiento_id": entrada.asiento_id,
+                "tipo_entrada": "adulto",
+                "precio_centimos": diferencia,
+                "precio_adulto_centimos": adulto,
+                "detalle_precio": dominio.detalle_json(
+                    {
+                        "regularizacion": {
+                            "entrada_id": str(entrada.id),
+                            "tipo_original": entrada.tipo_entrada,
+                            "precio_pagado_centimos": entrada.precio_centimos,
+                            "precio_adulto_centimos": adulto,
+                        }
+                    }
+                ),
+            }
+        ],
+    )
+    compra = await repositorio.obtener(sesion, compra_id)
+    return Regularizacion(201, await vista(sesion, entorno, compra, ahora))
+
+
+async def correo_de_compra(sesion: AsyncSession, compra_id: UUID) -> str | None:
+    """Para ``notificaciones``: el ``correo_entrega`` de una compra de taquilla (E08 §2 regla 1)."""
+    return await repositorio.correo_entrega(sesion, compra_id)
+
+
+# --- expirar las regularizaciones sin pagar (E09 §4.3, ultimo parrafo) ----------------------
+
+
+async def expirar_regularizacion(entorno: Entorno, compra_id: UUID) -> bool:
+    ahora = entorno.reloj.ahora()
+    async with entorno.bd.transaccion() as sesion:
+        compra = await repositorio.obtener(sesion, compra_id, bloquear=True)
+        if (
+            compra is None
+            or compra.origen != "regularizacion"
+            or compra.estado != "iniciada"
+            or compra.vence_en > ahora
+        ):
+            return False
+        if any(i.estado == "en_proceso" for i in await pagos.intentos_de_compra(sesion, compra.id)):
+            return False
+        if not await repositorio.pasar(
+            sesion, compra.id, "iniciada", "expirada", ahora, motivo_fin=dominio.MOTIVO_VENCIDA
+        ):
+            return False
+        await outbox.publicar(
+            sesion,
+            "compra.expirada",
+            compra.id,
+            {"compra_id": str(compra.id), "cuenta_id": None, "motivo": dominio.MOTIVO_VENCIDA},
+            ahora=ahora,
+        )
+    await publicar(
+        entorno, Avisos(compra=[actualizada(compra_id, "expirada", None, dominio.MOTIVO_VENCIDA)])
+    )
+    return True

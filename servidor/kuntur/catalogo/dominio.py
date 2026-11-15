@@ -113,3 +113,13 @@ def venta_desde_por_defecto(inicia_en: datetime) -> datetime:
 def venta_web_abierta(estado: str, inicia_en: datetime, ahora: datetime) -> bool:
     """E07 §4.1: ``en_venta`` o ``en_preventa`` y antes del inicio."""
     return estado in ("en_venta", "en_preventa") and ahora < inicia_en
+
+
+def venta_taquilla_abierta(
+    estado: str, inicia_en: datetime, ahora: datetime, hasta_min: int
+) -> bool:
+    """RN-06 (E05 §2.4): taquilla vende en ``en_venta``, ``en_preventa`` y ``en_curso`` hasta
+    ``inicia_en + taquilla_venta_hasta_min`` (inclusive)."""
+    return estado in ("en_venta", "en_preventa", "en_curso") and ahora <= inicia_en + timedelta(
+        minutes=hasta_min
+    )

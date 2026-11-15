@@ -9,6 +9,8 @@ from starlette.types import ASGIApp, Receive, Scope, Send
 
 from kuntur.aprobaciones import fachada as aprobaciones
 from kuntur.aprobaciones.router import router as router_aprobaciones
+from kuntur.caja import fachada as caja
+from kuntur.caja.router import router as router_caja
 from kuntur.cartelera import fachada as cartelera
 from kuntur.cartelera.mapa import autorizador_funcion
 from kuntur.cartelera.router import router as router_cartelera
@@ -95,6 +97,7 @@ def crear_app(config: Config | None = None) -> FastAPI:
     catalogo.registrar_al_validar_funcion(precios.exigir_precio_base)
     # La ocupacion de E09 §2.1 es de inventario, que esta sobre precios (simulacion, RF-GER-05).
     precios.registrar_fuente_ocupacion(inventario.ocupaciones)
+    caja.registrar_apartados_activos(inventario.apartados_activos_de_turno)
     aprobaciones.registrar_resolutor(precios.TIPO_SOLICITUD, precios.resolver_cambio_precio)
     # La vista de una entrada (E07 §7) lleva el funcion_resumen de la cartelera y el codigo de la
     # compra, que estan encima (duda 90); la compra tambien lleva el funcion_resumen.
@@ -139,6 +142,7 @@ def crear_app(config: Config | None = None) -> FastAPI:
         config.url_publica,
         compras.cuenta_de_compra,
         {"compra": compras.contexto_correo, "comprobante": comprobantes.contexto_correo},
+        correo_de_compra=compras.correo_de_compra,
     )
     eventos_notificaciones.registrar()
 
@@ -189,6 +193,7 @@ def crear_app(config: Config | None = None) -> FastAPI:
     app.include_router(router_cartelera, prefix=PREFIJO_API)
     app.include_router(router_precios, prefix=PREFIJO_API)
     app.include_router(router_compras, prefix=PREFIJO_API)
+    app.include_router(router_caja, prefix=PREFIJO_API)
     app.include_router(router_entradas, prefix=PREFIJO_API)
     app.include_router(router_comprobantes, prefix=PREFIJO_API)
     app.include_router(router_notificaciones, prefix=PREFIJO_API)
