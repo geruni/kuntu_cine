@@ -762,9 +762,18 @@ async def funciones_entre(sesion: AsyncSession, desde: datetime, hasta: datetime
 
 
 async def funciones_para_entradas(sesion: AsyncSession, ids: Sequence[UUID]) -> dict[UUID, Any]:
-    """Por ``id``: ``sede_id, sede_codigo, sala_numero, clasificacion, inicia_en, termina_en,
-    estado``. Lo que el token del QR (E09 §9.1) y la vista de una entrada necesitan."""
+    """Por ``id``: ``sede_id, sede_codigo, sala_numero, clasificacion, pelicula_titulo, inicia_en,
+    termina_en, ocupa_sala_hasta, capacidad, estado``. Lo que el token del QR (E09 §9.1), la vista
+    de una entrada y el ingreso (E09 §10) necesitan."""
     return {f.id: f for f in await repositorio.funciones_para_entradas(sesion, list(ids))}
+
+
+async def funciones_de_sede_por_inicio(
+    sesion: AsyncSession, sede_id: UUID, desde: datetime, hasta: datetime
+) -> list[Any]:
+    """Para el ingreso: las no canceladas de la sede que inician en ``[desde, hasta)``, con las
+    columnas de ``funciones_para_entradas``."""
+    return await repositorio.funciones_de_sede_por_inicio(sesion, sede_id, desde, hasta)
 
 
 async def obtener_funcion(sesion: AsyncSession, funcion_id: UUID) -> Any:

@@ -640,12 +640,15 @@ async def correo_activo(sesion: AsyncSession, cuenta_id: UUID) -> str | None:
     return None if valor is None else str(valor)
 
 
-async def personal_activo_con_rol(sesion: AsyncSession, rol: str) -> list[UUID]:
+async def personal_activo_con_rol(
+    sesion: AsyncSession, rol: str, sede_id: UUID | None = None
+) -> list[UUID]:
     filas = await sesion.execute(
         text(
             "SELECT p.cuenta_id FROM personal p JOIN cuenta c ON c.id = p.cuenta_id "
-            "WHERE p.rol = :rol AND p.activo AND c.estado = 'activa' ORDER BY p.cuenta_id"
+            "WHERE p.rol = :rol AND p.activo AND c.estado = 'activa' "
+            "AND (CAST(:sede AS uuid) IS NULL OR p.sede_id = :sede) ORDER BY p.cuenta_id"
         ),
-        {"rol": rol},
+        {"rol": rol, "sede": sede_id},
     )
     return list(filas.scalars())

@@ -304,15 +304,33 @@ async def funcion(
     ).one_or_none()
 
 
+_PARA_ENTRADAS = (
+    "f.id, f.sede_id, d.codigo AS sede_codigo, s.numero AS sala_numero, p.clasificacion, "
+    "p.titulo AS pelicula_titulo, f.inicia_en, f.termina_en, f.ocupa_sala_hasta, f.capacidad, "
+    "f.estado FROM funcion f JOIN pelicula p ON p.id = f.pelicula_id "
+    "JOIN sala s ON s.id = f.sala_id JOIN sede d ON d.id = f.sede_id"
+)
+
+
 async def funciones_para_entradas(sesion: AsyncSession, ids: Sequence[UUID]) -> list[Row[Any]]:
     filas = await sesion.execute(
-        text(
-            "SELECT f.id, f.sede_id, d.codigo AS sede_codigo, s.numero AS sala_numero, "
-            "p.clasificacion, f.inicia_en, f.termina_en, f.estado FROM funcion f "
-            "JOIN pelicula p ON p.id = f.pelicula_id JOIN sala s ON s.id = f.sala_id "
-            "JOIN sede d ON d.id = f.sede_id WHERE f.id = ANY(:ids)"
-        ),
+        text(f"SELECT {_PARA_ENTRADAS} WHERE f.id = ANY(:ids)"),
         {"ids": list(ids)},
+    )
+    return list(filas)
+
+
+async def funciones_de_sede_por_inicio(
+    sesion: AsyncSession, sede_id: UUID, desde: datetime, hasta: datetime
+) -> list[Row[Any]]:
+    """No canceladas, de la sede, que inician en ``[desde, hasta)``; mismas columnas que
+    ``funciones_para_entradas``."""
+    filas = await sesion.execute(
+        text(
+            f"SELECT {_PARA_ENTRADAS} WHERE f.sede_id = :s AND f.estado <> 'cancelada' "
+            "AND f.inicia_en >= :desde AND f.inicia_en < :hasta ORDER BY f.inicia_en, s.numero"
+        ),
+        {"s": sede_id, "desde": desde, "hasta": hasta},
     )
     return list(filas)
 

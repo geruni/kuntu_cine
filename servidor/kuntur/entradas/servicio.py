@@ -385,3 +385,25 @@ async def una(
     ]
     (vista,) = await _vistas(sesion, cifrador, filas, ahora)
     return entrada, funcion, vista
+
+
+# --- ingreso (E09 §10.1): la puerta cambia la entrada solo por aqui -------------------------
+
+
+async def marcar_usada(sesion: AsyncSession, entrada_id: UUID, ahora: datetime) -> bool:
+    """``vigente → usada`` (E05 §2.2). Falso si ya no estaba ``vigente``: dos puertas a la vez con
+    la misma entrada, solo una la acepta."""
+    return await repositorio.marcar_usada(sesion, entrada_id, ahora)
+
+
+async def cambiar_fuera(sesion: AsyncSession, entrada_id: UUID, *, fuera: bool) -> bool:
+    """Salida temporal (``fuera = true``) o reingreso (``false``) de una entrada ``usada``
+    (RN-37): el estado no cambia. Falso si ya estaba asi."""
+    return await repositorio.cambiar_fuera(sesion, entrada_id, fuera)
+
+
+async def de_funciones(sesion: AsyncSession, funcion_ids: Sequence[UUID]) -> list[Any]:
+    """Todas las entradas de esas funciones, en cualquier estado (manifiesto, E07 §8.1): ``id,
+    funcion_id, asiento_etiqueta, estado, tipo_entrada, requiere_documento, fuera``. Sin la cuenta
+    ni ningun dato personal."""
+    return await repositorio.de_funciones(sesion, funcion_ids)

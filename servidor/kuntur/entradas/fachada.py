@@ -5,9 +5,12 @@ from kuntur.entradas.servicio import (
     EntradaPorEmitir,
     anular,
     asegurar_llave_activa,
+    cambiar_fuera,
     de_compra,
+    de_funciones,
     emitir,
     llaves_para_verificar,
+    marcar_usada,
     obtener,
     registrar_codigos_compra,
     registrar_resumen_funciones,
@@ -15,6 +18,7 @@ from kuntur.entradas.servicio import (
     una,
     vistas_de_compra,
 )
+from kuntur.entradas.trabajos import vencer_entradas
 from kuntur.plataforma.config import Config
 from kuntur.plataforma.cripto import Cifrador
 
@@ -22,16 +26,20 @@ __all__ = [
     "EntradaPorEmitir",
     "anular",
     "asegurar_llave_activa",
+    "cambiar_fuera",
     "crear_cifrador",
     "de_compra",
+    "de_funciones",
     "dominio",
     "emitir",
     "llaves_para_verificar",
+    "marcar_usada",
     "obtener",
     "registrar_codigos_compra",
     "registrar_resumen_funciones",
     "regularizar",
     "una",
+    "vencer_entradas",
     "vistas_de_compra",
 ]
 

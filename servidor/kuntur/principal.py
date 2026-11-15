@@ -27,6 +27,7 @@ from kuntur.cuentas.router import router as router_cuentas
 from kuntur.entradas import fachada as entradas
 from kuntur.entradas.router import router as router_entradas
 from kuntur.ingreso import fachada as ingreso
+from kuntur.ingreso.router import router as router_ingreso
 from kuntur.inventario import fachada as inventario
 from kuntur.notificaciones import eventos as eventos_notificaciones
 from kuntur.notificaciones import fachada as notificaciones
@@ -110,6 +111,7 @@ def crear_app(config: Config | None = None) -> FastAPI:
             "cuenta": cuentas.autorizar_canal_cuenta,
             "funcion": autorizador_funcion(bd, cliente_redis, reloj),
             "compra": compras.autorizador_compra(bd),
+            "aforo": ingreso.autorizar_canal_aforo,
         },
     )
     cifrador_entradas = entradas.crear_cifrador(config)
@@ -177,6 +179,7 @@ def crear_app(config: Config | None = None) -> FastAPI:
     app.state.pagos = servicio_pagos
     app.state.cifrador_entradas = cifrador_entradas
     app.state.compras = entorno_compras
+    app.state.ingreso = ingreso.Entorno(bd=bd, reloj=reloj, vivo=canal_vivo)
     app.state.comprobantes = proveedor_comprobantes
     app.state.correo = servicio_correo
 
@@ -194,6 +197,7 @@ def crear_app(config: Config | None = None) -> FastAPI:
     app.include_router(router_precios, prefix=PREFIJO_API)
     app.include_router(router_compras, prefix=PREFIJO_API)
     app.include_router(router_caja, prefix=PREFIJO_API)
+    app.include_router(router_ingreso, prefix=PREFIJO_API)
     app.include_router(router_entradas, prefix=PREFIJO_API)
     app.include_router(router_comprobantes, prefix=PREFIJO_API)
     app.include_router(router_notificaciones, prefix=PREFIJO_API)

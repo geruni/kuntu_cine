@@ -4,6 +4,7 @@
 
 | Tarea | Fecha | Rama | Resultado |
 |---|---|---|---|
+| T-032 Ingreso en línea y aforo | 2026-11-15 | `t-032-ingreso-aforo` (fusionada) | Migración `0014` (`dispositivo`, `validacion`); `POST /ingreso/dispositivos` (repetir no duplica), `GET /ingreso/funciones` (ventana que toca las próximas 6 h), `GET /ingreso/manifiesto` (todas las entradas, parámetros y llaves, sin datos personales, `requiere_documento` actual: duda 137), `POST /ingreso/validaciones` (E09 §10.1 completo: ingreso, salida, reingreso; `entrada FOR UPDATE` → `aforo_funcion`; mismo `id` → mismo resultado, también a la vez; rechazos registrados), `GET /sedes/{id}/aforo` y `GET /sedes/{id}/lectores`; canal `aforo:<sede_id>` (`aforo.ver` de la sede), `aforo.actualizado` tras el `COMMIT`; alerta al 90 % una sola vez (outbox `aforo.umbral_alcanzado` → bandeja de los supervisores de la sede + `aforo.alerta`); trabajo `vencer_entradas` (5 min, lotes de 500 con `SKIP LOCKED`); llaves públicas en memoria. **Aceptación de T-032: 34 de 36 pasan**; las 2 que fallan son `ENTRADA_EN_REVENTA` (T-040) y una prueba que no altera la carga (duda 143). p99 de 200 validaciones: **25 ms** |
 | T-030 Caja y venta en taquilla | 2026-11-15 | `t-030-caja-taquilla` (fusionada) | Módulo `caja` (N4) con migración `0013` (`turno_caja`, `movimiento_caja`; FK pendientes `apartado.turno_caja_id` y `compra.turno_caja_id`); `/taquilla/turnos` (abrir, actual con arqueo parcial y `movimientos`, cierre con RN-46, auditoría `caja.turno_abierto` / `caja.turno_cerrado`, outbox `caja.diferencia_registrada` → bandeja de finanzas); canal `taquilla` en `POST /apartados`, `POST /compras` y `POST /compras/{id}/pagos` (permiso y sede de la función leída de la base, ventana de RN-06, turno abierto, venta anónima con `cuenta_id` nulo, `correo_entrega`); **efectivo en una sola transacción** (intento `aprobado` con pasarela `caja` → `cobrada` → cuerpo de T3 → movimiento `venta`) con `vuelto`; movimiento `venta` también para Yape y tarjeta en taquilla; `GET /taquilla/compras?codigo=`; `POST /taquilla/reembolsos/{id}/pago-en-efectivo` (una sola vez, salida de caja, auditoría `reembolso.pagado_en_taquilla`); `POST /taquilla/entradas/{id}/regularizacion` (compra de origen `regularizacion`, cuerpo de T3 con `entradas.regularizar` y movimiento `diferencia_tarifa`; diferencia 0 → `200 entrada`) y su expiración en `expirar_apartados`; correo a `correo_entrega` (destino cifrado). **Aceptación de la fase 4: 30 de 34 pasan**; las 4 que fallan esperan T-046, T-032 (×2) y T-042 |
 | T-028 Web: pago y mis entradas | 2026-11-15 | `t-028-web-pago` (fusionada) | Pasos 3 (`/compra/entradas`: tipo por asiento con `tipos_permitidos` y precio, aviso de documento de RN-17, boleta por defecto, "Necesito factura" con RUC verificado, DNI sobre S/ 700 o tras `DOCUMENTO_REQUERIDO`), 4 (`/compra/:id/pago`: Yape o tarjeta tokenizados en el navegador contra `/simulador/pasarela/v1/tokens`, `Idempotency-Key` y token guardados en `sessionStorage` por compra) y 5 (`/compra/:id`: "Estamos confirmando tu pago" con `compra:<id>` y sondeo de 5 s, completada con QR, reembolsando, reembolsada, fallida, expirada); barra fija con contador y total; "Tu apartado venció". Mis entradas (`/entradas`, IndexedDB `kc-datos`, franja "Sin conexión…"), detalle de entrada (`/entradas/:id`) e historial (`/compras`). QR en SVG con `uqr` 0.1.3 (dependencia nueva, trozo bajo demanda). Paquete inicial **108 KB**. E2E de fase 3: **3 de 4** en Chromium, Firefox y WebKit; la cuarta solo espera la cabecera CSP del proxy (T-039) |
 | T-027 Notificaciones | 2026-11-15 | `t-027-notificaciones` (fusionada) | Migración `0012` (`notificacion`, `correo_saliente`); bandeja (`GET /yo/notificaciones` con `no_leidas` y cursor, `POST /yo/notificaciones/{id}/lectura`); suscriptores de E08 §1.2 (`compra.completada/fallida/reembolsando/reembolsada`, `reembolso.solicitado` en efectivo, `comprobante.emitido`, `aprobacion.solicitada/resuelta`, `conciliacion.diferencia_detectada`) con claves `<evento_id>:<cuenta_id>`; 7 plantillas nuevas; trabajo `enviar_correos` (2 s, lotes de 20, 5 en paralelo, `fallido` a los 10 intentos); `notificacion.nueva` en `cuenta:<id>` **después** del `COMMIT`; aviso a finanzas de reembolsos `requiere_revision` y comprobantes rechazados. **Pasan las 4 de `test_fase3_notificaciones.py`**, F19, las 2 de CA-RF-CLI-08-2, CA-RF-FIN-01-1 "finanzas recibe" y CA-RF-GER-08-1 "gerente2 recibe" (F19 y 08-2, solas o tras F17; en cascada tras F18 caen en el `502` de la duda 117). Corregido un interbloqueo entre los suscriptores de comprobantes (duda 124) |
@@ -36,7 +37,47 @@
 
 ## Tarea siguiente
 
-Fase 4: T-030 hecha. T-031 (web de taquilla) usa las rutas de T-030 tal cual; T-032 (ingreso) destraba `06_1` y la regularización de una entrada usada; T-042 la de la cortesía; T-046 la auditoría del cierre. Siguen pendientes con quien corresponda las dudas 115 a 117, 122 y 125 a 131, y las nuevas 132 a 142.
+Fase 4: T-030 y T-032 hechas. T-033 (sincronización, latidos y `conteo_completo`) parte de `ingreso/servicio.py`: `_conteo_completo` ya aplica la regla de E09 §10.4 sobre `dispositivo.ultimo_latido_en`, `pendientes_reportados` y `funciones_activas`, que hoy nadie escribe. Faltan `POST /ingreso/sincronizaciones` y `POST /ingreso/latidos`. T-034 usa el manifiesto y `POST /ingreso/validaciones` tal cual. Siguen pendientes con quien corresponda las dudas 115 a 117, 122, 125 a 142 y las nuevas 143 a 160. Piden decisión del diseño la 143 (prueba) y la 159 (INV-02 frente a `vencida`).
+
+## Estado de las pruebas (2026-11-15, tras T-032)
+
+**Aceptación de T-032** (`test_fase4_ingreso.py` y `test_fase4_aforo.py`, con la lenta): **34 pasan y 2 fallan**.
+
+| Prueba | Por qué falla | Espera a |
+|---|---|---|
+| `test_CA_RF_ING_01_2_entrada_en_reventa_da_ENTRADA_EN_REVENTA` | `POST /reventas` responde `404` | T-040 |
+| `test_CA_RF_CLI_09_2_carga_alterada_da_FIRMA_INVALIDA` | La primera alteración (`a = Z-99`) da `FIRMA_INVALIDA`. La segunda (`d=0, t="AD"`) sobre una entrada adulto de película APT deja **el mismo token** (se comprobó), con firma válida, y se acepta. Después, el "original sigue válido" ya no se puede probar: la entrada quedó usada | duda 143 (la prueba) |
+
+CA-RNF-REN-04-1 en línea: 200 validaciones, **p50 13 ms, p95 16 ms, p99 25 ms, máx. 29 ms**.
+
+**T-030** (`test_fase4_taquilla.py` y `test_fase4_caja.py`): **32 pasan y 2 fallan** (antes 30 y 4). **Pasan ahora** `test_CA_RF_TAQ_06_1_venta_anonima_valida_en_puerta` y `test_RN_17_regularizar_una_entrada_usada_da_ESTADO_INVALIDO`. Siguen fallando las de la cortesía (T-042) y la auditoría del cierre (T-046).
+
+**Regresión de la fase 3** (`-m "fase3 and not lento"`): **73 pasan, 8 fallan y 1 omitida**, igual que tras T-030. Son las 8 conocidas: CA-RF-SIS-02-1/2 (×4), F09 y F13 (duda 115), F16 (T-041) y `diferencia…resuelta_sola` (T-046).
+
+**No se corrió:** `test_fase4_sincronizacion.py` (es de T-033), las E2E del lector (T-034) y la suite de aceptación completa.
+
+**Caja blanca:**
+- unitarias: **608** en el servidor (antes 585). Nuevas:
+  - `ingreso/test_dominio.py` (18: tabla de decisión, orden de las comprobaciones, bordes de RN-36, reingreso hasta `termina_en`, alerta con aritmética entera y una de propiedades);
+  - `ingreso/test_llaves.py` (3: no relee la base, un `kid` inventado no la relee, una llave recreada verifica tras recargar);
+  - `notificaciones/test_aforo.py` (2: bandeja a los supervisores, alerta después del `COMMIT`, y sin repetirla si el evento llega dos veces).
+- integración: **199** (antes 192). Las 7 nuevas están en `ingreso/test_ingreso.py`:
+  - 12 validaciones a la vez de la misma entrada desde 4 puertas → 1 aceptada, `dentro = 1` y 12 filas en `validacion`;
+  - 8 a la vez con el mismo `id` → una sola fila y `ingresos = 1`; otro lector con ese `id` → `IDEMPOTENCIA_CONFLICTO`;
+  - 5 salidas a la vez → una aceptada y el aforo nunca negativo;
+  - un QR ilegible queda registrado sin entrada;
+  - la alerta sale una sola vez aunque se vuelva a pasar el umbral;
+  - el manifiesto no trae datos personales; con 11 funciones da `422` y con una que no existe, `404`;
+  - `vencer_entradas` (con la violación de INV-02 de la duda 159).
+
+**Además:** `make revisar` pasa. `make invariantes` da 17 en `ok` (INV-13 y 14 omitidas porque faltan sus tablas). `make openapi` regenerado: **92 operaciones**.
+
+**Sin probar:**
+- el canal `aforo:<sede_id>` con un gerente (alcance de todas las sedes): solo se probó el `GET`;
+- `GET /sedes/{id}/lectores` con datos (no hay latidos hasta T-033);
+- una llave rotada de verdad (solo la recreada por el reinicio, en unitarias);
+- `vencer_entradas` con más de 500 entradas (un solo lote);
+- `ENTRADA_DESCONOCIDA` en línea (firma válida de una entrada que no está en la base), solo por lectura del código.
 
 ## Estado de las pruebas (2026-11-15, tras T-030)
 
@@ -1011,6 +1052,56 @@ T-002 a T-007 no tienen criterios CA propios que ya se puedan probar por API. Su
 140. **El reembolso en efectivo espera a `procesar_reembolsos`.** La cancelación lo crea `pendiente`, y el trabajo (cada 30 s, T-025) lo pasa a `pendiente_en_taquilla`. Hasta entonces el cajero recibe `ESTADO_INVALIDO` al pagarlo: puede esperar hasta 30 s con la persona delante. Se podría crear ya `pendiente_en_taquilla` cuando el medio es efectivo, pero E05 §4 no tiene esa transición desde la creación: se dejó como está.
 141. **Apartados de taquilla.** `GET` y `DELETE /apartados/{id}` aceptan al cajero cuyo turno creó el apartado, con `taquilla.vender` de la sede. Un apartado de otro turno da `NO_ENCONTRADO`.
 142. **Cierre: orden de las comprobaciones.** Primero los apartados activos del turno (`ESTADO_INVALIDO`) y después la diferencia sin motivo (`VALIDACION`). Un motivo hecho solo de espacios cuenta como que falta, y se guarda sin los espacios de los extremos. `inventario` está al mismo nivel que `caja` (E03 §4), así que el conteo de apartados activos llega por una función que registra `principal` (`caja.registrar_apartados_activos`). Se pide sumarla a la tabla de E03 §7.3.
+
+143. **CA-RF-CLI-09-2: `con_carga_alterada(token, d=0, t="AD")` no altera nada.** E09 §9.1 dice que una entrada adulto lleva `t = "AD"` y, en una película APT, `d = 0`. La prueba toma una entrada adulto de `fn_ingreso` (APT), así que la "carga alterada" sale idéntica byte a byte: se verificó decodificando un token real. El token tiene la firma del original y se acepta, así que la prueba se detiene en esa aserción; la tercera ("el original sigue válido") ya no correría, porque la entrada quedó usada. La intención (hacer pasar una tarifa reducida por adulto) se probaría con `puerta.mayor` (`AM`, `d & 1`) o con una entrada de `fn_m18`. Se pide corregir la prueba. El servidor no se tocó.
+144. **`OTRA_FUNCION` "indica sala y hora correctas" (E09 §10.1).** La sala va en `entrada.sala_numero` (duda 53 de la verificadora). La hora no tiene campo en E07 §8.2: se agregó `entrada.inicia_en` (de la función de la entrada, hora de Lima) en todas las respuestas que traen la entrada. Se pide sumarlo a E07 §8.2 o quitarlo.
+145. **`aforo.umbral_alcanzado` lleva también `sala_numero`.** `aforo.alerta` (E08 §3.2) necesita `sala_numero`. El suscriptor está en `notificaciones` (N2), que no puede leer `catalogo` (N2, hermano), así que el número de sala viaja en `datos` junto a los 4 campos de E08 §1.2. No es un dato personal. Se pide sumarlo a E08 §1.2.
+146. **Reingreso después de `termina_en`.** E09 §10.1 dice "reingreso (hasta termina_en)", pero no da el motivo de rechazo. Se usa `FUERA_DE_HORARIO`, y se revisa antes que el estado. Hasta `termina_en` inclusive se acepta. La salida no tiene límite de hora.
+147. **Qué trae la respuesta de un rechazo.**
+    - `entrada` y `verificar`: siempre que se pudo leer la entrada, también con `OTRA_SEDE`;
+    - `aforo`: solo si la función es de la puerta y está activa (en `OTRA_SEDE` y `OTRA_FUNCION`, `null`);
+    - con `QR_ILEGIBLE`, `FIRMA_INVALIDA` y `ENTRADA_DESCONOCIDA`: `entrada`, `verificar` y `aforo` van en `null`.
+
+    E07 §8.2 solo muestra el caso aceptado.
+148. **El mismo `id` de validación desde otro lector.** E07 §8.2 dice "repetir el mismo `id` devuelve el mismo resultado". Si ese `id` lo registró otro dispositivo, no se considera repetición: `422 IDEMPOTENCIA_CONFLICTO`. Así nadie lee el resultado ajeno adivinando un UUID.
+149. **Firma válida de una entrada que no está en la base → `ENTRADA_DESCONOCIDA`**, registrada con `entrada_id` nulo (la FK no admite otra cosa). En línea no debería pasar nunca.
+150. **`porcentaje` y `en_alerta`.** `porcentaje` es un entero redondeado hacia abajo (54 de 60 = 90). `en_alerta` usa el `dentro` de ahora (`dentro × 100 ≥ capacidad × aforo_alerta_pct`), no `alerta_emitida_en`: si sale gente, se apaga. La alerta y la notificación salen una sola vez por función (RN-38). E07 §8 no fija ninguna de las dos cosas.
+151. **Registro del dispositivo.**
+    - Queda en la sede de quien lo registra.
+    - Repetirlo responde `201` con lo que ya estaba y no cambia el nombre.
+    - Si ese `id` ya es de otra sede, `SIN_PERMISO`.
+    - Validar con un dispositivo no registrado da `NO_ENCONTRADO`, y con uno de otra sede, `SIN_PERMISO` (la sede se lee del dispositivo).
+152. **`GET /sedes/{id}/lectores` se adelantó desde T-033.** Hacía falta para el `SIN_PERMISO` de CA-RF-SUP-01-3. Lista los dispositivos con los campos de E07 §8 y el `conteo_completo` de E09 §10.4. Mientras no haya latidos (T-033), `en_linea` es falso, `funciones_activas` está vacío y `conteo_completo` es verdadero. Lo mismo vale para `conteo_completo` en el aforo.
+153. **`vencer_entradas` busca las funciones con `SELECT DISTINCT funcion_id FROM entrada WHERE estado = 'vigente'`.** E06 §8 no tiene un índice parcial para eso; con el volumen de E06 §15 puede ser lento. No se agregó el índice para no cambiar el esquema de E06. Tampoco publica ningún evento (E02 §8 no tiene `entrada.vencida`).
+154. **Las llaves públicas en memoria (duda 54).**
+    - **En la validación:** se guardan 300 s por proceso. Ante un `kid` desconocido o una firma que no verifica, se vuelven a leer de la base, como mucho una vez cada 5 s: un QR falso no obliga a leer la base en cada petición.
+    - **En el manifiesto:** las llaves se leen de la base en cada petición, porque se descarga cada 30 s.
+    - **En el reinicio de pruebas:** se olvida la copia del proceso que lo atiende. La otra réplica se corrige sola en el primer fallo de firma: el reinicio vuelve a crear `k1` con otra llave.
+155. **Funciones del día.** "Toca las próximas 6 h" se toma como: la ventana de ingreso se cruza con `[ahora, ahora + 6 h]`. No incluye las canceladas.
+156. **Aforo: qué funciones lista.** Las de la sede no canceladas, desde `inicia_en − ingreso_abre_min_antes` hasta `ocupa_sala_hasta` (sin incluirla). Se buscan entre las que iniciaron en las últimas 12 h.
+157. **`verificar.documento` es el `requiere_documento` de la base, no la bandera `d & 1` del QR.** Una entrada regularizada (duda 137) deja de pedir documento en línea aunque el lector muestre un QR viejo. Sin conexión, el lector debe usar el manifiesto (T-034). `documento_texto` es el del tipo de entrada.
+158. **`cuentas.cuentas_con_rol` gana el filtro `sede_id`** para avisar "a los `supervisor_sede` de la sede" (E08 §1.2). `notificaciones.notificar_rol` también lo acepta.
+159. **INV-02 frente a `vigente → vencida` (pide decisión).** E05 §2.2 manda vencer la entrada al terminar la función. E05 §2.1 no tiene ninguna transición del asiento para ese caso: `vendido → libre` es solo por reembolso o cancelación con la función sin empezar. Pero INV-02 (E05 §4, V03 §5.1) exige que un asiento `vendido` apunte a una entrada viva, y `vencida` no lo es. Así, cada entrada vencida deja una violación de INV-02. No se inventó ninguna transición. La prueba de integración lo deja registrado: solo los asientos de las vencidas violan INV-02. En la aceptación no se nota porque las pruebas posteriores reinician la base. Se propone que INV-02 cuente `vencida` como estado válido para un asiento `vendido` (la sala ya terminó), o agregar `vendido → libre` al vencer.
+160. **La validación no usa la sesión de la petición.** `POST /ingreso/validaciones` abre sus propias transacciones (`bd.transaccion()`): la que pierde la carrera del mismo `id` se revierte y la respuesta se lee después en otra. Los rechazos por firma o QR se registran en una transacción corta, sin bloquear la entrada.
+
+## Resumen de la sesión de la fase 4, sesión 2 (T-032, 2026-11-15)
+
+- **T-032** hecha en `t-032-ingreso-aforo` y fusionada con `--no-ff`. Es todo el alcance de la fila de G01; `GET /sedes/{id}/lectores` se adelantó desde T-033 (duda 152).
+- **Aceptación de T-032:** 34 de 36 pasan. Una de las 2 que fallan espera T-040; la otra es un error de la prueba (duda 143). Las dos de T-030 que esperaban el lector ya pasan. Regresión de la fase 3: sin cambios (73 pasan, 8 fallan, las mismas de antes).
+- **Caja blanca:** 608 unitarias y 199 de integración en el servidor.
+- **Cambios fuera de `ingreso` que conviene revisar:**
+  - `catalogo`: `funciones_para_entradas` trae ahora `pelicula_titulo`, `ocupa_sala_hasta` y `capacidad`, y hay una función nueva, `funciones_de_sede_por_inicio`;
+  - `entradas`: `marcar_usada`, `cambiar_fuera`, `de_funciones` y el trabajo `vencer_entradas` (`entradas/trabajos.py`);
+  - `cuentas.cuentas_con_rol(…, sede_id)` y el `sede_id` de `notificar_rol`;
+  - el suscriptor `aforo_umbral` en `notificaciones`;
+  - `vencer_entradas` en el `worker`;
+  - el olvido de las llaves al reiniciar, en `soporte_pruebas`.
+- **Sin dependencias nuevas.** No se publicó nada.
+- **Dudas nuevas:** de la 143 a la 160. Las que más conviene revisar:
+  - 143: la prueba que no altera la carga;
+  - 159: INV-02 frente a las entradas vencidas;
+  - 144 y 145: campos agregados a E07 §8.2 y E08 §1.2;
+  - 146: el reingreso después de `termina_en`.
 
 ## Resumen de la sesión de la fase 4, sesión 1 (T-030, 2026-11-15)
 
