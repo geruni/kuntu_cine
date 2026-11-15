@@ -18,6 +18,7 @@ from kuntur.compras.flujo import (
     codigos_de,
     emitir,
     procesar_resultado_pago,
+    receptor_de_pagos,
     registrar_resumen_funciones,
 )
 from kuntur.compras.trabajos import conciliar_pagos, expirar_apartados
@@ -37,6 +38,7 @@ __all__ = [
     "emitir",
     "expirar_apartados",
     "procesar_resultado_pago",
+    "receptor_de_pagos",
     "registrar_resumen_funciones",
 ]
 

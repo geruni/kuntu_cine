@@ -47,6 +47,7 @@ def _cargo(datos: Mapping[str, Any]) -> ResultadoCargo:
             monto_centimos=int(datos["monto_centimos"]),
             motivo=datos.get("motivo"),
             reintentable=bool(datos.get("reintentable", False)),
+            medio=datos.get("medio"),
         )
     except (KeyError, TypeError, ValueError, AttributeError) as exc:
         raise ErrorDeProveedor(reintentable=False) from exc

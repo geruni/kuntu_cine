@@ -188,14 +188,16 @@ async def cobradas_antes_de(sesion: AsyncSession, limite_en: datetime, n: int) -
 
 
 async def para_cuadre(sesion: AsyncSession, intento_ids: Sequence[UUID]) -> dict[UUID, Row[Any]]:
-    """Por intento de pago: el estado de su compra, cuantos items tiene y cuantas entradas vivas
-    (V03 §5.2)."""
+    """Por intento de pago: el estado de su compra, cuantos items tiene, cuantas entradas vivas
+    (emitidas y no anuladas) y cuantas anuladas por reembolso o cancelacion (V03 §5.2)."""
     filas = await sesion.execute(
         text(
             "SELECT i.id AS intento_id, c.id AS compra_id, c.estado, c.total_centimos, "
             "(SELECT count(*) FROM compra_item ci WHERE ci.compra_id = c.id) AS items, "
             "(SELECT count(*) FROM entrada e WHERE e.compra_id = c.id "
-            " AND e.estado IN ('vigente','en_reventa','usada')) AS vivas "
+            " AND e.estado IN ('vigente','en_reventa','usada','vencida')) AS vivas, "
+            "(SELECT count(*) FROM entrada e WHERE e.compra_id = c.id AND e.estado = 'anulada' "
+            " AND e.motivo_anulacion IN ('reembolso','funcion_cancelada')) AS anuladas "
             "FROM intento_pago i JOIN compra c ON c.id = i.compra_id "
             "WHERE i.id = ANY(CAST(:ids AS uuid[]))"
         ),

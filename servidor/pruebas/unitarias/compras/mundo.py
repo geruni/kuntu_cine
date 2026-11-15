@@ -20,6 +20,8 @@ from kuntur.entradas import fachada as entradas
 from kuntur.fila import fachada as fila
 from kuntur.inventario import fachada as inventario
 from kuntur.pagos import fachada as pagos
+from kuntur.pagos import reembolsos
+from kuntur.pagos import repositorio as repositorio_pagos
 from kuntur.pagos.servicio import huella_peticion
 from kuntur.parametros import fachada as parametros
 from kuntur.plataforma import outbox
@@ -73,7 +75,9 @@ class Pasarela:
         self.abierta = False
         self.cobros: list[UUID] = []
         self.cargos: dict[UUID, pagos.ResultadoCargo] = {}
+        self.externos: list[pagos.ResultadoCargo] = []  # cargos que el sistema no hizo
         self.consulta_falla = False
+        self.ventanas: list[tuple[datetime, datetime]] = []
 
     async def permitir_cobro(self) -> None:
         if self.abierta:
@@ -103,6 +107,12 @@ class Pasarela:
         if self.consulta_falla:
             raise pagos.SinRespuesta("consultar_cargo")
         return self.cargos.get(intento_id)
+
+    async def listar_cargos(self, desde: datetime, hasta: datetime) -> list[Any]:
+        if self.consulta_falla:
+            raise pagos.SinRespuesta("listar_cargos")
+        self.ventanas.append((desde, hasta))
+        return [*self.cargos.values(), *self.externos]
 
 
 class Sesion:
@@ -149,6 +159,7 @@ class Mundo:
     entradas: list[Any] = field(default_factory=list)
     eventos: list[str] = field(default_factory=list)
     cupos_liberados: list[tuple[str, UUID]] = field(default_factory=list)
+    sin_compra: list[str] = field(default_factory=list)
     pasarela: Pasarela = field(init=False)
 
     def __post_init__(self) -> None:
@@ -245,6 +256,9 @@ class Mundo:
         mp.setattr(pagos, "registrar_intento", self._registrar)
         mp.setattr(pagos, "aplicar_resultado", self._aplicar)
         mp.setattr(pagos, "intentos_en_proceso_antes_de", self._en_proceso_antes)
+        # pagos.aplicar_cargo (paso C) lee el intento y registra el pago sin compra por dentro.
+        mp.setattr(repositorio_pagos, "obtener", self._intento)
+        mp.setattr(reembolsos, "registrar_pago_sin_compra", self._sin_compra)
         mp.setattr(inventario, "apartado_de", self._apartado)
         mp.setattr(inventario, "asientos_congelados", self._congelados)
         mp.setattr(inventario, "bloquear_asientos_de_apartado", self._bloquear)
@@ -338,6 +352,13 @@ class Mundo:
 
     async def _intento(self, _s: Any, intento_id: UUID, **_: Any) -> Any:
         return self.intentos.get(intento_id)
+
+    async def _sin_compra(self, _s: Any, cargo: Any, pasarela: str, _a: Any) -> Any:
+        clave = f"sin_compra:{pasarela}:{cargo.referencia_pasarela}"
+        if clave in self.sin_compra:
+            return None
+        self.sin_compra.append(clave)
+        return uuid4()
 
     async def _registrar(self, _s: Any, **datos: Any) -> Any:
         compra_id = datos["compra_id"]

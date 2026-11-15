@@ -35,6 +35,8 @@ class ResultadoCargo:
     monto_centimos: int
     motivo: str | None  # p. ej. 'fondos_insuficientes'
     reintentable: bool
+    # Lo necesita el reembolso de un cargo sin compra (E09 §5.7.1: ``medio = cargo.medio``).
+    medio: str | None = None
 
 
 @dataclass(frozen=True)

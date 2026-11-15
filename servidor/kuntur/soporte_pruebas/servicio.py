@@ -24,6 +24,7 @@ from kuntur.catalogo import fachada as catalogo
 from kuntur.compras import fachada as compras
 from kuntur.cuentas import fachada as cuentas
 from kuntur.fila import fachada as fila
+from kuntur.pagos import fachada as pagos
 from kuntur.parametros import fachada as parametros
 from kuntur.plataforma import outbox
 from kuntur.plataforma.bd import BaseDatos
@@ -470,9 +471,13 @@ async def compra_completada(
 async def cuadre_dinero(config: Config, bd: BaseDatos) -> dict[str, Any]:
     """V03 §5.2: cada cargo aprobado del simulador tiene destino en el sistema.
 
-    Hoy no existen ``reembolso`` ni ``diferencia_conciliacion`` (T-024, T-025): un cargo aprobado
-    tiene destino solo si su compra esta ``completada`` con todas sus entradas, o si el simulador
-    ya lo reembolso entero.
+    Un cargo tiene destino si (punto 2) el simulador lo reembolso entero; o su compra esta
+    ``completada`` con todas sus entradas emitidas y sin reembolsos; o esta ``completada``, cada
+    item tiene su entrada viva o anulada por reembolso, y lo que el simulador reembolso es lo que
+    el sistema registro como ``completado`` para ese intento. Un cargo sin intento (punto 1) debe
+    tener su diferencia ``pago_sin_compra`` con su reembolso, y no tiene destino mientras ese
+    reembolso no se complete. Los reembolsos en marcha no cuentan: el cuadre se mira cuando todo
+    termino.
     """
     raiz = _raiz_simulador(config)
     async with httpx.AsyncClient(timeout=10) as cliente:
@@ -482,31 +487,45 @@ async def cuadre_dinero(config: Config, bd: BaseDatos) -> dict[str, Any]:
     for r in reembolsos:
         reembolsado[r["cargo_id"]] = reembolsado.get(r["cargo_id"], 0) + int(r["monto_centimos"])
     aprobados = [c for c in cargos if c.get("estado") == "aprobado"]
-    claves: dict[UUID, Any] = {}
+    clave_de: dict[str, UUID] = {}
     for c in aprobados:
         try:
-            claves[UUID(str(c["clave_idempotencia"]))] = c
+            clave_de[c["id"]] = UUID(str(c["clave_idempotencia"]))
         except ValueError:
             continue  # clave que el sistema nunca genero (cargo externo)
     async with bd.transaccion() as sesion:
-        destinos = await compras.compras_para_cuadre(sesion, list(claves))
+        destinos = await compras.compras_para_cuadre(sesion, list(clave_de.values()))
+        en_sistema = await pagos.reembolsos.reembolsado_por_intento(sesion, list(clave_de.values()))
+        sin_compra = await pagos.reembolsos.sin_compra_de_cargos(
+            sesion, [str(c["id"]) for c in aprobados]
+        )
     sin_destino = []
     for c in aprobados:
+        monto = int(c["monto_centimos"])
         total_reembolsado = reembolsado.get(c["id"], 0)
-        if total_reembolsado >= int(c["monto_centimos"]):
-            continue
-        clave = next((k for k, v in claves.items() if v is c), None)
+        clave = clave_de.get(c["id"])
         d = None if clave is None else destinos.get(clave)
-        if d is not None and d.estado == "completada" and d.vivas == d.items:
-            continue
-        sin_destino.append(
-            {
-                "cargo_id": c["id"],
-                "clave_idempotencia": c["clave_idempotencia"],
-                "monto_centimos": c["monto_centimos"],
-                "compra_estado": None if d is None else d.estado,
-            }
-        )
+        if clave is None or d is None:
+            # Punto 1: sin intento, solo vale la diferencia pago_sin_compra ya reembolsada.
+            ok = c["id"] in sin_compra and total_reembolsado == monto
+        elif total_reembolsado == monto:
+            ok = True
+        elif d.estado == "completada":
+            ok = (total_reembolsado == 0 and d.vivas == d.items) or (
+                d.vivas + d.anuladas == d.items and total_reembolsado == en_sistema.get(clave, 0)
+            )
+        else:
+            ok = False
+        if not ok:
+            sin_destino.append(
+                {
+                    "cargo_id": c["id"],
+                    "clave_idempotencia": c["clave_idempotencia"],
+                    "monto_centimos": c["monto_centimos"],
+                    "reembolsado_centimos": total_reembolsado,
+                    "compra_estado": None if d is None else d.estado,
+                }
+            )
     vistas: dict[str, int] = {}
     for c in cargos:
         vistas[str(c["clave_idempotencia"])] = vistas.get(str(c["clave_idempotencia"]), 0) + 1

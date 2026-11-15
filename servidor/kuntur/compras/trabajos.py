@@ -1,11 +1,14 @@
 """Trabajos de E02 §9 que tocan compras: ``expirar_apartados`` (E09 §4.3) y ``conciliar_pagos``
-(E09 §5.7, pasos A y B).
+(E09 §5.7, pasos A, B y C).
 
 ``expirar_apartados`` vivia en ``inventario`` (T-018), pero debe mirar la compra del apartado antes
 de liberarlo (S-11, E05 §2.3 regla 1) y ``inventario`` esta por debajo de ``compras`` (E03 §4).
 
-``conciliar_pagos``: el paso C (cargos sin intento → ``registrar_pago_sin_compra``) necesita
-``diferencia_conciliacion`` y ``reembolso`` y llega con T-024 (duda 97).
+``conciliar_pagos``, paso C (T-024): los cargos aprobados de los ultimos 15 min sin intento van a
+``pagos.registrar_pago_sin_compra``; los que tienen un intento ``en_proceso`` (aviso perdido), a
+``procesar_resultado_pago``. La ventana se mide con el reloj de negocio, como todo plazo
+(E03 §7.4); el simulador fecha sus cargos con la hora real, asi que con el reloj de prueba
+adelantado el paso C no ve cargos recientes (duda 25 de la verificadora).
 
 Una transaccion por apartado, intento o compra: la falla de uno no frena a los demas, y la
 llamada a la pasarela se hace siempre sin transaccion abierta.
@@ -27,6 +30,7 @@ LOTE = 200
 INTENTO_SIN_RESPUESTA_SEG = 20  # E09 §5.7 A
 INTENTO_SIN_CARGO_SEG = 180  # E09 §5.7 A
 COBRADA_ATASCADA_SEG = 30  # E09 §5.7 B, E05 §2.3 regla 2
+VENTANA_CARGOS_SEG = 15 * 60  # E09 §5.7 C
 MOTIVO_SIN_CARGO = "sin_cargo"
 
 _registro = structlog.get_logger("kuntur.compras")
@@ -186,10 +190,45 @@ async def _paso_b(entorno: flujo.Entorno) -> int:
     return len(atascadas)
 
 
+async def _paso_c(entorno: flujo.Entorno) -> int:
+    """Cargos aprobados de los ultimos 15 min que el sistema no registro (CB-24) o cuyo aviso se
+    perdio."""
+    servicio = entorno.pagos
+    if servicio is None:
+        return 0
+    ahora = entorno.reloj.ahora()
+    try:
+        cargos = await servicio.listar_cargos(ahora - timedelta(seconds=VENTANA_CARGOS_SEG), ahora)
+    except (ErrorDeNegocio, pagos.SinRespuesta, ErrorDeProveedor):
+        _registro.warning("conciliacion_sin_pasarela")
+        return 0
+    hechos = 0
+    for cargo in cargos:
+        if cargo.estado != "aprobado":
+            continue
+        try:
+            efecto = await pagos.aplicar_cargo(
+                entorno.bd,
+                entorno.reloj,
+                servicio.nombre_pasarela,
+                cargo,
+                "conciliacion",
+                flujo.receptor_de_pagos(entorno),
+            )
+        except Exception:
+            _registro.exception("conciliacion_cargo_fallo")
+            continue
+        hechos += int(efecto in ("sin_compra", "procesado"))
+    return hechos
+
+
 async def conciliar_pagos(ctx: Any) -> bool:
     entorno = entorno_de(ctx)
     a = await _paso_a(entorno)
     b = await _paso_b(entorno)
-    if a or b:
-        _registro.info("conciliacion", intentos_resueltos=a, compras_retomadas=b)
+    c = await _paso_c(entorno)
+    if a or b or c:
+        _registro.info(
+            "conciliacion", intentos_resueltos=a, compras_retomadas=b, cargos_atendidos=c
+        )
     return False
