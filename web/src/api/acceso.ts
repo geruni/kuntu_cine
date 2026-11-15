@@ -47,6 +47,7 @@ export const ACCESO = {
   'GET /api/v1/cartelera': 'publico',
   'POST /api/v1/compras': 'sesion',
   'GET /api/v1/compras/{compra_id}': 'sesion',
+  'POST /api/v1/compras/{compra_id}/cancelacion': 'sesion',
   'POST /api/v1/compras/{compra_id}/pagos': 'sesion',
   'POST /api/v1/cuentas': 'publico',
   'GET /api/v1/documentos-legales/{tipo}': 'publico',

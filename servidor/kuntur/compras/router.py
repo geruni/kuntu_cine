@@ -132,6 +132,23 @@ async def pagar(
     return JSONResponse(respuesta.compra, status_code=respuesta.estado)
 
 
+@router.post("/compras/{compra_id}/cancelacion")
+async def cancelar_compra(
+    compra_id: UUID, usuario: ConSesion, request: Request, sesion: SesionBD
+) -> dict[str, Any]:
+    """RF-CLI-16. No llama a la pasarela: crea el reembolso y lo envia ``procesar_reembolsos``."""
+    entorno = _entorno(request)
+    compra, avisos = await flujo.cancelar(
+        sesion, entorno, usuario, compra_id, request.app.state.reloj.ahora()
+    )
+
+    async def avisar() -> None:
+        await flujo.publicar(entorno, avisos)
+
+    bd.al_confirmar(sesion, avisar)
+    return compra
+
+
 # --- historial ---------------------------------------------------------------------------
 
 

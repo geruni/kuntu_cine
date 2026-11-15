@@ -23,7 +23,12 @@ from kuntur.pagos.puertos import (
     ResultadoCargo,
     ResultadoReembolso,
 )
-from kuntur.pagos.reembolsos import Reembolso, registrar_pago_sin_compra
+from kuntur.pagos.reembolsos import (
+    Reembolso,
+    ReembolsoExcedido,
+    registrar_pago_sin_compra,
+    solicitar_reembolso,
+)
 from kuntur.pagos.repositorio import IntentoPago
 from kuntur.pagos.servicio import (
     ServicioPagos,
@@ -34,6 +39,7 @@ from kuntur.pagos.servicio import (
     misma_peticion,
     registrar_intento,
 )
+from kuntur.pagos.trabajos import procesar_reembolsos
 from kuntur.plataforma.config import Config
 from kuntur.plataforma.cortacircuitos import Cortacircuitos
 from kuntur.plataforma.reloj import Reloj
@@ -45,6 +51,7 @@ __all__ = [
     "PasarelaPagos",
     "Receptor",
     "Reembolso",
+    "ReembolsoExcedido",
     "ResultadoCargo",
     "ResultadoReembolso",
     "ServicioPagos",
@@ -60,10 +67,14 @@ __all__ = [
     "intentos_de_compra",
     "intentos_en_proceso_antes_de",
     "misma_peticion",
+    "procesar_reembolsos",
     "reembolsos",
+    "reembolsos_de_compra",
     "registrar_intento",
     "registrar_pago_sin_compra",
     "registrar_receptor",
+    "solicitar_reembolso",
+    "vista_reembolso",
 ]
 
 NOMBRE_CORTACIRCUITOS = "pasarela"  # E02 §13: kc:cortacircuitos:pasarela
@@ -113,3 +124,11 @@ async def intentos_en_proceso_antes_de(
 
 async def intentos_de_compra(sesion: AsyncSession, compra_id: UUID) -> list[IntentoPago]:
     return await repositorio.de_compra(sesion, compra_id)
+
+
+async def reembolsos_de_compra(sesion: AsyncSession, compra_id: UUID) -> list[Reembolso]:
+    return await reembolsos.de_compra(sesion, compra_id)
+
+
+def vista_reembolso(r: Reembolso) -> dict[str, Any]:
+    return reembolsos.vista(r)

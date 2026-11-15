@@ -3055,6 +3055,53 @@
         "x-kc-acceso": "sesion"
       }
     },
+    "/api/v1/compras/{compra_id}/cancelacion": {
+      "post": {
+        "tags": [
+          "compras"
+        ],
+        "summary": "Cancelar Compra",
+        "description": "RF-CLI-16. No llama a la pasarela: crea el reembolso y lo envia ``procesar_reembolsos``.",
+        "operationId": "cancelar_compra_api_v1_compras__compra_id__cancelacion_post",
+        "parameters": [
+          {
+            "name": "compra_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Compra Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true,
+                  "title": "Response Cancelar Compra Api V1 Compras  Compra Id  Cancelacion Post"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "x-kc-acceso": "sesion"
+      }
+    },
     "/api/v1/yo/compras": {
       "get": {
         "tags": [

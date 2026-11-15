@@ -230,3 +230,34 @@ async def marcar_vendidos(
         {"ap": apartado_id, "a": list(asiento_ids), "e": list(entrada_ids), "ahora": ahora},
     )
     return list(filas)
+
+
+async def bloquear_vendidos(
+    sesion: AsyncSession, funcion_id: UUID, entrada_ids: Sequence[UUID]
+) -> list[UUID]:
+    """Bloquea, en orden de ``asiento_id``, los asientos vendidos a esas entradas."""
+    filas = await sesion.execute(
+        text(
+            "SELECT asiento_id FROM asiento_funcion WHERE funcion_id = :f "
+            "AND entrada_id = ANY(CAST(:e AS uuid[])) AND estado = 'vendido' "
+            "ORDER BY asiento_id FOR UPDATE"
+        ),
+        {"f": funcion_id, "e": list(entrada_ids)},
+    )
+    return [f.asiento_id for f in filas]
+
+
+async def liberar_vendidos(
+    sesion: AsyncSession, funcion_id: UUID, entrada_ids: Sequence[UUID], ahora: datetime
+) -> list[Row[Any]]:
+    """``vendido → libre`` y limpia ``entrada_id`` (E05 §2.1, RN-30)."""
+    filas = await sesion.execute(
+        text(
+            "UPDATE asiento_funcion SET estado = 'libre', entrada_id = NULL, "
+            "version = version + 1, actualizado_en = :ahora WHERE funcion_id = :f "
+            "AND entrada_id = ANY(CAST(:e AS uuid[])) AND estado = 'vendido' "
+            "RETURNING asiento_id, version"
+        ),
+        {"f": funcion_id, "e": list(entrada_ids), "ahora": ahora},
+    )
+    return list(filas)

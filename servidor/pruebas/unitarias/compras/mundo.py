@@ -36,6 +36,7 @@ PARAMETROS = {
     "yape_max_cargo_centimos": 200000,
     "max_asientos_por_compra": 10,
     "pase_duracion_seg": 600,
+    "reembolso_plazo_min": 120,
 }
 
 
@@ -160,6 +161,7 @@ class Mundo:
     eventos: list[str] = field(default_factory=list)
     cupos_liberados: list[tuple[str, UUID]] = field(default_factory=list)
     sin_compra: list[str] = field(default_factory=list)
+    reembolsos: list[Any] = field(default_factory=list)
     pasarela: Pasarela = field(init=False)
 
     def __post_init__(self) -> None:
@@ -265,6 +267,12 @@ class Mundo:
         mp.setattr(inventario, "marcar_vendidos", self._vender)
         mp.setattr(inventario, "liberar_apartado", self._liberar)
         mp.setattr(inventario, "vencidos", self._vencidos)
+        mp.setattr(inventario, "bloquear_vendidos", self._bloquear_vendidos)
+        mp.setattr(inventario, "liberar_vendidos", self._liberar_vendidos)
+        mp.setattr(pagos, "solicitar_reembolso", self._solicitar)
+        mp.setattr(pagos, "reembolsos_de_compra", self._reembolsos_de)
+        mp.setattr(entradas, "de_compra", self._entradas_de)
+        mp.setattr(entradas, "anular", self._anular)
         mp.setattr(catalogo, "obtener_funcion", self._funcion)
         mp.setattr(catalogo, "plano_de_sala", self._plano)
         mp.setattr(entradas, "emitir", self._emitir)
@@ -438,6 +446,54 @@ class Mundo:
         self.eventos.append("apartado.liberado")
         return cambios
 
+    async def _bloquear_vendidos(self, _s: Any, _f: UUID, entrada_ids: list[UUID]) -> list[UUID]:
+        return sorted(a for a, f in self.estados.items() if f.entrada_id in entrada_ids)
+
+    async def _liberar_vendidos(self, _s: Any, _f: UUID, entrada_ids: list[UUID], _a: Any) -> Any:
+        cambios = []
+        for asiento, f in self.estados.items():
+            if f.estado == "vendido" and f.entrada_id in entrada_ids:
+                f.estado, f.entrada_id = "libre", None
+                cambios.append(inventario.Cambio(asiento, "libre", 3))
+        return cambios
+
+    async def _solicitar(
+        self, _s: Any, intento_id: UUID, monto: int, motivo: str, entradas_: list[UUID],
+        clave: str, ahora: datetime, **k: Any,
+    ) -> UUID:  # fmt: skip
+        previo = next((r for r in self.reembolsos if r.clave_idempotencia == clave), None)
+        if previo is not None:
+            return UUID(str(previo.id))
+        intento = self.intentos[intento_id]
+        assert intento.estado == "aprobado"
+        total = sum(r.monto_centimos for r in self.reembolsos if r.intento_pago_id == intento_id)
+        if total + monto > intento.monto_centimos:
+            raise pagos.ReembolsoExcedido(str(intento_id))
+        r = SimpleNamespace(
+            id=uuid4(), compra_id=intento.compra_id, intento_pago_id=intento_id, motivo=motivo,
+            monto_centimos=monto, medio=intento.medio, estado="pendiente",
+            clave_idempotencia=clave, entradas=list(entradas_), creado_en=ahora,
+            completado_en=None, solicitado_por=k.get("solicitado_por"),
+        )  # fmt: skip
+        self.reembolsos.append(r)
+        self.eventos.append("reembolso.solicitado")
+        return UUID(str(r.id))
+
+    async def _reembolsos_de(self, _s: Any, compra_id: UUID) -> list[Any]:
+        return [r for r in self.reembolsos if r.compra_id == compra_id]
+
+    async def _entradas_de(self, _s: Any, compra_id: UUID) -> list[Any]:
+        return [e for e in self.entradas if e.compra_id == compra_id]
+
+    async def _anular(self, _s: Any, ids: list[UUID], motivo: str, _a: Any) -> list[UUID]:
+        hechas = []
+        for e in self.entradas:
+            if e.id in ids and e.estado == "vigente":
+                e.estado, e.motivo_anulacion = "anulada", motivo
+                hechas.append(e.id)
+        self.eventos.extend("entrada.anulada" for _ in hechas)
+        return hechas
+
     async def _vencidos(self, _s: Any, ahora: datetime) -> list[UUID]:
         activos = [a for a in self.apartados.values() if a.estado == "activo"]
         return [a.id for a in activos if a.vence_en <= ahora]
@@ -455,7 +511,10 @@ class Mundo:
         for item in items:
             if (item.funcion_id, item.asiento_id) in ocupados:
                 raise RuntimeError("entrada_viva_uq")  # INV-01
-            e = SimpleNamespace(id=uuid4(), compra_id=k["compra_id"], **item.__dict__)
+            e = SimpleNamespace(
+                id=uuid4(), compra_id=k["compra_id"], estado="vigente", motivo_anulacion=None,
+                **item.__dict__,
+            )  # fmt: skip
             self.entradas.append(e)
             ids.append(e.id)
         self.eventos.extend("entrada.emitida" for _ in items)
@@ -463,7 +522,7 @@ class Mundo:
 
     async def _vistas(self, _s: Any, _c: Any, compra_id: UUID, _a: Any) -> list[dict[str, Any]]:
         return [
-            {"id": str(e.id), "asiento_etiqueta": e.asiento_etiqueta, "estado": "vigente"}
+            {"id": str(e.id), "asiento_etiqueta": e.asiento_etiqueta, "estado": e.estado}
             for e in self.entradas
             if e.compra_id == compra_id
         ]

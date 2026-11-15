@@ -4,6 +4,7 @@
 
 | Tarea | Fecha | Rama | Resultado |
 |---|---|---|---|
+| T-025 Reembolsos y cancelación por el cliente | 2026-11-14 | `t-025-reembolsos` (fusionada) | `pagos.solicitar_reembolso` (INV-07 antes de insertar, idempotente por clave natural, `reembolso_entrada`, auditoría y outbox), también en la rama `reembolsando` de T3 con clave `falla:<compra_id>` (cierra la duda 99); trabajo `procesar_reembolsos` (30 s; clave hacia la pasarela `reembolso.id`; puntos `antes_de_reembolsar` y `despues_de_reembolsar`; consulta de los `en_proceso` de más de 2 min; retroceso `min(30 s × 2^n, 1 h)`; `requiere_revision` a las 10 fallas o ante un rechazo definitivo); suscriptor de `reembolso.completado` que avanza la compra (tabla de E09 §5.8); `POST /compras/{id}/cancelacion` (E09 §7); `reembolsos` en la vista de la compra. **Aceptación: 193 pasan (antes 184)**; pasan CA-RF-CLI-16-1 y 16-2 (6 de 6 en `test_fase3_reembolsos.py`), F03, F17 y F18 (estas dos, intermitentes por la duda 117) y F21 |
 | T-024 Avisos y conciliación | 2026-11-14 | `t-024-avisos-conciliacion` (fusionada) | Migración `0010` (`webhook_pasarela`, `diferencia_conciliacion`, `reembolso`, `reembolso_entrada`; FK `reembolso → diferencia_conciliacion` y `reembolso_entrada → entrada`); `POST /webhooks/pasarela/{pasarela}` (pública; firma sobre el cuerpo exacto con `compare_digest`, `ON CONFLICT (pasarela, evento_id) DO NOTHING`, punto `aviso_antes_de_procesar`), `pagos.registrar_receptor` → `procesar_resultado_pago(..., "aviso")`; `registrar_pago_sin_compra` (diferencia + reembolso `sin_compra:<pasarela>:<cargo>`, auditoría y outbox); `confirmar_reembolso`; paso C de `conciliar_pagos`; `cuadre-dinero` con los puntos 1 y 2 de V03 §5.2. Arreglo: sin resultado del cobro se responde `202` aunque el aviso ya haya resuelto (E09 §5.1). **Pasan ahora** CA-RNF-FIA-02-2 (dentro de la gracia) y el cuerpo de F01, F08, F10, F11 y F12; F09, F13 y CA-RF-SIS-02-1/2 chocan con el reintento (duda 115) y F07 con la hora del aviso (duda 116) |
 | T-023 Compras: el flujo completo | 2026-11-14 | `t-023-compras` (fusionada) | Migración `0009` (`compra`, `compra_item`, FK de las dudas 85 y 96); `POST /compras`, `GET /compras/{id}`, `POST /compras/{id}/pagos` (T1 → `COMMIT` → cobro → T2 → T3, puntos de falla de E09 §5.6), `GET /yo/compras`, canal `compra:<id>`; `procesar_resultado_pago` idempotente para los tres caminos; `expirar_apartados` completo (E09 §4.3) y `conciliar_pagos` pasos A y B; `inventario.marcar_vendidos`; `compras-completadas` y `cuadre-dinero`. **Aceptación: 184 pasan (antes 138)**; pasan por la API CA-RF-SIS-01-1 a 3 y 03-1 a 3, CA-RNF-COM-02-1, CA-RF-CLI-26-1 y 26-2, 7.3, y F02, F04, F06 y F15. Integración: ninguna transacción abierta durante el cobro (`pg_stat_activity`) |
 | T-022 Entradas: emisión y QR | 2026-11-14 | `t-022-entradas-qr` (fusionada) | Migración `0008` (`llave_firma` y `entrada` con `entrada_viva_uq`; FK diferible `asiento_funcion.entrada_id`); llave Ed25519 creada al primer uso, privada cifrada con `plataforma.cripto`; `token_qr` con el formato exacto de E09 §9.1 (claves en orden, JSON compacto, base64url sin relleno) y verificación de §9.2; `entradas.emitir` y `anular` (outbox `entrada.emitida` / `entrada.anulada`); `GET /yo/entradas`, `GET /entradas/{id}` y `GET /entradas/llaves-publicas` [caché 300 s]. **Pasa CA-RF-CLI-09-1 `llaves_publicas_es_publica_y_con_cache`**; el resto de CA-RF-CLI-09-1 y 11-1 espera `POST /compras` (T-023). Unitarias: token alterado, con otra llave, `kid` desconocido o base64 no canónico no verifica (más una de propiedades) |
@@ -31,7 +32,33 @@
 
 ## Tarea siguiente
 
-T-025 (reembolsos y cancelación por el cliente): `solicitar_reembolso` (también en la rama `reembolsando` de `_emitir_venta`, duda 99), `procesar_reembolsos`, suscriptor de `reembolso.completado` en `compras` y `POST /compras/{id}/cancelacion`. Los 21 errores de cierre de `test_fase3_fallas.py` siguen: F21 necesita que alguien envíe el reembolso del cargo desconocido.
+Fase 3 de T-021 a T-025 terminada. Siguen T-026 (comprobantes: el suscriptor de `compra.completada` y de `reembolso.completado` para la nota de crédito) y T-027 (notificaciones). T-041 (cancelar funciones) destraba F16. Hay que resolver con quien corresponda las dudas 115 y 116 (choques del diseño en F07, F09, F13 y CA-RF-SIS-02-1/2).
+
+## Estado de las pruebas (2026-11-14, tras T-024 y T-025)
+
+`make probar-aceptacion` (todas las fases, entorno recién levantado): **193 pasan, 36 fallan, 6 errores, 2 omitidas** (tras T-023: 184, 45 y 21). **Sin regresiones en las fases 0 a 2:** fallan las mismas 6 de antes (CA-RF-GER-16-1 → T-046/T-047; 7.4 → T-041; CA-RNF-USA-04-1 → duda 59; CA-RF-CLI-03-1 bloqueado → T-042; GER-08-1 → T-027; GER-08-2 → T-046).
+
+**Fase 3, por archivo** (de la corrida completa; entre paréntesis, de la corrida solo de `-m fase3`, que da 56 pasan, 26 fallan y 5 errores):
+
+| Archivo | Pasan | Fallan | Qué esperan las que fallan |
+|---|---|---|---|
+| `test_fase3_compras.py` | 20 de 22 | 2 | S-40, el mapa sin pase después de comprar (duda 101) |
+| `test_fase3_pagos.py` | **11 de 11** | 0 | — |
+| `test_fase3_limites.py` | 2 de 3 (**3 de 3** en fase 3) | 1 | Orden de la suite: el reloj que dejan otros archivos (duda 112) |
+| `test_fase3_reembolsos.py` | 5 de 6 (**6 de 6** en fase 3) | 1 | CB-29 depende del orden en la suite completa; sola pasa (duda 118) |
+| `test_fase3_avisos.py` | 3 de 11 | 7 + 1 omitida | Las 4 de CA-RF-SIS-02-1/2 y la lenta F09 (CA-RNF-FIA-06-1): duda 115. `finanzas_recibe_la_notificacion` → T-027. `diferencia…resuelta_sola` → T-046 (`GET /admin/conciliacion/diferencias`). La omitida es la métrica (duda 26) |
+| `test_fase3_fallas.py` | 11 de 22 (13 en fase 3) | 11 + 6 errores | F05 → duda 101 (S-40). F07 → duda 116. F09 y F13 → duda 115. F16 → T-041. F19 y las 2 de CA-RF-CLI-08-2 → T-026/T-027. F17 y F18 → duda 117 (intermitentes; pasan solas). `FIA_02_1` y **los 6 errores de cierre son arrastre**: F16 se corta en `POST /admin/funciones/{id}/cancelacion` (404) con su cobro a medio emitir, y las de 08-2 se cortan en `/yo/notificaciones` antes de completar su reembolso; el cuadre global las marca en las filas que siguen |
+| `test_fase3_comprobantes.py` | 0 de 4 | 4 | T-026 |
+| `test_fase3_notificaciones.py` | 0 de 4 | 4 | T-027 |
+
+**Pasan ahora y antes no:** CA-RNF-FIA-02-2 (dentro de la gracia), CA-RF-FIN-01-1 (cargo desconocido reembolsado una sola vez), CA-RF-CLI-16-1 (4) y 16-2 (2), y en la matriz F01, F03, F08, F10, F11, F12, F17, F18 y F21, además de F02, F04, F06 y F15, que ya no arrastran el error de cierre de F21.
+
+**Caja blanca:**
+- Unitarias: **506** (antes 471). Nuevas: `pagos/test_avisos.py` (16: firma antes que nada, aviso repetido sin efecto, cae antes de procesar y no marca, pago sin compra idempotente, completar una sola vez), `pagos/test_reembolsos.py` (10: clave del reembolso, efectivo a taquilla, retroceso y revisión, F17 y F18, INV-07), `compras/test_reembolsos.py` (7: rama `reembolsando`, cancelación y sus rechazos, límite exacto, suscriptor) y en `test_flujo.py` el paso C y el `202` con el aviso adelantado. Cobertura de unitarias de `compras` y `pagos` juntos: **88 %** (`pagos/avisos.py` 100 %, `pagos/trabajos.py` 93 %, `pagos/reembolsos.py` 81 %, `compras/flujo.py` 96 %).
+- Integración: **179** (antes 169), con el simulador real en un subproceso. `compras/test_avisos.py` (5: aviso ×3 con un solo efecto, 4 firmas inválidas sin efecto, aviso de rechazo, paso C con aviso perdido, cargo desconocido una sola diferencia y un solo reembolso) y `compras/test_reembolsos.py` (5: cancelar reembolsa y libera, cae después de reembolsar sin duplicar, F03 hasta `reembolsada`, cargo desconocido hasta la diferencia resuelta, fuera de plazo y ajena). Todas terminan con invariantes y cuadre en `ok`.
+- `make revisar` pasa. `make invariantes`: todas en `ok`; **INV-07 e INV-08 ya se ejecutan**. `make openapi`: **75 operaciones** (2 nuevas). La migración `0010` sube, baja y vuelve a subir.
+
+**Sin probar:** el reembolso en efectivo (`pendiente_en_taquilla`) solo en unitarias: no hay intentos en efectivo hasta T-030. La notificación a finanzas de `requiere_revision` (T-027). El reembolso de una compra de origen `regularizacion` en el suscriptor (no existen hasta T-030). La cancelación desde taquilla solo se probó en su rechazo (no hay compras de taquilla).
 
 ## Estado de las pruebas (2026-11-14, tras T-023)
 
@@ -263,6 +290,23 @@ T-002 a T-007 no tienen criterios CA propios que ya se puedan probar por API. Su
 | T-010: CA-RF-ADM-01-2, 3; CA-RF-ADM-02-1, 2; la prueba de rutas | **Caja blanca completa:** `servidor/pruebas/integracion/cuentas/test_personal.py` (TOTP, token nuevo, código reutilizado, restablecimiento, cambio de rol, sede y estado revoca al instante, validaciones de creación, primer ingreso, parámetros) y `pruebas/unitarias/cuentas/test_personal.py` (matriz, RFC 6238, Argon2id). **Prueba de rutas:** `pruebas/unitarias/cuentas/test_rutas_protegidas.py` recorre la app (`prueba` y `demo`) y `docs/api/openapi.json`. **Por API:** parcial; el resto espera la semilla con sedes (T-011) |
 | T-009: CA-RF-CLI-17-1 a 3, CA-RF-CLI-19-1, CA-RF-CLI-20-1, CA-RF-CLI-21-1 | **Pasan por API** (`test_fase1_cuentas_cliente.py`). En caja blanca: `servidor/pruebas/integracion/cuentas/test_clientes.py` (28) y `test_correo.py` (Mailpit real); unitarias en `pruebas/unitarias/cuentas/test_dominio.py` |
 | T-008: pruebas propias del simulador para cada valor de prueba y cada modo de falla | `simulador/pruebas/unitarias/test_reglas.py` (tabla de valores, firma, reglas de comprobantes) y `simulador/pruebas/integracion/` (cada tarjeta y código de Yape con su aviso firmado; `…0119`, `…0135` y `caida` con Uvicorn real; los 7 modos, `duracion_seg`, reintentos y abandono de avisos; idempotencia concurrente; reembolsos; comprobantes) |
+
+## Qué dejó T-025 (para quien siga)
+
+- **`pagos.solicitar_reembolso(sesion, intento_pago_id, monto, motivo, entrada_ids, clave, ahora, solicitado_por=)`**: en la transacción de quien llama. Si la clave ya existe devuelve el mismo `id` (sin revisar el saldo); si no, bloquea el intento, verifica INV-07 (`ReembolsoExcedido`) y crea el reembolso `pendiente` con el medio, la pasarela y el cargo del intento. Para T-030 (taquilla), T-041 (cancelación de funciones, motivo `cancelacion_funcion`) y T-046 (manual): usarla tal cual, con su clave natural.
+- **`pagos.procesar_reembolsos`** (en `worker.trabajos_del_sistema`, 30 s). En `en_proceso`, `proximo_intento_en` guarda cuándo se envió: así se reconocen los de más de 2 min.
+- **`compras.flujo.al_completar_reembolso`**: suscriptor de `reembolso.completado` (`compras/eventos.py`, lo registran `principal` y el `worker`; es idempotente también al registrarse). Usa `evento.creado_en` como hora de la transición (el suscriptor no recibe el reloj).
+- **`compras.flujo.cancelar`** y `POST /compras/{id}/cancelacion`: orden `compra` → `asiento_funcion` (`inventario.bloquear_vendidos`, por `asiento_id`) → `entrada` (`entradas.anular`) → `intento_pago`. Solo libera los asientos de las entradas que de verdad anuló.
+- **Nuevos en fachadas:** `entradas.de_compra`, `inventario.bloquear_vendidos` y `liberar_vendidos`, `pagos.reembolsos_de_compra` y `vista_reembolso`.
+- **Para T-026:** el suscriptor de `reembolso.completado` en `comprobantes` (nota de crédito, salvo `pago_sin_compra`). **Para T-027:** `compra.reembolsando`, `compra.reembolsada`, `reembolso.solicitado` y `conciliacion.diferencia_detectada` ya se publican.
+
+## Qué dejó T-024 (para quien siga)
+
+- **Migración `0010`:** `webhook_pasarela`, `diferencia_conciliacion` (con `diferencia_abierta_uq`), `reembolso` (con `reembolso_pendiente_idx` y dos índices propios por compra y por intento) y `reembolso_entrada`. Bajar borra las cuatro (se pierden los datos, como en las demás bajadas).
+- **`pagos/avisos.py`:** `recibir_aviso` y `aplicar_cargo` (común al aviso y al paso C: con intento → receptor; sin intento y aprobado → `registrar_pago_sin_compra`). `pagos.registrar_receptor(fn)` lo llama `principal` con `compras.receptor_de_pagos(entorno)`; la conciliación pasa su propio receptor.
+- **`ResultadoCargo.medio`** (opcional): lo necesita el reembolso de un cargo sin compra.
+- **`compras.flujo._responder(..., desconocido=True)`:** sin resultado del cobro (o `pendiente`) se responde `202` con la compra como esté, aunque el aviso ya la haya resuelto (E09 §5.1).
+- **`cuadre-dinero`:** puntos 1 y 2 de V03 §5.2. Un reembolso en marcha no cuenta como destino (el cuadre se mira cuando todo terminó).
 
 ## Qué dejó T-023 (para quien siga)
 
@@ -813,6 +857,15 @@ T-002 a T-007 no tienen criterios CA propios que ya se puedan probar por API. Su
 114. **E09 §5.7.1 — pago sin compra ya resuelto.** `diferencia_abierta_uq` es parcial (`estado = 'abierta'`): cuando la diferencia ya quedó `resuelta`, el paso C (que mira 15 min) volvería a abrir otra para el mismo cargo. Antes de insertarla se mira si ya existe el reembolso con la clave `sin_compra:<pasarela>:<cargo>`; si existe, no se hace nada. Así la conciliación repetida no crea otra diferencia ni otro reembolso (CA-RF-FIN-01-1).
 115. **E08 §5.1 frente a E09 §5.4 — tarjetas `…0135` y `…0127`.** E08 dice que `…0135` corta la conexión "y solo lo encuentra la conciliación", y V01 espera `202` en F09 y F13 (y las 4 de CA-RF-SIS-02-1/2, que usan `…0135`). Pero E09 §5.4 obliga a reintentar ante un error de conexión o un `5xx` con la **misma** clave, y E08 §5.2 dice que el simulador devuelve el cargo existente ante una clave repetida: el reintento recibe el cargo aprobado y la compra termina `completada` con `200`. Todo lo demás de esas pruebas (un cargo, sin duplicados) se cumple. No se quitó el reintento (protege de cobrar sin saberlo) ni se tocó el simulador ni las pruebas. Se pide decidir: que el simulador corte también los reintentos de ese cargo, o que las pruebas acepten `200`.
 116. **F07 — el aviso de la tarjeta lenta llega antes de que se agote el tiempo.** El simulador programa el aviso al crear el cargo (≈ 1 s), no cuando responde (30 s). El servidor ya responde `202` (resultado desconocido, E09 §5.1), pero para entonces la compra está `completada`, y F07 espera ver `iniciada` con el pago `en_proceso` en el cuerpo del `202`. No se finge un estado que ya no es el real. Se pide a la verificadora aceptar `completada` en ese cuerpo, o que el simulador envíe el aviso al responder.
+
+117. **F17 y F18 intermitentes (`502` tras `matar`).** El punto `matar` termina la réplica de la API que corre el trabajo forzado. `esperar_listo` recibe `200` de la otra réplica, pero la siguiente petición puede ir a la que todavía reinicia y el proxy responde `502`. Solas pasan 2 de 2 una vez y 1 de 2 otra. No se cambió Nginx: reintentar un `POST` en el proxy (`proxy_next_upstream … non_idempotent`) es peligroso con pagos, y la configuración del proxy es de T-039. Se sugiere a la verificadora que `esperar_listo` espere a que **las dos** réplicas respondan.
+118. **CB-29 depende del orden en la suite completa.** `test_CA_RF_CLI_16_2_CB_29_…` pasa sola y en la corrida de `-m fase3`, y falla en la suite completa, como la duda 112: el reloj de prueba y la función que dejan otros archivos. No se investigó más a fondo.
+
+## Resumen de la sesión de la fase 3, sesión 3 (T-024 y T-025, 2026-11-14)
+
+- **T-024** fusionada: avisos, pago sin compra, paso C y cuadre completo; corregido el `200` que debía ser `202` cuando el aviso llega antes de que se agote el tiempo del cobro.
+- **T-025** fusionada: reembolsos, `procesar_reembolsos`, suscriptor de `reembolso.completado` y cancelación por el cliente.
+- Aceptación: 184 → **193** pasan; errores de cierre 21 → **6** (todos arrastre de F16/T-041 y de 08-2/T-027). Dudas nuevas: 114 a 118. Las 115 y 116 son choques del diseño que piden una decisión.
 
 ## Resumen de la sesión de la fase 3, sesión 2 (T-023, 2026-11-14)
 

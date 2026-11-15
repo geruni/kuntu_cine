@@ -14,6 +14,7 @@ from kuntur.cartelera.mapa import autorizador_funcion
 from kuntur.cartelera.router import router as router_cartelera
 from kuntur.catalogo import fachada as catalogo
 from kuntur.catalogo.router import router as router_catalogo
+from kuntur.compras import eventos as eventos_compras
 from kuntur.compras import fachada as compras
 from kuntur.compras.router import router as router_compras
 from kuntur.cuentas import fachada as cuentas
@@ -117,6 +118,8 @@ def crear_app(config: Config | None = None) -> FastAPI:
     # El aviso de la pasarela (pagos, N5) aplica el resultado con compras (N6), igual que la
     # respuesta y la conciliacion (E03 §7.3, E09 §5.5).
     pagos.registrar_receptor(compras.receptor_de_pagos(entorno_compras))
+    # La API tambien despacha la bandeja en pruebas (/api/prueba/trabajos/despachar_outbox).
+    eventos_compras.registrar()
 
     @asynccontextmanager
     async def ciclo_de_vida(_: FastAPI) -> AsyncIterator[None]:

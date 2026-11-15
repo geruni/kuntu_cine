@@ -18,8 +18,11 @@ from sqlalchemy import Row, text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from kuntur.auditoria import fachada as auditoria
+from kuntur.pagos import repositorio as repositorio_intentos
 from kuntur.pagos.puertos import ResultadoCargo
 from kuntur.plataforma import outbox
+from kuntur.plataforma.dinero import a_texto
+from kuntur.plataforma.reloj import en_lima
 
 MOTIVO_SIN_COMPRA = "pago_sin_compra"
 RESOLUCION_AUTOMATICA = "reembolsado automáticamente"  # E09 §5.7.1, texto literal
@@ -280,3 +283,215 @@ async def sin_compra_de_cargos(sesion: AsyncSession, referencias: list[str]) -> 
         {"refs": referencias},
     )
     return {str(f.referencia_pasarela) for f in filas}
+
+
+# --- solicitar (E09 §5.8) -----------------------------------------------------------------
+
+
+class ReembolsoExcedido(Exception):
+    """INV-07: la suma de reembolsos superaria el monto del intento."""
+
+
+async def solicitar_reembolso(
+    sesion: AsyncSession,
+    intento_pago_id: UUID,
+    monto_centimos: int,
+    motivo: str,
+    entrada_ids: list[UUID],
+    clave: str,
+    ahora: datetime,
+    *,
+    solicitado_por: UUID | None = None,
+) -> UUID:
+    """Crea el reembolso ``pendiente`` en la transaccion de quien llama (que la envia
+    ``procesar_reembolsos``). Idempotente por ``clave``: la segunda vez devuelve el mismo ``id``.
+
+    Bloquea el intento (despues de ``compra``, ``apartado``, ``asiento_funcion`` y ``entrada``,
+    que quien llama ya tomo) y verifica INV-07 antes de insertar.
+    """
+    existente = await por_clave(sesion, clave)
+    if existente is not None:
+        return existente.id
+    intento = await repositorio_intentos.obtener(sesion, intento_pago_id, para_actualizar=True)
+    if intento is None or intento.estado != "aprobado":
+        raise ValueError("solo se reembolsa un intento aprobado")
+    previos = (
+        await sesion.execute(
+            text(
+                "SELECT COALESCE(sum(monto_centimos), 0) FROM reembolso WHERE intento_pago_id = :i"
+            ),
+            {"i": intento.id},
+        )
+    ).scalar_one()
+    if int(previos) + monto_centimos > intento.monto_centimos:
+        raise ReembolsoExcedido(str(intento.id))
+    reembolso_id = (
+        await sesion.execute(
+            text(
+                "INSERT INTO reembolso (id, compra_id, intento_pago_id, pasarela, "
+                "cargo_referencia, motivo, monto_centimos, medio, estado, clave_idempotencia, "
+                "solicitado_por, proximo_intento_en, creado_en) VALUES (:id, :compra, :intento, "
+                ":pasarela, :ref, :motivo, :monto, :medio, 'pendiente', :clave, :por, :ahora, "
+                ":ahora) ON CONFLICT (clave_idempotencia) DO NOTHING RETURNING id"
+            ),
+            {
+                "id": uuid6.uuid7(),
+                "compra": intento.compra_id,
+                "intento": intento.id,
+                "pasarela": intento.pasarela,
+                "ref": intento.referencia_pasarela,
+                "motivo": motivo,
+                "monto": monto_centimos,
+                "medio": intento.medio,
+                "clave": clave,
+                "por": solicitado_por,
+                "ahora": ahora,
+            },
+        )
+    ).scalar_one_or_none()
+    if reembolso_id is None:  # otra transaccion lo creo a la vez
+        otro = await por_clave(sesion, clave)
+        assert otro is not None  # noqa: S101
+        return otro.id
+    nuevo = UUID(str(reembolso_id))
+    if entrada_ids:
+        await sesion.execute(
+            text(
+                "INSERT INTO reembolso_entrada (reembolso_id, entrada_id) "
+                "SELECT :r, e FROM unnest(CAST(:es AS uuid[])) AS e ON CONFLICT DO NOTHING"
+            ),
+            {"r": nuevo, "es": list(entrada_ids)},
+        )
+    await auditoria.registrar(
+        sesion,
+        auditoria.SISTEMA,
+        "reembolso.creado",
+        "reembolso",
+        str(nuevo),
+        {
+            "motivo": motivo,
+            "monto_centimos": monto_centimos,
+            "compra_id": str(intento.compra_id),
+            "entrada_ids": [str(e) for e in entrada_ids],
+        },
+        ahora=ahora,
+    )
+    await outbox.publicar(
+        sesion,
+        "reembolso.solicitado",
+        nuevo,
+        {
+            "reembolso_id": str(nuevo),
+            "compra_id": str(intento.compra_id),
+            "motivo": motivo,
+            "monto_centimos": monto_centimos,
+            "medio": intento.medio,
+        },
+        ahora=ahora,
+    )
+    return nuevo
+
+
+# --- vistas ---------------------------------------------------------------------------------
+
+
+async def de_compra(sesion: AsyncSession, compra_id: UUID) -> list[Reembolso]:
+    filas = await sesion.execute(
+        text(
+            f"SELECT {_COLUMNAS} FROM reembolso WHERE compra_id = :c "  # noqa: S608
+            "ORDER BY creado_en, id"
+        ),
+        {"c": compra_id},
+    )
+    return [_reembolso(f) for f in filas]
+
+
+def vista(r: Reembolso) -> dict[str, Any]:
+    """``reembolsos[]`` de la compra (E07 §6.2)."""
+    return {
+        "id": str(r.id),
+        "motivo": r.motivo,
+        "monto": a_texto(r.monto_centimos),
+        "medio": r.medio,
+        "estado": r.estado,
+        "creado_en": en_lima(r.creado_en),
+        "completado_en": None if r.completado_en is None else en_lima(r.completado_en),
+    }
+
+
+# --- para procesar_reembolsos --------------------------------------------------------------
+
+
+async def pendientes(sesion: AsyncSession, ahora: datetime, n: int) -> list[Reembolso]:
+    filas = await sesion.execute(
+        text(
+            f"SELECT {_COLUMNAS} FROM reembolso WHERE estado = 'pendiente' "  # noqa: S608
+            "AND proximo_intento_en <= :ahora ORDER BY proximo_intento_en LIMIT :n"
+        ),
+        {"ahora": ahora, "n": n},
+    )
+    return [_reembolso(f) for f in filas]
+
+
+async def en_proceso_antes_de(sesion: AsyncSession, limite: datetime, n: int) -> list[Reembolso]:
+    """En ``en_proceso``, ``proximo_intento_en`` guarda cuando se envio (ver ``tomar``)."""
+    filas = await sesion.execute(
+        text(
+            f"SELECT {_COLUMNAS} FROM reembolso WHERE estado = 'en_proceso' "  # noqa: S608
+            "AND proximo_intento_en < :t ORDER BY proximo_intento_en LIMIT :n"
+        ),
+        {"t": limite, "n": n},
+    )
+    return [_reembolso(f) for f in filas]
+
+
+async def a_taquilla(sesion: AsyncSession, reembolso_id: UUID) -> bool:
+    r = await sesion.execute(
+        text(
+            "UPDATE reembolso SET estado = 'pendiente_en_taquilla' "
+            "WHERE id = :id AND estado = 'pendiente'"
+        ),
+        {"id": reembolso_id},
+    )
+    return bool(getattr(r, "rowcount", 0))
+
+
+async def tomar(sesion: AsyncSession, reembolso_id: UUID, ahora: datetime) -> int | None:
+    """``pendiente → en_proceso`` e ``intentos += 1``. Devuelve los intentos, o ``None`` si otro
+    ``worker`` ya lo tomo."""
+    return (
+        await sesion.execute(
+            text(
+                "UPDATE reembolso SET estado = 'en_proceso', intentos = intentos + 1, "
+                "proximo_intento_en = :ahora WHERE id = :id AND estado = 'pendiente' "
+                "RETURNING intentos"
+            ),
+            {"id": reembolso_id, "ahora": ahora},
+        )
+    ).scalar_one_or_none()
+
+
+async def devolver(
+    sesion: AsyncSession, reembolso_id: UUID, proximo: datetime, error: str | None
+) -> bool:
+    """``en_proceso → pendiente`` (falla reintentable o el proceso cayo sin reembolsar)."""
+    r = await sesion.execute(
+        text(
+            "UPDATE reembolso SET estado = 'pendiente', proximo_intento_en = :p, "
+            "ultimo_error = COALESCE(:e, ultimo_error) WHERE id = :id AND estado = 'en_proceso'"
+        ),
+        {"id": reembolso_id, "p": proximo, "e": error},
+    )
+    return bool(getattr(r, "rowcount", 0))
+
+
+async def a_revision(sesion: AsyncSession, reembolso_id: UUID, error: str) -> bool:
+    """``en_proceso → requiere_revision`` (E05 §4)."""
+    r = await sesion.execute(
+        text(
+            "UPDATE reembolso SET estado = 'requiere_revision', ultimo_error = :e "
+            "WHERE id = :id AND estado = 'en_proceso'"
+        ),
+        {"id": reembolso_id, "e": error},
+    )
+    return bool(getattr(r, "rowcount", 0))
