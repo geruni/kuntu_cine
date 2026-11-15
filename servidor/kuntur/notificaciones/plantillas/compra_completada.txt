@@ -1,0 +1,17 @@
+Hola:
+
+Tu compra $codigo está lista.
+
+Película: $pelicula
+
+Función: $funcion (sala $sala)
+
+Asientos: $asientos
+
+Total pagado: S/ $total
+
+Tus entradas, con su código QR, están en Mis entradas: $enlace
+
+El QR se muestra en tu teléfono y también funciona sin conexión.
+
+Kuntur Cines

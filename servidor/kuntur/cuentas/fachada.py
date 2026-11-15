@@ -46,7 +46,9 @@ __all__ = [
     "asegurar_personal",
     "autorizar_canal_cuenta",
     "codigo_de_acceso_vigente",
+    "correo_de",
     "crear_entorno",
+    "cuentas_con_rol",
     "exigir_permiso",
     "exigir_sede",
     "identificar_vivo",
@@ -142,3 +144,15 @@ async def codigo_de_acceso_vigente(
     return iguales(dominio.hash_codigo(entorno.firmador, correo, codigo), datos.codigo_hash) and (
         dominio.codigo_vigente(datos, ahora)
     )
+
+
+async def correo_de(sesion: AsyncSession, cuenta_id: UUID) -> str | None:
+    """Para ``notificaciones`` (N2): el correo de una cuenta activa, o ``None`` (eliminada o
+    bloqueada). Nunca se registra."""
+    return await repositorio.correo_activo(sesion, cuenta_id)
+
+
+async def cuentas_con_rol(sesion: AsyncSession, rol: str) -> list[UUID]:
+    """Para ``notificaciones``: el personal activo con ese rol (E08 §2: "a finanzas", "a los
+    gerentes")."""
+    return await repositorio.personal_activo_con_rol(sesion, rol)

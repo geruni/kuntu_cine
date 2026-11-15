@@ -1,22 +1,34 @@
 """Notificaciones: lo unico que otros modulos (y ``principal``) importan de aqui.
 
-Hoy solo el correo del codigo de acceso (T-009). La bandeja, ``correo_saliente`` y el trabajo
-``enviar_correos`` llegan con T-027.
+El correo del codigo de acceso (T-009) se envia en linea. Todo lo demas (T-027) pasa por la
+bandeja (``notificacion``) y por ``correo_saliente``, que envia el trabajo ``enviar_correos``.
 """
 
-from collections.abc import Awaitable, Callable
+from collections.abc import Awaitable, Callable, Mapping
+from datetime import datetime
+from typing import Any
 
-from kuntur.notificaciones import plantillas
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from kuntur.notificaciones import plantillas, servicio
 from kuntur.notificaciones.adaptadores.smtp import CorreoSmtp
 from kuntur.notificaciones.puertos import Adjunto, ServicioCorreo
+from kuntur.notificaciones.servicio import Contexto, CuentaDeCompra, configurar
+from kuntur.notificaciones.suscriptores import MENSAJES
+from kuntur.notificaciones.trabajos import enviar_correos
 from kuntur.plataforma.config import Config
 
 __all__ = [
     "Adjunto",
+    "Contexto",
+    "CuentaDeCompra",
     "EnviadorCodigo",
     "ServicioCorreo",
+    "avisar_finanzas",
+    "configurar",
     "crear_servicio_correo",
     "enviador_de_codigos",
+    "enviar_correos",
 ]
 
 # (destino, codigo, minutos de vigencia, clave de idempotencia)
@@ -46,3 +58,16 @@ def enviador_de_codigos(servicio: ServicioCorreo) -> EnviadorCodigo:
         )
 
     return enviar
+
+
+async def avisar_finanzas(
+    sesion: AsyncSession, tipo: str, datos: Mapping[str, Any], clave: str, ahora: datetime
+) -> None:
+    """Bandeja de todo ``finanzas`` activo, en la transaccion de quien llama (E09 §17.1: comprobante
+    rechazado; E09 §5.8: reembolso ``requiere_revision``). ``tipo`` es uno de ``MENSAJES``;
+    ``datos`` solo lleva ids. Idempotente por ``clave``."""
+    titulo, cuerpo, _ = MENSAJES[tipo]
+    valores = {k: str(v) for k, v in datos.items()}
+    await servicio.notificar_rol(
+        sesion, "finanzas", tipo, titulo, cuerpo.format(**valores), datos, clave, ahora
+    )

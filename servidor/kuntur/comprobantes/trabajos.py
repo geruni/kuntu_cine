@@ -28,6 +28,7 @@ from kuntur.comprobantes.puertos import (
     ProveedorComprobantes,
     ResultadoEmision,
 )
+from kuntur.notificaciones import fachada as notificaciones
 from kuntur.plataforma import outbox
 from kuntur.plataforma.errores import ErrorDeProveedor
 from kuntur.plataforma.reloj import ZONA_LIMA
@@ -124,16 +125,17 @@ async def _resolver(
             ahora=ahora,
         )
     else:
-        # Lo revisa finanzas (E09 §17.1): la notificacion llega con T-027.
+        # Lo revisa finanzas (E09 §17.1), en esta misma transaccion.
         _registro.error(
             "comprobante_rechazado", comprobante_id=str(fila.id), motivo=respuesta.get("motivo")
         )
-        for avisar in AL_RECHAZAR:
-            await avisar(sesion, fila, ahora)
-
-
-# Quien avisa a finanzas de un comprobante rechazado (notificaciones, T-027).
-AL_RECHAZAR: list[Any] = []
+        await notificaciones.avisar_finanzas(
+            sesion,
+            "comprobante.rechazado",
+            {"comprobante_id": str(fila.id), "tipo": fila.tipo},
+            f"comprobante.rechazado:{fila.id}",
+            ahora,
+        )
 
 
 async def _enviar(ctx: Any, proveedor: ProveedorComprobantes, envio: _Envio) -> None:

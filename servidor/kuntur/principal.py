@@ -26,7 +26,9 @@ from kuntur.entradas import fachada as entradas
 from kuntur.entradas.router import router as router_entradas
 from kuntur.ingreso import fachada as ingreso
 from kuntur.inventario import fachada as inventario
+from kuntur.notificaciones import eventos as eventos_notificaciones
 from kuntur.notificaciones import fachada as notificaciones
+from kuntur.notificaciones.router import router as router_notificaciones
 from kuntur.pagos import fachada as pagos
 from kuntur.pagos.router import router as router_pagos
 from kuntur.parametros.router import router as router_parametros
@@ -130,6 +132,15 @@ def crear_app(config: Config | None = None) -> FastAPI:
     # La API tambien despacha la bandeja en pruebas (/api/prueba/trabajos/despachar_outbox).
     eventos_compras.registrar()
     eventos_comprobantes.registrar()
+    # notificaciones (N2) arma los correos con lo que aportan compras y comprobantes (encima).
+    notificaciones.configurar(
+        cifrador_datos,
+        canal_vivo,
+        config.url_publica,
+        compras.cuenta_de_compra,
+        {"compra": compras.contexto_correo, "comprobante": comprobantes.contexto_correo},
+    )
+    eventos_notificaciones.registrar()
 
     @asynccontextmanager
     async def ciclo_de_vida(_: FastAPI) -> AsyncIterator[None]:
@@ -163,6 +174,7 @@ def crear_app(config: Config | None = None) -> FastAPI:
     app.state.cifrador_entradas = cifrador_entradas
     app.state.compras = entorno_compras
     app.state.comprobantes = proveedor_comprobantes
+    app.state.correo = servicio_correo
 
     errores.instalar(app)
     # El ultimo agregado es el mas externo: la traza envuelve todo, incluso al reloj.
@@ -179,6 +191,7 @@ def crear_app(config: Config | None = None) -> FastAPI:
     app.include_router(router_compras, prefix=PREFIJO_API)
     app.include_router(router_entradas, prefix=PREFIJO_API)
     app.include_router(router_comprobantes, prefix=PREFIJO_API)
+    app.include_router(router_notificaciones, prefix=PREFIJO_API)
     app.include_router(router_aprobaciones, prefix=PREFIJO_API)
     app.include_router(router_pagos, prefix=PREFIJO_API)
     # parametros esta por debajo de cuentas (E03 §4): el permiso se lo pone principal (duda 17).

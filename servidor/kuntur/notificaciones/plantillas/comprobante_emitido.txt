@@ -1,0 +1,7 @@
+Hola:
+
+Adjuntamos tu $tipo_nombre electrónica $comprobante.
+
+Total: S/ $total
+
+Kuntur Cines

@@ -90,14 +90,16 @@ async def _enviar(ctx: Any, servicio: ServicioPagos, r: reembolsos.Reembolso) ->
             await _completar(ctx, r.id, resultado)
         elif resultado.estado == "rechazado":
             async with ctx.bd.transaccion() as sesion:
-                await reembolsos.a_revision(sesion, r.id, "pasarela_rechazo")
+                await reembolsos.a_revision(sesion, r.id, "pasarela_rechazo", ctx.reloj.ahora())
         # 'pendiente': sigue en_proceso; lo consulta _recuperar o lo completa el aviso.
         return
     async with ctx.bd.transaccion() as sesion:
         if definitivo or intentos >= INTENTOS_MAX:
-            # Reintentar con la misma clave no lo arregla: lo revisa finanzas (la notificacion
-            # llega con T-027). Queda fuera de INV-09.
-            await reembolsos.a_revision(sesion, r.id, error or "pasarela_rechazo")
+            # Reintentar con la misma clave no lo arregla: lo revisa finanzas (a_revision le
+            # deja la notificacion). Queda fuera de INV-09.
+            await reembolsos.a_revision(
+                sesion, r.id, error or "pasarela_rechazo", ctx.reloj.ahora()
+            )
             _registro.error("reembolso_requiere_revision", reembolso_id=str(r.id))
         else:
             await reembolsos.devolver(sesion, r.id, ctx.reloj.ahora() + espera(intentos), error)

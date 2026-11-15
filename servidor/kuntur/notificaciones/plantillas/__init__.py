@@ -5,7 +5,16 @@ from dataclasses import dataclass
 from importlib import resources
 from string import Template
 
-ASUNTOS = {"codigo_acceso": "Tu código de acceso a Kuntur Cines"}
+ASUNTOS = {
+    "codigo_acceso": "Tu código de acceso a Kuntur Cines",
+    "compra_completada": "Tus entradas de Kuntur Cines (compra $codigo)",
+    "comprobante_emitido": "Tu comprobante $comprobante de Kuntur Cines",
+    "compra_fallida": "No pudimos completar tu compra $codigo",
+    "compra_reembolsando": "Te devolveremos el dinero de tu compra $codigo",
+    "compra_reembolsada": "Reembolso completado de tu compra $codigo",
+    "reembolso_en_taquilla": "Tu reembolso de la compra $codigo te espera en taquilla",
+    "aprobacion_pendiente": "Solicitud de aprobación pendiente en Kuntur Cines",
+}
 
 
 @dataclass(frozen=True)
@@ -21,7 +30,7 @@ def armar(nombre: str, **valores: str) -> CorreoArmado:
     pagina = Template((carpeta / f"{nombre}.html").read_text(encoding="utf-8"))
     escapados = {k: html.escape(v) for k, v in valores.items()}
     return CorreoArmado(
-        asunto=ASUNTOS[nombre],
+        asunto=Template(ASUNTOS[nombre]).substitute(valores),
         html=pagina.substitute(escapados),
         texto=texto.substitute(valores),
     )

@@ -1,0 +1,9 @@
+Hola:
+
+Cobramos tu compra $codigo, pero no pudimos emitir tus entradas.
+
+Ya pedimos el reembolso del total (S/ $total) al medio con el que pagaste.
+
+Te avisaremos cuando se complete.
+
+Kuntur Cines

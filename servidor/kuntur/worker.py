@@ -35,6 +35,8 @@ from kuntur.compras import fachada as compras
 from kuntur.comprobantes import eventos as eventos_comprobantes
 from kuntur.comprobantes import fachada as comprobantes
 from kuntur.entradas import fachada as entradas
+from kuntur.notificaciones import eventos as eventos_notificaciones
+from kuntur.notificaciones import fachada as notificaciones
 from kuntur.pagos import fachada as pagos
 from kuntur.plataforma import outbox, registros, telemetria, vivo
 from kuntur.plataforma import redis as kc_redis
@@ -219,6 +221,7 @@ def trabajos_del_sistema() -> list[Trabajo]:
         Trabajo("conciliar_pagos", compras.conciliar_pagos, cada_seg=60.0),
         Trabajo("procesar_reembolsos", pagos.procesar_reembolsos, cada_seg=30.0),
         Trabajo("emitir_comprobantes", comprobantes.emitir_comprobantes, cada_seg=2.0),
+        Trabajo("enviar_correos", notificaciones.enviar_correos, cada_seg=2.0),
     ]
 
 
@@ -246,6 +249,15 @@ def crear_contexto(config: Config) -> ContextoTrabajo:
     )
     eventos_comprobantes.registrar()
     ctx.extras["vivo"] = vivo.Vivo(cliente_redis)
+    ctx.extras["correo"] = notificaciones.crear_servicio_correo(config)
+    notificaciones.configurar(
+        cifrador_datos,
+        ctx.extras["vivo"],
+        config.url_publica,
+        compras.cuenta_de_compra,
+        {"compra": compras.contexto_correo, "comprobante": comprobantes.contexto_correo},
+    )
+    eventos_notificaciones.registrar()
     # Registros de E03 §7.3 que la vista de la compra y de la entrada necesitan tambien aqui.
     entradas.registrar_resumen_funciones(cartelera.resumenes)
     entradas.registrar_codigos_compra(compras.codigos_de)
