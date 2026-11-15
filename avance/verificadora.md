@@ -313,3 +313,147 @@ docker compose up -d api-2 && docker compose up -d --no-deps --force-recreate pr
 42. **"≥ 7 400 completadas en los 15 min"** no se puede medir desde fuera: no hay una ruta con la hora en que una compra pasó a `completada`. Se usó la hora del cargo en el simulador. Se sugiere un campo `completada_en` en la compra, o una ruta de apoyo.
 43. **El generador espera sus respuestas** (cada usuario es secuencial). Con el sistema saturado, la carga ofrecida baja sola: se ofrecían ≈ 400 peticiones/s y se atendieron 244. Es lo que haría una persona, pero oculta la carga que no se llegó a ofrecer. Se informa así en `antes.md`.
 44. **Fila F con `cobros_sin_destino`.** En la corrida de la fase 3 de esta sesión, una prueba de `test_fase3_fallas.py` terminó con el cuadre `ok: false` (`cobros_sin_destino` con un cargo de 360 céntimos). No se investigó porque está fuera de T-029. Queda para la próxima sesión de la verificadora.
+
+## Sesión del 2026-11-15 — Fase 4 de G01 (taquilla e ingreso, T-030 a T-035)
+
+Rama `pruebas-fase-4` (fusionada en `main` con `--no-ff`). Solo se tocaron `pruebas/` (salvo `pruebas/carga/`) y este archivo.
+
+### 0. Pendientes de sesiones anteriores
+
+| Pendiente | Qué se hizo | Resultado |
+|---|---|---|
+| Duda 36 (CA-RF-CLI-07-1) | Las dos pruebas (`…pagar_con_yape…` y `…el_mapa_muestra_vendido…`) miran el mapa con **otro** cliente con pase (`_vendidos_para_otro`). F05 de `test_fase3_fallas.py` tenía el mismo error y se corrigió igual | `test_fase3_compras.py`: **22/22 pasan** |
+| Duda 44 (`cobros_sin_destino`) | La fila es **F16**. La prueba lanza el pago en segundo plano con `despues_de_cobrar: demorar:5000` y aborta en `POST /admin/funciones/{id}/cancelacion` (`404`, T-041) **sin esperar el pago**; el cierre mide el cuadre mientras la compra sigue `iniciada` con su cargo ya hecho. En esta sesión salió con 2 500 céntimos (2 × 12,50); el de 360 de la sesión anterior es, con toda probabilidad, el mismo caso. **Error de la prueba**, no del código: ahora F16 espera su pago en un `finally` | F16 falla solo por el `404` de T-041; el cuadre queda bien |
+| Duda 117 de la implementadora (`esperar_listo`) | Causa: `infra/nginx/nginx.conf` usa los valores por defecto del `upstream` (`max_fails=1`, `fail_timeout=10s`) y `keepalive`. Tras un `matar`, las conexiones reutilizadas hacia el proceso muerto fallan, nginx saca esa réplica 10 s y, si caen las dos, responde `502 no live upstreams`. Un `200` de `/salud/listo` no basta, porque nginx reintenta los `GET` en la otra réplica. `esperar_listo` exige ahora **11 s seguidos en `200`** (más que `fail_timeout`) y el cierre de cada fila de la matriz lo llama si la fila activó un `matar` | Antes: 9 a 17 fallos y hasta 16 `ERROR` por `502` en cascada. Después: **F17 y F18 pasan**, sin ningún `502` en dos corridas seguidas |
+
+Matriz de fallas sin las lentas (`-m "fase3 and not lento" -k fallas`), tras las correcciones: **20 pasan, 3 fallan**; el cuadre es correcto en todas las filas.
+- F16: aún no implementado (`404` de `POST /admin/funciones/{id}/cancelacion`, T-041).
+- F09 (traza `a5264b412358bf617399137769c01f79`) y F13 (traza `28cdfa279be9cf96f046f90500b95df4`): `POST /compras/{id}/pagos` con la tarjeta `…0135` o `…0127` responde **`200 completada` en ≈ 0,5 s**, donde la prueba espera `202`. Ver duda 46: el reintento con la misma clave (E09 §5.4) recibe el cargo ya creado (E08 §5.2), así que la compra nunca llega a la conciliación que piden V01 §4.4 (F09, F13) y E08 §5.1 ("solo lo encuentra la conciliación"). Las pruebas no se cambiaron.
+- F07 con `…0119`: el `202` llega a los 10 s pero ya trae la compra `completada` (el aviso entra al segundo). La prueba exigía `iniciada`/`en_proceso` en el cuerpo, una suposición suya que no está en el criterio. Ahora acepta los dos cuerpos (duda 45).
+
+### Qué se añadió
+
+- `kc/caja.py` (`Caja`): sesión de cajero por `POST /api/prueba/sesiones-personal`; abrir, consultar y cerrar el turno; apartar y comprar con el canal deducido por el rol; efectivo con `monto_recibido`; Yape o tarjeta tokenizando en el simulador; búsqueda por código; cancelación, reembolso `pendiente_en_taquilla` y su pago en efectivo; regularización. Recuerda los apartados que crea y los libera al cerrar: hay un solo cajero por sede (V03 §3.5) y un turno abierto por cajero.
+- `kc/ingreso.py`: `Lector` (registro del dispositivo, funciones del día, manifiesto, validación en línea de `ingreso`, `salida` y `reingreso`, validaciones hechas sin conexión, sincronización, latidos y reloj lógico híbrido de E02 §14), aforo y lectores del supervisor. `Almacen` compra segmentos enteros de una fila al empezar cada archivo: la web deja de vender `fn_ingreso` y `fn_m18` a los 10 min del reinicio (RN-06).
+- `kc/qr.py`: `con_carga_alterada` y `firmado_con_otra_llave` (par Ed25519 propio con el `kid` existente, V03 §4).
+- `kc/compras.py`: `esperar_listo` estable, `hubo_matar`.
+- Marcador `fase4` en `pyproject.toml`.
+- Aceptación: `test_fase4_caja.py`, `test_fase4_taquilla.py`, `test_fase4_ingreso.py`, `test_fase4_sincronizacion.py`, `test_fase4_aforo.py` (81 pruebas).
+- E2E: `apoyo-fase4.ts`, `fase4-taquilla.spec.ts`, `fase4-lector.spec.ts`, `fase4-aforo.spec.ts`.
+  - **Cámara simulada:** un lienzo hace de cámara. `addInitScript` cambia `getUserMedia` por `canvas.captureStream()`, y `window.__kcCamara.mostrar(png)` cambia el QR en cada lectura. En Chromium existe `--use-file-for-fake-video-capture`, pero admite un solo archivo por proceso y cada lectura necesita otro QR. El lienzo sirve igual en **Firefox y WebKit** (los dos tienen `captureStream`), y `grantPermissions(['camera'])` se ignora donde no existe (Firefox). **No se corrió en Firefox ni en WebKit** (ver la nota de navegadores en memoria: WebKit solo en Docker).
+  - **Imagen del QR:** no hay ningún codificador QR entre las dependencias, y agregar `qrcode` no se pudo en esta sesión (instalarlo queda a decisión del estudiante). La imagen la dibuja la propia web del cliente en "Mis entradas" (E12 §7). Para un token falsificado, la prueba cambia `token_qr` en la respuesta interceptada, con el service worker bloqueado en ese contexto para que la intercepción aplique. Cada imagen se verifica con `jsqr`: debe decir exactamente el token pedido.
+
+Notas de diseño de las pruebas:
+- Las pruebas del lector **no mueven el reloj de prueba** (V03 §2) y usan `fn_ingreso`.
+- Las que mueven el reloj usan `fn_normal` o `fn_prime` y van al final de su archivo: RN-36, la entrada anulada, 7.2, CA-RF-SUP-01-2 y la regularización tras el cierre del ingreso. Las que reinician el escenario van detrás de ellas: CA-RF-SUP-02-1, la regularización con diferencia 0 y CA-RNF-REN-04-1.
+- Los asientos están en el borde de un segmento o son segmentos enteros, para no activar RN-11.
+
+### Criterio → prueba → estado
+
+"Espera T-0xx" = la prueba también usa una ruta de una tarea posterior a la fase 4. Todas fallan hoy porque T-030 a T-035 aún no están hechas (ver el resultado).
+
+| Criterio | Archivo | Estado |
+|---|---|---|
+| CA-RF-TAQ-01-1 | `aceptacion/test_fase4_taquilla.py` | escrita |
+| CA-RF-TAQ-01-2 (+ CB-08: el cajero ve `apartado`), en los dos sentidos | `aceptacion/test_fase4_taquilla.py` | escrita |
+| CA-RF-TAQ-01-3 `ASIENTO_AISLADO` | `aceptacion/test_fase4_taquilla.py` | escrita |
+| CA-RF-TAQ-01-3 `LIMITE_ASIENTOS` (11 asientos; mismo código en los dos canales) | `aceptacion/test_fase4_taquilla.py` | ambigua (duda 16) |
+| CA-RF-TAQ-01-4 `fn_empezada` y `fn_tardia` (CB-19, RN-06) | `aceptacion/test_fase4_taquilla.py` | escrita |
+| Permisos por sede: cajero de LOL contra `fn_cusco` (mapa, apartar, buscar y regularizar → `SIN_PERMISO`) | `aceptacion/test_fase4_taquilla.py` | escrita |
+| CA-RF-TAQ-02-1 (vuelto 14,00; movimiento `venta` visto en el arqueo) | `aceptacion/test_fase4_taquilla.py` | escrita |
+| CA-RF-TAQ-02-2 web con `efectivo` → `VALIDACION` | `aceptacion/test_fase4_taquilla.py` | escrita (**pasa**) |
+| CA-RF-TAQ-02-2 `monto_recibido` menor al total → `VALIDACION` (sin movimiento; luego se paga bien) | `aceptacion/test_fase4_taquilla.py` | escrita |
+| CA-RF-TAQ-03-1 (QR verificado con la llave pública; `GET /taquilla/compras?codigo=`; `GET /entradas/{id}`) | `aceptacion/test_fase4_taquilla.py` | escrita |
+| CA-RF-TAQ-04-1 | `aceptacion/test_fase4_caja.py` | escrita |
+| CA-RF-TAQ-04-2 (RN-46; reembolso en efectivo de 18,00, CB-30) | `aceptacion/test_fase4_caja.py` | ambigua (duda 51) |
+| CA-RF-TAQ-04-3 `VALIDACION` sin motivo, `-6.00`, notificación a finanzas | `aceptacion/test_fase4_caja.py` | escrita |
+| CA-RF-TAQ-04-3 registro `caja.turno_cerrado` en auditoría | `aceptacion/test_fase4_caja.py` | escrita; espera T-046 (`GET /admin/auditoria`) |
+| CB-65 cierre con un apartado activo → `ESTADO_INVALIDO` | `aceptacion/test_fase4_caja.py` | escrita |
+| RN-27 reembolso en efectivo pagado una sola vez; compra `reembolsada` | `aceptacion/test_fase4_caja.py` | escrita |
+| CA-RF-TAQ-06-1 (RN-26) | `aceptacion/test_fase4_taquilla.py` | escrita (la cuenta nula se lee de `cuenta_id`, ausente o `null`) |
+| RN-17 regularización 5,50 (entrada `adulto`, `precio` 12,50, `d & 1 = 0` en el QR, boleta de 5,50, `efectivo_esperado` +5,50) | `aceptacion/test_fase4_taquilla.py` | escrita |
+| RN-17 "el turno muestra un movimiento `diferencia_tarifa`" | `aceptacion/test_fase4_taquilla.py` | ambigua (duda 47) |
+| RN-17 adulto, `usada` y sin turno → `ESTADO_INVALIDO` / `TURNO_CAJA_REQUERIDO`; tras el cierre del ingreso → `VENTA_CERRADA` | `aceptacion/test_fase4_taquilla.py` | escrita |
+| RN-17 cortesía → `ESTADO_INVALIDO` | `aceptacion/test_fase4_taquilla.py` | escrita; espera T-042 (`POST /admin/cortesias`) |
+| RN-17 / E09 §17.3 diferencia 0 → `200 entrada` sin compra | `aceptacion/test_fase4_taquilla.py` | ambigua (duda 52) |
+| E10 §2.2 MFA del personal (cajero y personal de ingreso sin TOTP → `MFA_REQUERIDO`) | `test_fase4_caja.py`, `test_fase4_ingreso.py` | escrita |
+| E10 §4 sin `caja.operar` / `ingreso.validar` / `aforo.ver` → `SIN_PERMISO` | `test_fase4_caja.py`, `test_fase4_ingreso.py`, `test_fase4_sincronizacion.py`, `test_fase4_aforo.py` | escrita |
+| E07 §8 dispositivo (repetirlo no duplica), funciones del día (ventana de ±30 min; 6 h), manifiesto (todas las entradas, parámetros, llaves, sin datos personales; otra sede → `SIN_PERMISO`) | `aceptacion/test_fase4_ingreso.py` | escrita |
+| CA-RF-ING-01-1 | `aceptacion/test_fase4_ingreso.py` | escrita |
+| CA-RF-ING-01-2 usada, `OTRA_FUNCION` (`fn_m18`), `OTRA_SEDE` (`fn_cusco`), `FUERA_DE_HORARIO` (`fn_normal`) | `aceptacion/test_fase4_ingreso.py` | escrita; la sala correcta en `OTRA_FUNCION`, ambigua (duda 53) |
+| CA-RF-ING-01-2 anulada (se cancela `fn_normal` y se adelanta el reloj) | `aceptacion/test_fase4_ingreso.py` | escrita |
+| CA-RF-ING-01-2 en reventa | `aceptacion/test_fase4_ingreso.py` | escrita; espera T-040 (`POST /reventas`) |
+| CA-RF-CLI-09-2 (carga alterada; firmado con otra llave) + `QR_ILEGIBLE` | `aceptacion/test_fase4_ingreso.py` | escrita |
+| CA-RF-CLI-09-3 (+ CB-41 en otra puerta) | `aceptacion/test_fase4_ingreso.py` | escrita |
+| E07 §8.2 mismo `id` repetido: mismo resultado, sin efecto en el aforo | `aceptacion/test_fase4_ingreso.py` | escrita |
+| CA-RF-ING-04-1, 04-2 (CB-47, RN-37) | `aceptacion/test_fase4_ingreso.py` | escrita |
+| CA-RF-ING-05-1 | `aceptacion/test_fase4_ingreso.py` | escrita |
+| RN-36 (31 min antes, 30 min antes, 31 min después; bordes con 5 a 15 s de margen) | `aceptacion/test_fase4_ingreso.py` | escrita |
+| 7.2 (`vencer_entradas`; la `usada` sigue `usada`) | `aceptacion/test_fase4_ingreso.py` | escrita |
+| CA-RNF-REN-04-1 parte en línea (200 validaciones seguidas: 146 ingresos y 54 salidas; p99 ≤ 1 s) | `aceptacion/test_fase4_ingreso.py` | escrita (`lento`; duda 54) |
+| CA-RF-ING-02-1, 02-2 (+ CB-45 cortada a la mitad) | `aceptacion/test_fase4_sincronizacion.py` | escrita |
+| CA-RF-ING-02-3 (+ RN-39: aceptada sin red de una entrada ya usada en línea → `duplicada`) | `aceptacion/test_fase4_sincronizacion.py` | escrita |
+| CA-RF-ING-02-4 (CB-43) | `aceptacion/test_fase4_sincronizacion.py` | escrita |
+| E09 §10.3 rechazada sin red solo se registra; salida y reingreso sin red mueven el aforo; INV-16 | `aceptacion/test_fase4_sincronizacion.py` | escrita |
+| CA-RF-SUP-02-1 (CB-49) | `aceptacion/test_fase4_sincronizacion.py` | ambigua (duda 48) |
+| CA-RF-SUP-01-1 (3 `aforo.actualizado` con `dentro` 1, 2, 3; `GET /sedes/{LOL}/aforo` con `dentro: 3`; INV-16) | `aceptacion/test_fase4_aforo.py` | escrita |
+| CA-RF-SUP-01-2 (Prime: 54 → una `aforo.alerta` y una notificación; 55 → ninguna más) | `aceptacion/test_fase4_aforo.py` | escrita (duda 55) |
+| CA-RF-SUP-01-3 (+ SSE `aforo:<LOL>` → `403 SIN_PERMISO`; quién ve el aforo según E10 §4) | `aceptacion/test_fase4_aforo.py` | escrita |
+| T-031 venta en efectivo completa y cierre de caja | `e2e/pruebas/fase4-taquilla.spec.ts` | ambigua (duda 49) |
+| CA-RF-ING-01-3 sin red: vigente, segunda lectura, firma inválida, ≤ 1 s cada una; sincroniza al volver la red | `e2e/pruebas/fase4-lector.spec.ts` | ambigua (duda 49) |
+| CA-RF-ING-01-3 sin red: anulada del manifiesto | `e2e/pruebas/fase4-lector.spec.ts` | ambigua (dudas 49 y 50); espera T-040 |
+| CA-RF-ING-01-4 (CB-42; el manifiesto se intercepta para quitar la entrada "anterior") | `e2e/pruebas/fase4-lector.spec.ts` | ambigua (duda 49) |
+| CA-RF-ING-05-2 (CB-48) | `e2e/pruebas/fase4-lector.spec.ts` | ambigua (duda 49) |
+| CA-RNF-REN-04-1 parte del lector (cada decisión ≤ 1 s) | `e2e/pruebas/fase4-lector.spec.ts` | escrita, dentro de CA-RF-ING-01-3 y 01-4 |
+| T-035 el aforo cambia en pantalla al validar | `e2e/pruebas/fase4-aforo.spec.ts` | ambigua (duda 49) |
+| Vitest "tabla de decisión sin conexión completa" (T-034) | — | de la implementadora (`web/`), no de caja negra |
+
+### Resultado de la ejecución (2026-11-15, con T-001 a T-029 hechas y la fase 4 sin empezar)
+
+- **Aceptación de la fase 4** (`-m fase4`, 81 pruebas, 1 min): **2 pasan, 17 fallan, 62 `ERROR`** (los `ERROR` son la preparación de cada archivo, que ya llama a rutas de la fase 4).
+  - **Fallan porque aún no está implementado (79):** todos con `404 NO_ENCONTRADO`. 46 en `POST /ingreso/dispositivos` (T-032; tapa también T-033) y 33 en `/taquilla/turnos` y `/taquilla/turnos/actual` (T-030). La preparación anterior (compras con `compras-completadas`, almacenes de entradas, sesiones de personal) ya funciona.
+  - **Pasan:** CA-RF-TAQ-02-2 en la web (`efectivo` → `VALIDACION`, ya hecho en T-023) e INV-16 (en vacío: aún no hay validaciones).
+  - **Fallan porque el código está mal: 0.**
+- **E2E de la fase 4** (Chromium, 6 pruebas): **6 fallan, todas por "aún no implementado".** `/taquilla`, `/puerta` y `/gestion` son marcadores ("todavía no está disponible"; T-031, T-034, T-035); `GET /taquilla/turnos/actual` da `404` (T-030); `POST /reventas` da `404` (T-040). La preparación del lector sí funciona: compra las entradas, y el "pintor" genera y verifica con `jsqr` todas las imágenes QR (también la falsificada). TypeScript compila.
+- **Regresión de la fase 3** (`-m "fase3 and not lento"`, 9 min): **71 pasan, 10 fallan, 1 se omite, 0 `ERROR`.** Antes de esta sesión eran 65, 16, 1 y 5.
+  - Aún no implementado (2): F16 (T-041) y CA-RF-FIN-01-1 (`GET /admin/conciliacion/diferencias`, T-046).
+  - Por la duda 46 (6): F09 y F13, más CA-RF-SIS-02-1 (×2), SIS-02-2 y CA-RNF-FIA-02-2. Estas usan una tarjeta cuyo pago debería quedar sin resolver, y el reintento con la misma clave lo deja `completada` antes de que el aviso o la conciliación actúen.
+  - Intermitente (1): F03 (duda 57).
+  - Las otras dos de SIS-02-1 (`t` de hace 10 min, cuerpo alterado) fallan igual que la primera, por el `200` del pago.
+- **`make invariantes`:** pasa, con 0 violaciones. Se omiten INV-13, INV-14 e INV-18 porque faltan tablas de tareas posteriores (`oferta_reventa`, `cortesia`, `validacion`).
+- **Sin ejecutar:** la E2E en Firefox y WebKit (`KC_E2E_TODOS=1`) y la medición de CA-RNF-REN-04-1 contra rutas reales (falla en la preparación hasta T-032).
+
+### Cómo se corre cada parte
+
+| Qué | Comando |
+|---|---|
+| Aceptación de la fase 4 | `cd pruebas && uv run pytest aceptacion -m fase4` (sin la de rendimiento: `-m "fase4 and not lento"`) |
+| Un archivo | `cd pruebas && uv run pytest aceptacion/test_fase4_ingreso.py` (cada archivo reinicia el escenario y compra sus entradas al empezar; tarda unos 20 s antes de la primera prueba) |
+| E2E de la fase 4 | `cd pruebas/e2e && pnpm exec playwright test fase4` (o `make probar-e2e` para todas). Tres motores: `KC_E2E_TODOS=1` |
+| Matriz de fallas | `cd pruebas && uv run pytest aceptacion -m "fase3 and not lento" -k fallas` (unos 5 min; cada `matar` espera 11 s de estabilidad) |
+| Invariantes | `make invariantes` |
+
+Las pruebas de `fn_ingreso` y `fn_m18` deben terminar antes de 40 min tras el reinicio de su archivo: después se cierra la ventana de ingreso.
+
+### Dudas nuevas
+
+45. **F07 (tarjeta `…0119`, V01 §4.4: "`202` y luego `completada` por el aviso").** El simulador aprueba el cargo al instante y solo demora la respuesta HTTP 30 s. Según E08 §5.3, el aviso sale ≈ 1 s después de resolverse el cargo, o sea antes de los 10 s del servidor. Resultado: el `202` llega con la compra ya `completada`. E07 §6.3 describe el `202` "con `estado: iniciada` y `pago.estado: en_proceso`". La prueba acepta los dos cuerpos y sigue exigiendo el `202`. Pido aclarar si el `202` debe devolver el estado del momento (como hoy) y si F07 debe probar "completada por el aviso" con un aviso que llegue después de la respuesta.
+46. **F09 y F13 no llegan a la conciliación (posible error del simulador o del diseño).** Con `…0135` ("la conexión se corta sin respuesta y no se envía aviso: solo lo encuentra la conciliación", E08 §5.1) y con `…0127` ("respuesta `500`"), el servidor reintenta con la misma clave a los 0,5 s, como manda E09 §5.4. El simulador le devuelve el cargo ya creado (`200`, E08 §5.2), y la compra queda `completada` en ≈ 0,5 s. Así F09 ("por la conciliación"), F08 ("por el aviso") y F13 ("`completada` por la conciliación") no prueban lo que dicen. Pruebas: F09 `POST /compras/{id}/pagos` → `200 completada` (traza `a5264b412358bf617399137769c01f79`); F13 → `200 completada` (traza `28cdfa279be9cf96f046f90500b95df4`). Para mí, el simulador debería cortar la conexión (`…0135`) o responder `500` (`…0127`) también en los reintentos de ese cargo, como describe E08 §5.1; la otra lectura es que V01 §4.4 debe cambiar. **No se ajustaron las pruebas.**
+47. **RN-17, "el turno muestra un movimiento `diferencia_tarifa` de 5,50".** El `turno` de E07 §11 no tiene lista de movimientos ni un campo para la diferencia de tarifa: solo `ventas`, `reembolsos_efectivo` y `efectivo_esperado` (E09 §17.2 suma `diferencia_tarifa` al efectivo esperado). La prueba exige `efectivo_esperado` +5,50 y busca el texto `diferencia_tarifa` con `5.50` en cualquier parte del turno. Pido fijar el campo (por ejemplo, `diferencias_tarifa` o `movimientos: [{tipo, medio, monto}]`).
+48. **CA-RF-SUP-02-1, "sin latido por 61 s".** E07 §8 no dice si los 60 s de `en_linea` corren con el reloj de negocio o con el real. La prueba adelanta el reloj 61 s y, si con eso no basta, espera hasta 61 s reales desde el último latido. El criterio se exige igual. Tampoco se dice si un lector registrado que nunca mandó latido cuenta para `conteo_completo`; la prueba usa un escenario propio para no depender de eso.
+49. **Pantallas de la fase 4 (E12 §3, §8).** No están fijados ni la ruta ni los nombres de los controles de taquilla, puerta y aforo, y hoy `/taquilla`, `/puerta` y `/gestion` son marcadores ("todavía no está disponible"). Suposiciones de las E2E:
+    - **Taquilla:** "Fondo inicial", "Abrir turno"; función con "Sala 5"; el mismo mapa accesible que la web ("Fila A, asiento 1, …"); radio "Efectivo", "Monto recibido", "Cobrar"; código `KC-…`, "Vuelto" y un QR (`role=img`, nombre con "QR") por entrada; "Cerrar turno", "Efectivo contado", texto "cerrado".
+    - **Lector:** `/puerta`; "Nombre" + "Registrar"; casilla con "Sala 5"; botón "Empezar" (o "Abrir lector", "Leer", "Continuar", "Listo"); textos de E12 §8: "ADELANTE", "YA USADA", firma inválida, "desconocida o supervisor", "anulada", "Verificar DNI o documento", "En línea", "Sin conexión · N pendientes"; el resultado se cierra solo o al tocarlo.
+    - **Aforo:** `/gestion` con un enlace "Aforo"; una fila o tarjeta con "Sala 5" y su `dentro`.
+
+    La implementadora puede tomar estos nombres o fijar otros; en ese caso se ajustan los selectores, no los criterios.
+50. **Entrada anulada de `fn_ingreso` (CA-RF-ING-01-3 en el navegador).** Sin mover el reloj (V03 §2), la única forma de anular una entrada de una función que inicia en 10 min es revenderla: la cancelación cierra 120 min antes (RN-27). Por eso esa parte espera T-040. Sugiero que V03 agregue a `fn_ingreso` una entrada anulada en la semilla, o una ruta de apoyo para anular una entrada.
+51. **CA-RF-TAQ-04-2, `ventas.efectivo = 54,00` con un reembolso de 18,00.** Se supone que `ventas` es bruto (incluye la venta que luego se reembolsó) y que el reembolso solo va en `reembolsos_efectivo`. Así cuadran los 236,00 del criterio.
+52. **Regularización con diferencia 0 (E09 §17.3).** Con la semilla no existe un tipo no adulto que cueste lo mismo que el adulto. La prueba crea un tipo `promo` con 0 % de descuento (E07 §13 no prohíbe el 0 %; se le da `documento_texto`). Si un tipo con 0 % no debe aceptarse, la rama "diferencia 0" no se puede alcanzar y sobra en E09.
+53. **`OTRA_FUNCION` "indica sala y hora correctas" (E09 §10.1).** E07 §8.2 no dice en qué campo. La prueba espera `entrada.sala_numero` de la función de la entrada (6 para `fn_m18`).
+54. **CA-RNF-REN-04-1 en línea:** versión de 200 validaciones (146 ingresos, que son todas las butacas de `fn_ingreso` salvo las de silla de ruedas y sus acompañantes, y 54 salidas), una tras otra; el p99 de 200 muestras es casi el máximo. La de 500 queda para la carga de la fase 8.
+55. **CA-RF-SUP-01-2:** no hay en la semilla una función Prime con la ventana abierta. Se usa `fn_prime`, adelantando el reloj hasta 10 min antes de su inicio. La alerta sale por el outbox (`aforo.umbral_alcanzado`): la prueba fuerza `despachar_outbox` y espera 10 s. V03 §6 no fija el tiempo máximo de la alerta.
+56. **Proxy y `matar` (duda 117 de la implementadora).** Con `max_fails=1` y `fail_timeout=10s` por defecto, cada `matar` deja la API sin réplicas durante unos 10 s (`502 no live upstreams`), aunque `/salud/listo` de cada contenedor ya responda. Las pruebas lo esperan. Para RNF-FIA-05 quizá convenga `max_fails` mayor, `proxy_next_upstream` para errores de conexión o un chequeo activo. Lo decide la implementadora (T-039).
+57. **F03 intermitente.** En la regresión completa terminó con `D-14` y `D-15` `vendido` donde se esperaba `libre`. En las dos corridas de la matriz sola, pasó. La prueba activa `sin_avisos` y `despues_de_cobrar: matar:una_vez`, avanza 601 s y ejecuta `expirar_apartados`. Si el `matar` no llega a tumbar el proceso antes de emitir (por ejemplo, porque el reintento de E09 §5.4 o la otra réplica atienden), la compra se completa y el criterio no se puede comprobar. Hace falta repetirla con el registro de `api` para ver si el proceso murió; no se clasifica todavía como error del código.
+
+**Lo que quedó sin escribir:** la prueba Vitest de la tabla de decisión sin conexión (T-034) es de la implementadora. `ASIENTO_YA_INGRESADO` y `ENTRADA_VENCIDA` sin conexión no tienen criterio CA propio y no se probaron. El correo a `correo_entrega` de una venta de taquilla (E08 §2, regla 1) tampoco tiene criterio en estas filas.

@@ -42,3 +42,28 @@ def firma_valida(token: str, clave_publica_b64url: str) -> bool:
     except InvalidSignature:
         return False
     return True
+
+
+# --- tokens falsos para CA-RF-CLI-09-2 (V03 §4, "Probar un QR falsificado") -----
+def b64url_sin_relleno(datos: bytes) -> str:
+    return base64.urlsafe_b64encode(datos).decode("ascii").rstrip("=")
+
+
+def con_carga_alterada(token: str, **cambios: Any) -> str:
+    """Mismo `kid` y misma firma, carga distinta (por defecto, otro asiento)."""
+    _, kid, _, f = partes(token)
+    datos, _ = carga(token)
+    datos.update(cambios or {"a": "Z-99"})
+    crudo = json.dumps({k: datos[k] for k in CLAVES_CARGA if k in datos}, separators=(",", ":"))
+    return f"KC1.{kid}.{b64url_sin_relleno(crudo.encode('ascii'))}.{f}"
+
+
+def firmado_con_otra_llave(token: str) -> str:
+    """La misma carga valida y el `kid` existente, firmada con un par Ed25519
+    propio de la prueba."""
+    from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
+
+    _, kid, c, _ = partes(token)
+    propia = Ed25519PrivateKey.generate()
+    firma = propia.sign(f"KC1.{kid}.{c}".encode("ascii"))
+    return f"KC1.{kid}.{c}.{b64url_sin_relleno(firma)}"

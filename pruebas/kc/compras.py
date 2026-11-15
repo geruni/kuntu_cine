@@ -19,7 +19,7 @@ import httpx
 
 from kc.apoyo import Apoyo
 from kc.asientos import apartar_ok, con_pase, ids
-from kc.http import Usuario, describir, esperar_estado, hasta
+from kc.http import Usuario, describir, esperar_estado
 from kc.simulador import Simulador
 
 FINALES = ("completada", "reembolsada", "fallida", "expirada")  # E05 §2.3 regla 3
