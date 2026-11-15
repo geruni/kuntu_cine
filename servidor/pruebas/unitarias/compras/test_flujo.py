@@ -76,10 +76,9 @@ async def test_silla_de_ruedas_solo_discapacidad(m: Mundo) -> None:
     assert (await _codigo(m.comprar(["J-15"], ["adulto"])))[0] == "ASIENTO_RESTRINGIDO"
 
 
-async def test_taquilla_espera_su_turno_de_caja(m: Mundo, monkeypatch: pytest.MonkeyPatch) -> None:
+async def test_taquilla_espera_su_turno_de_caja(m: Mundo) -> None:
+    cajero = m.cajero(con_turno=False)
     ap = m.apartar(["E-1"])
-    cajero = SimpleNamespace(cuenta_id=uuid4(), es_cliente=False)
-    monkeypatch.setattr(flujo, "exigir_permiso", lambda *_: None)
     p = flujo.PedidoCompra(ap.id, [(m.asientos["E-1"].id, "adulto")], "boleta")
     coro = flujo.crear(Sesion(), m.entorno, cajero, p, m.reloj.ahora())  # type: ignore[arg-type]
     assert (await _codigo(coro))[0] == "TURNO_CAJA_REQUERIDO"
@@ -143,10 +142,10 @@ async def test_sin_pasarela_configurada(m: Mundo) -> None:
     assert (await _codigo(coro))[0] == "PASARELA_NO_DISPONIBLE"
 
 
-async def test_efectivo_de_personal_espera_la_taquilla(m: Mundo) -> None:
-    cajero = SimpleNamespace(cuenta_id=uuid4(), es_cliente=False)
-    coro = flujo.pagar(m.entorno, cajero, uuid4(), clave=uuid4(), medio="efectivo", token=None)  # type: ignore[arg-type]
-    assert (await _codigo(coro))[0] == "TURNO_CAJA_REQUERIDO"
+async def test_efectivo_sin_monto_recibido_es_validacion(m: Mundo) -> None:
+    cajero = m.cajero()
+    coro = flujo.pagar(m.entorno, cajero, uuid4(), clave=uuid4(), medio="efectivo", token=None)
+    assert (await _codigo(coro))[0] == "VALIDACION"
 
 
 # --- rechazos (S-10) ------------------------------------------------------------------------

@@ -8,8 +8,11 @@ from kuntur.entradas.servicio import (
     de_compra,
     emitir,
     llaves_para_verificar,
+    obtener,
     registrar_codigos_compra,
     registrar_resumen_funciones,
+    regularizar,
+    una,
     vistas_de_compra,
 )
 from kuntur.plataforma.config import Config
@@ -24,8 +27,11 @@ __all__ = [
     "dominio",
     "emitir",
     "llaves_para_verificar",
+    "obtener",
     "registrar_codigos_compra",
     "registrar_resumen_funciones",
+    "regularizar",
+    "una",
     "vistas_de_compra",
 ]
 

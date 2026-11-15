@@ -254,6 +254,46 @@ def misma_peticion(intento: repositorio.IntentoPago, medio: str, token: str) -> 
     return hmac.compare_digest(intento.huella_peticion, huella_peticion(medio, token))
 
 
+PASARELA_CAJA = "caja"  # E06 §7: el efectivo de taquilla no pasa por ninguna pasarela
+
+
+async def registrar_efectivo(
+    sesion: AsyncSession,
+    *,
+    compra_id: UUID,
+    clave_idempotencia: UUID,
+    monto_centimos: int,
+    monto_recibido: str,
+    ahora: datetime,
+) -> repositorio.IntentoPago:
+    """El intento en efectivo de taquilla, ya ``aprobado`` (E09 §5.3 "Efectivo"), en la
+    transaccion de quien cobra. La huella usa el ``monto_recibido``: repetir la clave con otro
+    monto es ``IDEMPOTENCIA_CONFLICTO``, como un token distinto."""
+    intento = repositorio.IntentoPago(
+        id=uuid6.uuid7(),
+        compra_id=compra_id,
+        clave_idempotencia=clave_idempotencia,
+        huella_peticion=huella_peticion("efectivo", monto_recibido),
+        medio="efectivo",
+        pasarela=PASARELA_CAJA,
+        estado="aprobado",
+        monto_centimos=monto_centimos,
+        referencia_pasarela=None,
+        motivo_rechazo=None,
+        reintentable=None,
+        resuelto_por="caja",
+        creado_en=ahora,
+        resuelto_en=ahora,
+    )
+    try:
+        await repositorio.insertar(sesion, intento)
+    except repositorio.ViolacionUnica as exc:
+        if exc.restriccion == repositorio.UQ_CLAVE:
+            raise ErrorDeNegocio("IDEMPOTENCIA_EN_CURSO") from exc
+        raise ErrorDeNegocio("ESTADO_INVALIDO", "La compra ya tiene un pago.") from exc
+    return intento
+
+
 async def aplicar_resultado(
     sesion: AsyncSession,
     intento_id: UUID,

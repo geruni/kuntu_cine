@@ -13,6 +13,7 @@ from uuid import UUID
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from kuntur.caja import fachada as caja
 from kuntur.catalogo import fachada as catalogo
 from kuntur.compras import dominio, flujo, repositorio
 from kuntur.cuentas.fachada import Usuario, exigir_permiso
@@ -41,13 +42,6 @@ async def _funcion(sesion: AsyncSession, funcion_id: UUID) -> Any:
     return funcion
 
 
-def _exigir_taquilla(usuario: Usuario, sede_id: UUID) -> None:
-    """``taquilla.vender`` con turno de caja (E07 §6). Los turnos llegan con ``caja``: hasta
-    entonces ningun cajero tiene turno abierto (duda 73)."""
-    exigir_permiso(usuario, "taquilla.vender", sede_id)
-    raise ErrorDeNegocio("TURNO_CAJA_REQUERIDO")
-
-
 async def apartar(
     sesion: AsyncSession,
     redis: Any,
@@ -58,7 +52,7 @@ async def apartar(
 ) -> tuple[dict[str, Any], Posterior]:
     funcion = await _funcion(sesion, funcion_id)
     if not usuario.es_cliente:
-        _exigir_taquilla(usuario, funcion.sede_id)
+        return await _apartar_en_taquilla(sesion, usuario, funcion, asiento_ids, ahora)
     # E09 §4.1: primero la venta del canal, despues el pase.
     if not catalogo.dominio.venta_web_abierta(funcion.estado, funcion.inicia_en, ahora):
         raise ErrorDeNegocio("VENTA_CERRADA")
@@ -81,10 +75,53 @@ async def apartar(
     return resultado.apartado, posterior
 
 
+async def _apartar_en_taquilla(
+    sesion: AsyncSession,
+    usuario: Usuario,
+    funcion: Any,
+    asiento_ids: Sequence[UUID],
+    ahora: datetime,
+) -> tuple[dict[str, Any], Posterior]:
+    """``taquilla.vender`` de la sede de la funcion (leida de la base), ventana de RN-06 y turno de
+    caja abierto (E09 §4.1). Sin pase ni cupo de la fila: el cajero no hace cola. Las reglas de
+    asientos son las mismas que en la web (``inventario.apartar``)."""
+    exigir_permiso(usuario, "taquilla.vender", funcion.sede_id)
+    hasta = await parametros.valor(sesion, "taquilla_venta_hasta_min")
+    if not catalogo.dominio.venta_taquilla_abierta(funcion.estado, funcion.inicia_en, ahora, hasta):
+        raise ErrorDeNegocio("VENTA_CERRADA")
+    turno = await caja.exigir_turno(sesion, usuario)
+    resultado = await inventario.apartar(
+        sesion,
+        funcion,
+        asiento_ids,
+        inventario.Titular("taquilla", turno_caja_id=turno.id),
+        fila.ambito_de(funcion.preventa_id),
+        ahora,
+    )
+    posterior = Posterior(
+        canal=f"funcion:{funcion.id}", cambios=[c.a_json() for c in resultado.cambios]
+    )
+    return resultado.apartado, posterior
+
+
 async def _propio(sesion: AsyncSession, usuario: Usuario, apartado_id: UUID) -> Any:
-    """Un apartado ajeno no existe para quien lo pide (V01 §5)."""
+    """Un apartado ajeno no existe para quien lo pide (V01 §5). El de taquilla es del cajero
+    cuyo turno lo creo, con ``taquilla.vender`` de la sede de la funcion."""
     ap = await inventario.apartado_de(sesion, apartado_id)
-    if ap is None or ap.cuenta_id is None or ap.cuenta_id != usuario.cuenta_id:
+    if usuario.es_cliente:
+        if ap is None or ap.cuenta_id is None or ap.cuenta_id != usuario.cuenta_id:
+            raise ErrorDeNegocio("NO_ENCONTRADO", "No existe ese apartado.")
+        return ap
+    funcion = None if ap is None else await _funcion(sesion, ap.funcion_id)
+    exigir_permiso(
+        usuario, "taquilla.vender", usuario.sede_id if funcion is None else funcion.sede_id
+    )
+    turno = (
+        None
+        if ap is None or ap.turno_caja_id is None
+        else await caja.turno(sesion, ap.turno_caja_id)
+    )
+    if turno is None or turno.cajero_id != usuario.cuenta_id:
         raise ErrorDeNegocio("NO_ENCONTRADO", "No existe ese apartado.")
     return ap
 
@@ -124,7 +161,7 @@ async def cancelar(
             compra.id,
             {
                 "compra_id": str(compra.id),
-                "cuenta_id": str(usuario.cuenta_id),
+                "cuenta_id": None if compra.cuenta_id is None else str(compra.cuenta_id),
                 "motivo": dominio.MOTIVO_APARTADO_CANCELADO,
             },
             ahora=ahora,

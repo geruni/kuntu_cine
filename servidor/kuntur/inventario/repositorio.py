@@ -144,6 +144,19 @@ async def apartado_activo_de(
     ).first()
 
 
+async def activos_de_turno(sesion: AsyncSession, turno_caja_id: UUID) -> int:
+    return int(
+        (
+            await sesion.execute(
+                text(
+                    "SELECT count(*) FROM apartado WHERE turno_caja_id = :t AND estado = 'activo'"
+                ),
+                {"t": turno_caja_id},
+            )
+        ).scalar_one()
+    )
+
+
 async def asientos_de_apartado(sesion: AsyncSession, apartado_id: UUID) -> list[Row[Any]]:
     filas = await sesion.execute(
         text(

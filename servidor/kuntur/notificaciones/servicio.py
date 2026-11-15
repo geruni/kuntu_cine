@@ -33,6 +33,8 @@ _registro = structlog.get_logger("kuntur.notificaciones")
 # para el texto y adjuntos. ``notificaciones`` (N2) no lee sus tablas (E03 §7.3).
 Contexto = Callable[[AsyncSession, UUID], Awaitable[tuple[dict[str, str], list[Adjunto]] | None]]
 CuentaDeCompra = Callable[[AsyncSession, UUID], Awaitable[tuple[bool, UUID | None]]]
+# El ``correo_entrega`` de una compra de taquilla sin cuenta (E08 §2 regla 1).
+CorreoDeCompra = Callable[[AsyncSession, UUID], Awaitable[str | None]]
 
 
 @dataclass
@@ -41,6 +43,7 @@ class _Config:
     vivo: Any = None
     url_publica: str = ""
     cuenta_de_compra: CuentaDeCompra | None = None
+    correo_de_compra: CorreoDeCompra | None = None
     contextos: dict[str, Contexto] = field(default_factory=dict)
 
 
@@ -53,12 +56,14 @@ def configurar(
     url_publica: str,
     cuenta_de_compra: CuentaDeCompra,
     contextos: Mapping[str, Contexto],
+    correo_de_compra: CorreoDeCompra | None = None,
 ) -> None:
     """Lo llaman ``principal`` y el ``worker``; ``contextos``: ``{"compra", "comprobante"}``."""
     _config.cifrador = cifrador
     _config.vivo = vivo
     _config.url_publica = url_publica.rstrip("/")
     _config.cuenta_de_compra = cuenta_de_compra
+    _config.correo_de_compra = correo_de_compra
     _config.contextos = dict(contextos)
 
 
@@ -71,6 +76,12 @@ async def cuenta_de_compra(sesion: AsyncSession, compra_id: UUID) -> UUID | None
         raise RuntimeError("notificaciones sin configurar")
     existe, cuenta = await _config.cuenta_de_compra(sesion, compra_id)
     return cuenta if existe else None
+
+
+async def correo_de_compra(sesion: AsyncSession, compra_id: UUID) -> str | None:
+    if _config.correo_de_compra is None:
+        return None
+    return await _config.correo_de_compra(sesion, compra_id)
 
 
 # --- bandeja ---------------------------------------------------------------------------------
@@ -196,3 +207,29 @@ def destino_en_claro(cifrado: bytes) -> str:
     if _config.cifrador is None:
         raise RuntimeError("notificaciones sin configurar")
     return _config.cifrador.descifrar(cifrado, AAD_DESTINO)
+
+
+async def encolar_correo_a(
+    sesion: AsyncSession,
+    destino: str,
+    plantilla: str,
+    datos: Mapping[str, Any],
+    clave: str,
+    ahora: datetime,
+) -> bool:
+    """Correo ``pendiente`` a una direccion sin cuenta (``correo_entrega`` de taquilla). El destino
+    se guarda cifrado, igual que en ``encolar_correo``, y nunca se registra."""
+    if _config.cifrador is None:
+        raise RuntimeError("notificaciones sin configurar")
+    return await repositorio.insertar_correo(
+        sesion,
+        {
+            "id": uuid6.uuid7(),
+            "cuenta_id": None,
+            "destino_cifrado": _config.cifrador.cifrar(destino, AAD_DESTINO),
+            "plantilla": plantilla,
+            "datos": dict(datos),
+            "clave": clave,
+            "ahora": ahora,
+        },
+    )

@@ -256,6 +256,7 @@ def crear_contexto(config: Config) -> ContextoTrabajo:
         config.url_publica,
         compras.cuenta_de_compra,
         {"compra": compras.contexto_correo, "comprobante": comprobantes.contexto_correo},
+        correo_de_compra=compras.correo_de_compra,
     )
     eventos_notificaciones.registrar()
     # Registros de E03 §7.3 que la vista de la compra y de la entrada necesitan tambien aqui.

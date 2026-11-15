@@ -26,6 +26,7 @@ from kuntur.pagos.puertos import (
 from kuntur.pagos.reembolsos import (
     Reembolso,
     ReembolsoExcedido,
+    pagar_en_taquilla,
     registrar_pago_sin_compra,
     solicitar_reembolso,
 )
@@ -37,6 +38,7 @@ from kuntur.pagos.servicio import (
     aplicar_resultado,
     huella_peticion,
     misma_peticion,
+    registrar_efectivo,
     registrar_intento,
 )
 from kuntur.pagos.trabajos import procesar_reembolsos
@@ -67,9 +69,12 @@ __all__ = [
     "intentos_de_compra",
     "intentos_en_proceso_antes_de",
     "misma_peticion",
+    "pagar_en_taquilla",
     "procesar_reembolsos",
+    "reembolso",
     "reembolsos",
     "reembolsos_de_compra",
+    "registrar_efectivo",
     "registrar_intento",
     "registrar_pago_sin_compra",
     "registrar_receptor",
@@ -132,3 +137,7 @@ async def reembolsos_de_compra(sesion: AsyncSession, compra_id: UUID) -> list[Re
 
 def vista_reembolso(r: Reembolso) -> dict[str, Any]:
     return reembolsos.vista(r)
+
+
+async def reembolso(sesion: AsyncSession, reembolso_id: UUID) -> Reembolso | None:
+    return await reembolsos.obtener(sesion, reembolso_id)

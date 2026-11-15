@@ -359,6 +359,19 @@ async def vistas_de_compra(
     return await _vistas(sesion, cifrador, await repositorio.de_compra(sesion, compra_id), ahora)
 
 
+async def obtener(sesion: AsyncSession, entrada_id: UUID, *, bloquear: bool = False) -> Any:
+    """La fila de la entrada (o ``None``). Con ``bloquear``, ``FOR UPDATE``: la entrada va al final
+    del orden de bloqueo (``compra`` → … → ``entrada``)."""
+    return await repositorio.obtener(sesion, entrada_id, bloquear=bloquear)
+
+
+async def regularizar(sesion: AsyncSession, entrada_id: UUID) -> bool:
+    """RN-17 (E09 §17.3): ``tipo_entrada = 'adulto'`` y ``requiere_documento = false``; el precio
+    no cambia (cuenta para RN-27 y RN-32). Solo una entrada ``vigente``, no cortesia y no adulto.
+    El QR cambia solo en la bandera ``d & 1``: se vuelve a firmar al mostrarse (duda 87)."""
+    return await repositorio.regularizar(sesion, entrada_id)
+
+
 async def una(
     sesion: AsyncSession, cifrador: Cifrador, entrada_id: UUID, ahora: datetime
 ) -> tuple[Any, Any, dict[str, Any]] | None:

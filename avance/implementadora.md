@@ -4,6 +4,7 @@
 
 | Tarea | Fecha | Rama | Resultado |
 |---|---|---|---|
+| T-030 Caja y venta en taquilla | 2026-11-15 | `t-030-caja-taquilla` (fusionada) | Módulo `caja` (N4) con migración `0013` (`turno_caja`, `movimiento_caja`; FK pendientes `apartado.turno_caja_id` y `compra.turno_caja_id`); `/taquilla/turnos` (abrir, actual con arqueo parcial y `movimientos`, cierre con RN-46, auditoría `caja.turno_abierto` / `caja.turno_cerrado`, outbox `caja.diferencia_registrada` → bandeja de finanzas); canal `taquilla` en `POST /apartados`, `POST /compras` y `POST /compras/{id}/pagos` (permiso y sede de la función leída de la base, ventana de RN-06, turno abierto, venta anónima con `cuenta_id` nulo, `correo_entrega`); **efectivo en una sola transacción** (intento `aprobado` con pasarela `caja` → `cobrada` → cuerpo de T3 → movimiento `venta`) con `vuelto`; movimiento `venta` también para Yape y tarjeta en taquilla; `GET /taquilla/compras?codigo=`; `POST /taquilla/reembolsos/{id}/pago-en-efectivo` (una sola vez, salida de caja, auditoría `reembolso.pagado_en_taquilla`); `POST /taquilla/entradas/{id}/regularizacion` (compra de origen `regularizacion`, cuerpo de T3 con `entradas.regularizar` y movimiento `diferencia_tarifa`; diferencia 0 → `200 entrada`) y su expiración en `expirar_apartados`; correo a `correo_entrega` (destino cifrado). **Aceptación de la fase 4: 30 de 34 pasan**; las 4 que fallan esperan T-046, T-032 (×2) y T-042 |
 | T-028 Web: pago y mis entradas | 2026-11-15 | `t-028-web-pago` (fusionada) | Pasos 3 (`/compra/entradas`: tipo por asiento con `tipos_permitidos` y precio, aviso de documento de RN-17, boleta por defecto, "Necesito factura" con RUC verificado, DNI sobre S/ 700 o tras `DOCUMENTO_REQUERIDO`), 4 (`/compra/:id/pago`: Yape o tarjeta tokenizados en el navegador contra `/simulador/pasarela/v1/tokens`, `Idempotency-Key` y token guardados en `sessionStorage` por compra) y 5 (`/compra/:id`: "Estamos confirmando tu pago" con `compra:<id>` y sondeo de 5 s, completada con QR, reembolsando, reembolsada, fallida, expirada); barra fija con contador y total; "Tu apartado venció". Mis entradas (`/entradas`, IndexedDB `kc-datos`, franja "Sin conexión…"), detalle de entrada (`/entradas/:id`) e historial (`/compras`). QR en SVG con `uqr` 0.1.3 (dependencia nueva, trozo bajo demanda). Paquete inicial **108 KB**. E2E de fase 3: **3 de 4** en Chromium, Firefox y WebKit; la cuarta solo espera la cabecera CSP del proxy (T-039) |
 | T-027 Notificaciones | 2026-11-15 | `t-027-notificaciones` (fusionada) | Migración `0012` (`notificacion`, `correo_saliente`); bandeja (`GET /yo/notificaciones` con `no_leidas` y cursor, `POST /yo/notificaciones/{id}/lectura`); suscriptores de E08 §1.2 (`compra.completada/fallida/reembolsando/reembolsada`, `reembolso.solicitado` en efectivo, `comprobante.emitido`, `aprobacion.solicitada/resuelta`, `conciliacion.diferencia_detectada`) con claves `<evento_id>:<cuenta_id>`; 7 plantillas nuevas; trabajo `enviar_correos` (2 s, lotes de 20, 5 en paralelo, `fallido` a los 10 intentos); `notificacion.nueva` en `cuenta:<id>` **después** del `COMMIT`; aviso a finanzas de reembolsos `requiere_revision` y comprobantes rechazados. **Pasan las 4 de `test_fase3_notificaciones.py`**, F19, las 2 de CA-RF-CLI-08-2, CA-RF-FIN-01-1 "finanzas recibe" y CA-RF-GER-08-1 "gerente2 recibe" (F19 y 08-2, solas o tras F17; en cascada tras F18 caen en el `502` de la duda 117). Corregido un interbloqueo entre los suscriptores de comprobantes (duda 124) |
 | T-026 Comprobantes | 2026-11-14 | `t-026-comprobantes` (fusionada) | Migración `0011` (`serie_comprobante`, `comprobante`; FK a `compra` y `reembolso`, la de `cortesia` queda para T-042); puerto `ProveedorComprobantes` y adaptador `ComprobantesSimulados` (3 s / 10 s); suscriptores de `compra.completada` (boleta o factura `pendiente`, clave `compra:<id>`) y `reembolso.completado` (nota de crédito, clave `reembolso:<id>`, salvo `pago_sin_compra`); trabajo `emitir_comprobantes` (2 s, lotes de 20 con `SKIP LOCKED`, numeración sin huecos con `INSERT … ON CONFLICT DO UPDATE … RETURNING`, reserva de 60 s, 5 envíos en paralelo, espera `min(2^n s, 5 min)`, la nota espera a su afectado); `GET /compras/{id}/comprobantes`, `GET /comprobantes/{id}` y `GET /comprobantes/{id}/pdf` (PDF 1.4 hecho a mano); `comprobantes` de la vista de la compra. **Pasan las 4 de `test_fase3_comprobantes.py`** (CA-RF-CLI-10-1 a 3, CA-RNF-LEG-02-1) |
@@ -35,7 +36,30 @@
 
 ## Tarea siguiente
 
-Fase 3 terminada (T-021 a T-028). T-039 (proxy completo con CSP) cierra la última E2E de la fase 3; T-041 (cancelar funciones) destraba F16. Siguen pendientes con quien corresponda las dudas 115 y 116, la 117, la 122 (ahora la web ya tiene `uqr`, pero el correo es del servidor) y las nuevas 125 a 131.
+Fase 4: T-030 hecha. T-031 (web de taquilla) usa las rutas de T-030 tal cual; T-032 (ingreso) destraba `06_1` y la regularización de una entrada usada; T-042 la de la cortesía; T-046 la auditoría del cierre. Siguen pendientes con quien corresponda las dudas 115 a 117, 122 y 125 a 131, y las nuevas 132 a 142.
+
+## Estado de las pruebas (2026-11-15, tras T-030)
+
+**Fase 4** (`test_fase4_caja.py` y `test_fase4_taquilla.py`): **30 pasan y 4 fallan**. Las 4 que fallan son de tareas posteriores:
+
+| Prueba | Dónde falla | Espera a |
+|---|---|---|
+| `test_CA_RF_TAQ_04_3_cierre_con_diferencia_…` | `GET /admin/auditoria` responde `404`; el cierre, la diferencia, el `VALIDACION` sin motivo y la notificación a finanzas ya pasan | T-046 |
+| `test_CA_RF_TAQ_06_1_venta_anonima_valida_en_puerta` | `POST /ingreso/dispositivos` responde `404`; la venta anónima (`cuenta_id` ausente, canal `taquilla`) pasa antes | T-032 |
+| `test_RN_17_regularizar_una_entrada_usada_…` | el lector (`POST /ingreso/dispositivos`) | T-032 |
+| `test_RN_17_regularizar_una_cortesia_…` | `POST /admin/cortesias` responde `404` | T-042 |
+
+**Regresión de la fase 3** (`-m "fase3 and not lento"`): **73 pasan, 8 fallan y 1 omitida**. Las 8 son conocidas: CA-RF-SIS-02-1/2 (×4), F09 y F13 (duda 115), F16 (T-041) y CA-RF-FIN-01-1 "resuelta sola" (T-046). Esta vez no aparecen entre las que fallan F07, F05, CB-29 ni las de CA-RF-CLI-07-1/07-2 (las dudas 101, 112, 116 y 118). No se tocó nada de eso ni se revisó si esta selección las incluye todas: no se cuenta como un arreglo.
+
+**Fases 0 a 2**, solo los archivos que nombran taquilla o cajero (más los apartados): 86 pasan y 4 fallan, todas conocidas (7.4 → T-041; CA-RF-GER-08-2 y CA-RF-GER-16-1 → T-046/T-047; CA-RF-CLI-03-1 → T-042). No se corrió la suite de aceptación completa.
+
+**Caja blanca:**
+- unitarias: 585 en el servidor (antes 567 tras arreglar las mías), con 15 de `test_taquilla.py` y 4 del arqueo (`caja/test_dominio.py`, una con `hypothesis`);
+- integración: 192 en el servidor (con 3 nuevas en `compras/test_taquilla.py`: el turno completo con invariantes y cuadre, dos turnos a la vez y el cierre con un apartado activo y el `correo_entrega`) y 47 en el simulador.
+
+Cobertura de unitarias: `compras/flujo.py` 95 %; el total de `compras` + `pagos` + `caja`, 84 %. `caja/servicio.py` y `caja/repositorio.py` se cubren en integración, no en unitarias.
+
+**Además:** `make revisar` pasa; `make invariantes` da 17 en `ok` (INV-13, 14 y 18 omitidas por tablas que no existen todavía); `make openapi` regenerado (86 operaciones).
 
 ## Estado de las pruebas (2026-11-15, tras T-028)
 
@@ -963,6 +987,65 @@ T-002 a T-007 no tienen criterios CA propios que ya se puedan probar por API. Su
 129. **Paso 3 con la compra ya creada.** `POST /compras` con un apartado que ya tiene compra responde `ESTADO_INVALIDO` y no hay forma de cambiar los tipos de una compra `iniciada`. Si la persona vuelve al paso 3 tras crearla, se muestra "Ya elegiste tus entradas" con "Ir al pago" (no se redirige, para no atraparla con el botón Atrás). Para cambiar los tipos tendría que liberar el apartado y elegir de nuevo.
 130. **E12 §3 — rutas de Mis entradas, detalle e historial (duda 31 de la verificadora).** E12 no las fija: se usaron `/entradas`, `/entradas/:id` y `/compras` (en plural, como en la API). Mis entradas muestra el QR de cada entrada vigente en la lista y también en el detalle. El aviso general de "No hay conexión" del marco se oculta en `/entradas`, que muestra la franja de E12 §7 con la hora de la última actualización.
 131. **QR: tamaño en pantalla.** Con 77 módulos (el `token_qr` tiene unos 300 caracteres, corrección M) y el SVG reescalado a 298 px, jsQR no lo leía; a escala entera sí. `qr.ts::pixelesPorModulo` usa siempre píxeles enteros con un máximo de 288 px, que cabe sin reescalar en la tarjeta de un celular de 320 px.
+
+132. **Duda 16 de la verificadora — 11 asientos.** No hizo falta cambiar nada: el esquema ya aceptaba hasta 100 asientos y `inventario.apartar` responde `LIMITE_ASIENTOS` en los dos canales, después del permiso y del turno del cajero.
+133. **Duda 47 de la verificadora — dónde se ve la diferencia de tarifa en el turno.** Se agregó al `turno` el campo `movimientos: [{tipo, medio, monto, compra_id, creado_en}]`, en orden de creación. `monto` va siempre en positivo y el `tipo` dice el sentido (`reembolso` sale de la caja). `ventas` cuenta solo los movimientos `venta`, en bruto (duda 51). La diferencia de tarifa no entra en `ventas`, pero sí en `efectivo_esperado` cuando se cobró en efectivo, como pide E09 §17.2. El comentario de E07 §11 ("fondo + ventas en efectivo − reembolsos") no la nombra: se pide alinearlo con E09.
+134. **`correo_entrega`: formato y qué correos recibe.**
+    - **Formato.** Ni E07 ni E10 lo fijan. Se exige solo una arroba, un dominio con punto y nada de espacios; el resto lo rechaza el proveedor.
+    - **Correos que recibe.** El destino va cifrado en `correo_saliente`, con `cuenta_id` nulo. Recibe `compra_completada`, `comprobante_emitido` (con el PDF) y, si hubiera, `compra_fallida`, `compra_reembolsando` y `compra_reembolsada`. No recibe `reembolso_en_taquilla`: en taquilla la persona está frente a la caja.
+    - **Sin cifrar en la base.** E06 §7 define `compra.correo_entrega` como `citext`, sin cifrar, y E10 §7.1 lo trata como dato personal. Se dejó como manda E06; se pide confirmar si debe cifrarse.
+135. **Quién cobra una compra de taquilla y a qué turno va el dinero.** Solo puede cobrarla el cajero cuyo turno abierto la creó; si la compra es de otro turno, `ESTADO_INVALIDO`. E07 dice "dueño" y una compra de taquilla no tiene cuenta. El movimiento va a `compra.turno_caja_id`. Quedan dos casos raros que E09 no cubre:
+    - **El cobro con Yape o tarjeta llega después del cierre.** Si el resultado llega por el aviso o la conciliación con el turno ya cerrado, el movimiento se registra igual, en un turno cerrado, y no entra en el arqueo guardado. Con una venta casi no puede pasar, porque su apartado activo bloquea el cierre.
+    - **Una regularización `iniciada` no bloquea el cierre.** E09 §17.2 solo nombra los apartados. Tampoco se puede cobrar después desde otro turno: vence por `expirar_apartados`.
+136. **E07 §6 — `pago-en-efectivo` sin "(sede)".** Se exige `taquilla.vender` de la sede de la función de la compra, leída de la base: es lo más conservador. Si un cliente debe poder cobrar en cualquier sede, hay que quitar esa comprobación.
+137. **Regularización: detalles que E09 §17.3 no fija.**
+    - **Orden de errores:** permiso y sede (o `NO_ENCONTRADO` después del permiso, como en la duda 93) → `TURNO_CAJA_REQUERIDO` → `ESTADO_INVALIDO` → `VENTA_CERRADA`. El cierre del ingreso es inclusivo: a `inicia_en + 30 min` exactos todavía se puede.
+    - **Diferencia negativa:** se trata como 0 y se regulariza sin devolver nada.
+    - **Una sola en curso:** si ya hay una regularización `iniciada` o `cobrada` de la entrada, `ESTADO_INVALIDO`.
+    - **Al vencer:** pasa a `expirada` con `motivo_fin = 'vencida'`. Es un valor nuevo de una columna que E02 no enumera (duda 103); no se usó `apartado_vencido` porque no tiene apartado.
+    - **El evento:** `compra.completada` lleva `entrada_ids: []`, porque no se emite ninguna entrada.
+    - **El comprobante:** la línea dice "Diferencia de tarifa a adulto - …".
+    - **Sin evento de la entrada:** la entrada regularizada no publica ningún evento (E08 no lo define). Si el manifiesto del ingreso (T-032) necesita enterarse del cambio de `d & 1`, hará falta uno.
+138. **Idempotencia del efectivo.** La huella es `SHA-256("efectivo" || monto_recibido)`. La misma clave con el mismo monto devuelve lo mismo, con el mismo `vuelto`; con otro monto, `IDEMPOTENCIA_CONFLICTO`. Un `monto_recibido` menor al total, o con otro formato que el de E07 §1, da `VALIDACION` y no crea intento.
+139. **`GET /taquilla/compras?codigo=`.** El código se normaliza (sin espacios y en mayúsculas) antes de buscar. Si no existe, se revisa primero el permiso sin sede y después se responde `NO_ENCONTRADO`, como en la duda 93.
+140. **El reembolso en efectivo espera a `procesar_reembolsos`.** La cancelación lo crea `pendiente`, y el trabajo (cada 30 s, T-025) lo pasa a `pendiente_en_taquilla`. Hasta entonces el cajero recibe `ESTADO_INVALIDO` al pagarlo: puede esperar hasta 30 s con la persona delante. Se podría crear ya `pendiente_en_taquilla` cuando el medio es efectivo, pero E05 §4 no tiene esa transición desde la creación: se dejó como está.
+141. **Apartados de taquilla.** `GET` y `DELETE /apartados/{id}` aceptan al cajero cuyo turno creó el apartado, con `taquilla.vender` de la sede. Un apartado de otro turno da `NO_ENCONTRADO`.
+142. **Cierre: orden de las comprobaciones.** Primero los apartados activos del turno (`ESTADO_INVALIDO`) y después la diferencia sin motivo (`VALIDACION`). Un motivo hecho solo de espacios cuenta como que falta, y se guarda sin los espacios de los extremos. `inventario` está al mismo nivel que `caja` (E03 §4), así que el conteo de apartados activos llega por una función que registra `principal` (`caja.registrar_apartados_activos`). Se pide sumarla a la tabla de E03 §7.3.
+
+## Resumen de la sesión de la fase 4, sesión 1 (T-030, 2026-11-15)
+
+- **T-030** hecha en `t-030-caja-taquilla` y fusionada con `--no-ff`. Es todo el alcance de la fila de G01; la pantalla queda para T-031.
+- **Aceptación de la fase 4:** 30 de 34 pasan. Las 4 que fallan esperan T-046, T-032 (×2) y T-042.
+- **Regresión:** sin regresiones en la fase 3 ni en las pruebas de las fases 0 a 2 que tocan taquilla.
+- **Caja blanca:** 585 unitarias y 192 de integración en el servidor.
+- **Cambios fuera de `caja` y `compras` que conviene revisar:**
+  - `pagos.registrar_efectivo`, `pagos.pagar_en_taquilla` y `pagos.reembolso`;
+  - `entradas.obtener`, `entradas.regularizar` y `entradas.una` en la fachada;
+  - `inventario.apartados_activos_de_turno`;
+  - `catalogo.dominio.venta_taquilla_abierta`;
+  - `notificaciones.encolar_correo_a` y el parámetro `correo_de_compra` de `configurar`;
+  - el suscriptor de `caja.diferencia_registrada`.
+- **Pruebas de caja blanca anteriores que cambiaron:**
+  - `mundo.py` ganó dobles de `caja`, `entradas` y `pagos`;
+  - `test_taquilla_espera_su_turno_de_caja` usa ahora un cajero sin turno;
+  - `test_efectivo_de_personal_espera_la_taquilla` pasó a `test_efectivo_sin_monto_recibido_es_validacion`;
+  - `test_personal` ganó el caso de otra sede;
+  - `test_regularizacion_sin_correo_y_taquilla_sin_nada` usa un `compra_id` válido.
+
+  Todas probaban los marcadores provisionales de la duda 73.
+- **Sin probar:**
+  - el envío real del correo a `correo_entrega` (solo se probó que se encola, cifrado);
+  - el cobro de Yape o tarjeta en taquilla resuelto por el aviso o la conciliación, en vez de por la respuesta;
+  - la carrera entre el cierre del turno y un T3 asíncrono (duda 135);
+  - la nota de crédito de un reembolso pagado en efectivo, de punta a punta (el suscriptor es el de T-026);
+  - la suite de aceptación completa: se corrieron la fase 4, la fase 3 sin las lentas y los archivos de las fases 0 a 2 que tocan taquilla.
+- **Sin dependencias nuevas.** No se publicó nada.
+- **Dudas nuevas:** de la 132 a la 142. Las que más conviene revisar:
+  - 133: el campo `movimientos` del turno;
+  - 134: `correo_entrega` sin cifrar;
+  - 135: el turno de cobro;
+  - 136: la sede en `pago-en-efectivo`;
+  - 137: el `motivo_fin` `vencida` y el evento de la entrada regularizada.
 
 ## Resumen de la sesión de la fase 3, sesión 5 (T-028, 2026-11-15)
 

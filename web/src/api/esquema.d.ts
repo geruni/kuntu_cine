@@ -975,6 +975,117 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/taquilla/compras": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Buscar En Taquilla
+         * @description RF-TAQ-03: una compra de la sede por su codigo ``KC-…``.
+         */
+        get: operations["buscar_en_taquilla_api_v1_taquilla_compras_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/taquilla/reembolsos/{reembolso_id}/pago-en-efectivo": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Pagar Reembolso En Efectivo
+         * @description RN-27: entrega en efectivo un reembolso ``pendiente_en_taquilla`` (una sola vez).
+         */
+        post: operations["pagar_reembolso_en_efectivo_api_v1_taquilla_reembolsos__reembolso_id__pago_en_efectivo_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/taquilla/entradas/{entrada_id}/regularizacion": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Regularizar
+         * @description RN-17: ``201 compra`` (origen ``regularizacion``) o ``200 entrada`` si la diferencia es 0.
+         */
+        post: operations["regularizar_api_v1_taquilla_entradas__entrada_id__regularizacion_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/taquilla/turnos": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Abrir */
+        post: operations["abrir_api_v1_taquilla_turnos_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/taquilla/turnos/actual": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Actual */
+        get: operations["actual_api_v1_taquilla_turnos_actual_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/taquilla/turnos/actual/cierre": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Cerrar */
+        post: operations["cerrar_api_v1_taquilla_turnos_actual_cierre_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/entradas/llaves-publicas": {
         parameters: {
             query?: never;
@@ -1421,6 +1532,13 @@ export interface components {
             /** Activo */
             activo?: boolean | null;
         };
+        /** PedidoCierre */
+        PedidoCierre: {
+            /** Efectivo Contado */
+            efectivo_contado: string;
+            /** Motivo Diferencia */
+            motivo_diferencia?: string | null;
+        };
         /** PedidoCodigo */
         PedidoCodigo: {
             /** Correo */
@@ -1698,6 +1816,11 @@ export interface components {
         PedidoTotp: {
             /** Codigo */
             codigo: string;
+        };
+        /** PedidoTurno */
+        PedidoTurno: {
+            /** Fondo Inicial */
+            fondo_inicial: string;
         };
         /** PedidoVacio */
         PedidoVacio: Record<string, never>;
@@ -3916,6 +4039,195 @@ export interface operations {
             cookie?: never;
         };
         requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    buscar_en_taquilla_api_v1_taquilla_compras_get: {
+        parameters: {
+            query: {
+                codigo: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    pagar_reembolso_en_efectivo_api_v1_taquilla_reembolsos__reembolso_id__pago_en_efectivo_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                reembolso_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    regularizar_api_v1_taquilla_entradas__entrada_id__regularizacion_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                entrada_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    abrir_api_v1_taquilla_turnos_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PedidoTurno"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    actual_api_v1_taquilla_turnos_actual_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+        };
+    };
+    cerrar_api_v1_taquilla_turnos_actual_cierre_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PedidoCierre"];
+            };
+        };
         responses: {
             /** @description Successful Response */
             200: {

@@ -3167,6 +3167,256 @@
         "x-kc-acceso": "cliente"
       }
     },
+    "/api/v1/taquilla/compras": {
+      "get": {
+        "tags": [
+          "compras"
+        ],
+        "summary": "Buscar En Taquilla",
+        "description": "RF-TAQ-03: una compra de la sede por su codigo ``KC-…``.",
+        "operationId": "buscar_en_taquilla_api_v1_taquilla_compras_get",
+        "parameters": [
+          {
+            "name": "codigo",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 20,
+              "title": "Codigo"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true,
+                  "title": "Response Buscar En Taquilla Api V1 Taquilla Compras Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "x-kc-acceso": "permiso:taquilla.vender"
+      }
+    },
+    "/api/v1/taquilla/reembolsos/{reembolso_id}/pago-en-efectivo": {
+      "post": {
+        "tags": [
+          "compras"
+        ],
+        "summary": "Pagar Reembolso En Efectivo",
+        "description": "RN-27: entrega en efectivo un reembolso ``pendiente_en_taquilla`` (una sola vez).",
+        "operationId": "pagar_reembolso_en_efectivo_api_v1_taquilla_reembolsos__reembolso_id__pago_en_efectivo_post",
+        "parameters": [
+          {
+            "name": "reembolso_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Reembolso Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true,
+                  "title": "Response Pagar Reembolso En Efectivo Api V1 Taquilla Reembolsos  Reembolso Id  Pago En Efectivo Post"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "x-kc-acceso": "permiso:taquilla.vender"
+      }
+    },
+    "/api/v1/taquilla/entradas/{entrada_id}/regularizacion": {
+      "post": {
+        "tags": [
+          "compras"
+        ],
+        "summary": "Regularizar",
+        "description": "RN-17: ``201 compra`` (origen ``regularizacion``) o ``200 entrada`` si la diferencia es 0.",
+        "operationId": "regularizar_api_v1_taquilla_entradas__entrada_id__regularizacion_post",
+        "parameters": [
+          {
+            "name": "entrada_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Entrada Id"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "x-kc-acceso": "permiso:taquilla.vender"
+      }
+    },
+    "/api/v1/taquilla/turnos": {
+      "post": {
+        "tags": [
+          "caja"
+        ],
+        "summary": "Abrir",
+        "operationId": "abrir_api_v1_taquilla_turnos_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PedidoTurno"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "type": "object",
+                  "title": "Response Abrir Api V1 Taquilla Turnos Post"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "x-kc-acceso": "permiso:caja.operar"
+      }
+    },
+    "/api/v1/taquilla/turnos/actual": {
+      "get": {
+        "tags": [
+          "caja"
+        ],
+        "summary": "Actual",
+        "operationId": "actual_api_v1_taquilla_turnos_actual_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "type": "object",
+                  "title": "Response Actual Api V1 Taquilla Turnos Actual Get"
+                }
+              }
+            }
+          }
+        },
+        "x-kc-acceso": "permiso:caja.operar"
+      }
+    },
+    "/api/v1/taquilla/turnos/actual/cierre": {
+      "post": {
+        "tags": [
+          "caja"
+        ],
+        "summary": "Cerrar",
+        "operationId": "cerrar_api_v1_taquilla_turnos_actual_cierre_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PedidoCierre"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "type": "object",
+                  "title": "Response Cerrar Api V1 Taquilla Turnos Actual Cierre Post"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "x-kc-acceso": "permiso:caja.operar"
+      }
+    },
     "/api/v1/entradas/llaves-publicas": {
       "get": {
         "tags": [
@@ -4576,6 +4826,33 @@
         "title": "PedidoCambioPersonal",
         "description": "Solo cambia lo que viene; ``sede_id: null`` explicito quita la sede."
       },
+      "PedidoCierre": {
+        "properties": {
+          "efectivo_contado": {
+            "type": "string",
+            "maxLength": 20,
+            "title": "Efectivo Contado"
+          },
+          "motivo_diferencia": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 500
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Motivo Diferencia"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "efectivo_contado"
+        ],
+        "title": "PedidoCierre"
+      },
       "PedidoCodigo": {
         "properties": {
           "correo": {
@@ -5352,6 +5629,21 @@
           "codigo"
         ],
         "title": "PedidoTotp"
+      },
+      "PedidoTurno": {
+        "properties": {
+          "fondo_inicial": {
+            "type": "string",
+            "maxLength": 20,
+            "title": "Fondo Inicial"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "fondo_inicial"
+        ],
+        "title": "PedidoTurno"
       },
       "PedidoVacio": {
         "properties": {},

@@ -14,6 +14,8 @@ from uuid import UUID, uuid4
 
 import pytest
 
+from kuntur.auditoria import fachada as auditoria
+from kuntur.caja import fachada as caja
 from kuntur.catalogo import fachada as catalogo
 from kuntur.compras import flujo, repositorio
 from kuntur.comprobantes import fachada as comprobantes
@@ -39,6 +41,9 @@ PARAMETROS = {
     "max_asientos_por_compra": 10,
     "pase_duracion_seg": 600,
     "reembolso_plazo_min": 120,
+    "taquilla_venta_hasta_min": 20,
+    "ingreso_cierra_min_despues": 30,
+    "apartado_duracion_seg": 480,
 }
 
 
@@ -164,6 +169,8 @@ class Mundo:
     cupos_liberados: list[tuple[str, UUID]] = field(default_factory=list)
     sin_compra: list[str] = field(default_factory=list)
     reembolsos: list[Any] = field(default_factory=list)
+    turnos: dict[UUID, Any] = field(default_factory=dict)
+    movimientos: list[Any] = field(default_factory=list)
     pasarela: Pasarela = field(init=False)
 
     def __post_init__(self) -> None:
@@ -197,11 +204,33 @@ class Mundo:
             tipo="cliente", mfa_verificado_en=None, debe_cambiar_contrasena=False,
         )  # fmt: skip
 
+    def cajero(self, cuenta: UUID | None = None, *, con_turno: bool = True) -> Any:
+        """Un cajero de la sede de la funcion; con turno abierto si ``con_turno``."""
+        c = SimpleNamespace(
+            cuenta_id=cuenta or uuid4(), es_cliente=False, rol="cajero",
+            sede_id=self.funcion.sede_id, tipo="personal", mfa_verificado_en=AHORA,
+            debe_cambiar_contrasena=False,
+        )  # fmt: skip
+        if con_turno:
+            t = caja.Turno(id=uuid4(), cajero_id=c.cuenta_id, sede_id=c.sede_id, estado="abierto")
+            self.turnos[t.id] = t
+        return c
+
+    def turno_de(self, cajero: Any) -> Any:
+        return next(
+            t
+            for t in self.turnos.values()
+            if t.cajero_id == cajero.cuenta_id and t.estado == "abierto"
+        )
+
     # --- preparar --------------------------------------------------------------------
 
-    def apartar(self, etiquetas: list[str], cuenta: UUID | None = None) -> Any:
+    def apartar(self, etiquetas: list[str], cuenta: UUID | None = None, turno: Any = None) -> Any:
         ap = SimpleNamespace(
-            id=uuid4(), funcion_id=self.funcion.id, cuenta_id=cuenta or self.cuenta,
+            id=uuid4(), funcion_id=self.funcion.id,
+            cuenta_id=None if turno is not None else cuenta or self.cuenta,
+            canal="web" if turno is None else "taquilla",
+            turno_caja_id=None if turno is None else turno.id,
             estado="activo", ambito_fila="general", creado_en=self.reloj.ahora(),
             vence_en=self.reloj.ahora() + timedelta(seconds=480),
         )  # fmt: skip
@@ -289,15 +318,132 @@ class Mundo:
         mp.setattr(fila, "liberar_cupo", self._liberar_cupo)
         mp.setattr(flujo, "_resumen_funciones", [])
         mp.setattr(comprobantes, "resumenes_de_compra", self._comprobantes_de)
+        mp.setattr(r, "por_codigo", self._por_codigo)
+        mp.setattr(r, "item", self._item)
+        mp.setattr(r, "regularizacion_abierta", self._regularizacion_abierta)
+        mp.setattr(r, "regularizaciones_vencidas", self._regularizaciones_vencidas)
+        mp.setattr(r, "correo_entrega", self._correo_entrega)
+        mp.setattr(caja, "exigir_turno", self._exigir_turno)
+        mp.setattr(caja, "turno", self._turno)
+        mp.setattr(caja, "registrar_movimiento", self._movimiento)
+        mp.setattr(entradas, "obtener", self._entrada)
+        mp.setattr(entradas, "regularizar", self._regularizar)
+        mp.setattr(entradas, "una", self._una)
+        mp.setattr(pagos, "registrar_efectivo", self._efectivo)
+        mp.setattr(pagos, "reembolso", self._reembolso)
+        mp.setattr(pagos, "pagar_en_taquilla", self._pagar_en_taquilla)
+        mp.setattr(flujo, "exigir_permiso", self._exigir_permiso)
+        mp.setattr(auditoria, "registrar", self._auditar)
+
+    # cuentas: la matriz real (E10 §4), sin segundo factor que mirar
+    def _exigir_permiso(self, usuario: Any, permiso: str, sede_id: Any = None) -> None:
+        if usuario.es_cliente or usuario.rol != "cajero" or sede_id != usuario.sede_id:
+            raise ErrorDeNegocio("SIN_PERMISO")
+
+    async def _auditar(self, _s: Any, _a: Any, accion: str, *_: Any, **__: Any) -> int:
+        self.eventos.append(f"auditoria:{accion}")
+        return 1
+
+    # caja
+    async def _exigir_turno(self, _s: Any, usuario: Any) -> Any:
+        for t in self.turnos.values():
+            if t.cajero_id == usuario.cuenta_id and t.estado == "abierto":
+                return t
+        raise ErrorDeNegocio("TURNO_CAJA_REQUERIDO")
+
+    async def _turno(self, _s: Any, turno_id: UUID) -> Any:
+        return self.turnos.get(turno_id)
+
+    async def _movimiento(
+        self, _s: Any, turno_id: UUID, tipo: str, medio: str, monto: int, _a: Any, **k: Any
+    ) -> None:
+        self.movimientos.append(
+            SimpleNamespace(turno_id=turno_id, tipo=tipo, medio=medio, monto=monto, **k)
+        )
+
+    # compras (taquilla)
+    async def _por_codigo(self, _s: Any, codigo: str) -> Any:
+        return next((c for c in self.compras.values() if c.codigo == codigo), None)
+
+    async def _item(self, _s: Any, item_id: UUID) -> Any:
+        return next((i for fs in self.items.values() for i in fs if i.id == item_id), None)
+
+    async def _regularizacion_abierta(self, _s: Any, entrada_id: UUID) -> bool:
+        return any(
+            c.entrada_regularizada_id == entrada_id and c.estado in ("iniciada", "cobrada")
+            for c in self.compras.values()
+        )
+
+    async def _regularizaciones_vencidas(self, _s: Any, ahora: datetime, _n: int) -> list[UUID]:
+        return [
+            c.id for c in self.compras.values()
+            if c.origen == "regularizacion" and c.estado == "iniciada" and c.vence_en <= ahora
+        ]  # fmt: skip
+
+    async def _correo_entrega(self, _s: Any, compra_id: UUID) -> Any:
+        return self.compras[compra_id].correo_entrega
+
+    # entradas
+    async def _entrada(self, _s: Any, entrada_id: UUID, **_: Any) -> Any:
+        return next((e for e in self.entradas if e.id == entrada_id), None)
+
+    async def _regularizar(self, _s: Any, entrada_id: UUID) -> bool:
+        e = await self._entrada(None, entrada_id)
+        if e is None or e.estado != "vigente" or e.tipo_entrada == "adulto" or e.es_cortesia:
+            return False
+        e.tipo_entrada, e.requiere_documento = "adulto", False
+        return True
+
+    async def _una(self, _s: Any, _c: Any, entrada_id: UUID, _a: Any) -> Any:
+        e = await self._entrada(None, entrada_id)
+        vista = {
+            "id": str(e.id),
+            "tipo_entrada": e.tipo_entrada,
+            "requiere_documento": e.requiere_documento,
+        }
+        return e, self.funcion, vista
+
+    # pagos (taquilla)
+    async def _efectivo(self, _s: Any, **d: Any) -> Any:
+        if any(
+            i.compra_id == d["compra_id"] and i.clave_idempotencia == d["clave_idempotencia"]
+            for i in self.intentos.values()
+        ):
+            raise ErrorDeNegocio("IDEMPOTENCIA_EN_CURSO")
+        i = SimpleNamespace(
+            id=uuid4(), compra_id=d["compra_id"], clave_idempotencia=d["clave_idempotencia"],
+            huella_peticion=huella_peticion("efectivo", d["monto_recibido"]), medio="efectivo",
+            pasarela="caja", estado="aprobado", monto_centimos=d["monto_centimos"],
+            referencia_pasarela=None, motivo_rechazo=None, reintentable=None,
+            resuelto_por="caja", creado_en=d["ahora"], resuelto_en=d["ahora"],
+        )  # fmt: skip
+        self.intentos[i.id] = i
+        return i
+
+    async def _reembolso(self, _s: Any, reembolso_id: UUID) -> Any:
+        return next((r for r in self.reembolsos if r.id == reembolso_id), None)
+
+    async def _pagar_en_taquilla(
+        self, _s: Any, reembolso_id: UUID, _actor: Any, ahora: datetime
+    ) -> Any:
+        r = await self._reembolso(None, reembolso_id)
+        if r.estado != "pendiente_en_taquilla":
+            raise ErrorDeNegocio("ESTADO_INVALIDO")
+        r.estado, r.completado_en = "completado", ahora
+        self.eventos.append("reembolso.completado")
+        return r
 
     # compras
     async def _insertar(self, _s: Any, datos: dict[str, Any]) -> None:
-        if any(c.apartado_id == datos["apartado_id"] for c in self.compras.values()):
+        apartado = datos.get("apartado_id")
+        if apartado is not None and any(c.apartado_id == apartado for c in self.compras.values()):
             raise repositorio.ApartadoConCompra
-        self.compras[datos["id"]] = SimpleNamespace(
-            **datos, origen="venta", estado="iniciada", rechazos=0, motivo_fin=None,
-            cobrada_en=None, completada_en=None, finalizada_en=None, turno_caja_id=None,
-        )  # fmt: skip
+        base = {
+            "origen": "venta", "estado": "iniciada", "rechazos": 0, "motivo_fin": None,
+            "cobrada_en": None, "completada_en": None, "finalizada_en": None,
+            "turno_caja_id": None, "entrada_regularizada_id": None,
+        }  # fmt: skip
+        self.compras[datos["id"]] = SimpleNamespace(**{**base, **datos})
 
     async def _insertar_items(self, _s: Any, filas: list[dict[str, Any]]) -> None:
         for f in filas:
@@ -521,6 +667,7 @@ class Mundo:
                 raise RuntimeError("entrada_viva_uq")  # INV-01
             e = SimpleNamespace(
                 id=uuid4(), compra_id=k["compra_id"], estado="vigente", motivo_anulacion=None,
+                es_cortesia=False, requiere_documento=item.tipo_entrada != "adulto",
                 **item.__dict__,
             )  # fmt: skip
             self.entradas.append(e)
