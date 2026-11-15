@@ -3420,6 +3420,51 @@
         "x-kc-acceso": "permiso:aprobacion.resolver"
       }
     },
+    "/api/v1/webhooks/pasarela/{pasarela}": {
+      "post": {
+        "tags": [
+          "pagos"
+        ],
+        "summary": "Aviso Pasarela",
+        "operationId": "aviso_pasarela_api_v1_webhooks_pasarela__pasarela__post",
+        "parameters": [
+          {
+            "name": "pasarela",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Pasarela"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true,
+                  "title": "Response Aviso Pasarela Api V1 Webhooks Pasarela  Pasarela  Post"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "x-kc-acceso": "publico"
+      }
+    },
     "/api/v1/admin/parametros": {
       "get": {
         "tags": [

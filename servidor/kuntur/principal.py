@@ -24,6 +24,7 @@ from kuntur.ingreso import fachada as ingreso
 from kuntur.inventario import fachada as inventario
 from kuntur.notificaciones import fachada as notificaciones
 from kuntur.pagos import fachada as pagos
+from kuntur.pagos.router import router as router_pagos
 from kuntur.parametros.router import router as router_parametros
 from kuntur.plataforma import errores, registros, salud, telemetria, vivo
 from kuntur.plataforma import redis as kc_redis
@@ -113,6 +114,9 @@ def crear_app(config: Config | None = None) -> FastAPI:
         cifrador_datos=Cifrador(config.llave_datos()),
         vivo=canal_vivo,
     )
+    # El aviso de la pasarela (pagos, N5) aplica el resultado con compras (N6), igual que la
+    # respuesta y la conciliacion (E03 §7.3, E09 §5.5).
+    pagos.registrar_receptor(compras.receptor_de_pagos(entorno_compras))
 
     @asynccontextmanager
     async def ciclo_de_vida(_: FastAPI) -> AsyncIterator[None]:
@@ -159,6 +163,7 @@ def crear_app(config: Config | None = None) -> FastAPI:
     app.include_router(router_compras, prefix=PREFIJO_API)
     app.include_router(router_entradas, prefix=PREFIJO_API)
     app.include_router(router_aprobaciones, prefix=PREFIJO_API)
+    app.include_router(router_pagos, prefix=PREFIJO_API)
     # parametros esta por debajo de cuentas (E03 §4): el permiso se lo pone principal (duda 17).
     app.include_router(
         router_parametros,

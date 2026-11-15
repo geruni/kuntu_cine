@@ -62,6 +62,7 @@ export const ACCESO = {
   'GET /api/v1/salud/listo': 'publico',
   'GET /api/v1/salud/vivo': 'publico',
   'GET /api/v1/sedes': 'publico',
+  'POST /api/v1/webhooks/pasarela/{pasarela}': 'publico',
   'GET /api/v1/yo': 'sesion',
   'PATCH /api/v1/yo': 'cliente',
   'GET /api/v1/yo/compras': 'cliente',

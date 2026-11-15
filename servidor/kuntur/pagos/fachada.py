@@ -1,8 +1,8 @@
 """Pagos: lo unico que otros modulos (y ``principal``) importan de aqui (E03 §5).
 
 Hoy: el puerto ``PasarelaPagos`` con su adaptador simulado, las llamadas con tiempos, reintentos y
-cortacircuitos (``ServicioPagos``) y el registro de ``intento_pago`` (T-021). Los avisos, la
-conciliacion y los reembolsos llegan con T-024 a T-026.
+cortacircuitos (``ServicioPagos``) y el registro de ``intento_pago`` (T-021); el aviso de la
+pasarela, el pago sin compra y la confirmacion de reembolsos (T-024).
 
 ``compras`` usa solo esta fachada: nunca un adaptador (CA-RNF-COM-02-1).
 """
@@ -13,8 +13,9 @@ from uuid import UUID
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from kuntur.pagos import repositorio
+from kuntur.pagos import reembolsos, repositorio
 from kuntur.pagos.adaptadores.simulada import PasarelaSimulada
+from kuntur.pagos.avisos import Receptor, aplicar_cargo, registrar_receptor
 from kuntur.pagos.puertos import (
     AvisoPasarela,
     FirmaInvalida,
@@ -22,6 +23,7 @@ from kuntur.pagos.puertos import (
     ResultadoCargo,
     ResultadoReembolso,
 )
+from kuntur.pagos.reembolsos import Reembolso, registrar_pago_sin_compra
 from kuntur.pagos.repositorio import IntentoPago
 from kuntur.pagos.servicio import (
     ServicioPagos,
@@ -41,11 +43,14 @@ __all__ = [
     "FirmaInvalida",
     "IntentoPago",
     "PasarelaPagos",
+    "Receptor",
+    "Reembolso",
     "ResultadoCargo",
     "ResultadoReembolso",
     "ServicioPagos",
     "SinRespuesta",
     "Tiempos",
+    "aplicar_cargo",
     "aplicar_resultado",
     "crear_pasarela",
     "crear_servicio_pagos",
@@ -55,7 +60,10 @@ __all__ = [
     "intentos_de_compra",
     "intentos_en_proceso_antes_de",
     "misma_peticion",
+    "reembolsos",
     "registrar_intento",
+    "registrar_pago_sin_compra",
+    "registrar_receptor",
 ]
 
 NOMBRE_CORTACIRCUITOS = "pasarela"  # E02 §13: kc:cortacircuitos:pasarela

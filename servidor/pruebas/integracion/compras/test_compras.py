@@ -201,10 +201,8 @@ async def test_rechazo_y_caida_despues_de_cobrar_lo_resuelve_la_conciliacion(
         pass  # ASGITransport relanza lo que en produccion es un 500
     compra = (await n.get(f"/compras/{c['id']}")).json()
     assert compra["estado"] == "iniciada" and compra["pago"]["estado"] == "en_proceso"
-    # Antes de 20 s la conciliacion no lo toca; despues, lo resuelve.
-    assert (await sistema.http.post("/api/prueba/trabajos/conciliar_pagos")).status_code == 200
-    assert (await n.get(f"/compras/{c['id']}")).json()["estado"] == "iniciada"
-    await sistema.avanzar(21)
+    # La resuelve con la misma clave: el paso C (T-024) ya ve el cargo aprobado sin esperar los
+    # 20 s del paso A.
     assert (await sistema.http.post("/api/prueba/trabajos/conciliar_pagos")).status_code == 200
     final = (await n.get(f"/compras/{c['id']}")).json()
     assert final["estado"] == "completada" and len(final["entradas"]) == 2

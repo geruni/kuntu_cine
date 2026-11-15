@@ -374,13 +374,22 @@ def _rechazo(intento: Any, compra: Any, max_intentos: int) -> ErrorDeNegocio:
     )
 
 
-async def _responder(entorno: Entorno, compra_id: UUID, intento_id: UUID) -> Respuesta:
-    """La respuesta segun el estado del intento y de la compra (E07 §6.3)."""
+async def _responder(
+    entorno: Entorno, compra_id: UUID, intento_id: UUID, *, desconocido: bool = False
+) -> Respuesta:
+    """La respuesta segun el estado del intento y de la compra (E07 §6.3).
+
+    ``desconocido``: la pasarela no dio resultado (o dio ``pendiente``). E09 §5.1 responde ``202``
+    con la compra tal como este, aunque otro camino (el aviso, que puede llegar antes de que se
+    agote el tiempo) ya la haya resuelto.
+    """
     ahora = entorno.reloj.ahora()
     async with entorno.bd.transaccion() as sesion:
         compra = await repositorio.obtener(sesion, compra_id)
         intento = await pagos.intento(sesion, intento_id)
         assert compra is not None and intento is not None  # noqa: S101
+        if desconocido:
+            return Respuesta(202, await vista(sesion, entorno, compra, ahora))
         if intento.estado == "rechazado":
             raise _rechazo(intento, compra, await parametros.valor(sesion, "pago_max_intentos"))
         cuerpo = await vista(sesion, entorno, compra, ahora)
@@ -482,7 +491,8 @@ async def pagar(
         await procesar_resultado_pago(entorno, intento_id, resultado, "respuesta")
     # Sin respuesta o 'pendiente': el intento sigue en_proceso; lo resuelve el aviso o la
     # conciliacion (E09 §5.1). Nunca se marca rechazado por tiempo.
-    return await _responder(entorno, compra.id, intento_id)
+    desconocido = resultado is None or resultado.estado == "pendiente"
+    return await _responder(entorno, compra.id, intento_id, desconocido=desconocido)
 
 
 # --- T2 (E09 §5.2) -------------------------------------------------------------------------
@@ -530,6 +540,19 @@ async def procesar_resultado_pago(
     await entorno.fallas.punto("despues_de_registrar_cobro")
     if cobrada and compra_id is not None:
         await emitir(entorno, compra_id)
+
+
+def receptor_de_pagos(entorno: Entorno) -> pagos.Receptor:
+    """Lo que ``pagos`` llama al conocer un resultado por el aviso (E03 §7.3)."""
+
+    async def recibir(
+        intento_id: UUID,
+        resultado: pagos.ResultadoCargo,
+        origen: Literal["respuesta", "aviso", "conciliacion"],
+    ) -> None:
+        await procesar_resultado_pago(entorno, intento_id, resultado, origen)
+
+    return recibir
 
 
 async def _registrar_rechazo(

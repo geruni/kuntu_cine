@@ -195,6 +195,26 @@ async def test_rechazo_con_el_apartado_ya_vencido_es_expirada(m: Mundo) -> None:
 # --- sin respuesta y los otros caminos --------------------------------------------------------
 
 
+async def test_el_aviso_llega_mientras_se_espera_y_igual_responde_202(
+    m: Mundo, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Tarjeta lenta: el aviso completa la compra antes de que se agote el tiempo del cobro. El
+    resultado del cobro sigue siendo desconocido: 202 con la compra ya completada (E09 §5.1)."""
+    c = await m.comprar()
+    cobrar = m.pasarela.cobrar
+
+    async def lenta(**datos: Any) -> Any:
+        await cobrar(**datos)
+        aprobado = m.pasarela._cargo(datos["intento_id"], datos["monto_centimos"], "aprobado")
+        await flujo.procesar_resultado_pago(m.entorno, datos["intento_id"], aprobado, "aviso")
+        return None  # sin respuesta: se agoto el tiempo
+
+    monkeypatch.setattr(m.pasarela, "cobrar", lenta)
+    r = await m.pagar(c["id"])
+    assert r.estado == 202 and r.compra["estado"] == "completada", r.compra
+    assert r.compra["pago"]["estado"] == "aprobado"
+
+
 async def test_sin_respuesta_queda_en_proceso_y_202(m: Mundo) -> None:
     c = await m.comprar()
     m.pasarela.resultado = None
@@ -355,6 +375,37 @@ async def test_conciliar_paso_b_retoma_las_cobradas(m: Mundo) -> None:
     m.reloj.avanzar(31)
     await trabajos.conciliar_pagos(_ctx(m))
     assert m.compra(c["id"]).estado == "completada" and len(m.entradas) == 2
+
+
+async def test_conciliar_paso_c(m: Mundo) -> None:
+    """Cargos aprobados de los ultimos 15 min: sin intento → pago sin compra (una vez); con intento
+    en proceso → se resuelve sin esperar los 20 s del paso A (aviso perdido)."""
+    c = await m.comprar()
+    m.pasarela.resultado = None
+    await m.pagar(c["id"])
+    externo = m.pasarela._cargo(uuid4(), 2500, "aprobado")
+    m.pasarela.externos = [
+        externo,
+        pagos.ResultadoCargo(
+            estado="aprobado", referencia_pasarela="car_ext", clave_idempotencia="ext_1",
+            monto_centimos=2500, motivo=None, reintentable=False, medio="tarjeta",
+        ),
+        m.pasarela._cargo(uuid4(), 100, "rechazado"),
+    ]  # fmt: skip
+    await trabajos.conciliar_pagos(_ctx(m))
+    assert m.compra(c["id"]).estado == "completada"
+    intento = next(i for i in m.intentos.values() if i.compra_id == UUID(c["id"]))
+    assert intento.resuelto_por == "conciliacion"
+    assert m.sin_compra == [
+        f"sin_compra:simulada:{externo.referencia_pasarela}",
+        "sin_compra:simulada:car_ext",
+    ]
+    desde, hasta = m.pasarela.ventanas[-1]
+    assert hasta == m.reloj.ahora() and (hasta - desde).total_seconds() == 900
+    await trabajos.conciliar_pagos(_ctx(m))
+    assert len(m.sin_compra) == 2
+    m.pasarela.consulta_falla = True
+    assert await trabajos._paso_c(m.entorno) == 0
 
 
 # --- DELETE /apartados, vistas y acceso -------------------------------------------------------
