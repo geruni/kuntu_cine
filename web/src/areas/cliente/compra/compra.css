@@ -1,0 +1,65 @@
+/* Pasos 3 a 5 y Mis entradas (E12 §2, §5). Viaja con su trozo, bajo demanda. */
+.formulario-compra {
+  display: flex; flex-direction: column; gap: 18px;
+  background: var(--superficie); border: 1px solid var(--borde); border-radius: var(--radio); padding: 16px;
+}
+.formulario-compra ul { margin: 6px 0 0; padding-left: 20px; }
+.lista-items { list-style: none; margin: 0; padding: 0 !important; display: flex; flex-direction: column; gap: 12px; }
+.aviso-documento { font-size: 0.875rem; color: var(--aviso); background: var(--aviso-fondo); border-radius: 6px; padding: 6px 10px; }
+.medios { border: 0; padding: 0; margin: 0; display: flex; flex-direction: column; gap: 8px; }
+.medios legend { font-weight: 600; margin-bottom: 6px; padding: 0; }
+.opcion-medio {
+  display: flex; align-items: center; gap: 10px; min-height: 48px; padding: 8px 12px;
+  border: 1.5px solid var(--borde-fuerte); border-radius: var(--radio); cursor: pointer;
+}
+.opcion-medio input { width: 20px; height: 20px; margin: 0; accent-color: var(--accion); }
+.opcion-medio:has(input:checked) { border-color: var(--accion); background: var(--seleccion); }
+.dos-columnas { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+
+/* Barra fija con el contador y el total (pasos 3 y 4). */
+.barra-apartado {
+  position: sticky; bottom: 0; z-index: 5;
+  display: flex; align-items: center; justify-content: space-between; gap: 8px 16px; flex-wrap: wrap;
+  background: var(--superficie); border: 1px solid var(--borde); border-radius: var(--radio);
+  padding: 10px 14px calc(10px + env(safe-area-inset-bottom, 0px));
+  box-shadow: 0 -4px 12px rgb(20 33 61 / 0.08); font-variant-numeric: tabular-nums;
+}
+.barra-apartado strong { font-size: 1.15rem; }
+.barra-apartado.urgente { background: var(--aviso-fondo); color: var(--aviso); border-color: var(--aviso); border-left-width: 4px; }
+
+.alerta.exito { background: #e7f4ec; color: var(--exito); border-left: 4px solid var(--exito); }
+.alerta.confirmando { display: flex; gap: 12px; align-items: flex-start; }
+.girando {
+  flex: 0 0 auto; width: 22px; height: 22px; margin-top: 2px; border-radius: 50%;
+  border: 3px solid var(--borde); border-top-color: var(--accion); animation: girar 0.9s linear infinite;
+}
+@keyframes girar { to { transform: rotate(360deg); } }
+
+.resumen-compra table { width: 100%; border-collapse: collapse; background: var(--superficie); border-radius: var(--radio); }
+.resumen-compra th, .resumen-compra td { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--borde); }
+.resumen-compra td.precio, .resumen-compra tfoot td { text-align: right; }
+.lista-simple { margin: 0; padding-left: 20px; }
+
+/* Entradas con QR */
+.tarjeta-entrada {
+  background: var(--superficie); border: 1px solid var(--borde); border-radius: var(--radio); padding: 14px;
+  display: flex; flex-direction: column; gap: 12px;
+}
+.datos-entrada { display: flex; flex-direction: column; gap: 4px; }
+.estado-entrada { font-weight: 600; }
+.estado-entrada.vigente { color: var(--exito); }
+.marco-qr { display: flex; flex-direction: column; align-items: center; gap: 8px; }
+/* Fondo blanco propio: el lector necesita el margen claro alrededor del código. */
+.qr { display: block; max-width: 100%; height: auto; background: #fff; image-rendering: pixelated; }
+
+.lista-compras { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 10px; }
+.tarjeta-compra {
+  display: flex; flex-direction: column; gap: 2px; padding: 12px 14px; min-height: 44px;
+  background: var(--superficie); border: 1px solid var(--borde); border-radius: var(--radio);
+  color: var(--texto); text-decoration: none;
+}
+.tarjeta-compra:hover strong { text-decoration: underline; }
+.estado-compra { font-size: 0.875rem; font-weight: 600; color: var(--texto-2); }
+.estado-compra.completada { color: var(--exito); }
+.estado-compra.fallida, .estado-compra.expirada { color: var(--error); }
+details.seccion summary { cursor: pointer; min-height: 44px; display: flex; align-items: center; font-weight: 600; }

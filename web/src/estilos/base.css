@@ -65,7 +65,8 @@ h1:focus { outline: none; }
 .marca { display: inline-flex; align-items: center; gap: 8px; color: #fff; text-decoration: none; font-family: var(--fuente-titulo); font-weight: 800; font-size: 1.1rem; min-height: 44px; }
 .marca img { width: 28px; height: 28px; border-radius: 6px; }
 .marca span { color: var(--oro); }
-.encabezado .cuenta { display: flex; align-items: center; gap: 8px; font-size: 0.9rem; }
+.encabezado .cuenta { display: flex; align-items: center; justify-content: flex-end; flex-wrap: wrap; gap: 0 10px; font-size: 0.9rem; }
+.encabezado .cuenta a { display: inline-flex; align-items: center; min-height: 44px; }
 .encabezado a, .encabezado .boton-enlace { color: #fff; }
 .contenido {
   flex: 1; width: 100%; max-width: 960px; margin: 0 auto;

@@ -4,7 +4,7 @@
 import './asientos.css'
 
 import { useCallback, useEffect, useReducer, useRef, useState, type FormEvent } from 'react'
-import { Link, useLocation, useParams } from 'react-router'
+import { Link, useLocation, useNavigate, useParams } from 'react-router'
 
 import { api, ErrorApi } from '../../../api/cliente'
 import { CanalesEnVivo } from '../../../api/sse'
@@ -13,6 +13,7 @@ import { ErrorConReintento, Esqueleto } from '../../../componentes/Estados'
 import { ExigeSesion } from '../../../componentes/ExigeSesion'
 import { diaYHora, soles } from '../../../componentes/formatos'
 import { Titulo } from '../../../componentes/Titulo'
+import { guardarEnCurso } from '../compra/logica'
 import {
   contadorEnPalabras,
   etiquetasDe,
@@ -77,6 +78,21 @@ function PantallaAsientos({ funcionId }: { funcionId: string }) {
   const [vuelta, setVuelta] = useState(0)
   const refrescar = useRef<() => Promise<void>>(async () => {})
   const funcion = (useLocation().state as FuncionElegida | null) ?? null
+  const navegar = useNavigate()
+
+  /** Paso 3 (E12 §2). Lo que necesita sobrevive a una recarga en sessionStorage. */
+  const continuar = useCallback(
+    (apartadoId: string, desfaseMs: number) => {
+      guardarEnCurso(sessionStorage, {
+        apartadoId,
+        funcionId,
+        desfaseMs,
+        ...(funcion ? { titulo: `${funcion.titulo} · ${diaYHora(funcion.inicia_en)} · ${funcion.sede} · Sala ${funcion.sala}`, peliculaId: funcion.pelicula_id } : {}),
+      })
+      void navegar('/compra/entradas')
+    },
+    [funcion, funcionId, navegar],
+  )
 
   useEffect(() => {
     let vigente = true
@@ -149,15 +165,11 @@ function PantallaAsientos({ funcionId }: { funcionId: string }) {
       const ap = await api.post('/api/v1/apartados', {
         cuerpo: { funcion_id: funcionId, asiento_ids: estado.seleccion },
       })
-      despachar({ tipo: 'apartado', apartado: ap, recibidoMs: Date.now() })
-      const minutos = Math.round((Date.parse(ap.vence_en) - Date.parse(ap.creado_en)) / 60_000)
-      const etiquetas = ap.asientos.map((a) => a.etiqueta)
-      setAviso({
-        clase: 'exito',
-        texto: `Apartamos ${etiquetas.length === 1 ? 'el asiento' : 'los asientos'} ${lista.format(etiquetas)}. Los guardamos para ti ${
-          minutos > 0 ? `${minutos} minutos` : 'unos minutos'
-        }; si no completas la compra, quedarán libres y no se hará ningún cobro.`,
-      })
+      const recibidoMs = Date.now()
+      despachar({ tipo: 'apartado', apartado: ap, recibidoMs })
+      // El mismo desfase que usa el contador del mapa (creado_en es la hora del servidor).
+      const creado = Date.parse(ap.creado_en)
+      continuar(ap.id, Number.isNaN(creado) ? 0 : creado - recibidoMs)
     } catch (e) {
       const r = interpretarRechazo(e, estado)
       if (r.sinPase) {
@@ -279,12 +291,16 @@ function PantallaAsientos({ funcionId }: { funcionId: string }) {
           ) : (
             <>
               <Contador venceEn={estado.miApartado.vence_en} desfaseMs={estado.desfaseMs} alVencer={alVencer} />
-              <button type="button" className="boton ancho" disabled aria-describedby="nota-continuar">
+              <button
+                type="button"
+                className="boton ancho"
+                onClick={() => {
+                  const mio = estado.miApartado
+                  if (mio) continuar(mio.id, estado.desfaseMs)
+                }}
+              >
                 Continuar
               </button>
-              <p id="nota-continuar" className="meta">
-                La elección de entradas y el pago en línea estarán disponibles muy pronto.
-              </p>
               <button type="button" className="boton secundario" onClick={liberar} disabled={ocupado}>
                 Liberar asientos
               </button>

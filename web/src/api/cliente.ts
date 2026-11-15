@@ -23,6 +23,8 @@ export interface Opciones<O> {
   consulta?: EnConsulta<O> extends never ? never : EnConsulta<O>
   cuerpo?: CuerpoDe<O>
   senal?: AbortSignal
+  /** Cabeceras propias de la operación, p. ej. `Idempotency-Key` del pago (E07 §6.3). */
+  cabeceras?: Record<string, string>
 }
 
 /** Error de negocio en problem+json. Solo se compara `codigo` (E07 §2). */
@@ -89,7 +91,7 @@ async function leerProblema(r: Response): Promise<ErrorApi> {
 }
 
 async function pedir<T>(metodo: Metodo, plantilla: string, op: Opciones<unknown>): Promise<T> {
-  const cabeceras: Record<string, string> = { Accept: 'application/json' }
+  const cabeceras: Record<string, string> = { ...op.cabeceras, Accept: 'application/json' }
   if (metodo !== 'get') {
     // E10 §2.3: toda peticion que modifica copia kc_csrf en X-KC-CSRF. Origin lo pone el navegador.
     const csrf = leerCookie('kc_csrf')

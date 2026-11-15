@@ -7,6 +7,9 @@ export default defineConfig(({ mode }) => {
   const env = loadEnv(mode, '..', 'KC_')
   const publica = env.KC_URL_PUBLICA ?? 'https://localhost:8443'
   return {
+    // El navegador tokeniza la tarjeta o el Yape directo en la pasarela (E08 §5.1) con la clave
+    // PÚBLICA. Solo esa variable entra al paquete: `envPrefix` expondría también la secreta.
+    define: { __KC_PASARELA_CLAVE_PUBLICA__: JSON.stringify(env.KC_PASARELA_CLAVE_PUBLICA ?? '') },
     plugins: [
       react(),
       VitePWA({

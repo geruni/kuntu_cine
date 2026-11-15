@@ -5,6 +5,8 @@ import type { Cuenta } from '../api/tipos'
 export interface ValorSesion {
   cuenta: Cuenta | null
   cargando: boolean
+  /** Hay sesión guardada (cookie kc_csrf) pero no se pudo confirmar: sin conexión (E12 §7). */
+  sinConexion: boolean
   establecer: (cuenta: Cuenta | null) => void
   recargar: () => Promise<void>
   salir: () => Promise<void>
