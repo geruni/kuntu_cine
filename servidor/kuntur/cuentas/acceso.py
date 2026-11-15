@@ -72,6 +72,21 @@ def _origen_valido(request: Request, entorno: Entorno) -> bool:
 
 
 async def _usuario(request: Request, respuesta: Response, sesion: SesionBD) -> Usuario:
+    return await _cargar(request, respuesta, sesion)
+
+
+async def _usuario_aparte(request: Request, respuesta: Response) -> Usuario:
+    """Como ``_usuario``, pero en una transaccion propia que se confirma antes del manejador.
+
+    Para las rutas que llaman a un sistema externo (``POST /compras/{id}/pagos``): con
+    ``SesionBD`` la transaccion de la peticion seguiria abierta durante la llamada, y E03 §7.1
+    lo prohibe (registrar intencion → ``COMMIT`` → llamar → registrar resultado).
+    """
+    async with request.app.state.bd.transaccion() as sesion:
+        return await _cargar(request, respuesta, sesion)
+
+
+async def _cargar(request: Request, respuesta: Response, sesion: Any) -> Usuario:
     entorno = entorno_de(request)
     token = request.cookies.get(COOKIE_SESION)
     if not token:
@@ -106,6 +121,12 @@ def _exigir_contrasena_al_dia(usuario: Usuario) -> None:
 
 async def _con_sesion(usuario: Annotated[Usuario, Depends(_usuario)]) -> Usuario:
     # El segundo factor primero: sin el, ni siquiera se revela que permisos tiene (duda 45).
+    exigir_mfa(usuario)
+    _exigir_contrasena_al_dia(usuario)
+    return usuario
+
+
+async def _con_sesion_aparte(usuario: Annotated[Usuario, Depends(_usuario_aparte)]) -> Usuario:
     exigir_mfa(usuario)
     _exigir_contrasena_al_dia(usuario)
     return usuario
@@ -168,6 +189,7 @@ def exigir_permiso(usuario: Usuario, permiso: str, sede_id: UUID | None = None) 
 
 SesionCualquiera = Annotated[Usuario, Depends(_usuario)]
 ConSesion = Annotated[Usuario, Depends(_con_sesion)]
+ConSesionAparte = Annotated[Usuario, Depends(_con_sesion_aparte)]
 Cliente = Annotated[Usuario, Depends(_cliente)]
 
 
@@ -200,7 +222,9 @@ PUBLICA: dict[str, Any] = {CAMPO_ACCESO: "publico"}
 _ETIQUETAS: dict[Any, str] = {
     _cliente: "cliente",
     _con_sesion: "sesion",
+    _con_sesion_aparte: "sesion",
     _usuario: "sesion_sin_mfa",
+    _usuario_aparte: "sesion_sin_mfa",
 }
 _PRIORIDAD = ("cliente", "sesion", "sesion_sin_mfa")
 

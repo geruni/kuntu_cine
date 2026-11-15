@@ -89,7 +89,9 @@ class PasarelaSimulada:
         transporte: httpx.AsyncBaseTransport | None = None,
         reloj_real: Callable[[], float] = time.time,
     ) -> None:
-        self._url = url.rstrip("/")
+        # KC_PASARELA_URL termina en /pasarela/v1 (.env.ejemplo, y asi la exige el reinicio del
+        # simulador); las pruebas de contrato pasan la raiz. Se aceptan las dos formas.
+        self._url = url.rstrip("/").removesuffix("/pasarela/v1")
         self._secreto_webhook = secreto_webhook.encode()
         # La marca del aviso es de la hora real del simulador, no del reloj de negocio: moverlo en
         # una prueba no debe volver invalida una firma recien hecha (duda 80).

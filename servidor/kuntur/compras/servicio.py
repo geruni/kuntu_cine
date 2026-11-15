@@ -1,4 +1,4 @@
-"""Apartados por la API (E07 §6; E09 §4.1). La compra en si llega con T-023.
+"""Apartados por la API (E07 §6; E09 §4.1). La compra y el pago estan en ``flujo``.
 
 Aqui se junta lo que ``inventario`` no puede ver por estar mas abajo (E03 §4): la venta del canal
 (``catalogo``), el pase de la fila (``fila``) y, despues del ``COMMIT``, el aviso en vivo y la
@@ -14,10 +14,13 @@ from uuid import UUID
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from kuntur.catalogo import fachada as catalogo
+from kuntur.compras import dominio, flujo, repositorio
 from kuntur.cuentas.fachada import Usuario, exigir_permiso
 from kuntur.fila import fachada as fila
 from kuntur.inventario import fachada as inventario
+from kuntur.pagos import fachada as pagos
 from kuntur.parametros import fachada as parametros
+from kuntur.plataforma import outbox
 from kuntur.plataforma.errores import ErrorDeNegocio
 
 
@@ -28,6 +31,7 @@ class Posterior:
     canal: str | None = None
     cambios: list[dict[str, Any]] = field(default_factory=list)
     cupo: tuple[str, UUID, datetime] | None = None  # (ambito, cuenta, hasta)
+    compra: dict[str, Any] | None = None  # compra.actualizada
 
 
 async def _funcion(sesion: AsyncSession, funcion_id: UUID) -> Any:
@@ -92,10 +96,40 @@ async def obtener(sesion: AsyncSession, usuario: Usuario, apartado_id: UUID) -> 
 async def cancelar(
     sesion: AsyncSession, usuario: Usuario, apartado_id: UUID, ahora: datetime
 ) -> Posterior:
-    """``DELETE /apartados/{id}``: libera de inmediato. La parte de la compra ``iniciada`` (y el
-    ``ESTADO_INVALIDO`` con un pago en proceso) llega con T-023."""
+    """``DELETE /apartados/{id}``: libera de inmediato. Si habia compra ``iniciada`` sin pago en
+    proceso, pasa a ``expirada``; con un pago en proceso (o ya cobrada) responde
+    ``ESTADO_INVALIDO`` (E07 §6, E05 §2.3)."""
     ap = await _propio(sesion, usuario, apartado_id)
+    # Orden de bloqueo: compra → apartado (liberar_apartado bloquea el apartado).
+    compra = await repositorio.de_apartado(sesion, ap.id, bloquear=True)
+    if compra is not None:
+        intentos = await pagos.intentos_de_compra(sesion, compra.id)
+        if compra.estado == "cobrada" or any(i.estado == "en_proceso" for i in intentos):
+            raise ErrorDeNegocio("ESTADO_INVALIDO", "Hay un pago en proceso.")
     cambios = await inventario.liberar_apartado(sesion, ap.id, "cancelado", ahora)
     if cambios is None:
         raise ErrorDeNegocio("ESTADO_INVALIDO", "El apartado ya no esta activo.")
-    return Posterior(canal=f"funcion:{ap.funcion_id}", cambios=[c.a_json() for c in cambios])
+    posterior = Posterior(canal=f"funcion:{ap.funcion_id}", cambios=[c.a_json() for c in cambios])
+    if compra is not None and await repositorio.pasar(
+        sesion,
+        compra.id,
+        "iniciada",
+        "expirada",
+        ahora,
+        motivo_fin=dominio.MOTIVO_APARTADO_CANCELADO,
+    ):
+        await outbox.publicar(
+            sesion,
+            "compra.expirada",
+            compra.id,
+            {
+                "compra_id": str(compra.id),
+                "cuenta_id": str(usuario.cuenta_id),
+                "motivo": dominio.MOTIVO_APARTADO_CANCELADO,
+            },
+            ahora=ahora,
+        )
+        posterior.compra = flujo.actualizada(
+            compra.id, "expirada", None, dominio.MOTIVO_APARTADO_CANCELADO
+        )
+    return posterior

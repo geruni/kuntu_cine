@@ -5,8 +5,17 @@ from kuntur.fila.servicio import (
     ambito_de,
     exigir_pase,
     extender_cupo,
+    liberar_cupo,
     otorgar_pases,
     tiene_pase,
 )
 
-__all__ = ["GENERAL", "ambito_de", "exigir_pase", "extender_cupo", "otorgar_pases", "tiene_pase"]
+__all__ = [
+    "GENERAL",
+    "ambito_de",
+    "exigir_pase",
+    "extender_cupo",
+    "liberar_cupo",
+    "otorgar_pases",
+    "tiene_pase",
+]

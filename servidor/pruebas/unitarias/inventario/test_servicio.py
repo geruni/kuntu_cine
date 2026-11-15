@@ -1,5 +1,6 @@
 """Servicio de inventario con un repositorio en memoria: el orden de las reglas, precios
-congelados, liberar, el mapa y el trabajo de expirar (E09 §3–4, E07 §4.2, §6.1)."""
+congelados, liberar, vender, y el mapa (E09 §3–4, §5.3; E07 §4.2, §6.1). El trabajo de expirar
+esta en ``compras`` (T-023)."""
 
 from contextlib import asynccontextmanager
 from datetime import UTC, datetime, timedelta
@@ -10,7 +11,7 @@ from uuid import UUID, uuid4
 import pytest
 
 from kuntur.catalogo import fachada as catalogo
-from kuntur.inventario import repositorio, servicio, trabajos
+from kuntur.inventario import repositorio, servicio
 from kuntur.parametros import fachada as parametros
 from kuntur.plataforma import outbox
 from kuntur.plataforma.errores import ErrorDeNegocio
@@ -204,33 +205,58 @@ async def test_orden_de_las_reglas(mem: Memoria) -> None:
     assert (await _codigo(["G-12"], CUENTA))[0] == "APARTADO_ACTIVO_EXISTENTE"
 
 
-async def test_liberar_y_expirar(mem: Memoria) -> None:
+async def test_liberar_y_vencidos(mem: Memoria) -> None:
     r = await _apartar(["D-1", "D-2"])
     apartado_id = UUID(r.apartado["id"])
-    publicados: list[Any] = []
-
-    class Vivo:
-        async def publicar(self, canal: str, tipo: str, datos: Any) -> None:
-            publicados.append((canal, tipo, datos))
-
-    @asynccontextmanager
-    async def transaccion() -> Any:
-        yield Sesion()
-
-    reloj = SimpleNamespace(ahora=lambda: AHORA + timedelta(seconds=481))
-    ctx: Any = SimpleNamespace(
-        reloj=reloj, bd=SimpleNamespace(transaccion=transaccion), extras={"vivo": Vivo()}
-    )
-    assert await trabajos.expirar_apartados(ctx) is False
+    assert await servicio.vencidos(Sesion(), AHORA) == []  # type: ignore[arg-type]
+    despues = AHORA + timedelta(seconds=481)
+    assert await servicio.vencidos(Sesion(), despues) == [apartado_id]  # type: ignore[arg-type]
+    cambios = await servicio.liberar_apartado(Sesion(), apartado_id, "vencido", despues)  # type: ignore[arg-type]
+    assert cambios is not None and {c.estado for c in cambios} == {"libre"}
     assert mem.apartados[apartado_id].estado == "vencido"
-    ((canal, tipo, datos),) = publicados
-    assert (canal, tipo) == (f"funcion:{FUNCION.id}", "asientos.cambiados")
-    assert {c["estado"] for c in datos["cambios"]} == {"libre"}
     assert mem.eventos == ["apartado.creado", "apartado.liberado"]
     # Ya no esta activo: liberar otra vez no hace nada.
     otra = await servicio.liberar_apartado(Sesion(), apartado_id, "cancelado", AHORA)  # type: ignore[arg-type]
     assert otra is None
     assert await servicio.liberar_apartado(Sesion(), uuid4(), "cancelado", AHORA) is None  # type: ignore[arg-type]
+
+
+async def test_vender(mem: Memoria, monkeypatch: pytest.MonkeyPatch) -> None:
+    """T3 (E09 §5.3): asientos congelados, bloqueo en orden y ``apartado → vendido``."""
+    r = await _apartar(["E-1", "E-2"])
+    apartado_id = UUID(r.apartado["id"])
+    ap = mem.apartados[apartado_id]
+    congelados = await servicio.asientos_congelados(Sesion(), ap)  # type: ignore[arg-type]
+    assert sorted(a.etiqueta for a in congelados) == ["E-1", "E-2"]
+    assert all(a.precios_por_tipo["adulto"] == a.precio_adulto_centimos for a in congelados)
+    assert all("adulto" in a.tipos_permitidos for a in congelados)
+
+    async def bloquear(_s: Any, a: UUID) -> list[UUID]:
+        return sorted(e.asiento_id for e in mem.estados.values() if e.apartado_id == a)
+
+    async def vender(_s: Any, a: UUID, ids: list[UUID], entradas: list[UUID], _t: Any) -> Any:
+        hechos = []
+        for i, e in zip(ids, entradas, strict=True):
+            fila = mem.estados[i]
+            if fila.apartado_id != a or fila.estado != "apartado":
+                continue  # como el WHERE del UPDATE real
+            fila.estado, fila.apartado_id, fila.version = "vendido", None, fila.version + 1
+            fila.entrada_id = e
+            hechos.append(fila)
+        return hechos
+
+    monkeypatch.setattr(repositorio, "bloquear_asientos_de_apartado", bloquear)
+    monkeypatch.setattr(repositorio, "marcar_vendidos", vender)
+    ids = await servicio.bloquear_asientos_de_apartado(Sesion(), apartado_id)  # type: ignore[arg-type]
+    assert ids == sorted(ids) and len(ids) == 2
+    entradas = {i: uuid4() for i in ids}
+    cambios = await servicio.marcar_vendidos(Sesion(), apartado_id, entradas, AHORA)  # type: ignore[arg-type]
+    assert {c.estado for c in cambios} == {"vendido"}
+    assert ap.estado == "convertido"
+    assert {mem.estados[i].entrada_id for i in ids} == set(entradas.values())
+    # Si algo cambio con el bloqueo tomado, no se vende a medias.
+    with pytest.raises(RuntimeError):
+        await servicio.marcar_vendidos(Sesion(), apartado_id, entradas, AHORA)  # type: ignore[arg-type]
 
 
 async def test_mapa(mem: Memoria) -> None:

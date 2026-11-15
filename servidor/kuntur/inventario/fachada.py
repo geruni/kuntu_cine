@@ -1,7 +1,7 @@
 """Inventario: lo unico que otros modulos (y ``principal``) importan de aqui (E03 §5).
 
 Alta de ``asiento_funcion`` (T-011), apartar, liberar, expirar y el mapa (T-018). Sugerencias
-(T-019); ``marcar_vendidos`` con las compras (T-023); los bloqueos con T-042.
+(T-019); ``marcar_vendidos`` y lo que necesita la compra (T-023); los bloqueos con T-042.
 """
 
 from collections.abc import Sequence
@@ -14,31 +14,41 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from kuntur.inventario import dominio, repositorio
 from kuntur.inventario.servicio import (
+    LOTE_EXPIRAR,
+    AsientoCongelado,
     Cambio,
     Resultado,
     Titular,
     apartado_de,
     apartar,
+    asientos_congelados,
+    bloquear_asientos_de_apartado,
     liberar_apartado,
     mapa,
+    marcar_vendidos,
     sugerir,
+    vencidos,
     vista_apartado,
 )
-from kuntur.inventario.trabajos import expirar_apartados
 
 __all__ = [
+    "LOTE_EXPIRAR",
+    "AsientoCongelado",
     "Cambio",
     "Resultado",
     "Titular",
     "apartado_de",
     "apartar",
+    "asientos_congelados",
+    "bloquear_asientos_de_apartado",
     "crear_asientos_de_funciones",
     "dominio",
-    "expirar_apartados",
     "liberar_apartado",
     "mapa",
+    "marcar_vendidos",
     "ocupaciones",
     "sugerir",
+    "vencidos",
     "vista_apartado",
 ]
 

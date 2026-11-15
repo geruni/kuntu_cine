@@ -4,10 +4,10 @@ import asyncio
 import uuid
 from collections.abc import AsyncIterator
 from datetime import UTC, datetime
-from typing import Literal
+from typing import Any, Literal
 
 import pytest
-from sqlalchemy import text
+from sqlalchemy import event, text
 from sqlalchemy.exc import IntegrityError
 
 from kuntur.pagos import fachada as pagos
@@ -19,11 +19,25 @@ AHORA = datetime(2026, 11, 14, 15, 0, tzinfo=UTC)
 
 
 @pytest.fixture
-async def bd(url_bd_app: str) -> AsyncIterator[BaseDatos]:
-    base = BaseDatos(url_bd_app, tamano=12, desborde=4)
+async def bd(url_bd: str) -> AsyncIterator[BaseDatos]:
+    """Desde T-023, ``intento_pago.compra_id`` tiene FK a ``compra`` (duda 85). Estas pruebas miden
+    los indices unicos del intento, no la compra: su conexion (superusuario) desactiva los
+    disparadores de FK con ``session_replication_role = replica``, solo en esta conexion."""
+    base = BaseDatos(url_bd, tamano=12, desborde=4)
+
+    @event.listens_for(base.motor.sync_engine, "connect")
+    def _sin_fk(conexion: Any, _registro: Any) -> None:
+        cursor = conexion.cursor()
+        cursor.execute("SET session_replication_role = replica")
+        cursor.close()
+
     try:
         yield base
     finally:
+        async with base.transaccion() as s:
+            await s.execute(
+                text("DELETE FROM intento_pago WHERE compra_id NOT IN (SELECT id FROM compra)")
+            )
         await base.cerrar()
 
 

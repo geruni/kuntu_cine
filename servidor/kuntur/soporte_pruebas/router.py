@@ -1,8 +1,7 @@
 """Rutas ``/api/prueba/*`` (V03 §2). Todas exigen ``X-KC-Clave-Prueba``.
 
-Rutas de V03 §2 que aun no estan porque dependen de modulos que no existen todavia: ``/pases`` y
-``/fila/{ambito}`` (fila), ``/compras-completadas`` (compras) y ``/cuadre-dinero`` (pagos y
-simulador). Responden ``404`` hasta que llegue su tarea.
+Ruta de V03 §2 que aun no esta porque depende de un modulo que no existe todavia: ``/fila/{ambito}``
+(fila). Responde ``404`` hasta que llegue su tarea.
 """
 
 from typing import Annotated, Any, Literal
@@ -193,8 +192,28 @@ async def desactivar_fallas(request: Request) -> dict[str, dict[str, str]]:
 @router.post("/trabajos/{nombre}")
 async def ejecutar_trabajo(nombre: str, request: Request) -> dict[str, float]:
     e = _estado(request)
-    ctx = servicio.contexto_trabajos(e.bd, e.reloj, e.fallas, e.redis, e.config)
+    ctx = servicio.contexto_trabajos(e.bd, e.reloj, e.fallas, e.redis, e.config, e.compras)
     return await servicio.ejecutar_trabajo(nombre, ctx)
+
+
+class PedidoCompraCompletada(EsquemaEntrada):
+    cuenta_id: UUID
+    funcion_id: UUID
+    etiquetas: list[str] = Field(min_length=1, max_length=10)
+    tipos: list[str] | None = Field(default=None, max_length=10)
+    medio: Literal["yape", "tarjeta", "efectivo"] | None = None
+
+
+@router.post("/compras-completadas")
+async def compras_completadas(pedido: PedidoCompraCompletada, request: Request) -> dict[str, Any]:
+    e = _estado(request)
+    return await servicio.compra_completada(e.config, e.redis, e.compras, pedido.model_dump())
+
+
+@router.get("/cuadre-dinero")
+async def cuadre_dinero(request: Request) -> dict[str, Any]:
+    e = _estado(request)
+    return await servicio.cuadre_dinero(e.config, e.bd)
 
 
 @router.get("/invariantes")

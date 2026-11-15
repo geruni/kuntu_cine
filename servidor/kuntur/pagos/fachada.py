@@ -7,6 +7,7 @@ conciliacion y los reembolsos llegan con T-024 a T-026.
 ``compras`` usa solo esta fachada: nunca un adaptador (CA-RNF-COM-02-1).
 """
 
+from datetime import datetime
 from typing import Any
 from uuid import UUID
 
@@ -52,6 +53,7 @@ __all__ = [
     "intento",
     "intento_por_clave",
     "intentos_de_compra",
+    "intentos_en_proceso_antes_de",
     "misma_peticion",
     "registrar_intento",
 ]
@@ -93,6 +95,12 @@ async def intento_por_clave(
     sesion: AsyncSession, compra_id: UUID, clave_idempotencia: UUID
 ) -> IntentoPago | None:
     return await repositorio.por_clave(sesion, compra_id, clave_idempotencia)
+
+
+async def intentos_en_proceso_antes_de(
+    sesion: AsyncSession, limite_en: datetime, n: int
+) -> list[IntentoPago]:
+    return await repositorio.en_proceso_antes_de(sesion, limite_en, n)
 
 
 async def intentos_de_compra(sesion: AsyncSession, compra_id: UUID) -> list[IntentoPago]:

@@ -279,8 +279,66 @@ async def liberar_apartado(
     return [Cambio(f.asiento_id, "libre", f.version) for f in liberados]
 
 
-async def apartado_de(sesion: AsyncSession, apartado_id: UUID) -> Any:
-    return await repositorio.apartado(sesion, apartado_id)
+async def apartado_de(sesion: AsyncSession, apartado_id: UUID, *, bloquear: bool = False) -> Any:
+    return await repositorio.apartado(sesion, apartado_id, bloquear=bloquear)
+
+
+# --- venta (E09 §5.3) --------------------------------------------------------------------
+
+
+@dataclass(frozen=True)
+class AsientoCongelado:
+    """Lo que el apartado congelo para un asiento, con su etiqueta y tipo (para crear la compra)."""
+
+    asiento_id: UUID
+    etiqueta: str
+    tipo: str
+    precio_adulto_centimos: int
+    precios_por_tipo: dict[str, int]
+    tipos_permitidos: list[str]
+    detalle_precio: Any
+
+
+async def asientos_congelados(sesion: AsyncSession, ap: Any) -> list[AsientoCongelado]:
+    funcion = await catalogo.obtener_funcion(sesion, ap.funcion_id)
+    plano = _plano(await catalogo.plano_de_sala(sesion, funcion.sala_id))
+    resultado = []
+    for fila in await repositorio.asientos_de_apartado(sesion, ap.id):
+        a = plano[fila.asiento_id]
+        precios_tipo: dict[str, int] = _jsonb(fila.precios_por_tipo)
+        resultado.append(
+            AsientoCongelado(
+                asiento_id=fila.asiento_id,
+                etiqueta=a.etiqueta,
+                tipo=a.tipo,
+                precio_adulto_centimos=int(fila.precio_adulto_centimos),
+                precios_por_tipo=precios_tipo,
+                tipos_permitidos=dominio.tipos_permitidos(a.tipo, list(precios_tipo)),
+                detalle_precio=_jsonb(fila.detalle_precio),
+            )
+        )
+    return resultado
+
+
+async def bloquear_asientos_de_apartado(sesion: AsyncSession, apartado_id: UUID) -> list[UUID]:
+    return await repositorio.bloquear_asientos_de_apartado(sesion, apartado_id)
+
+
+async def marcar_vendidos(
+    sesion: AsyncSession, apartado_id: UUID, entradas: dict[UUID, UUID], ahora: datetime
+) -> list[Cambio]:
+    """``apartado → vendido`` (con su ``entrada_id``) y el apartado ``activo → convertido``, en la
+    transaccion de quien llama (E05 §2.1). Quien llama ya bloqueo el apartado y sus asientos y
+    verifico que siguen siendo suyos: si algo cambio igual, se lanza y se revierte todo."""
+    asiento_ids = sorted(entradas)
+    marcados = await repositorio.marcar_vendidos(
+        sesion, apartado_id, asiento_ids, [entradas[a] for a in asiento_ids], ahora
+    )
+    if len(marcados) != len(asiento_ids):
+        raise RuntimeError("asiento_funcion cambio con el bloqueo tomado")
+    if not await repositorio.cerrar_apartado(sesion, apartado_id, "convertido", ahora):
+        raise RuntimeError("el apartado dejo de estar activo con el bloqueo tomado")
+    return [Cambio(m.asiento_id, "vendido", m.version) for m in marcados]
 
 
 async def vencidos(sesion: AsyncSession, ahora: datetime) -> list[UUID]:

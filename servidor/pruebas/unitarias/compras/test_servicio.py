@@ -9,7 +9,7 @@ from uuid import uuid4
 import pytest
 
 from kuntur.catalogo import fachada as catalogo
-from kuntur.compras import servicio
+from kuntur.compras import repositorio, servicio
 from kuntur.cuentas.fachada import Usuario
 from kuntur.fila import fachada as fila
 from kuntur.inventario import fachada as inventario
@@ -66,6 +66,11 @@ def entorno(monkeypatch: pytest.MonkeyPatch) -> dict[str, Any]:
     monkeypatch.setattr(inventario, "liberar_apartado", liberar)
     monkeypatch.setattr(inventario, "vista_apartado", vista)
     monkeypatch.setattr(parametros, "valor", valor)
+
+    async def sin_compra(*_: Any, **__: Any) -> Any:
+        return None
+
+    monkeypatch.setattr(repositorio, "de_apartado", sin_compra)
     return estado
 
 
@@ -124,3 +129,4 @@ async def test_obtener_y_cancelar(entorno: dict[str, Any]) -> None:
     entorno["liberados"] = [inventario.Cambio(uuid4(), "libre", 2)]
     posterior = await servicio.cancelar(None, CLIENTE, propio.id, AHORA)  # type: ignore[arg-type]
     assert posterior.canal == f"funcion:{propio.funcion_id}" and posterior.cupo is None
+    assert posterior.compra is None
