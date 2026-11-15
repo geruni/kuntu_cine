@@ -15,7 +15,7 @@ Reglas que este archivo no rompe (G01 §4):
 
 from collections.abc import Awaitable, Callable, Sequence
 from dataclasses import dataclass, field
-from datetime import datetime
+from datetime import datetime, timedelta
 from typing import Any, Literal
 from uuid import UUID
 
@@ -206,7 +206,9 @@ async def vista(
         )
         if con_entradas
         else [],
-        "reembolsos": [],  # llegan con T-025
+        "reembolsos": [
+            pagos.vista_reembolso(r) for r in await pagos.reembolsos_de_compra(sesion, compra.id)
+        ],
         "comprobantes": [],  # llegan con T-026
         "motivo_fin": compra.motivo_fin,
     }
@@ -698,8 +700,20 @@ async def _emitir_venta(
             sesion, compra.id, "cobrada", "reembolsando", ahora, motivo_fin=motivo
         ):
             raise RuntimeError("la compra dejo de estar cobrada con el bloqueo tomado")
-        # pagos.solicitar_reembolso(intento aprobado, total, 'falla_post_cobro',
-        # 'falla:<compra_id>') llega con T-025 (la tabla reembolso es suya; duda 99).
+        # En la misma transaccion: si se revierte, no queda ni la compra en reembolsando ni el
+        # reembolso (E09 §5.3).
+        aprobado = next(
+            i for i in await pagos.intentos_de_compra(sesion, compra.id) if i.estado == "aprobado"
+        )
+        await pagos.solicitar_reembolso(
+            sesion,
+            aprobado.id,
+            compra.total_centimos,
+            motivo,
+            [],
+            f"falla:{compra.id}",
+            ahora,
+        )
         if ap.estado == "activo":
             liberados = await inventario.liberar_apartado(sesion, ap.id, "fallido", ahora)
             avisos.asientos_de(ap.funcion_id, liberados or [])
@@ -713,3 +727,119 @@ async def _emitir_venta(
         avisos.compra.append(actualizada(compra.id, "reembolsando", "aprobado", motivo))
     if compra.cuenta_id is not None and compra.canal == "web":
         avisos.liberar_cupo = (ap.ambito_fila, compra.cuenta_id)
+
+
+# --- cancelacion por el cliente (E09 §7) ---------------------------------------------------
+
+MOTIVO_CANCELACION = "cancelacion_cliente"
+
+
+async def cancelar(
+    sesion: AsyncSession, entorno: Entorno, usuario: Usuario, compra_id: UUID, ahora: datetime
+) -> tuple[dict[str, Any], Avisos]:
+    """``POST /compras/{id}/cancelacion`` (RF-CLI-16, RN-27, RN-28, RN-30), en la transaccion de
+    la peticion: no llama a la pasarela (el reembolso lo envia ``procesar_reembolsos``).
+
+    Orden de bloqueo: ``compra`` → ``asiento_funcion`` (por ``asiento_id``) → ``entrada`` →
+    ``intento_pago``.
+    """
+    compra = await repositorio.obtener(sesion, compra_id, bloquear=True)
+    if usuario.es_cliente:
+        compra = _propia(compra, usuario)
+    else:
+        # Taquilla solo cancela compras de taquilla de su sede (E07 §6).
+        sede_id = None if compra is None else (await _funcion(sesion, compra.funcion_id)).sede_id
+        exigir_permiso(usuario, "taquilla.vender", sede_id)
+        if compra is None or compra.canal != "taquilla":
+            raise _no_existe()
+    if compra.estado != "completada" or compra.origen == "regularizacion":
+        raise ErrorDeNegocio("ESTADO_INVALIDO", "Esta compra no se puede cancelar.")
+    filas = await entradas.de_compra(sesion, compra.id)
+    vigentes = [e for e in filas if e.estado == "vigente"]
+    # Tras un cambio de funcion (§8) las entradas son de la funcion destino.
+    funcion = await _funcion(sesion, vigentes[0].funcion_id if vigentes else compra.funcion_id)
+    plazo = timedelta(minutes=await parametros.valor(sesion, "reembolso_plazo_min"))
+    if ahora > funcion.inicia_en - plazo:
+        raise ErrorDeNegocio("FUERA_DE_PLAZO", "Ya paso el plazo para cancelar.")
+    if any(e.estado == "en_reventa" for e in filas):
+        raise ErrorDeNegocio("ESTADO_INVALIDO", "Retira primero la oferta de reventa.")
+    if not vigentes:
+        raise ErrorDeNegocio("ESTADO_INVALIDO", "La compra no tiene entradas vigentes.")
+
+    ids = [e.id for e in vigentes]
+    await inventario.bloquear_vendidos(sesion, funcion.id, ids)
+    anuladas = await entradas.anular(sesion, ids, "reembolso", ahora)
+    if not anuladas:
+        raise ErrorDeNegocio("ESTADO_INVALIDO", "La compra no tiene entradas vigentes.")
+    cambios = await inventario.liberar_vendidos(sesion, funcion.id, anuladas, ahora)
+    precio = {e.id: e.precio_centimos for e in vigentes}
+    aprobado = next(
+        i for i in await pagos.intentos_de_compra(sesion, compra.id) if i.estado == "aprobado"
+    )
+    await pagos.solicitar_reembolso(
+        sesion,
+        aprobado.id,
+        sum(precio[e] for e in anuladas),
+        MOTIVO_CANCELACION,
+        anuladas,
+        f"cancelacion:{compra.id}",
+        ahora,
+        solicitado_por=usuario.cuenta_id,
+    )
+    avisos = Avisos()
+    avisos.asientos_de(funcion.id, cambios)
+    avisos.compra.append(actualizada(compra.id, compra.estado, "aprobado", None))
+    return await vista(sesion, entorno, compra, ahora), avisos
+
+
+# --- suscriptor de reembolso.completado (E09 §5.8) -----------------------------------------
+
+_SIN_EFECTO = ("pago_sin_compra", "pago_a_vendedor_reventa")
+_POR_CANCELACION = ("cancelacion_cliente", "cancelacion_funcion", "manual_reclamo")
+_ANULADA_DEVUELTA = ("reembolso", "funcion_cancelada")
+
+
+async def al_completar_reembolso(sesion: AsyncSession, evento: outbox.Evento) -> None:
+    """Avanza la compra segun la tabla de E09 §5.8. Idempotente: ``UPDATE … WHERE estado``."""
+    datos = evento.datos
+    motivo, compra_id = datos.get("motivo"), datos.get("compra_id")
+    if motivo in _SIN_EFECTO or compra_id is None:
+        return
+    compra = await repositorio.obtener(sesion, UUID(str(compra_id)), bloquear=True)
+    if compra is None:
+        return
+    ahora = evento.creado_en
+    paso = False
+    if motivo == dominio.MOTIVO_FALLA_POST_COBRO:
+        paso = await repositorio.pasar(sesion, compra.id, "reembolsando", "reembolsada", ahora)
+    elif motivo in _POR_CANCELACION and compra.estado == "completada":
+        if compra.origen == "regularizacion":
+            completados = [
+                r for r in await pagos.reembolsos_de_compra(sesion, compra.id)
+                if r.estado == "completado"
+            ]  # fmt: skip
+            listo = sum(r.monto_centimos for r in completados) >= compra.total_centimos
+        else:
+            filas = await entradas.de_compra(sesion, compra.id)
+            listo = bool(filas) and all(
+                e.estado == "anulada" and e.motivo_anulacion in _ANULADA_DEVUELTA for e in filas
+            )
+        if listo:
+            paso = await repositorio.pasar(sesion, compra.id, "completada", "reembolsada", ahora)
+    if paso:
+        devuelto = sum(
+            r.monto_centimos
+            for r in await pagos.reembolsos_de_compra(sesion, compra.id)
+            if r.estado == "completado"
+        )
+        await outbox.publicar(
+            sesion,
+            "compra.reembolsada",
+            compra.id,
+            {
+                "compra_id": str(compra.id),
+                "cuenta_id": None if compra.cuenta_id is None else str(compra.cuenta_id),
+                "monto_centimos": devuelto,
+            },
+            ahora=ahora,
+        )

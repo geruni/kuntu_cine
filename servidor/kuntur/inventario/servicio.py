@@ -341,6 +341,23 @@ async def marcar_vendidos(
     return [Cambio(m.asiento_id, "vendido", m.version) for m in marcados]
 
 
+async def bloquear_vendidos(
+    sesion: AsyncSession, funcion_id: UUID, entrada_ids: Sequence[UUID]
+) -> list[UUID]:
+    """Primer paso de una devolucion: bloquea los asientos (orden ``asiento_id``) **antes** de
+    tocar las entradas, como pide el orden de bloqueo (``asiento_funcion`` → ``entrada``)."""
+    return await repositorio.bloquear_vendidos(sesion, funcion_id, entrada_ids)
+
+
+async def liberar_vendidos(
+    sesion: AsyncSession, funcion_id: UUID, entrada_ids: Sequence[UUID], ahora: datetime
+) -> list[Cambio]:
+    """``vendido → libre`` para los asientos de esas entradas (RN-30). Quien llama ya los bloqueo
+    con ``bloquear_vendidos`` y ya anulo las entradas."""
+    filas = await repositorio.liberar_vendidos(sesion, funcion_id, entrada_ids, ahora)
+    return [Cambio(f.asiento_id, "libre", f.version) for f in filas]
+
+
 async def vencidos(sesion: AsyncSession, ahora: datetime) -> list[UUID]:
     return await repositorio.vencidos(sesion, ahora, LOTE_EXPIRAR)
 

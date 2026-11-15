@@ -346,6 +346,12 @@ async def de_cuenta(
     return {"items": await _vistas(sesion, cifrador, ordenadas, ahora)}
 
 
+async def de_compra(sesion: AsyncSession, compra_id: UUID) -> list[Any]:
+    """Las filas de las entradas de una compra (estado, funcion, asiento, precio), sin bloqueo:
+    ``anular`` bloquea y vuelve a mirar el estado."""
+    return await repositorio.de_compra(sesion, compra_id)
+
+
 async def vistas_de_compra(
     sesion: AsyncSession, cifrador: Cifrador, compra_id: UUID, ahora: datetime
 ) -> list[dict[str, Any]]:

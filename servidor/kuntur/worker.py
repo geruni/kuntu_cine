@@ -30,6 +30,7 @@ from sqlalchemy import text
 from kuntur.auditoria import fachada as auditoria
 from kuntur.cartelera import fachada as cartelera
 from kuntur.catalogo import fachada as catalogo
+from kuntur.compras import eventos as eventos_compras
 from kuntur.compras import fachada as compras
 from kuntur.entradas import fachada as entradas
 from kuntur.pagos import fachada as pagos
@@ -214,6 +215,7 @@ def trabajos_del_sistema() -> list[Trabajo]:
         Trabajo("actualizar_estados_funcion", catalogo.actualizar_estados_funcion, cada_seg=60.0),
         Trabajo("expirar_apartados", compras.expirar_apartados, cada_seg=5.0),
         Trabajo("conciliar_pagos", compras.conciliar_pagos, cada_seg=60.0),
+        Trabajo("procesar_reembolsos", pagos.procesar_reembolsos, cada_seg=30.0),
     ]
 
 
@@ -228,6 +230,7 @@ def crear_contexto(config: Config) -> ContextoTrabajo:
     )
     ctx = ContextoTrabajo(bd=bd, reloj=reloj, fallas=fallas, redis=cliente_redis, config=config)
     ctx.extras["despachador"] = outbox.Despachador(bd, reloj, fallas)
+    eventos_compras.registrar()
     # La conciliacion cobra, consulta y emite como la API: la misma pasarela y los mismos
     # cifradores (las entradas se firman con la llave de entradas).
     ctx.extras["pagos"] = pagos.crear_servicio_pagos(config, cliente_redis, reloj)
