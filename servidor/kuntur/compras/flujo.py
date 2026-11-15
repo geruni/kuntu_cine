@@ -25,6 +25,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from kuntur.catalogo import fachada as catalogo
 from kuntur.compras import dominio, repositorio
+from kuntur.comprobantes import fachada as comprobantes
 from kuntur.cuentas.fachada import Usuario, exigir_permiso
 from kuntur.entradas import fachada as entradas
 from kuntur.fila import fachada as fila
@@ -37,7 +38,7 @@ from kuntur.plataforma.cripto import Cifrador
 from kuntur.plataforma.dinero import a_texto
 from kuntur.plataforma.errores import ErrorDeNegocio
 from kuntur.plataforma.fallas import PuntosDeFalla
-from kuntur.plataforma.reloj import Reloj, en_lima
+from kuntur.plataforma.reloj import ZONA_LIMA, Reloj, en_lima
 
 AAD_DOCUMENTO = "compra.receptor_doc_cifrado"  # E10 §6: "<tabla>.<columna>"
 INTENTOS_CODIGO = 5
@@ -209,7 +210,7 @@ async def vista(
         "reembolsos": [
             pagos.vista_reembolso(r) for r in await pagos.reembolsos_de_compra(sesion, compra.id)
         ],
-        "comprobantes": [],  # llegan con T-026
+        "comprobantes": await comprobantes.resumenes_de_compra(sesion, compra.id),
         "motivo_fin": compra.motivo_fin,
     }
 
@@ -243,6 +244,66 @@ async def de_cuenta(
 async def codigos_de(sesion: AsyncSession, compra_ids: Sequence[UUID]) -> dict[UUID, str]:
     """Para ``entradas.registrar_codigos_compra`` (duda 90)."""
     return await repositorio.codigos(sesion, compra_ids)
+
+
+# --- comprobantes (E09 §17.1; comprobantes es N4: se lo pasa principal) -----------------
+
+
+def _linea(tipo_entrada: str, titulo: str, inicia_en: datetime, etiqueta: str | None) -> str:
+    momento = inicia_en.astimezone(ZONA_LIMA).strftime("%d/%m %H:%M")
+    tipo = tipo_entrada.replace("_", " ")
+    titulo = titulo if len(titulo) <= 150 else titulo[:149] + "…"
+    return f"Entrada {tipo} - {titulo} - {momento} - {etiqueta or '?'}"
+
+
+def datos_para_comprobante(cifrador_datos: Cifrador) -> comprobantes.FuenteVenta:
+    """La boleta o factura de una compra: total, lineas y receptor (el documento, descifrado
+    solo en memoria para que ``comprobantes`` lo vuelva a cifrar con su propio AAD)."""
+
+    async def fuente(sesion: AsyncSession, compra_id: UUID) -> comprobantes.DatosVenta | None:
+        compra = await repositorio.obtener(sesion, compra_id)
+        receptor = await repositorio.receptor(sesion, compra_id)
+        if compra is None or receptor is None:
+            return None
+        funcion = await _funcion(sesion, compra.funcion_id)
+        etiquetas = {
+            a.id: a.etiqueta for a in await catalogo.plano_de_sala(sesion, funcion.sala_id)
+        }
+        items = sorted(
+            await repositorio.items(sesion, compra_id),
+            key=lambda i: (etiquetas.get(i.asiento_id) or "", i.asiento_id),
+        )
+        return comprobantes.DatosVenta(
+            compra_id=compra.id,
+            tipo=compra.comprobante_tipo,
+            total_centimos=compra.total_centimos,
+            lineas=[
+                {
+                    "descripcion": _linea(
+                        i.tipo_entrada,
+                        funcion.titulo,
+                        funcion.inicia_en,
+                        etiquetas.get(i.asiento_id),
+                    ),
+                    "cantidad": 1,
+                    "precio_centimos": i.precio_centimos,
+                }
+                for i in items
+            ],
+            receptor_doc_tipo=receptor.receptor_doc_tipo,
+            receptor_doc_numero=None
+            if receptor.receptor_doc_cifrado is None
+            else cifrador_datos.descifrar(bytes(receptor.receptor_doc_cifrado), AAD_DOCUMENTO),
+            receptor_nombre=receptor.receptor_nombre,
+        )
+
+    return fuente
+
+
+async def cuenta_de_compra(sesion: AsyncSession, compra_id: UUID) -> tuple[bool, UUID | None]:
+    """Para el permiso "dueno" de ``comprobantes`` (E07 §10)."""
+    compra = await repositorio.obtener(sesion, compra_id)
+    return (False, None) if compra is None else (True, compra.cuenta_id)
 
 
 # --- crear (E07 §6.2) ----------------------------------------------------------------------

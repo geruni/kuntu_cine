@@ -17,6 +17,9 @@ from kuntur.catalogo.router import router as router_catalogo
 from kuntur.compras import eventos as eventos_compras
 from kuntur.compras import fachada as compras
 from kuntur.compras.router import router as router_compras
+from kuntur.comprobantes import eventos as eventos_comprobantes
+from kuntur.comprobantes import fachada as comprobantes
+from kuntur.comprobantes.router import router as router_comprobantes
 from kuntur.cuentas import fachada as cuentas
 from kuntur.cuentas.router import router as router_cuentas
 from kuntur.entradas import fachada as entradas
@@ -105,6 +108,7 @@ def crear_app(config: Config | None = None) -> FastAPI:
         },
     )
     cifrador_entradas = entradas.crear_cifrador(config)
+    cifrador_datos = Cifrador(config.llave_datos())
     entorno_compras = compras.Entorno(
         bd=bd,
         reloj=reloj,
@@ -112,14 +116,20 @@ def crear_app(config: Config | None = None) -> FastAPI:
         redis=cliente_redis,
         pagos=servicio_pagos,
         cifrador_entradas=cifrador_entradas,
-        cifrador_datos=Cifrador(config.llave_datos()),
+        cifrador_datos=cifrador_datos,
         vivo=canal_vivo,
     )
     # El aviso de la pasarela (pagos, N5) aplica el resultado con compras (N6), igual que la
     # respuesta y la conciliacion (E03 §7.3, E09 §5.5).
     pagos.registrar_receptor(compras.receptor_de_pagos(entorno_compras))
+    # comprobantes (N4) arma la boleta con los datos de la compra (N6) y su dueno (E03 §7.3).
+    proveedor_comprobantes = comprobantes.crear_proveedor(config)
+    comprobantes.configurar(
+        cifrador_datos, compras.datos_para_comprobante(cifrador_datos), compras.cuenta_de_compra
+    )
     # La API tambien despacha la bandeja en pruebas (/api/prueba/trabajos/despachar_outbox).
     eventos_compras.registrar()
+    eventos_comprobantes.registrar()
 
     @asynccontextmanager
     async def ciclo_de_vida(_: FastAPI) -> AsyncIterator[None]:
@@ -129,6 +139,8 @@ def crear_app(config: Config | None = None) -> FastAPI:
         await canal_vivo.repartidor.detener()
         if servicio_pagos is not None:
             await servicio_pagos.cerrar()
+        if proveedor_comprobantes is not None:
+            await proveedor_comprobantes.cerrar()
         await bd.cerrar()
         await cliente_redis.aclose()
 
@@ -150,6 +162,7 @@ def crear_app(config: Config | None = None) -> FastAPI:
     app.state.pagos = servicio_pagos
     app.state.cifrador_entradas = cifrador_entradas
     app.state.compras = entorno_compras
+    app.state.comprobantes = proveedor_comprobantes
 
     errores.instalar(app)
     # El ultimo agregado es el mas externo: la traza envuelve todo, incluso al reloj.
@@ -165,6 +178,7 @@ def crear_app(config: Config | None = None) -> FastAPI:
     app.include_router(router_precios, prefix=PREFIJO_API)
     app.include_router(router_compras, prefix=PREFIJO_API)
     app.include_router(router_entradas, prefix=PREFIJO_API)
+    app.include_router(router_comprobantes, prefix=PREFIJO_API)
     app.include_router(router_aprobaciones, prefix=PREFIJO_API)
     app.include_router(router_pagos, prefix=PREFIJO_API)
     # parametros esta por debajo de cuentas (E03 §4): el permiso se lo pone principal (duda 17).

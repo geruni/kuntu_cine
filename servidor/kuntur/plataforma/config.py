@@ -54,6 +54,11 @@ class Config(BaseSettings):
     pasarela_clave_publica: str = ""  # la usa el navegador para tokenizar: no es secreta
     pasarela_secreto_webhook: SecretStr = SecretStr("")
 
+    # Proveedor de comprobantes (E02 §4, §12). Vacio = sin proveedor (pruebas de caja blanca): los
+    # comprobantes quedan pendientes hasta que haya uno.
+    comprobantes_url: str = ""
+    comprobantes_token: SecretStr = SecretStr("")
+
     # Correo (E02 §4, §12). Vacio = sin envio (pruebas de caja blanca).
     correo: Literal["smtp", "http"] = "smtp"
     correo_smtp_url: str = ""

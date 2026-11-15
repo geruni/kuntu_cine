@@ -32,6 +32,8 @@ from kuntur.cartelera import fachada as cartelera
 from kuntur.catalogo import fachada as catalogo
 from kuntur.compras import eventos as eventos_compras
 from kuntur.compras import fachada as compras
+from kuntur.comprobantes import eventos as eventos_comprobantes
+from kuntur.comprobantes import fachada as comprobantes
 from kuntur.entradas import fachada as entradas
 from kuntur.pagos import fachada as pagos
 from kuntur.plataforma import outbox, registros, telemetria, vivo
@@ -216,6 +218,7 @@ def trabajos_del_sistema() -> list[Trabajo]:
         Trabajo("expirar_apartados", compras.expirar_apartados, cada_seg=5.0),
         Trabajo("conciliar_pagos", compras.conciliar_pagos, cada_seg=60.0),
         Trabajo("procesar_reembolsos", pagos.procesar_reembolsos, cada_seg=30.0),
+        Trabajo("emitir_comprobantes", comprobantes.emitir_comprobantes, cada_seg=2.0),
     ]
 
 
@@ -235,7 +238,13 @@ def crear_contexto(config: Config) -> ContextoTrabajo:
     # cifradores (las entradas se firman con la llave de entradas).
     ctx.extras["pagos"] = pagos.crear_servicio_pagos(config, cliente_redis, reloj)
     ctx.extras["cifrador_entradas"] = entradas.crear_cifrador(config)
-    ctx.extras["cifrador_datos"] = Cifrador(config.llave_datos())
+    cifrador_datos = Cifrador(config.llave_datos())
+    ctx.extras["cifrador_datos"] = cifrador_datos
+    ctx.extras["comprobantes"] = comprobantes.crear_proveedor(config)
+    comprobantes.configurar(
+        cifrador_datos, compras.datos_para_comprobante(cifrador_datos), compras.cuenta_de_compra
+    )
+    eventos_comprobantes.registrar()
     ctx.extras["vivo"] = vivo.Vivo(cliente_redis)
     # Registros de E03 §7.3 que la vista de la compra y de la entrada necesitan tambien aqui.
     entradas.registrar_resumen_funciones(cartelera.resumenes)
@@ -260,6 +269,9 @@ async def principal() -> None:
         servicio_pagos = ctx.extras.get("pagos")
         if servicio_pagos is not None:
             await servicio_pagos.cerrar()
+        proveedor = ctx.extras.get("comprobantes")
+        if proveedor is not None:
+            await proveedor.cerrar()
         await ctx.bd.cerrar()
         await ctx.redis.aclose()
         _registro.info("worker_detenido")

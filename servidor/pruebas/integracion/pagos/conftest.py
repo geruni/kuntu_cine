@@ -24,6 +24,7 @@ SIMULADOR = Path(__file__).resolve().parents[4] / "simulador"
 SECRETA = "contrato-secreta"
 PUBLICA = "contrato-publica"
 SECRETO_WEBHOOK = "contrato-avisos"
+TOKEN_COMPROBANTES = "contrato-comprobantes"
 
 TARJETAS = {
     "aprobado": "4111111111111111",
@@ -92,7 +93,7 @@ def simulador(url_redis: str) -> Iterator[Simulador]:
         "KC_PASARELA_CLAVE_SECRETA": SECRETA,
         "KC_PASARELA_CLAVE_PUBLICA": PUBLICA,
         "KC_PASARELA_SECRETO_WEBHOOK": SECRETO_WEBHOOK,
-        "KC_COMPROBANTES_TOKEN": "contrato-comprobantes",
+        "KC_COMPROBANTES_TOKEN": TOKEN_COMPROBANTES,
         "KC_URL_PUBLICA": f"http://127.0.0.1:{_puerto_libre()}",
     }
     entorno.pop("VIRTUAL_ENV", None)

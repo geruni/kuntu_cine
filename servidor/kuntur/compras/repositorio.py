@@ -90,6 +90,19 @@ async def de_apartado(
     ).one_or_none()
 
 
+async def receptor(sesion: AsyncSession, compra_id: UUID) -> Row[Any] | None:
+    """El receptor del comprobante (``receptor_doc_cifrado`` sigue cifrado)."""
+    return (
+        await sesion.execute(
+            text(
+                "SELECT receptor_doc_tipo, receptor_doc_cifrado, receptor_nombre "
+                "FROM compra WHERE id = :id"
+            ),
+            {"id": compra_id},
+        )
+    ).one_or_none()
+
+
 async def items(sesion: AsyncSession, compra_id: UUID) -> list[Row[Any]]:
     filas = await sesion.execute(
         text(

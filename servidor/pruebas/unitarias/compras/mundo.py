@@ -16,6 +16,7 @@ import pytest
 
 from kuntur.catalogo import fachada as catalogo
 from kuntur.compras import flujo, repositorio
+from kuntur.comprobantes import fachada as comprobantes
 from kuntur.entradas import fachada as entradas
 from kuntur.fila import fachada as fila
 from kuntur.inventario import fachada as inventario
@@ -25,6 +26,7 @@ from kuntur.pagos import repositorio as repositorio_pagos
 from kuntur.pagos.servicio import huella_peticion
 from kuntur.parametros import fachada as parametros
 from kuntur.plataforma import outbox
+from kuntur.plataforma.cripto import Cifrador
 from kuntur.plataforma.errores import ErrorDeNegocio
 from kuntur.plataforma.fallas import FallaInyectada
 
@@ -168,7 +170,7 @@ class Mundo:
         self.pasarela = Pasarela(self)
         self.funcion = SimpleNamespace(
             id=uuid4(), sala_id=uuid4(), sede_id=uuid4(), estado="en_venta",
-            inicia_en=AHORA + timedelta(hours=3), preventa_id=None,
+            inicia_en=AHORA + timedelta(hours=3), preventa_id=None, titulo="Los Andes en llamas",
         )  # fmt: skip
         for etiqueta in ETIQUETAS:
             tipo = "silla_ruedas" if etiqueta == "J-15" else "regular"
@@ -185,7 +187,7 @@ class Mundo:
             redis=None,
             pagos=self.pasarela,  # type: ignore[arg-type]
             cifrador_entradas=None,  # type: ignore[arg-type]
-            cifrador_datos=SimpleNamespace(cifrar=lambda t, aad: f"cifrado:{aad}".encode()),  # type: ignore[arg-type]
+            cifrador_datos=Cifrador(b"k" * 32),
             vivo=self.vivo,
         )
 
@@ -239,6 +241,10 @@ class Mundo:
 
     # --- instalar los falsos ----------------------------------------------------------
 
+    async def _comprobantes_de(self, _: Any, compra_id: UUID) -> list[dict[str, Any]]:
+        # Los comprobantes se prueban en su modulo (T-026); aqui la compra solo los lista.
+        return []
+
     def instalar(self, mp: pytest.MonkeyPatch) -> None:
         r = repositorio
         mp.setattr(r, "insertar", self._insertar)
@@ -246,6 +252,7 @@ class Mundo:
         mp.setattr(r, "obtener", self._obtener)
         mp.setattr(r, "de_apartado", self._de_apartado)
         mp.setattr(r, "items", self._items)
+        mp.setattr(r, "receptor", self._obtener)
         mp.setattr(r, "pasar", self._pasar)
         mp.setattr(r, "sumar_rechazo", self._sumar_rechazo)
         mp.setattr(r, "de_cuenta", self._de_cuenta)
@@ -281,6 +288,7 @@ class Mundo:
         mp.setattr(outbox, "publicar", self._publicar)
         mp.setattr(fila, "liberar_cupo", self._liberar_cupo)
         mp.setattr(flujo, "_resumen_funciones", [])
+        mp.setattr(comprobantes, "resumenes_de_compra", self._comprobantes_de)
 
     # compras
     async def _insertar(self, _s: Any, datos: dict[str, Any]) -> None:

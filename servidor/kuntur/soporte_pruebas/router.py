@@ -192,7 +192,9 @@ async def desactivar_fallas(request: Request) -> dict[str, dict[str, str]]:
 @router.post("/trabajos/{nombre}")
 async def ejecutar_trabajo(nombre: str, request: Request) -> dict[str, float]:
     e = _estado(request)
-    ctx = servicio.contexto_trabajos(e.bd, e.reloj, e.fallas, e.redis, e.config, e.compras)
+    ctx = servicio.contexto_trabajos(
+        e.bd, e.reloj, e.fallas, e.redis, e.config, e.compras, e.comprobantes
+    )
     return await servicio.ejecutar_trabajo(nombre, ctx)
 
 
