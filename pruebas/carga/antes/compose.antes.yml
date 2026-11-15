@@ -1,0 +1,13 @@
+# Configuracion "antes" de T-029 (V01 §4.7): una replica de api, sin micro-cache
+# (el proxy de hoy no la tiene: llega con T-039) y el upstream solo con api-1.
+#
+#   docker compose stop api-2
+#   docker compose -f docker-compose.yml -f pruebas/carga/antes/compose.antes.yml up -d --no-deps proxy
+#   ... medir ...
+#   docker compose up -d api-2 && docker compose up -d --no-deps --force-recreate proxy
+#
+# Las rutas se resuelven desde la carpeta del docker-compose.yml principal.
+services:
+  proxy:
+    volumes:
+      - ./pruebas/carga/antes/nginx.conf:/etc/nginx/nginx.conf:ro

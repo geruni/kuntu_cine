@@ -1,0 +1,4 @@
+cargos en el simulador: 4925 {'aprobado': 4925}
+reembolsos en el simulador: 0 {}
+claves de idempotencia distintas: 4925
+campos de un cargo: ['clave_idempotencia', 'creado_en', 'estado', 'id', 'medio', 'moneda', 'monto_centimos', 'motivo', 'reembolsado_centimos', 'referencia', 'reintentable']

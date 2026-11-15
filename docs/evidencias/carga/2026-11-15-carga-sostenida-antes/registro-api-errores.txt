@@ -1,0 +1,21 @@
+# docker compose logs api-1 (2026-11-15 08:01-08:24 UTC = 03:01-03:24 Lima): solo conteos
+# tipo de error_inesperado:
+  17805 "tipo": "TimeoutError", "event": "error_inesperado"
+# mensaje:
+  17805 QueuePool limit of size 10 overflow 5 reached, connection timed out, timeout 30.00
+# por minuto (UTC):
+     31 2026-11-15T08:06
+   2043 2026-11-15T08:07
+   1425 2026-11-15T08:08
+   1133 2026-11-15T08:09
+   1159 2026-11-15T08:10
+    980 2026-11-15T08:11
+   1618 2026-11-15T08:12
+   2755 2026-11-15T08:13
+    473 2026-11-15T08:14
+    312 2026-11-15T08:15
+   2316 2026-11-15T08:16
+   2292 2026-11-15T08:17
+    870 2026-11-15T08:18
+    398 2026-11-15T08:19
+# PostgreSQL al terminar: show max_connections = 100; log_min_duration_statement = -1 (E11 §2.3 pide 200 ms)
