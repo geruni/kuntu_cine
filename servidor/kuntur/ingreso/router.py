@@ -1,13 +1,13 @@
-"""``/ingreso/*`` y ``/sedes/{id}/aforo|lectores`` (E07 §8). Sincronizaciones y latidos: T-033."""
+"""``/ingreso/*`` y ``/sedes/{id}/aforo|lectores`` (E07 §8)."""
 
-from typing import Annotated, Any, Literal
+from typing import Annotated, Any, Literal, get_args
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, Query, Request
-from pydantic import AwareDatetime, Field
+from fastapi import APIRouter, Depends, Query, Request, Response
+from pydantic import AwareDatetime, Field, model_validator
 
 from kuntur.cuentas.fachada import Usuario, requiere
-from kuntur.ingreso import servicio
+from kuntur.ingreso import dominio, servicio
 from kuntur.plataforma.bd import SesionBD
 from kuntur.plataforma.esquemas import EsquemaEntrada
 
@@ -37,6 +37,51 @@ class PedidoValidacion(EsquemaEntrada):
     funciones_activas: list[UUID] = Field(max_length=50)
     ocurrida_en: AwareDatetime
     hlc: str = Field(pattern=PATRON_HLC)
+
+
+class ValidacionHecha(EsquemaEntrada):
+    """E07 §8.3. Una aceptada trae su entrada y no trae motivo; una rechazada trae un motivo de
+    E02 §11 (con QR ilegible o falso, sin entrada)."""
+
+    id: UUID
+    tipo: Literal["ingreso", "salida", "reingreso"]
+    entrada_id: UUID | None = None
+    funcion_id: UUID | None = None
+    resultado: Literal["aceptada", "rechazada"]
+    motivo_rechazo: str | None = None
+    ocurrida_en: AwareDatetime
+    hlc: str = Field(pattern=PATRON_HLC)
+
+    @model_validator(mode="after")
+    def _coherente(self) -> "ValidacionHecha":
+        if self.resultado == "aceptada":
+            if self.motivo_rechazo is not None:
+                raise ValueError("una validacion aceptada no lleva motivo_rechazo")
+            if self.entrada_id is None:
+                raise ValueError("una validacion aceptada lleva entrada_id")
+        elif self.motivo_rechazo not in get_args(dominio.Motivo):
+            raise ValueError("motivo_rechazo no es un motivo de rechazo de la puerta")
+        return self
+
+
+class PedidoSincronizacion(EsquemaEntrada):
+    dispositivo_id: UUID
+    # E07 §8.3: hasta 500. Mas, VALIDACION (lo revisa tambien el servicio).
+    validaciones: list[ValidacionHecha] = Field(max_length=servicio.MAX_SINCRONIZACION)
+
+    @model_validator(mode="after")
+    def _hlc_del_dispositivo(self) -> "PedidoSincronizacion":
+        # E02 §14: el hlc termina en el id del lector que lo genero (duda 168).
+        sufijo = str(self.dispositivo_id).lower()
+        if any(v.hlc[21:].lower() != sufijo for v in self.validaciones):
+            raise ValueError("el hlc de cada validacion termina en el dispositivo_id")
+        return self
+
+
+class PedidoLatido(EsquemaEntrada):
+    dispositivo_id: UUID
+    pendientes: int = Field(ge=0, le=1_000_000)
+    funciones_activas: list[UUID] = Field(max_length=50)
 
 
 def _entorno(request: Request) -> servicio.Entorno:
@@ -88,6 +133,41 @@ async def validar(pedido: PedidoValidacion, usuario: Portero, request: Request) 
             hlc=pedido.hlc,
         ),
     )
+
+
+@router.post("/ingreso/sincronizaciones")
+async def sincronizar(
+    pedido: PedidoSincronizacion, usuario: Portero, request: Request
+) -> dict[str, Any]:
+    return await servicio.sincronizar(
+        _entorno(request),
+        usuario,
+        pedido.dispositivo_id,
+        [
+            servicio.ValidacionSinConexion(
+                id=v.id,
+                tipo=v.tipo,
+                entrada_id=v.entrada_id,
+                funcion_id=v.funcion_id,
+                resultado=v.resultado,
+                motivo_rechazo=v.motivo_rechazo,
+                ocurrida_en=v.ocurrida_en,
+                hlc=v.hlc,
+            )
+            for v in pedido.validaciones
+        ],
+    )
+
+
+@router.post("/ingreso/latidos", status_code=204)
+async def latido(
+    pedido: PedidoLatido, usuario: Portero, request: Request, sesion: SesionBD
+) -> Response:
+    await servicio.latido(
+        sesion, usuario, pedido.dispositivo_id, pedido.pendientes, pedido.funciones_activas,
+        request.app.state.reloj.ahora(),
+    )  # fmt: skip
+    return Response(status_code=204)
 
 
 @router.get("/sedes/{sede_id}/aforo")

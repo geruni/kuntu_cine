@@ -1,4 +1,4 @@
-"""Ingreso en linea y aforo (E09 §10.1, §10.4; E07 §8).
+"""Ingreso en linea, sincronizacion, latidos y aforo (E09 §10.1, §10.3, §10.4; E07 §8).
 
 - **La sede sale del recurso:** del dispositivo, de la funcion o de la sede pedida, leida de la
   base; nunca de un campo de la peticion (E10 §3 regla 2).
@@ -463,22 +463,7 @@ async def _validar_en_transaccion(
             )
             if aforo is None:
                 raise RuntimeError("funcion sin aforo_funcion")
-            if await repositorio.marcar_alerta(sesion, funcion.id, p.alerta_pct, ahora):
-                await outbox.publicar(
-                    sesion,
-                    "aforo.umbral_alcanzado",
-                    str(funcion.id),
-                    {
-                        "funcion_id": str(funcion.id),
-                        "sede_id": str(funcion.sede_id),
-                        "dentro": int(aforo.dentro),
-                        "capacidad": int(aforo.capacidad),
-                        # Para la alerta en vivo (E08 §3.2): notificaciones no lee catalogo
-                        # (duda 145).
-                        "sala_numero": int(funcion.sala_numero),
-                    },
-                    ahora=ahora,
-                )
+            await _alertar_si_cruza(sesion, funcion, aforo, p.alerta_pct, ahora)
         elif motivo not in ("OTRA_SEDE", "OTRA_FUNCION"):
             aforo = (await repositorio.aforos(sesion, [funcion.id])).get(funcion.id)
         fila = _fila_validacion(pedido, usuario, ahora, motivo, entrada.id, funcion.id)
@@ -488,6 +473,28 @@ async def _validar_en_transaccion(
         if movimiento is not None and entorno.vivo is not None:
             _avisar_aforo(sesion, entorno.vivo, aforo)
     return _respuesta(pedido.id, motivo, bloque, verificar, aforo)
+
+
+async def _alertar_si_cruza(
+    sesion: AsyncSession, funcion: Any, aforo: Any, alerta_pct: int, ahora: datetime
+) -> None:
+    """RN-38: la primera vez que ``dentro`` cruza ``aforo_alerta_pct``, outbox
+    ``aforo.umbral_alcanzado``. Lo usan la validacion en linea y la sincronizacion (duda 165)."""
+    if await repositorio.marcar_alerta(sesion, funcion.id, alerta_pct, ahora):
+        await outbox.publicar(
+            sesion,
+            "aforo.umbral_alcanzado",
+            str(funcion.id),
+            {
+                "funcion_id": str(funcion.id),
+                "sede_id": str(funcion.sede_id),
+                "dentro": int(aforo.dentro),
+                "capacidad": int(aforo.capacidad),
+                # Para la alerta en vivo (E08 §3.2): notificaciones no lee catalogo (duda 145).
+                "sala_numero": int(funcion.sala_numero),
+            },
+            ahora=ahora,
+        )
 
 
 def _avisar_aforo(sesion: AsyncSession, vivo: Any, aforo: Any) -> None:
@@ -505,6 +512,209 @@ def _avisar_aforo(sesion: AsyncSession, vivo: Any, aforo: Any) -> None:
     kc_bd.al_confirmar(sesion, avisar)
 
 
+# --- sincronizacion de lo validado sin conexion (E09 §10.3, E07 §8.3, RN-39) --------------------
+
+MAX_SINCRONIZACION = 500  # E07 §8.3: validaciones por peticion
+
+
+@dataclass(frozen=True)
+class ValidacionSinConexion:
+    id: UUID
+    tipo: dominio.TipoValidacion
+    entrada_id: UUID | None
+    funcion_id: UUID | None
+    resultado: str  # 'aceptada' | 'rechazada'
+    motivo_rechazo: str | None
+    ocurrida_en: datetime
+    hlc: str
+
+
+def _resultado_sinc(validacion_id: UUID, estado: str, conflicto: str | None) -> dict[str, Any]:
+    return {"id": str(validacion_id), "estado": estado, "conflicto": conflicto}
+
+
+def _ya_registrada(previa: Any, puerta: Any) -> dict[str, Any]:
+    """Sin ningun efecto. El conflicto guardado solo se muestra al mismo lector: un ``id`` de
+    otro lector no deja leer lo ajeno (como la duda 148, sin rechazar el lote; duda 162)."""
+    conflicto = previa.conflicto if previa.dispositivo_id == puerta.id else None
+    return _resultado_sinc(previa.id, "ya_registrada", conflicto)
+
+
+async def sincronizar(
+    entorno: Entorno,
+    usuario: Usuario,
+    dispositivo_id: UUID,
+    validaciones: Sequence[ValidacionSinConexion],
+) -> dict[str, Any]:
+    """Una transaccion por validacion, en orden de ``hlc`` (texto de ancho fijo, E02 §14). Si la
+    peticion se corta a la mitad, lo ya confirmado queda y el reenvio lo ve ``ya_registrada``.
+    Los resultados van en el orden de la peticion."""
+    if len(validaciones) > MAX_SINCRONIZACION:
+        raise ErrorDeNegocio(
+            "VALIDACION",
+            f"Como mucho {MAX_SINCRONIZACION} validaciones por peticion.",
+            errores=[{"campo": "validaciones", "mensaje": f"maximo {MAX_SINCRONIZACION}"}],
+        )
+    async with entorno.bd.transaccion() as sesion:
+        puerta = await _dispositivo_de(sesion, usuario, dispositivo_id)
+        alerta_pct = (await _parametros(sesion)).alerta_pct
+    resultados: list[dict[str, Any] | None] = [None] * len(validaciones)
+    ultimos: dict[UUID, Any] = {}  # funcion -> aforo despues de su ultima validacion confirmada
+    orden = sorted(range(len(validaciones)), key=lambda i: (validaciones[i].hlc, i))
+    for i in orden:
+        resultados[i] = await _sincronizar_una(
+            entorno, usuario, puerta, validaciones[i], alerta_pct, ultimos
+        )
+    async with entorno.bd.transaccion() as sesion:
+        await repositorio.marcar_sincronizacion(sesion, puerta.id, entorno.reloj.ahora())
+        # Un aviso por funcion con el aforo final, no uno por validacion (hasta 500).
+        if entorno.vivo is not None:
+            for aforo in ultimos.values():
+                _avisar_aforo(sesion, entorno.vivo, aforo)
+    if validaciones:
+        _registro.info(
+            "sincronizacion",
+            dispositivo_id=str(puerta.id),
+            cantidad=len(validaciones),
+            ya_registradas=sum(1 for r in resultados if r and r["estado"] == "ya_registrada"),
+            conflictos=sum(1 for r in resultados if r and r["conflicto"] not in (None, "ninguno")),
+        )
+    return {"resultados": resultados}
+
+
+async def _sincronizar_una(
+    entorno: Entorno,
+    usuario: Usuario,
+    puerta: Any,
+    v: ValidacionSinConexion,
+    alerta_pct: int,
+    ultimos: dict[UUID, Any],
+) -> dict[str, Any]:
+    ahora = entorno.reloj.ahora()
+    try:
+        async with entorno.bd.transaccion() as sesion:
+            resultado, aforo = await _sincronizar_en_transaccion(
+                sesion, usuario, puerta, v, alerta_pct, ahora
+            )
+    except _YaRegistrada:
+        # Otra peticion con el mismo ``id`` gano el INSERT: esta se revirtio entera.
+        async with entorno.bd.transaccion() as sesion:
+            previa = await repositorio.validacion(sesion, v.id)
+            assert previa is not None  # noqa: S101  (por eso se revirtio)
+        return _ya_registrada(previa, puerta)
+    if aforo is not None:
+        ultimos[aforo.funcion_id] = aforo
+    return resultado
+
+
+async def _sincronizar_en_transaccion(
+    sesion: AsyncSession,
+    usuario: Usuario,
+    puerta: Any,
+    v: ValidacionSinConexion,
+    alerta_pct: int,
+    ahora: datetime,
+) -> tuple[dict[str, Any], Any]:
+    aceptada = v.resultado == "aceptada"
+    # Orden de bloqueo: la entrada primero (``FOR UPDATE``), despues ``aforo_funcion``. Se bloquea
+    # antes de mirar si el ``id`` ya existe: dos envios del mismo ``id`` a la vez se ordenan aqui.
+    entrada = (
+        await entradas.obtener(sesion, v.entrada_id, bloquear=aceptada)
+        if v.entrada_id is not None
+        else None
+    )
+    previa = await repositorio.validacion(sesion, v.id)
+    if previa is not None:
+        return _ya_registrada(previa, puerta), None
+
+    # La funcion es la de la entrada, leida de la base; el ``funcion_id`` del lector solo sirve si
+    # la base no tiene la entrada (duda 163).
+    funcion_id = entrada.funcion_id if entrada is not None else v.funcion_id
+    funcion = (
+        (await catalogo.funciones_para_entradas(sesion, [funcion_id])).get(funcion_id)
+        if funcion_id is not None
+        else None
+    )
+    fila: dict[str, Any] = {
+        "id": v.id,
+        "entrada_id": entrada.id if entrada is not None else None,
+        "funcion_id": funcion.id if funcion is not None else None,
+        "dispositivo_id": puerta.id,
+        "personal_id": usuario.cuenta_id,
+        "tipo": v.tipo,
+        "modo": "sin_conexion",
+        "resultado": v.resultado,
+        "motivo_rechazo": v.motivo_rechazo,
+        "conflicto": "ninguno",
+        "conflicto_con_id": None,
+        "ocurrida_en": v.ocurrida_en,
+        "hlc": v.hlc,
+        "recibida_en": ahora,
+    }
+    aforo = None
+    if aceptada:
+        if funcion is None or funcion.sede_id != puerta.sede_id:
+            # Una funcion de otra sede (o desconocida): el personal de esta sede no toca entradas
+            # ni aforos ajenos (E10 §3). Queda registrada, sin efecto, para el supervisor
+            # (duda 161).
+            fila["conflicto"] = "entrada_no_vigente"
+        else:
+            d = dominio.decidir_sincronizada(
+                v.tipo,
+                entrada.estado if entrada is not None else None,
+                bool(entrada.fuera) if entrada is not None else False,
+            )
+            fila["conflicto"] = d.conflicto
+            if entrada is not None:
+                await _aplicar_a_entrada(sesion, entrada.id, d.cambio, ahora)
+                if d.conflicto == "duplicada":
+                    fila["conflicto_con_id"] = await repositorio.primera_validacion_de_ingreso(
+                        sesion, entrada.id
+                    )
+            # S-31: entro (o salio) una persona, haya o no conflicto. ``dentro`` se recalcula de
+            # los contadores, nunca se acumula (INV-16).
+            aforo = await repositorio.mover_aforo(sesion, funcion.id, *d.aforo)
+            if aforo is None:
+                raise RuntimeError("funcion sin aforo_funcion")
+            await _alertar_si_cruza(sesion, funcion, aforo, alerta_pct, ahora)
+    if not await repositorio.insertar_validacion(sesion, fila):
+        raise _YaRegistrada
+    return _resultado_sinc(v.id, "registrada", fila["conflicto"]), aforo
+
+
+async def _aplicar_a_entrada(
+    sesion: AsyncSession, entrada_id: UUID, cambio: dominio.CambioEntrada | None, ahora: datetime
+) -> None:
+    if cambio is None:
+        return
+    if cambio == "usada":
+        hecho = await entradas.marcar_usada(sesion, entrada_id, ahora)
+    else:
+        hecho = await entradas.cambiar_fuera(sesion, entrada_id, fuera=cambio == "salida")
+    # La entrada esta bloqueada desde la lectura: no puede haber cambiado.
+    if not hecho:
+        raise RuntimeError("la entrada cambio pese al bloqueo")
+
+
+# --- latidos (E07 §8, RF-SUP-02) -----------------------------------------------------------------
+
+
+async def latido(
+    sesion: AsyncSession,
+    usuario: Usuario,
+    dispositivo_id: UUID,
+    pendientes: int,
+    funciones_activas: Sequence[UUID],
+    ahora: datetime,
+) -> None:
+    """Lo que ``conteo_completo`` mira (E09 §10.4). Las ``funciones_activas`` se guardan tal cual
+    llegan (sin repetir): solo cuentan las de la sede con aforo abierto (duda 166)."""
+    puerta = await _dispositivo_de(sesion, usuario, dispositivo_id)
+    await repositorio.registrar_latido(
+        sesion, puerta.id, ahora, pendientes, list(dict.fromkeys(funciones_activas))
+    )
+
+
 # --- supervisor (E07 §8, E09 §10.4) -------------------------------------------------------------
 
 
@@ -519,9 +729,10 @@ async def _sede_visible(
 
 
 def _conteo_completo(dispositivos: Sequence[Any], activas: set[UUID], ahora: datetime) -> bool:
-    """E09 §10.4: falso si algun lector con funciones activas lleva mas de 60 s sin latido o
-    reporto pendientes. Los latidos llegan con T-033; hasta entonces ningun lector tiene
-    ``funciones_activas`` y el conteo esta completo."""
+    """E09 §10.4: falso si algun lector con funciones activas lleva 60 s o mas sin latido o
+    reporto pendientes. Solo cuentan las funciones de la sede con aforo abierto; un lector que
+    nunca mando latido no tiene funciones activas y no cuenta (duda 48 de la verificadora). Los
+    60 s corren con el reloj de negocio, como todo lo demas (duda 167)."""
     for d in dispositivos:
         if not activas.intersection(d.funciones_activas or ()):
             continue

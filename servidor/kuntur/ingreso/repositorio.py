@@ -80,7 +80,7 @@ async def validacion(sesion: AsyncSession, validacion_id: UUID) -> Row[Any] | No
         await sesion.execute(
             text(
                 "SELECT id, entrada_id, funcion_id, dispositivo_id, tipo, modo, resultado, "
-                "motivo_rechazo FROM validacion WHERE id = :id"
+                "motivo_rechazo, conflicto, conflicto_con_id FROM validacion WHERE id = :id"
             ),
             {"id": validacion_id},
         )
@@ -88,18 +88,64 @@ async def validacion(sesion: AsyncSession, validacion_id: UUID) -> Row[Any] | No
 
 
 async def insertar_validacion(sesion: AsyncSession, fila: dict[str, Any]) -> bool:
-    """Falso si ya existia ese ``id`` (otra peticion con el mismo ``id`` gano)."""
+    """Falso si ya existia ese ``id`` (otra peticion con el mismo ``id`` gano). ``conflicto`` y
+    ``conflicto_con_id`` son opcionales: en linea no hay conflicto."""
     r = await sesion.execute(
         text(
             "INSERT INTO validacion (id, entrada_id, funcion_id, dispositivo_id, personal_id, "
-            "tipo, modo, resultado, motivo_rechazo, ocurrida_en, hlc, recibida_en) VALUES "
+            "tipo, modo, resultado, motivo_rechazo, conflicto, conflicto_con_id, ocurrida_en, "
+            "hlc, recibida_en) VALUES "
             "(:id, :entrada_id, :funcion_id, :dispositivo_id, :personal_id, :tipo, :modo, "
-            ":resultado, :motivo_rechazo, :ocurrida_en, :hlc, :recibida_en) "
-            "ON CONFLICT (id) DO NOTHING"
+            ":resultado, :motivo_rechazo, :conflicto, :conflicto_con_id, :ocurrida_en, :hlc, "
+            ":recibida_en) ON CONFLICT (id) DO NOTHING"
         ),
-        fila,
+        {"conflicto": "ninguno", "conflicto_con_id": None, **fila},
     )
     return bool(getattr(r, "rowcount", 0))
+
+
+async def primera_validacion_de_ingreso(sesion: AsyncSession, entrada_id: UUID) -> UUID | None:
+    """La validacion de ingreso aceptada que uso la entrada (S-31: la primera que se proceso).
+    Es la unica aceptada sin conflicto: solo ella encontro la entrada ``vigente``. Si faltara, la
+    aceptada mas antigua."""
+    return (
+        await sesion.execute(
+            text(
+                "SELECT id FROM validacion WHERE entrada_id = :e AND tipo = 'ingreso' "
+                "AND resultado = 'aceptada' "
+                "ORDER BY (conflicto <> 'ninguno'), recibida_en, hlc, id LIMIT 1"
+            ),
+            {"e": entrada_id},
+        )
+    ).scalar_one_or_none()
+
+
+# --- latidos y sincronizacion del dispositivo (E07 §8, RF-SUP-02) ------------------------------
+
+
+async def registrar_latido(
+    sesion: AsyncSession,
+    dispositivo_id: UUID,
+    ahora: datetime,
+    pendientes: int,
+    funciones_activas: Sequence[UUID],
+) -> None:
+    await sesion.execute(
+        text(
+            "UPDATE dispositivo SET ultimo_latido_en = :ahora, pendientes_reportados = :p, "
+            "funciones_activas = CAST(:f AS uuid[]) WHERE id = :id"
+        ),
+        {"id": dispositivo_id, "ahora": ahora, "p": pendientes, "f": list(funciones_activas)},
+    )
+
+
+async def marcar_sincronizacion(
+    sesion: AsyncSession, dispositivo_id: UUID, ahora: datetime
+) -> None:
+    await sesion.execute(
+        text("UPDATE dispositivo SET ultima_sincronizacion_en = :ahora WHERE id = :id"),
+        {"id": dispositivo_id, "ahora": ahora},
+    )
 
 
 # --- aforo_funcion --------------------------------------------------------------------------
