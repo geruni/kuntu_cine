@@ -28,12 +28,16 @@ import structlog
 from sqlalchemy import text
 
 from kuntur.auditoria import fachada as auditoria
+from kuntur.cartelera import fachada as cartelera
 from kuntur.catalogo import fachada as catalogo
-from kuntur.inventario import fachada as inventario
-from kuntur.plataforma import outbox, registros, telemetria
+from kuntur.compras import fachada as compras
+from kuntur.entradas import fachada as entradas
+from kuntur.pagos import fachada as pagos
+from kuntur.plataforma import outbox, registros, telemetria, vivo
 from kuntur.plataforma import redis as kc_redis
 from kuntur.plataforma.bd import BaseDatos
 from kuntur.plataforma.config import Config, obtener_config
+from kuntur.plataforma.cripto import Cifrador
 from kuntur.plataforma.fallas import PuntosDeFalla
 from kuntur.plataforma.reloj import Reloj
 
@@ -208,7 +212,8 @@ def trabajos_del_sistema() -> list[Trabajo]:
         Trabajo("despachar_outbox", despachar_outbox, cada_seg=1.0),
         Trabajo("ancla_auditoria", ancla_auditoria, programacion=HORA_ANCLA),
         Trabajo("actualizar_estados_funcion", catalogo.actualizar_estados_funcion, cada_seg=60.0),
-        Trabajo("expirar_apartados", inventario.expirar_apartados, cada_seg=5.0),
+        Trabajo("expirar_apartados", compras.expirar_apartados, cada_seg=5.0),
+        Trabajo("conciliar_pagos", compras.conciliar_pagos, cada_seg=60.0),
     ]
 
 
@@ -223,6 +228,16 @@ def crear_contexto(config: Config) -> ContextoTrabajo:
     )
     ctx = ContextoTrabajo(bd=bd, reloj=reloj, fallas=fallas, redis=cliente_redis, config=config)
     ctx.extras["despachador"] = outbox.Despachador(bd, reloj, fallas)
+    # La conciliacion cobra, consulta y emite como la API: la misma pasarela y los mismos
+    # cifradores (las entradas se firman con la llave de entradas).
+    ctx.extras["pagos"] = pagos.crear_servicio_pagos(config, cliente_redis, reloj)
+    ctx.extras["cifrador_entradas"] = entradas.crear_cifrador(config)
+    ctx.extras["cifrador_datos"] = Cifrador(config.llave_datos())
+    ctx.extras["vivo"] = vivo.Vivo(cliente_redis)
+    # Registros de E03 §7.3 que la vista de la compra y de la entrada necesitan tambien aqui.
+    entradas.registrar_resumen_funciones(cartelera.resumenes)
+    entradas.registrar_codigos_compra(compras.codigos_de)
+    compras.registrar_resumen_funciones(cartelera.resumenes)
     return ctx
 
 
@@ -239,6 +254,9 @@ async def principal() -> None:
     try:
         await correr(trabajos_del_sistema(), ctx, detener)
     finally:
+        servicio_pagos = ctx.extras.get("pagos")
+        if servicio_pagos is not None:
+            await servicio_pagos.cerrar()
         await ctx.bd.cerrar()
         await ctx.redis.aclose()
         _registro.info("worker_detenido")

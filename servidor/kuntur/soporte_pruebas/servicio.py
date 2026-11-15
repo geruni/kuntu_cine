@@ -13,6 +13,7 @@ from uuid import UUID
 from zoneinfo import ZoneInfo
 
 import httpx
+import uuid6
 from sqlalchemy import text
 from sqlalchemy.engine import make_url
 from sqlalchemy.ext.asyncio import AsyncSession, create_async_engine
@@ -20,6 +21,7 @@ from sqlalchemy.ext.asyncio import AsyncSession, create_async_engine
 from kuntur import worker
 from kuntur.auditoria import fachada as auditoria
 from kuntur.catalogo import fachada as catalogo
+from kuntur.compras import fachada as compras
 from kuntur.cuentas import fachada as cuentas
 from kuntur.fila import fachada as fila
 from kuntur.parametros import fachada as parametros
@@ -367,11 +369,160 @@ async def ejecutar_trabajo(nombre: str, ctx: worker.ContextoTrabajo) -> dict[str
 
 
 def contexto_trabajos(
-    bd: BaseDatos, reloj: Reloj, fallas: PuntosDeFalla, redis: Any, config: Config
+    bd: BaseDatos,
+    reloj: Reloj,
+    fallas: PuntosDeFalla,
+    redis: Any,
+    config: Config,
+    compras_entorno: compras.Entorno | None = None,
 ) -> worker.ContextoTrabajo:
     ctx = worker.ContextoTrabajo(bd=bd, reloj=reloj, fallas=fallas, redis=redis, config=config)
     ctx.extras["despachador"] = outbox.Despachador(bd, reloj, fallas)
+    if compras_entorno is not None:
+        # Los mismos servicios que usa la API: pasarela, cifradores y avisos en vivo.
+        ctx.extras.update(
+            pagos=compras_entorno.pagos,
+            cifrador_entradas=compras_entorno.cifrador_entradas,
+            cifrador_datos=compras_entorno.cifrador_datos,
+            vivo=compras_entorno.vivo,
+        )
     return ctx
+
+
+# --- compras (V03 §2, §5.2) ----------------------------------------------------------------
+
+
+def _raiz_simulador(config: Config) -> str:
+    url = config.pasarela_url.rstrip("/")
+    if config.pasarela != "simulada" or not url.endswith(_SUFIJO_PASARELA):
+        raise ErrorDeNegocio("VALIDACION", "Solo con la pasarela simulada (KC_PASARELA_URL).")
+    return url.removesuffix(_SUFIJO_PASARELA)
+
+
+async def _tokenizar(config: Config, medio: str) -> str:
+    """Lo que haria el navegador (E08 §5.1): un token aprobado del simulador."""
+    if medio == "yape":
+        cuerpo: dict[str, Any] = {"medio": "yape", "celular": "987654321", "codigo": "123456"}
+    else:
+        cuerpo = {
+            "medio": "tarjeta", "numero": "4111111111111111", "vencimiento": "12/30",
+            "cvv": "123", "titular": "PERSONA DE PRUEBA",
+        }  # fmt: skip
+    async with httpx.AsyncClient(timeout=10) as cliente:
+        r = await cliente.post(
+            f"{_raiz_simulador(config)}/pasarela/v1/tokens",
+            json=cuerpo,
+            headers={"Authorization": f"Bearer {config.pasarela_clave_publica}"},
+        )
+        r.raise_for_status()
+        return str(r.json()["token"])
+
+
+async def compra_completada(
+    config: Config,
+    redis: Any,
+    entorno: compras.Entorno,
+    pedido: dict[str, Any],
+) -> dict[str, Any]:
+    """``POST /compras-completadas``: el flujo real con un pase directo y un token aprobado.
+
+    ``efectivo`` es de taquilla, que aun no tiene turnos de caja: ``VALIDACION`` (duda 100).
+    """
+    medio = pedido.get("medio") or "yape"
+    if medio == "efectivo":
+        raise ErrorDeNegocio("VALIDACION", "Efectivo llega con la taquilla.")
+    etiquetas: list[str] = pedido["etiquetas"]
+    tipos: list[str] = pedido.get("tipos") or ["adulto"] * len(etiquetas)
+    if len(tipos) != len(etiquetas):
+        raise ErrorDeNegocio("VALIDACION", "tipos y etiquetas deben tener el mismo largo.")
+    ahora = entorno.reloj.ahora()
+    async with entorno.bd.transaccion() as sesion:
+        funcion = await catalogo.obtener_funcion(sesion, pedido["funcion_id"])
+        if funcion is None:
+            raise ErrorDeNegocio("NO_ENCONTRADO", "No existe esa funcion.")
+        por_etiqueta = {
+            a.etiqueta: a.id for a in await catalogo.plano_de_sala(sesion, funcion.sala_id)
+        }
+        duracion = await parametros.valor(sesion, "pase_duracion_seg")
+    faltan = [e for e in etiquetas if e not in por_etiqueta]
+    if faltan:
+        raise ErrorDeNegocio("VALIDACION", f"Etiquetas desconocidas: {faltan}")
+    cuenta_id: UUID = pedido["cuenta_id"]
+    await fila.otorgar_pases(
+        redis, fila.ambito_de(funcion.preventa_id), [cuenta_id], ahora + timedelta(seconds=duracion)
+    )
+    usuario = cuentas.Usuario(
+        cuenta_id=cuenta_id, sesion_id=uuid6.uuid7(), tipo="cliente", rol="cliente",
+        sede_id=None, mfa_verificado_en=None, debe_cambiar_contrasena=False,
+    )  # fmt: skip
+    return await compras.completar_compra(
+        entorno,
+        usuario,
+        funcion.id,
+        [por_etiqueta[e] for e in etiquetas],
+        tipos,
+        medio,
+        await _tokenizar(config, medio),
+        uuid6.uuid7(),
+    )
+
+
+async def cuadre_dinero(config: Config, bd: BaseDatos) -> dict[str, Any]:
+    """V03 §5.2: cada cargo aprobado del simulador tiene destino en el sistema.
+
+    Hoy no existen ``reembolso`` ni ``diferencia_conciliacion`` (T-024, T-025): un cargo aprobado
+    tiene destino solo si su compra esta ``completada`` con todas sus entradas, o si el simulador
+    ya lo reembolso entero.
+    """
+    raiz = _raiz_simulador(config)
+    async with httpx.AsyncClient(timeout=10) as cliente:
+        cargos = (await cliente.get(f"{raiz}/control/cargos")).json()["items"]
+        reembolsos = (await cliente.get(f"{raiz}/control/reembolsos")).json()["items"]
+    reembolsado: dict[str, int] = {}
+    for r in reembolsos:
+        reembolsado[r["cargo_id"]] = reembolsado.get(r["cargo_id"], 0) + int(r["monto_centimos"])
+    aprobados = [c for c in cargos if c.get("estado") == "aprobado"]
+    claves: dict[UUID, Any] = {}
+    for c in aprobados:
+        try:
+            claves[UUID(str(c["clave_idempotencia"]))] = c
+        except ValueError:
+            continue  # clave que el sistema nunca genero (cargo externo)
+    async with bd.transaccion() as sesion:
+        destinos = await compras.compras_para_cuadre(sesion, list(claves))
+    sin_destino = []
+    for c in aprobados:
+        total_reembolsado = reembolsado.get(c["id"], 0)
+        if total_reembolsado >= int(c["monto_centimos"]):
+            continue
+        clave = next((k for k, v in claves.items() if v is c), None)
+        d = None if clave is None else destinos.get(clave)
+        if d is not None and d.estado == "completada" and d.vivas == d.items:
+            continue
+        sin_destino.append(
+            {
+                "cargo_id": c["id"],
+                "clave_idempotencia": c["clave_idempotencia"],
+                "monto_centimos": c["monto_centimos"],
+                "compra_estado": None if d is None else d.estado,
+            }
+        )
+    vistas: dict[str, int] = {}
+    for c in cargos:
+        vistas[str(c["clave_idempotencia"])] = vistas.get(str(c["clave_idempotencia"]), 0) + 1
+    duplicados = [{"clave_idempotencia": k, "cargos": n} for k, n in vistas.items() if n > 1]
+    claves_ree: dict[str, int] = {}
+    for r in reembolsos:
+        claves_ree[r["clave_idempotencia"]] = claves_ree.get(r["clave_idempotencia"], 0) + 1
+    reembolsos_dup = [
+        {"clave_idempotencia": k, "reembolsos": n} for k, n in claves_ree.items() if n > 1
+    ]
+    return {
+        "ok": not sin_destino and not duplicados and not reembolsos_dup,
+        "cobros_sin_destino": sin_destino,
+        "cargos_duplicados": duplicados,
+        "reembolsos_duplicados": reembolsos_dup,
+    }
 
 
 # --- invariantes y bandeja de salida -------------------------------------------------------

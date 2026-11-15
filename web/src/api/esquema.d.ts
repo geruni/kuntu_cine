@@ -883,6 +883,78 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/compras": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Crear Compra */
+        post: operations["crear_compra_api_v1_compras_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/compras/{compra_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Ver Compra */
+        get: operations["ver_compra_api_v1_compras__compra_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/compras/{compra_id}/pagos": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Pagar
+         * @description Sin ``SesionBD``: cada paso abre y confirma su propia transaccion, y la pasarela se llama
+         *     con ninguna abierta (E09 §5.1). La sesion tambien se valida aparte (``ConSesionAparte``).
+         */
+        post: operations["pagar_api_v1_compras__compra_id__pagos_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/yo/compras": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Mis Compras */
+        get: operations["mis_compras_api_v1_yo_compras_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/entradas/llaves-publicas": {
         parameters: {
             query?: never;
@@ -1229,6 +1301,34 @@ export interface components {
             /** Correo */
             correo: string;
         };
+        /** PedidoCompra */
+        PedidoCompra: {
+            /**
+             * Apartado Id
+             * Format: uuid
+             */
+            apartado_id: string;
+            /** Items */
+            items: components["schemas"]["PedidoItem"][];
+            comprobante: components["schemas"]["PedidoComprobante"];
+            /** Correo Entrega */
+            correo_entrega?: string | null;
+        };
+        /**
+         * PedidoComprobante
+         * @description E07 §6.2. La forma de cada tipo (boleta con DNI opcional, factura con RUC y razon social)
+         *     la valida ``dominio.comprobante``.
+         */
+        PedidoComprobante: {
+            /** Tipo */
+            tipo: string;
+            /** Dni */
+            dni?: string | null;
+            /** Ruc */
+            ruc?: string | null;
+            /** Razon Social */
+            razon_social?: string | null;
+        };
         /** PedidoContrasena */
         PedidoContrasena: {
             /** Actual */
@@ -1273,6 +1373,16 @@ export interface components {
             /** Contrasena */
             contrasena: string;
         };
+        /** PedidoItem */
+        PedidoItem: {
+            /**
+             * Asiento Id
+             * Format: uuid
+             */
+            asiento_id: string;
+            /** Tipo Entrada */
+            tipo_entrada: string;
+        };
         /** PedidoMarketing */
         PedidoMarketing: {
             /** Otorgado */
@@ -1290,6 +1400,21 @@ export interface components {
             sede_id?: string | null;
             /** Contrasena Inicial */
             contrasena_inicial: string;
+        };
+        /**
+         * PedidoPago
+         * @description E07 §6.3. ``monto_recibido`` es solo de efectivo en taquilla.
+         */
+        PedidoPago: {
+            /**
+             * Medio
+             * @enum {string}
+             */
+            medio: "yape" | "tarjeta" | "efectivo";
+            /** Token */
+            token?: string | null;
+            /** Monto Recibido */
+            monto_recibido?: string | null;
         };
         /** PedidoPelicula */
         PedidoPelicula: {
@@ -3505,6 +3630,145 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    crear_compra_api_v1_compras_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PedidoCompra"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    ver_compra_api_v1_compras__compra_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                compra_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    pagar_api_v1_compras__compra_id__pagos_post: {
+        parameters: {
+            query?: never;
+            header: {
+                "idempotency-key": string;
+            };
+            path: {
+                compra_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PedidoPago"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    mis_compras_api_v1_yo_compras_get: {
+        parameters: {
+            query?: {
+                limite?: number;
+                cursor?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
             };
             /** @description Validation Error */
             422: {

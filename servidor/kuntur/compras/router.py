@@ -1,18 +1,28 @@
-"""``/apartados`` (E07 §6; RF-CLI-05)."""
+"""``/apartados``, ``/compras`` y ``/yo/compras`` (E07 §6; RF-CLI-05, 07, 08, 11, 26)."""
 
-from typing import Any
+import base64
+import binascii
+from datetime import datetime
+from typing import Annotated, Any
 from uuid import UUID
 
-from fastapi import APIRouter, Request, Response
+from fastapi import APIRouter, Header, Query, Request, Response
+from fastapi.responses import JSONResponse
 
-from kuntur.compras import servicio
-from kuntur.compras.esquemas import PedidoApartado
-from kuntur.cuentas.fachada import ConSesion
+from kuntur.compras import flujo, servicio
+from kuntur.compras.esquemas import PedidoApartado, PedidoCompra, PedidoPago
+from kuntur.cuentas.fachada import Cliente, ConSesion, ConSesionAparte
 from kuntur.fila import fachada as fila
 from kuntur.plataforma import bd
 from kuntur.plataforma.bd import SesionBD
+from kuntur.plataforma.errores import ErrorDeNegocio
 
 router = APIRouter(tags=["compras"])
+
+
+def _entorno(request: Request) -> flujo.Entorno:
+    entorno: flujo.Entorno = request.app.state.compras
+    return entorno
 
 
 def _despues(request: Request, sesion: Any, posterior: servicio.Posterior) -> None:
@@ -24,11 +34,18 @@ def _despues(request: Request, sesion: Any, posterior: servicio.Posterior) -> No
             await app.state.vivo.publicar(
                 posterior.canal, "asientos.cambiados", {"cambios": posterior.cambios}
             )
+        if posterior.compra is not None:
+            await app.state.vivo.publicar(
+                f"compra:{posterior.compra['compra_id']}", "compra.actualizada", posterior.compra
+            )
         if posterior.cupo is not None:
             ambito, cuenta_id, hasta = posterior.cupo
             await fila.extender_cupo(app.state.redis, ambito, cuenta_id, hasta)
 
     bd.al_confirmar(sesion, avisar)
+
+
+# --- apartados ---------------------------------------------------------------------------
 
 
 @router.post("/apartados", status_code=201)
@@ -61,3 +78,93 @@ async def cancelar(
     )
     _despues(request, sesion, posterior)
     return Response(status_code=204)
+
+
+# --- compras -----------------------------------------------------------------------------
+
+
+@router.post("/compras", status_code=201)
+async def crear_compra(
+    pedido: PedidoCompra, usuario: ConSesion, request: Request, sesion: SesionBD
+) -> dict[str, Any]:
+    return await flujo.crear(
+        sesion,
+        _entorno(request),
+        usuario,
+        flujo.PedidoCompra(
+            apartado_id=pedido.apartado_id,
+            items=[(i.asiento_id, i.tipo_entrada) for i in pedido.items],
+            comprobante_tipo=pedido.comprobante.tipo,
+            dni=pedido.comprobante.dni,
+            ruc=pedido.comprobante.ruc,
+            razon_social=pedido.comprobante.razon_social,
+            correo_entrega=pedido.correo_entrega,
+        ),
+        request.app.state.reloj.ahora(),
+    )
+
+
+@router.get("/compras/{compra_id}")
+async def ver_compra(
+    compra_id: UUID, usuario: ConSesion, request: Request, sesion: SesionBD
+) -> dict[str, Any]:
+    return await flujo.ver(sesion, _entorno(request), usuario, compra_id)
+
+
+@router.post("/compras/{compra_id}/pagos")
+async def pagar(
+    compra_id: UUID,
+    pedido: PedidoPago,
+    usuario: ConSesionAparte,
+    request: Request,
+    idempotency_key: Annotated[UUID, Header()],
+) -> JSONResponse:
+    """Sin ``SesionBD``: cada paso abre y confirma su propia transaccion, y la pasarela se llama
+    con ninguna abierta (E09 §5.1). La sesion tambien se valida aparte (``ConSesionAparte``)."""
+    respuesta = await flujo.pagar(
+        _entorno(request),
+        usuario,
+        compra_id,
+        clave=idempotency_key,
+        medio=pedido.medio,
+        token=pedido.token,
+    )
+    return JSONResponse(respuesta.compra, status_code=respuesta.estado)
+
+
+# --- historial ---------------------------------------------------------------------------
+
+
+def _leer_cursor(cursor: str | None) -> tuple[datetime, UUID] | None:
+    if cursor is None:
+        return None
+    try:
+        texto = base64.urlsafe_b64decode(cursor + "=" * (-len(cursor) % 4)).decode()
+        momento, _, ident = texto.partition("|")
+        return datetime.fromisoformat(momento), UUID(ident)
+    except (binascii.Error, UnicodeDecodeError, ValueError):
+        raise ErrorDeNegocio(
+            "VALIDACION", "Cursor invalido.", errores=[{"campo": "cursor", "mensaje": "Invalido"}]
+        ) from None
+
+
+def _escribir_cursor(posicion: tuple[datetime, UUID]) -> str:
+    texto = f"{posicion[0].isoformat()}|{posicion[1]}"
+    return base64.urlsafe_b64encode(texto.encode()).rstrip(b"=").decode()
+
+
+@router.get("/yo/compras")
+async def mis_compras(
+    usuario: Cliente,
+    request: Request,
+    sesion: SesionBD,
+    limite: Annotated[int, Query(ge=1, le=200)] = 50,
+    cursor: Annotated[str | None, Query(max_length=200)] = None,
+) -> dict[str, Any]:
+    items, siguiente = await flujo.de_cuenta(
+        sesion, _entorno(request), usuario.cuenta_id, limite, _leer_cursor(cursor)
+    )
+    return {
+        "items": items,
+        "cursor_siguiente": None if siguiente is None else _escribir_cursor(siguiente),
+    }

@@ -58,7 +58,8 @@ INVARIANTES: tuple[Invariante, ...] = (
         "INV-05",
         ("intento_pago", "compra"),
         """SELECT i.id FROM intento_pago i JOIN compra c ON c.id = i.compra_id
-        WHERE i.estado = 'aprobado' AND i.resuelto_en < :ahora - interval '5 minutes'
+        WHERE i.estado = 'aprobado'
+          AND i.resuelto_en < CAST(:ahora AS timestamptz) - interval '5 minutes'
           AND c.estado NOT IN ('completada','reembolsando','reembolsada')""",
     ),
     Invariante(
@@ -93,7 +94,8 @@ INVARIANTES: tuple[Invariante, ...] = (
         ("compra", "reembolso"),
         """SELECT c.id, c.estado FROM compra c
         WHERE c.estado IN ('iniciada','cobrada','reembolsando')
-          AND COALESCE(c.cobrada_en, c.creado_en) < :ahora - interval '15 minutes'
+          AND COALESCE(c.cobrada_en, c.creado_en)
+              < CAST(:ahora AS timestamptz) - interval '15 minutes'
           AND NOT EXISTS (SELECT 1 FROM reembolso r WHERE r.compra_id = c.id
                           AND r.estado IN ('pendiente_en_taquilla','requiere_revision'))""",
     ),

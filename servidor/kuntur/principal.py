@@ -14,6 +14,7 @@ from kuntur.cartelera.mapa import autorizador_funcion
 from kuntur.cartelera.router import router as router_cartelera
 from kuntur.catalogo import fachada as catalogo
 from kuntur.catalogo.router import router as router_catalogo
+from kuntur.compras import fachada as compras
 from kuntur.compras.router import router as router_compras
 from kuntur.cuentas import fachada as cuentas
 from kuntur.cuentas.router import router as router_cuentas
@@ -28,6 +29,7 @@ from kuntur.plataforma import errores, registros, salud, telemetria, vivo
 from kuntur.plataforma import redis as kc_redis
 from kuntur.plataforma.bd import BaseDatos
 from kuntur.plataforma.config import Config, obtener_config
+from kuntur.plataforma.cripto import Cifrador
 from kuntur.plataforma.fallas import PuntosDeFalla
 from kuntur.plataforma.reloj import Reloj
 from kuntur.precios import fachada as precios
@@ -87,14 +89,29 @@ def crear_app(config: Config | None = None) -> FastAPI:
     # La ocupacion de E09 §2.1 es de inventario, que esta sobre precios (simulacion, RF-GER-05).
     precios.registrar_fuente_ocupacion(inventario.ocupaciones)
     aprobaciones.registrar_resolutor(precios.TIPO_SOLICITUD, precios.resolver_cambio_precio)
-    # La vista de una entrada (E07 §7) lleva el funcion_resumen de la cartelera, que esta encima.
+    # La vista de una entrada (E07 §7) lleva el funcion_resumen de la cartelera y el codigo de la
+    # compra, que estan encima (duda 90); la compra tambien lleva el funcion_resumen.
     entradas.registrar_resumen_funciones(cartelera.resumenes)
+    entradas.registrar_codigos_compra(compras.codigos_de)
+    compras.registrar_resumen_funciones(cartelera.resumenes)
     canal_vivo.configurar_acceso(
         cuentas.identificar_vivo,
         {
             "cuenta": cuentas.autorizar_canal_cuenta,
             "funcion": autorizador_funcion(bd, cliente_redis, reloj),
+            "compra": compras.autorizador_compra(bd),
         },
+    )
+    cifrador_entradas = entradas.crear_cifrador(config)
+    entorno_compras = compras.Entorno(
+        bd=bd,
+        reloj=reloj,
+        fallas=fallas,
+        redis=cliente_redis,
+        pagos=servicio_pagos,
+        cifrador_entradas=cifrador_entradas,
+        cifrador_datos=Cifrador(config.llave_datos()),
+        vivo=canal_vivo,
     )
 
     @asynccontextmanager
@@ -124,7 +141,8 @@ def crear_app(config: Config | None = None) -> FastAPI:
     app.state.vivo = canal_vivo
     app.state.cuentas = entorno_cuentas
     app.state.pagos = servicio_pagos
-    app.state.cifrador_entradas = entradas.crear_cifrador(config)
+    app.state.cifrador_entradas = cifrador_entradas
+    app.state.compras = entorno_compras
 
     errores.instalar(app)
     # El ultimo agregado es el mas externo: la traza envuelve todo, incluso al reloj.

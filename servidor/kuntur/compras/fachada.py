@@ -1,4 +1,99 @@
-"""Compras: lo unico que otros modulos (y ``principal``) importan de aqui (E03 §5). La compra, el
-pago y sus finalizadores llegan con T-023."""
+"""Compras: lo unico que otros modulos (y ``principal``) importan de aqui (E03 §5).
 
-__all__: list[str] = []
+Apartados por la API (T-018); la compra, el pago (T1, T2, T3), ``expirar_apartados`` y
+``conciliar_pagos`` pasos A y B (T-023). El aviso de la pasarela (T-024) llama a
+``procesar_resultado_pago``, igual que la respuesta y la conciliacion.
+"""
+
+from collections.abc import Sequence
+from typing import Any
+from uuid import UUID
+
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from kuntur.compras import dominio, flujo, repositorio, servicio
+from kuntur.compras.flujo import (
+    Entorno,
+    PedidoCompra,
+    codigos_de,
+    emitir,
+    procesar_resultado_pago,
+    registrar_resumen_funciones,
+)
+from kuntur.compras.trabajos import conciliar_pagos, expirar_apartados
+from kuntur.cuentas.fachada import Usuario
+from kuntur.plataforma.bd import BaseDatos
+from kuntur.plataforma.errores import ErrorDeNegocio
+
+__all__ = [
+    "Entorno",
+    "PedidoCompra",
+    "autorizador_compra",
+    "codigos_de",
+    "completar_compra",
+    "compras_para_cuadre",
+    "conciliar_pagos",
+    "dominio",
+    "emitir",
+    "expirar_apartados",
+    "procesar_resultado_pago",
+    "registrar_resumen_funciones",
+]
+
+
+def autorizador_compra(bd: BaseDatos) -> Any:
+    """``compra:<id>`` (E08 §3.1): solo el dueno; si no, ``404 NO_ENCONTRADO``."""
+
+    async def autorizar(identidad: Any, compra_id: str) -> None:
+        usuario = identidad.datos
+        if not isinstance(usuario, Usuario) or not usuario.es_cliente:
+            raise ErrorDeNegocio("NO_ENCONTRADO", "No existe esa compra.")
+        async with bd.transaccion() as sesion:
+            compra = await repositorio.obtener(sesion, UUID(compra_id))
+        if compra is None or compra.cuenta_id != usuario.cuenta_id:
+            raise ErrorDeNegocio("NO_ENCONTRADO", "No existe esa compra.")
+
+    return autorizar
+
+
+async def completar_compra(
+    entorno: Entorno,
+    usuario: Usuario,
+    funcion_id: UUID,
+    asiento_ids: Sequence[UUID],
+    tipos: Sequence[str],
+    medio: str,
+    token: str,
+    clave: UUID,
+) -> dict[str, Any]:
+    """El flujo real de punta a punta (apartar, comprar, pagar) para ``POST
+    /api/prueba/compras-completadas`` (V03 §2). Quien llama ya dio el pase y tokenizo."""
+    ahora = entorno.reloj.ahora()
+    async with entorno.bd.transaccion() as sesion:
+        apartado, posterior = await servicio.apartar(
+            sesion, entorno.redis, usuario, funcion_id, asiento_ids, ahora
+        )
+    await flujo.publicar(entorno, flujo.Avisos(asientos={funcion_id: posterior.cambios}))
+    por_asiento = dict(zip(asiento_ids, tipos, strict=True))
+    async with entorno.bd.transaccion() as sesion:
+        compra = await flujo.crear(
+            sesion,
+            entorno,
+            usuario,
+            PedidoCompra(
+                apartado_id=UUID(apartado["id"]),
+                items=[(UUID(a["asiento_id"]), por_asiento[UUID(a["asiento_id"])])
+                       for a in apartado["asientos"]],
+                comprobante_tipo="boleta",
+            ),
+            ahora,
+        )  # fmt: skip
+    respuesta = await flujo.pagar(
+        entorno, usuario, UUID(compra["id"]), clave=clave, medio=medio, token=token
+    )
+    return respuesta.compra
+
+
+async def compras_para_cuadre(sesion: AsyncSession, intento_ids: Sequence[UUID]) -> dict[UUID, Any]:
+    """Para ``GET /api/prueba/cuadre-dinero``: por intento, su compra y sus entradas vivas."""
+    return await repositorio.para_cuadre(sesion, intento_ids)

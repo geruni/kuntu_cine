@@ -2902,6 +2902,224 @@
         "x-kc-acceso": "sesion"
       }
     },
+    "/api/v1/compras": {
+      "post": {
+        "tags": [
+          "compras"
+        ],
+        "summary": "Crear Compra",
+        "operationId": "crear_compra_api_v1_compras_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PedidoCompra"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "type": "object",
+                  "title": "Response Crear Compra Api V1 Compras Post"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "x-kc-acceso": "sesion"
+      }
+    },
+    "/api/v1/compras/{compra_id}": {
+      "get": {
+        "tags": [
+          "compras"
+        ],
+        "summary": "Ver Compra",
+        "operationId": "ver_compra_api_v1_compras__compra_id__get",
+        "parameters": [
+          {
+            "name": "compra_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Compra Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true,
+                  "title": "Response Ver Compra Api V1 Compras  Compra Id  Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "x-kc-acceso": "sesion"
+      }
+    },
+    "/api/v1/compras/{compra_id}/pagos": {
+      "post": {
+        "tags": [
+          "compras"
+        ],
+        "summary": "Pagar",
+        "description": "Sin ``SesionBD``: cada paso abre y confirma su propia transaccion, y la pasarela se llama\ncon ninguna abierta (E09 §5.1). La sesion tambien se valida aparte (``ConSesionAparte``).",
+        "operationId": "pagar_api_v1_compras__compra_id__pagos_post",
+        "parameters": [
+          {
+            "name": "compra_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Compra Id"
+            }
+          },
+          {
+            "name": "idempotency-key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Idempotency-Key"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PedidoPago"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "x-kc-acceso": "sesion"
+      }
+    },
+    "/api/v1/yo/compras": {
+      "get": {
+        "tags": [
+          "compras"
+        ],
+        "summary": "Mis Compras",
+        "operationId": "mis_compras_api_v1_yo_compras_get",
+        "parameters": [
+          {
+            "name": "limite",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 200,
+              "minimum": 1,
+              "default": 50,
+              "title": "Limite"
+            }
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 200
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Cursor"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true,
+                  "title": "Response Mis Compras Api V1 Yo Compras Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "x-kc-acceso": "cliente"
+      }
+    },
     "/api/v1/entradas/llaves-publicas": {
       "get": {
         "tags": [
@@ -4046,6 +4264,99 @@
         ],
         "title": "PedidoCodigo"
       },
+      "PedidoCompra": {
+        "properties": {
+          "apartado_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Apartado Id"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/PedidoItem"
+            },
+            "type": "array",
+            "maxItems": 100,
+            "minItems": 1,
+            "title": "Items"
+          },
+          "comprobante": {
+            "$ref": "#/components/schemas/PedidoComprobante"
+          },
+          "correo_entrega": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 254
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Correo Entrega"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "apartado_id",
+          "items",
+          "comprobante"
+        ],
+        "title": "PedidoCompra"
+      },
+      "PedidoComprobante": {
+        "properties": {
+          "tipo": {
+            "type": "string",
+            "maxLength": 20,
+            "title": "Tipo"
+          },
+          "dni": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 20
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Dni"
+          },
+          "ruc": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 20
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ruc"
+          },
+          "razon_social": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 200
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Razon Social"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "tipo"
+        ],
+        "title": "PedidoComprobante",
+        "description": "E07 §6.2. La forma de cada tipo (boleta con DNI opcional, factura con RUC y razon social)\nla valida ``dominio.comprobante``."
+      },
       "PedidoContrasena": {
         "properties": {
           "actual": {
@@ -4148,6 +4459,28 @@
         ],
         "title": "PedidoIngresoPersonal"
       },
+      "PedidoItem": {
+        "properties": {
+          "asiento_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Asiento Id"
+          },
+          "tipo_entrada": {
+            "type": "string",
+            "maxLength": 40,
+            "minLength": 1,
+            "title": "Tipo Entrada"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "asiento_id",
+          "tipo_entrada"
+        ],
+        "title": "PedidoItem"
+      },
       "PedidoMarketing": {
         "properties": {
           "otorgado": {
@@ -4208,6 +4541,51 @@
           "contrasena_inicial"
         ],
         "title": "PedidoNuevoPersonal"
+      },
+      "PedidoPago": {
+        "properties": {
+          "medio": {
+            "type": "string",
+            "enum": [
+              "yape",
+              "tarjeta",
+              "efectivo"
+            ],
+            "title": "Medio"
+          },
+          "token": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 200,
+                "minLength": 1
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Token"
+          },
+          "monto_recibido": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 20
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Monto Recibido"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "medio"
+        ],
+        "title": "PedidoPago",
+        "description": "E07 §6.3. ``monto_recibido`` es solo de efectivo en taquilla."
       },
       "PedidoPelicula": {
         "properties": {

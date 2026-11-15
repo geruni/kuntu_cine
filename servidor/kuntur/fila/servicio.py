@@ -61,6 +61,15 @@ async def extender_cupo(redis: Any, ambito: str, cuenta_id: UUID, hasta: datetim
         _registro.warning("fila_cupo_no_extendido")
 
 
+async def liberar_cupo(redis: Any, ambito: str, cuenta_id: UUID) -> None:
+    """Compra en estado final: ``ZREM activos cuenta`` (E09 §6.6, S-40). Provisional hasta T-036,
+    que agrega el resto de la fila. Mejor esfuerzo: sin Redis, el pase vence solo."""
+    try:
+        await redis.zrem(clave_activos(ambito), str(cuenta_id))
+    except Exception:
+        _registro.warning("fila_cupo_no_liberado")
+
+
 async def otorgar_pases(
     redis: Any, ambito: str, cuenta_ids: Sequence[UUID], hasta: datetime
 ) -> None:

@@ -164,3 +164,17 @@ async def anotar_referencia(sesion: AsyncSession, intento_id: UUID, referencia: 
         ),
         {"id": intento_id, "ref": referencia},
     )
+
+
+async def en_proceso_antes_de(
+    sesion: AsyncSession, limite_en: datetime, n: int
+) -> list[IntentoPago]:
+    """Paso A de E09 §5.7 (usa ``intento_pago_pendiente_idx``)."""
+    filas = await sesion.execute(
+        text(
+            f"SELECT {_COLUMNAS} FROM intento_pago "  # noqa: S608
+            "WHERE estado = 'en_proceso' AND creado_en < :t ORDER BY creado_en LIMIT :n"
+        ),
+        {"t": limite_en, "n": n},
+    )
+    return [_intento(f) for f in filas]

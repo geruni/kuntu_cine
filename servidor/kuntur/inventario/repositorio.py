@@ -192,3 +192,41 @@ async def vencidos(sesion: AsyncSession, ahora: datetime, limite: int) -> list[U
         {"ahora": ahora, "n": limite},
     )
     return list(filas.scalars())
+
+
+# --- venta (E09 §5.3, T3) -----------------------------------------------------------------
+
+
+async def bloquear_asientos_de_apartado(sesion: AsyncSession, apartado_id: UUID) -> list[UUID]:
+    """Los asientos que el apartado aun tiene, bloqueados en orden de ``asiento_id`` (orden de
+    bloqueo de E03 §7.1: compra → apartado → asiento_funcion → entrada)."""
+    filas = await sesion.execute(
+        text(
+            "SELECT asiento_id FROM asiento_funcion "
+            "WHERE apartado_id = :a AND estado = 'apartado' ORDER BY asiento_id FOR UPDATE"
+        ),
+        {"a": apartado_id},
+    )
+    return list(filas.scalars())
+
+
+async def marcar_vendidos(
+    sesion: AsyncSession,
+    apartado_id: UUID,
+    asiento_ids: Sequence[UUID],
+    entrada_ids: Sequence[UUID],
+    ahora: datetime,
+) -> list[Row[Any]]:
+    """``apartado → vendido`` con su ``entrada_id``. El CHECK de E06 §5 exige ``apartado_id`` nulo
+    en un asiento vendido."""
+    filas = await sesion.execute(
+        text(
+            "UPDATE asiento_funcion af SET estado = 'vendido', apartado_id = NULL, "
+            "entrada_id = x.e, version = af.version + 1, actualizado_en = :ahora "
+            "FROM unnest(CAST(:a AS uuid[]), CAST(:e AS uuid[])) AS x(a, e) "
+            "WHERE af.apartado_id = :ap AND af.asiento_id = x.a AND af.estado = 'apartado' "
+            "RETURNING af.asiento_id, af.version"
+        ),
+        {"ap": apartado_id, "a": list(asiento_ids), "e": list(entrada_ids), "ahora": ahora},
+    )
+    return list(filas)
