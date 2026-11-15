@@ -261,7 +261,10 @@ def datos_para_comprobante(cifrador_datos: Cifrador) -> comprobantes.FuenteVenta
     solo en memoria para que ``comprobantes`` lo vuelva a cifrar con su propio AAD)."""
 
     async def fuente(sesion: AsyncSession, compra_id: UUID) -> comprobantes.DatosVenta | None:
-        compra = await repositorio.obtener(sesion, compra_id)
+        # Orden de bloqueo: la compra primero. Sin esto, el INSERT del comprobante (su FK toma
+        # FOR KEY SHARE de la compra) se cruzaba con el suscriptor de reembolso.completado, que
+        # ya tiene la compra FOR UPDATE y espera el mismo 'compra:<id>': interbloqueo.
+        compra = await repositorio.obtener(sesion, compra_id, bloquear=True)
         receptor = await repositorio.receptor(sesion, compra_id)
         if compra is None or receptor is None:
             return None
@@ -298,6 +301,32 @@ def datos_para_comprobante(cifrador_datos: Cifrador) -> comprobantes.FuenteVenta
         )
 
     return fuente
+
+
+async def contexto_correo(
+    sesion: AsyncSession, compra_id: UUID
+) -> tuple[dict[str, str], list[Any]] | None:
+    """Para las plantillas ``compra_*`` y ``reembolso_en_taquilla`` de ``notificaciones`` (N2):
+    solo lo que se muestra (sin DNI ni tokens; el QR se ve en Mis entradas, duda 122)."""
+    compra = await repositorio.obtener(sesion, compra_id)
+    if compra is None:
+        return None
+    funcion = await _funcion(sesion, compra.funcion_id)
+    etiquetas = {a.id: a.etiqueta for a in await catalogo.plano_de_sala(sesion, funcion.sala_id)}
+    asientos = sorted(
+        etiquetas.get(i.asiento_id) or "?" for i in await repositorio.items(sesion, compra_id)
+    )
+    return (
+        {
+            "codigo": compra.codigo,
+            "pelicula": funcion.titulo,
+            "funcion": funcion.inicia_en.astimezone(ZONA_LIMA).strftime("%d/%m/%Y %H:%M"),
+            "sala": str(funcion.sala_numero),
+            "asientos": ", ".join(asientos),
+            "total": a_texto(compra.total_centimos),
+        },
+        [],
+    )
 
 
 async def cuenta_de_compra(sesion: AsyncSession, compra_id: UUID) -> tuple[bool, UUID | None]:

@@ -628,3 +628,24 @@ async def borrar_credencial(sesion: AsyncSession, cuenta_id: UUID, credencial: U
         {"id": credencial, "c": cuenta_id},
     )
     return bool(getattr(r, "rowcount", 0))
+
+
+async def correo_activo(sesion: AsyncSession, cuenta_id: UUID) -> str | None:
+    valor = (
+        await sesion.execute(
+            text("SELECT correo FROM cuenta WHERE id = :id AND estado = 'activa'"),
+            {"id": cuenta_id},
+        )
+    ).scalar_one_or_none()
+    return None if valor is None else str(valor)
+
+
+async def personal_activo_con_rol(sesion: AsyncSession, rol: str) -> list[UUID]:
+    filas = await sesion.execute(
+        text(
+            "SELECT p.cuenta_id FROM personal p JOIN cuenta c ON c.id = p.cuenta_id "
+            "WHERE p.rol = :rol AND p.activo AND c.estado = 'activa' ORDER BY p.cuenta_id"
+        ),
+        {"rol": rol},
+    )
+    return list(filas.scalars())

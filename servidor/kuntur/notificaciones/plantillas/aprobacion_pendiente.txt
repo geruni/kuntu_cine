@@ -1,0 +1,7 @@
+Hola:
+
+Hay una solicitud de aprobación ($tipo) que espera tu revisión.
+
+Revísala en: $enlace
+
+Kuntur Cines

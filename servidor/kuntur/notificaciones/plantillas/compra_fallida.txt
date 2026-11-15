@@ -1,0 +1,7 @@
+Hola:
+
+El pago de tu compra $codigo no se aprobó y no se te cobró nada.
+
+Puedes volver a intentarlo desde la cartelera: $enlace
+
+Kuntur Cines

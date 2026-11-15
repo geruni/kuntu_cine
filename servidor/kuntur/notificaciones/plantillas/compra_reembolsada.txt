@@ -1,0 +1,7 @@
+Hola:
+
+Completamos el reembolso de tu compra $codigo: S/ $monto.
+
+Según tu banco o billetera, puede tardar unos días en verse en tu cuenta.
+
+Kuntur Cines

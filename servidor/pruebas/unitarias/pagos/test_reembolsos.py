@@ -140,7 +140,7 @@ class Almacen:
                                   ultimo_error=error or r.ultimo_error)  # fmt: skip
         return True
 
-    async def _revision(self, _s: Any, rid: UUID, error: str) -> bool:
+    async def _revision(self, _s: Any, rid: UUID, error: str, ahora: Any) -> bool:
         ok = await self._mover("en_proceso", "requiere_revision")(None, rid)
         if ok:
             self.filas[rid] = replace(self.filas[rid], ultimo_error=error)

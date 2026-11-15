@@ -74,6 +74,8 @@ export const ACCESO = {
   'PUT /api/v1/yo/consentimientos/marketing': 'cliente',
   'PUT /api/v1/yo/contrasena': 'sesion_sin_mfa',
   'GET /api/v1/yo/entradas': 'cliente',
+  'GET /api/v1/yo/notificaciones': 'sesion',
+  'POST /api/v1/yo/notificaciones/{notificacion_id}/lectura': 'sesion',
   'GET /api/v1/yo/passkeys': 'cliente',
   'DELETE /api/v1/yo/passkeys/{passkey_id}': 'cliente',
   'GET /api/v1/yo/sesiones': 'sesion',

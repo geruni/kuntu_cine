@@ -15,7 +15,8 @@ import structlog
 import uuid6
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from kuntur.comprobantes import dominio, repositorio
+from kuntur.comprobantes import dominio, pdf, repositorio
+from kuntur.notificaciones.fachada import Adjunto
 from kuntur.plataforma.cripto import Cifrador
 from kuntur.plataforma.dinero import a_texto
 from kuntur.plataforma.errores import ErrorDeNegocio
@@ -301,3 +302,23 @@ async def visible(
         except ErrorDeNegocio:
             raise _no_existe() from None
     return c
+
+
+# --- para el correo ``comprobante_emitido`` (notificaciones, N2, lo pide al enviar) ----------
+
+NOMBRE_TIPO = {"boleta": "boleta", "factura": "factura", "nota_credito": "nota de crédito"}
+
+
+async def contexto_correo(
+    sesion: AsyncSession, comprobante_id: UUID
+) -> tuple[dict[str, str], list[Adjunto]] | None:
+    """Valores de la plantilla y el PDF adjunto. ``None`` si no existe o no esta emitido."""
+    c = await repositorio.obtener(sesion, comprobante_id)
+    if c is None or c.estado != "emitido":
+        return None
+    (v,) = await vistas(sesion, [c])
+    nombre = f"{c.serie}-{c.numero}"
+    return (
+        {"comprobante": nombre, "tipo_nombre": NOMBRE_TIPO[c.tipo], "total": v["total"]},
+        [Adjunto(f"{nombre}.pdf", "application/pdf", pdf.de_comprobante(v, c.detalle["lineas"]))],
+    )

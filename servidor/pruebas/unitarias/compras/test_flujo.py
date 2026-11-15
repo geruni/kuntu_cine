@@ -522,3 +522,17 @@ async def test_datos_para_el_comprobante_de_la_compra(m: Mundo) -> None:
     assert await fuente(s, uuid4()) is None
     assert await flujo.cuenta_de_compra(s, UUID(c["id"])) == (True, m.cuenta)
     assert await flujo.cuenta_de_compra(s, uuid4()) == (False, None)
+
+
+async def test_contexto_del_correo_de_la_compra(m: Mundo) -> None:
+    """T-027: lo que la plantilla muestra; sin documento ni tokens."""
+    c = await m.comprar(["E-2", "E-1"], dni="12345678")
+    s: Any = Sesion()
+    valores, adjuntos = await flujo.contexto_correo(s, UUID(c["id"])) or ({}, [None])
+    assert adjuntos == []
+    assert valores["codigo"] == c["codigo"] and valores["asientos"] == "E-1, E-2"
+    assert (valores["pelicula"], valores["sala"], valores["total"]) == (
+        "Los Andes en llamas", "3", "36.00",
+    )  # fmt: skip
+    assert "12345678" not in str(valores)
+    assert await flujo.contexto_correo(s, uuid4()) is None

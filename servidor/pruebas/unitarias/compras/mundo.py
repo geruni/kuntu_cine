@@ -169,7 +169,7 @@ class Mundo:
     def __post_init__(self) -> None:
         self.pasarela = Pasarela(self)
         self.funcion = SimpleNamespace(
-            id=uuid4(), sala_id=uuid4(), sede_id=uuid4(), estado="en_venta",
+            id=uuid4(), sala_id=uuid4(), sede_id=uuid4(), estado="en_venta", sala_numero=3,
             inicia_en=AHORA + timedelta(hours=3), preventa_id=None, titulo="Los Andes en llamas",
         )  # fmt: skip
         for etiqueta in ETIQUETAS:

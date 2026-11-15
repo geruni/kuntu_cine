@@ -1,0 +1,211 @@
+"""Suscriptores de la bandeja de salida (E08 §1.2 y §2).
+
+Corren en la transaccion del despachador: solo insertan (bandeja y ``correo_saliente``) y deben
+aguantar dos entregas del mismo evento (F19). La hora es la del evento (el suscriptor no recibe el
+reloj). El ``tipo`` de cada notificacion es el nombre del evento que la origino (E06 §11).
+
+Lo que todavia no se publica no tiene suscriptor aqui: ``funcion.cancelada`` (T-041), ``oferta.*``
+(T-040), ``aforo.umbral_alcanzado`` (T-032), ``caja.diferencia_registrada`` (T-030),
+``reclamo.registrado`` (T-047), ``cuenta.eliminada`` y ``antifraude.alerta_creada`` (T-043).
+"""
+
+from typing import Any
+from uuid import UUID
+
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from kuntur.notificaciones import servicio
+from kuntur.plataforma.dinero import a_texto
+from kuntur.plataforma.outbox import Evento
+
+# (titulo, cuerpo, plantilla de correo o None). Sin datos personales.
+MENSAJES: dict[str, tuple[str, str, str | None]] = {
+    "compra.completada": (
+        "Tu compra está lista",
+        "Tus entradas ya están en Mis entradas. Te enviamos también un correo con el detalle.",
+        "compra_completada",
+    ),
+    "compra.fallida": (
+        "No pudimos completar tu compra",
+        "El pago no se aprobó y no se te cobró. Puedes volver a intentarlo.",
+        "compra_fallida",
+    ),
+    "compra.reembolsando": (
+        "Te devolveremos tu dinero",
+        "No pudimos emitir tus entradas después del cobro. Ya pedimos el reembolso del total.",
+        "compra_reembolsando",
+    ),
+    "compra.reembolsada": (
+        "Reembolso completado",
+        "Devolvimos S/ {monto} al medio con el que pagaste.",
+        "compra_reembolsada",
+    ),
+    "reembolso.solicitado": (
+        "Tu reembolso te espera en taquilla",
+        "Acércate a la taquilla de la sede con tu código de compra para cobrar S/ {monto}.",
+        "reembolso_en_taquilla",
+    ),
+    "aprobacion.solicitada": (
+        "Solicitud de aprobación pendiente",
+        "Hay una solicitud de aprobación ({tipo}) que espera tu revisión.",
+        "aprobacion_pendiente",
+    ),
+    "aprobacion.resuelta": (
+        "Tu solicitud fue resuelta",
+        "Tu solicitud de aprobación ({tipo}) quedó {estado}.",
+        None,
+    ),
+    "conciliacion.diferencia_detectada": (
+        "Diferencia de conciliación",
+        "La conciliación con la pasarela encontró una diferencia ({tipo}).",
+        None,
+    ),
+    # Sin evento propio en E02 §8 (duda 123): los avisa quien los detecta, en su transaccion.
+    "reembolso.requiere_revision": (
+        "Reembolso para revisar",
+        "Un reembolso no se pudo completar en la pasarela y requiere revisión manual.",
+        None,
+    ),
+    "comprobante.rechazado": (
+        "Comprobante rechazado",
+        "El proveedor rechazó un comprobante ({tipo}); requiere revisión.",
+        None,
+    ),
+}
+
+
+def _texto(evento_tipo: str, /, **valores: str) -> tuple[str, str, str | None]:
+    titulo, cuerpo, plantilla = MENSAJES[evento_tipo]
+    return titulo, cuerpo.format(**valores), plantilla
+
+
+def _ids(datos: Any, *campos: str) -> dict[str, Any]:
+    return {c: datos[c] for c in campos if datos.get(c) is not None}
+
+
+async def _a_cliente(
+    sesion: AsyncSession,
+    evento: Evento,
+    cuenta_id: UUID,
+    datos: dict[str, Any],
+    *,
+    con_correo: bool = True,
+    **valores: str,
+) -> None:
+    titulo, cuerpo, plantilla = _texto(evento.tipo, **valores)
+    await servicio.notificar(
+        sesion, cuenta_id, evento.tipo, titulo, cuerpo, datos, f"{evento.id}:{cuenta_id}",
+        evento.creado_en,
+    )  # fmt: skip
+    if con_correo and plantilla is not None:
+        await servicio.encolar_correo(
+            sesion, cuenta_id, plantilla, datos, f"{evento.id}:{plantilla}:{cuenta_id}",
+            evento.creado_en,
+        )  # fmt: skip
+
+
+def _cuenta(datos: Any) -> UUID | None:
+    valor = datos.get("cuenta_id")
+    return None if valor is None else UUID(str(valor))
+
+
+async def compra(sesion: AsyncSession, evento: Evento) -> None:
+    """``compra.completada``, ``fallida``, ``reembolsando`` y ``reembolsada``.
+
+    Sin cuenta (taquilla) no hay bandeja; el correo a ``correo_entrega`` llega con la taquilla
+    (T-030; E08 §2 regla 1). En ``regularizacion`` no hay correo (E08 §1.2).
+    """
+    cuenta_id = _cuenta(evento.datos)
+    if cuenta_id is None:
+        return
+    datos = _ids(evento.datos, "compra_id", "funcion_id", "monto_centimos")
+    monto = evento.datos.get("monto_centimos")
+    await _a_cliente(
+        sesion,
+        evento,
+        cuenta_id,
+        datos,
+        con_correo=evento.datos.get("origen") != "regularizacion",
+        monto=a_texto(int(monto)) if monto is not None else "",
+    )
+
+
+async def reembolso_solicitado(sesion: AsyncSession, evento: Evento) -> None:
+    """Solo si ``medio = efectivo``: avisa que cobre en taquilla (E08 §1.2)."""
+    if evento.datos.get("medio") != "efectivo" or evento.datos.get("compra_id") is None:
+        return
+    cuenta_id = await servicio.cuenta_de_compra(sesion, UUID(str(evento.datos["compra_id"])))
+    if cuenta_id is None:
+        return
+    datos = _ids(evento.datos, "reembolso_id", "compra_id", "monto_centimos")
+    await _a_cliente(
+        sesion, evento, cuenta_id, datos, monto=a_texto(int(evento.datos["monto_centimos"]))
+    )
+
+
+async def comprobante_emitido(sesion: AsyncSession, evento: Evento) -> None:
+    """Solo correo, con el PDF (E08 §2). Sin compra (cortesia) o sin cuenta, nada."""
+    if evento.datos.get("compra_id") is None:
+        return
+    cuenta_id = await servicio.cuenta_de_compra(sesion, UUID(str(evento.datos["compra_id"])))
+    if cuenta_id is None:
+        return
+    await servicio.encolar_correo(
+        sesion,
+        cuenta_id,
+        "comprobante_emitido",
+        _ids(evento.datos, "comprobante_id", "compra_id"),
+        f"{evento.id}:comprobante_emitido:{cuenta_id}",
+        evento.creado_en,
+    )
+
+
+async def aprobacion_solicitada(sesion: AsyncSession, evento: Evento) -> None:
+    """A todos los ``gerencia_comercial`` activos menos el solicitante, con correo."""
+    titulo, cuerpo, plantilla = _texto(evento.tipo, tipo=str(evento.datos.get("tipo")))
+    datos = _ids(evento.datos, "solicitud_id", "tipo")
+    destinatarios = await servicio.notificar_rol(
+        sesion, "gerencia_comercial", evento.tipo, titulo, cuerpo, datos, str(evento.id),
+        evento.creado_en, excepto=_cuenta({"cuenta_id": evento.datos.get("solicitante_id")}),
+    )  # fmt: skip
+    assert plantilla is not None  # noqa: S101
+    for cuenta_id in destinatarios:
+        await servicio.encolar_correo(
+            sesion, cuenta_id, plantilla, datos, f"{evento.id}:{plantilla}:{cuenta_id}",
+            evento.creado_en,
+        )  # fmt: skip
+
+
+async def aprobacion_resuelta(sesion: AsyncSession, evento: Evento) -> None:
+    solicitante = evento.datos.get("solicitante_id")
+    if solicitante is None:
+        return
+    await _a_cliente(
+        sesion,
+        evento,
+        UUID(str(solicitante)),
+        _ids(evento.datos, "solicitud_id", "tipo", "estado"),
+        tipo=str(evento.datos.get("tipo")),
+        estado=str(evento.datos.get("estado")),
+    )
+
+
+async def diferencia_detectada(sesion: AsyncSession, evento: Evento) -> None:
+    titulo, cuerpo, _ = _texto(evento.tipo, tipo=str(evento.datos.get("tipo")))
+    await servicio.notificar_rol(
+        sesion, "finanzas", evento.tipo, titulo, cuerpo,
+        _ids(evento.datos, "diferencia_id", "tipo"), str(evento.id), evento.creado_en,
+    )  # fmt: skip
+
+
+SUSCRIPTORES = {
+    "compra.completada": compra,
+    "compra.fallida": compra,
+    "compra.reembolsando": compra,
+    "compra.reembolsada": compra,
+    "reembolso.solicitado": reembolso_solicitado,
+    "comprobante.emitido": comprobante_emitido,
+    "aprobacion.solicitada": aprobacion_solicitada,
+    "aprobacion.resuelta": aprobacion_resuelta,
+    "conciliacion.diferencia_detectada": diferencia_detectada,
+}

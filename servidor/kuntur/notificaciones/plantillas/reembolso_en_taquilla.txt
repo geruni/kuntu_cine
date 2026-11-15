@@ -1,0 +1,7 @@
+Hola:
+
+Tienes un reembolso de S/ $monto de la compra $codigo para cobrar en efectivo.
+
+Acércate a la taquilla de la sede con tu código de compra.
+
+Kuntur Cines

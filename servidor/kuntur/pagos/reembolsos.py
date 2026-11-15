@@ -18,6 +18,7 @@ from sqlalchemy import Row, text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from kuntur.auditoria import fachada as auditoria
+from kuntur.notificaciones import fachada as notificaciones
 from kuntur.pagos import repositorio as repositorio_intentos
 from kuntur.pagos.puertos import ResultadoCargo
 from kuntur.plataforma import outbox
@@ -485,8 +486,9 @@ async def devolver(
     return bool(getattr(r, "rowcount", 0))
 
 
-async def a_revision(sesion: AsyncSession, reembolso_id: UUID, error: str) -> bool:
-    """``en_proceso → requiere_revision`` (E05 §4)."""
+async def a_revision(sesion: AsyncSession, reembolso_id: UUID, error: str, ahora: datetime) -> bool:
+    """``en_proceso → requiere_revision`` (E05 §4) y aviso a finanzas en la misma transaccion
+    (E09 §5.8: lo revisa una persona)."""
     r = await sesion.execute(
         text(
             "UPDATE reembolso SET estado = 'requiere_revision', ultimo_error = :e "
@@ -494,4 +496,13 @@ async def a_revision(sesion: AsyncSession, reembolso_id: UUID, error: str) -> bo
         ),
         {"id": reembolso_id, "e": error},
     )
-    return bool(getattr(r, "rowcount", 0))
+    paso = bool(getattr(r, "rowcount", 0))
+    if paso:
+        await notificaciones.avisar_finanzas(
+            sesion,
+            "reembolso.requiere_revision",
+            {"reembolso_id": str(reembolso_id)},
+            f"reembolso.requiere_revision:{reembolso_id}",
+            ahora,
+        )
+    return paso
