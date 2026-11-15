@@ -61,7 +61,9 @@ async def test_crear_compra_rechazos(m: Mundo) -> None:
     assert (await _codigo(crear(pedido(comprobante_tipo="factura", ruc="1"))))[0] == "VALIDACION"
     # Una boleta de S/ 18 no pide DNI; con DNI, se guarda cifrado.
     c = await crear(pedido(dni="12345678"))
-    assert m.compra(c["id"]).receptor_doc_cifrado == b"cifrado:compra.receptor_doc_cifrado"
+    cifrado = m.compra(c["id"]).receptor_doc_cifrado
+    assert b"12345678" not in cifrado
+    assert m.entorno.cifrador_datos.descifrar(cifrado, "compra.receptor_doc_cifrado") == "12345678"
     assert (await _codigo(crear(pedido())))[0] == "ESTADO_INVALIDO"  # el apartado ya tiene compra
 
     vencido = m.apartar(["E-2"])
@@ -498,3 +500,25 @@ async def test_atajo_de_pruebas_y_cuadre(m: Mundo, monkeypatch: pytest.MonkeyPat
     assert c["estado"] == "completada" and c["total"] == "30.50"
     cuadre = await fachada.compras_para_cuadre(Sesion(), list(m.intentos))  # type: ignore[arg-type]
     assert [x.estado for x in cuadre.values()] == ["completada"]
+
+
+async def test_datos_para_el_comprobante_de_la_compra(m: Mundo) -> None:
+    """T-026: lo que ``comprobantes`` recibe (el RUC, descifrado solo en memoria)."""
+    c = await m.comprar(
+        ["E-1", "E-2"], comprobante_tipo="factura", ruc="20100070970", razon_social="X S.A.C."
+    )
+    s: Any = Sesion()
+    fuente = flujo.datos_para_comprobante(m.entorno.cifrador_datos)
+    venta = await fuente(s, UUID(c["id"]))
+    assert venta is not None
+    assert (venta.tipo, venta.total_centimos) == ("factura", 3600)
+    assert (venta.receptor_doc_tipo, venta.receptor_doc_numero, venta.receptor_nombre) == (
+        "ruc", "20100070970", "X S.A.C.",
+    )  # fmt: skip
+    assert [li["precio_centimos"] for li in venta.lineas] == [1800, 1800]
+    assert venta.lineas[0]["descripcion"].startswith("Entrada adulto - ")
+    assert venta.lineas[0]["descripcion"].endswith(" - E-1")
+    assert "20100070970" not in repr(venta)
+    assert await fuente(s, uuid4()) is None
+    assert await flujo.cuenta_de_compra(s, UUID(c["id"])) == (True, m.cuenta)
+    assert await flujo.cuenta_de_compra(s, uuid4()) == (False, None)

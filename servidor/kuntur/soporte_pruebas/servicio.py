@@ -376,6 +376,7 @@ def contexto_trabajos(
     redis: Any,
     config: Config,
     compras_entorno: compras.Entorno | None = None,
+    comprobantes: Any = None,
 ) -> worker.ContextoTrabajo:
     ctx = worker.ContextoTrabajo(bd=bd, reloj=reloj, fallas=fallas, redis=redis, config=config)
     ctx.extras["despachador"] = outbox.Despachador(bd, reloj, fallas)
@@ -387,6 +388,8 @@ def contexto_trabajos(
             cifrador_datos=compras_entorno.cifrador_datos,
             vivo=compras_entorno.vivo,
         )
+    # El mismo proveedor de comprobantes de la API (emitir_comprobantes).
+    ctx.extras["comprobantes"] = comprobantes
     return ctx
 
 

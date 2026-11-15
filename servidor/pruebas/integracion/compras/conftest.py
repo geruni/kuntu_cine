@@ -1,7 +1,8 @@
 """El sistema completo con la pasarela simulada **real** (el ``simulador`` en su propio proceso).
 
 Como el ``sistema`` de cuentas, pero con ``KC_PASARELA_URL`` apuntando al simulador de la sesion
-(con el sufijo ``/pasarela/v1``, como en ``.env.ejemplo``).
+(con el sufijo ``/pasarela/v1``, como en ``.env.ejemplo``) y el proveedor de comprobantes del mismo
+simulador (T-026).
 """
 
 from collections.abc import AsyncIterator
@@ -18,6 +19,7 @@ from pruebas.integracion.pagos.conftest import (
     PUBLICA,
     SECRETA,
     SECRETO_WEBHOOK,
+    TOKEN_COMPROBANTES,
     Simulador,
     simulador,
 )
@@ -44,6 +46,8 @@ async def sistema(
             "pasarela_clave_secreta": SecretStr(SECRETA),
             "pasarela_clave_publica": PUBLICA,
             "pasarela_secreto_webhook": SecretStr(SECRETO_WEBHOOK),
+            "comprobantes_url": f"{simulador.url}/comprobantes/v1",
+            "comprobantes_token": SecretStr(TOKEN_COMPROBANTES),
         }
     )
     app = crear_app(config)
@@ -60,5 +64,6 @@ async def sistema(
         yield s
         await s.reinicio("vacio")
     await app.state.compras.pagos.cerrar()
+    await app.state.comprobantes.cerrar()
     await app.state.bd.cerrar()
     await app.state.redis.aclose()

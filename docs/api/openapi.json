@@ -3297,6 +3297,138 @@
         "x-kc-acceso": "sesion"
       }
     },
+    "/api/v1/compras/{compra_id}/comprobantes": {
+      "get": {
+        "tags": [
+          "comprobantes"
+        ],
+        "summary": "De Compra",
+        "operationId": "de_compra_api_v1_compras__compra_id__comprobantes_get",
+        "parameters": [
+          {
+            "name": "compra_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Compra Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true,
+                  "title": "Response De Compra Api V1 Compras  Compra Id  Comprobantes Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "x-kc-acceso": "sesion"
+      }
+    },
+    "/api/v1/comprobantes/{comprobante_id}": {
+      "get": {
+        "tags": [
+          "comprobantes"
+        ],
+        "summary": "Ver",
+        "operationId": "ver_api_v1_comprobantes__comprobante_id__get",
+        "parameters": [
+          {
+            "name": "comprobante_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Comprobante Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true,
+                  "title": "Response Ver Api V1 Comprobantes  Comprobante Id  Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "x-kc-acceso": "sesion"
+      }
+    },
+    "/api/v1/comprobantes/{comprobante_id}/pdf": {
+      "get": {
+        "tags": [
+          "comprobantes"
+        ],
+        "summary": "Ver Pdf",
+        "operationId": "ver_pdf_api_v1_comprobantes__comprobante_id__pdf_get",
+        "parameters": [
+          {
+            "name": "comprobante_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Comprobante Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/pdf": {}
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "x-kc-acceso": "sesion"
+      }
+    },
     "/api/v1/admin/aprobaciones": {
       "get": {
         "tags": [
