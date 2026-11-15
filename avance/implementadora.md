@@ -4,6 +4,7 @@
 
 | Tarea | Fecha | Rama | Resultado |
 |---|---|---|---|
+| T-023 Compras: el flujo completo | 2026-11-14 | `t-023-compras` (fusionada) | Migración `0009` (`compra`, `compra_item`, FK de las dudas 85 y 96); `POST /compras`, `GET /compras/{id}`, `POST /compras/{id}/pagos` (T1 → `COMMIT` → cobro → T2 → T3, puntos de falla de E09 §5.6), `GET /yo/compras`, canal `compra:<id>`; `procesar_resultado_pago` idempotente para los tres caminos; `expirar_apartados` completo (E09 §4.3) y `conciliar_pagos` pasos A y B; `inventario.marcar_vendidos`; `compras-completadas` y `cuadre-dinero`. **Aceptación: 184 pasan (antes 138)**; pasan por la API CA-RF-SIS-01-1 a 3 y 03-1 a 3, CA-RNF-COM-02-1, CA-RF-CLI-26-1 y 26-2, 7.3, y F02, F04, F06 y F15. Integración: ninguna transacción abierta durante el cobro (`pg_stat_activity`) |
 | T-022 Entradas: emisión y QR | 2026-11-14 | `t-022-entradas-qr` (fusionada) | Migración `0008` (`llave_firma` y `entrada` con `entrada_viva_uq`; FK diferible `asiento_funcion.entrada_id`); llave Ed25519 creada al primer uso, privada cifrada con `plataforma.cripto`; `token_qr` con el formato exacto de E09 §9.1 (claves en orden, JSON compacto, base64url sin relleno) y verificación de §9.2; `entradas.emitir` y `anular` (outbox `entrada.emitida` / `entrada.anulada`); `GET /yo/entradas`, `GET /entradas/{id}` y `GET /entradas/llaves-publicas` [caché 300 s]. **Pasa CA-RF-CLI-09-1 `llaves_publicas_es_publica_y_con_cache`**; el resto de CA-RF-CLI-09-1 y 11-1 espera `POST /compras` (T-023). Unitarias: token alterado, con otra llave, `kid` desconocido o base64 no canónico no verifica (más una de propiedades) |
 | T-021 Pagos: puerto e intentos | 2026-11-14 | `t-021-pagos-intentos` (fusionada) | `PasarelaPagos` (E03 §6) y `PasarelaSimulada` (HTTP al simulador, 3 s / 10 s); `ServicioPagos.cobrar` con la **misma** clave (`intento_pago.id`), 2 reintentos (0,5 y 1,5 s ± 20 %), presupuesto de 10 s y cortacircuitos `pasarela` en Redis (5 fallas, 30 s, semiabierto; los rechazos de negocio no cuentan); migración `0007` (`intento_pago` y sus 4 índices); `registrar_intento` (`IDEMPOTENCIA_EN_CURSO`, `ESTADO_INVALIDO`) y `aplicar_resultado` (`UPDATE … WHERE estado = 'en_proceso'`). **Batería de contrato del puerto** (14 casos) contra un falso y contra el simulador real. Contrato de import-linter `adaptadores` (CA-RNF-COM-02-1). Los criterios CA-RF-SIS-03-1 a 3 quedan **pendientes de T-023** en aceptación; en caja blanca pasan |
 | T-020 Web: asientos | 2026-11-13 | `t-020-web-asientos` (fusionada) | Pantalla `/funcion/:id/asientos` (bajo demanda): mapa accesible (cuadrícula ARIA, un botón por asiento dibujado en SVG, foco itinerante, color y forma, leyenda, vista de lista), canal `funcion:<id>` con versión por asiento, sugerencia, apartar con contador y liberar, `ASIENTO_NO_DISPONIBLE` y `ASIENTO_AISLADO` resaltados. **Pasan las 2 E2E de `fase2-asientos.spec.ts`** (CA-RF-CLI-03-2 y la parte del mapa de CA-RNF-USA-03-2), 5 veces seguidas sin fallar. 26 Vitest nuevas. Paquete inicial 106,9 KB |
@@ -29,7 +30,37 @@
 
 ## Tarea siguiente
 
-T-023 (compras: el flujo completo), que desbloquea casi todas las de `test_fase3_*.py`. Debe agregar las FK pendientes de las dudas 85 y 96 y registrar `entradas.registrar_codigos_compra`.
+T-024 (avisos y conciliación): `POST /webhooks/pasarela/{pasarela}`, que debe llamar a `compras.procesar_resultado_pago(..., "aviso")`, y el paso C de `conciliar_pagos` (`registrar_pago_sin_compra`); los pasos A y B ya están (duda 97). Con T-024 deberían pasar F07 a F13 y F21, y desaparecer los 21 errores de cierre de `test_fase3_fallas.py`.
+
+## Estado de las pruebas (2026-11-14, tras T-023)
+
+`make probar-aceptacion` (todas las fases, entorno recién levantado): **184 pasan, 45 fallan, 21 errores, 2 omitidas** (tras T-022: 138 pasan). Ninguna regresión en las fases 0 a 2: fallan las mismas de antes menos las 4 que esperaban T-023.
+
+| Grupo | Resultado | Por qué fallan |
+|---|---|---|
+| Fases 0 a 2 | 6 fallan (antes 10) | **Pasan ahora** las 3 de `test_fase2_apartados.py` que esperaban T-023 (CA-RF-CLI-05-2 con compra, RN-08/S-14, CA-RF-CLI-03-1 vendido) y `test_CA_RF_GER_07_1_la_compra_del_apartado_cobra_18`. Siguen: CA-RF-GER-16-1 (T-046/T-047), 7.4 (T-041), CA-RNF-USA-04-1 (duda 59), 03-1 bloqueado (T-042), GER-08-1 notificación (T-027) y GER-08-2 auditoría (T-046) |
+| Fase 3 | 35 pasan limpias de 83; 9 más pasan en su cuerpo y fallan en el cierre | Tabla de abajo |
+
+**Fase 3, por archivo** (de la corrida completa):
+
+| Archivo | Pasan | Fallan | Qué esperan las que fallan |
+|---|---|---|---|
+| `test_fase3_compras.py` | **19 de 22** | 3 | 2 piden el mapa con el mismo cliente **después** de completar, y el pase ya se consumió (S-40; duda 101): `07_1_pagar_con_yape…` y `07_1_el_mapa_muestra_vendido…`. La compra sí queda `completada` con sus entradas. 1 espera T-025 (`7_3_…reembolsada`) |
+| `test_fase3_pagos.py` | **11 de 11** | 0 | — (CA-RF-SIS-01-1 a 3, CA-RF-SIS-03-1 a 3, S-10, F14 y los rechazos de E07 §6.3, ya por la API) |
+| `test_fase3_limites.py` | 2 de 3 (**3 de 3** sola) | 1 | Depende del orden: tras otros archivos el reloj de prueba queda en otra hora y la función nueva cuesta 12,50 en lugar de 18,00 (duda 112). Sola pasa |
+| `test_fase3_fallas.py` | 0 limpias; **9** con el cuerpo en verde | 13 + 9 errores | **Los 21 errores son del cierre** (`global_ok`): el primer test (F21, T-024) deja un cargo externo que nadie reembolsa todavía, y el cuadre de dinero falla en todas las filas que siguen. El cuerpo pasa en F01, **F02, F04, F06, F15**, F07, F08, F11 y F12 (las de T-024 pasan gracias a la conciliación, paso A). F05 llega a `completada` sin duplicar y falla solo al pedir el mapa sin pase (duda 101). Fallan por T-024 (F09, F10, F13, F21: aviso, paso C, 5 min), por T-025 (F03, F16 a F18, 08-2) y por T-027 (F19); `FIA_02_1` (cuadre final) espera T-024 y T-025 |
+| `test_fase3_avisos.py` | 2 de 11 | 9 | T-024 (`POST /webhooks/pasarela/{pasarela}`, paso C, `registrar_pago_sin_compra`) y T-025 (reembolso tras la gracia) |
+| `test_fase3_reembolsos.py` | 1 de 6 | 5 | T-025 (`POST /compras/{id}/cancelacion`, `procesar_reembolsos`) |
+| `test_fase3_comprobantes.py` | 0 de 4 | 4 | T-026 |
+| `test_fase3_notificaciones.py` | 0 de 4 | 4 | T-027 |
+
+Corridas aparte, con el entorno recién levantado: F02, F04, F06 y F15 → **4 de 4** (sin el cierre por F21); `test_fase3_pagos.py -k "S_10 or F14"` → 2 de 2.
+
+**Caja blanca de T-023:**
+- `servidor/pruebas/unitarias/compras/` (54): `test_dominio.py` (RUC con dígito verificador, DNI, comprobante, `DOCUMENTO_REQUERIDO`, ítems exactos y restringidos, el orden de T1, el destino tras el resultado) y `test_flujo.py`, sobre un mundo en memoria (`mundo.py`). Cubre: camino feliz, misma clave, conflicto, rechazos y S-10, sin respuesta → `en_proceso` (nunca rechazado), aviso antes que la respuesta, pendiente, cobro con el apartado liberado o la función cancelada → `reembolsando`, falla `durante_emision` sin duplicar, `expirar_apartados` con la gracia, `conciliar_pagos` A y B, `DELETE /apartados` con compra, vistas, autorizador del canal y el atajo de pruebas.
+- `servidor/pruebas/integracion/compras/test_compras.py` (6), con PostgreSQL, Redis y **el simulador real en un subproceso**. Cubre: compra completa (vendidos, `convertido`, outbox, `codigo_compra`, cuadre e invariantes); 10 pagos con la misma clave → 1 cargo; dos claves a la vez → 1 cargo y `ESTADO_INVALIDO`; **ninguna conexión `idle in transaction` de `kuntur_app` mientras se cobra** (`pg_stat_activity`); rechazo y luego caída `despues_de_cobrar`, resuelta por `conciliar_pagos` con la misma clave; expirar y `DELETE` con compra.
+
+**Totales:** `make revisar` pasa; servidor **471 unitarias y 169 de integración** (las 7 de `pagos/test_intentos.py` se ajustaron a la FK nueva: duda 109). Cobertura de unitarias: **`compras` 88,2 %**, **`pagos` 82,0 %** (`inventario` 91,0 %, `precios` 85,9 %). `make invariantes`: todas en `ok` (INV-02, 05, 06 y 10 ya se ejecutan con una compra vendida). `GET /api/prueba/cuadre-dinero` → `ok`. `make openapi` regenerado (**73 operaciones**, 4 nuevas). La migración `0009` sube, baja y vuelve a subir (con la base vacía: duda 113).
 
 ## Estado de las pruebas (2026-11-14, tras T-022)
 
@@ -231,6 +262,29 @@ T-002 a T-007 no tienen criterios CA propios que ya se puedan probar por API. Su
 | T-010: CA-RF-ADM-01-2, 3; CA-RF-ADM-02-1, 2; la prueba de rutas | **Caja blanca completa:** `servidor/pruebas/integracion/cuentas/test_personal.py` (TOTP, token nuevo, código reutilizado, restablecimiento, cambio de rol, sede y estado revoca al instante, validaciones de creación, primer ingreso, parámetros) y `pruebas/unitarias/cuentas/test_personal.py` (matriz, RFC 6238, Argon2id). **Prueba de rutas:** `pruebas/unitarias/cuentas/test_rutas_protegidas.py` recorre la app (`prueba` y `demo`) y `docs/api/openapi.json`. **Por API:** parcial; el resto espera la semilla con sedes (T-011) |
 | T-009: CA-RF-CLI-17-1 a 3, CA-RF-CLI-19-1, CA-RF-CLI-20-1, CA-RF-CLI-21-1 | **Pasan por API** (`test_fase1_cuentas_cliente.py`). En caja blanca: `servidor/pruebas/integracion/cuentas/test_clientes.py` (28) y `test_correo.py` (Mailpit real); unitarias en `pruebas/unitarias/cuentas/test_dominio.py` |
 | T-008: pruebas propias del simulador para cada valor de prueba y cada modo de falla | `simulador/pruebas/unitarias/test_reglas.py` (tabla de valores, firma, reglas de comprobantes) y `simulador/pruebas/integracion/` (cada tarjeta y código de Yape con su aviso firmado; `…0119`, `…0135` y `caida` con Uvicorn real; los 7 modos, `duracion_seg`, reintentos y abandono de avisos; idempotencia concurrente; reembolsos; comprobantes) |
+
+## Qué dejó T-023 (para quien siga)
+
+- **Migración `0009`:** `compra` y `compra_item` (E06 §7) y las FK pendientes `intento_pago.compra_id` (duda 85), `entrada.compra_id` y `entrada.compra_item_id` (duda 96). Sube, baja y vuelve a subir. `compra.turno_caja_id → turno_caja` la agrega la migración de `turno_caja`.
+- **`compras/flujo.py`** (el núcleo):
+  - `crear(sesion, entorno, usuario, PedidoCompra, ahora)`: `POST /compras`. Orden: dueño del apartado → el apartado ya tiene compra (`ESTADO_INVALIDO`) → vencido (`APARTADO_VENCIDO`) → ítems (`VALIDACION`, `ASIENTO_RESTRINGIDO`) → comprobante (`VALIDACION`) → `DOCUMENTO_REQUERIDO`. El DNI o RUC se guarda cifrado (AAD `compra.receptor_doc_cifrado`). Taquilla responde `TURNO_CAJA_REQUERIDO` hasta que exista la caja.
+  - `pagar(entorno, usuario, compra_id, clave, medio, token)`: T1 (compra `FOR UPDATE`, clave, `exigir_pagable`, `permitir_cobro`, `registrar_intento`) → `COMMIT` → `antes_de_cobrar` → `ServicioPagos.cobrar` → `despues_de_cobrar` → `procesar_resultado_pago`. Devuelve `Respuesta(estado=200|202, compra)` o lanza `PAGO_RECHAZADO` con `datos` de E07 §6.3. Con la misma clave ya aprobada y la compra aún `cobrada`, vuelve a intentar T3.
+  - `procesar_resultado_pago(entorno, intento_id, resultado, origen)`: T2 de E09 §5.2. **Para T-024:** el aviso debe llamar a esta función con `origen="aviso"`; ya es idempotente (bloquea compra y luego intento y sale si el intento no está `en_proceso`).
+  - `emitir(entorno, compra_id)`: T3 de E09 §5.3 para `origen = 'venta'`. Reventa (§11.3) y regularización (§17.3) lanzan `NotImplementedError` hasta sus tareas.
+  - `Entorno` reúne `bd`, `reloj`, `fallas`, `redis`, `pagos`, los dos cifradores y `vivo`. `principal` lo deja en `app.state.compras`; el `worker` y `POST /api/prueba/trabajos/*` lo arman desde `ctx.extras`.
+- **Rama `reembolsando` (para T-025):** T3 pasa la compra a `reembolsando` (motivo `falla_post_cobro`), libera el apartado y publica `compra.reembolsando`, pero **no crea el reembolso**: falta `pagos.solicitar_reembolso(intento aprobado, total, 'falla_post_cobro', 'falla:<compra_id>')`, que debe ir en esa misma transacción (marcado en `_emitir_venta`).
+- **Trabajos (`compras/trabajos.py`):**
+  - `expirar_apartados` se mudó de `inventario` a `compras` (duda 108) y hace E09 §4.3 completo: compra `cobrada` → se salta; intento `en_proceso` → espera `pago_gracia_seg` y libera dejando la compra `iniciada`; si no → libera y `iniciada → expirada` (`apartado_vencido`).
+  - `conciliar_pagos` (cada 60 s) con los pasos **A** (intentos `en_proceso` de más de 20 s: `consultar_cargo`; sin cargo y más de 180 s → rechazado `sin_cargo`) y **B** (compras `cobrada` de más de 30 s → `emitir`). **El paso C** (cargos sin intento → `registrar_pago_sin_compra`) **queda para T-024** (duda 97).
+- **`DELETE /apartados/{id}`:** con compra `iniciada` sin pago en proceso → `expirada` (`apartado_cancelado`); con pago en proceso o compra `cobrada` → `ESTADO_INVALIDO`.
+- **Rutas nuevas:** `POST /compras`, `GET /compras/{id}` (dueño · `reembolso.manual` · `taquilla.vender` de la sede), `POST /compras/{id}/pagos` y `GET /yo/compras` (paginado por `(creado_en, id)`). Canal `compra:<id>` con `compra.actualizada` (autorizador `compras.autorizador_compra`).
+- **`cuentas.ConSesionAparte`** (nuevo): valida la sesión en una transacción propia, ya confirmada al entrar al manejador. `ConSesion` deja la transacción de la petición abierta hasta el final, así que **una ruta que llama a un sistema externo no debe usarla** (duda 104). La usa `POST /compras/{id}/pagos`.
+- **Registros nuevos en `principal` (y en el `worker`):** `entradas.registrar_codigos_compra(compras.codigos_de)` (duda 90: `codigo_compra` ya no es `null`) y `compras.registrar_resumen_funciones(cartelera.resumenes)`.
+- **`inventario`:** `asientos_congelados`, `bloquear_asientos_de_apartado`, `marcar_vendidos` (pone `apartado_id = NULL`, como exige el CHECK de E06 §5, y el apartado pasa a `convertido`), `vencidos` y `LOTE_EXPIRAR` en la fachada. INV-02 sigue en cero filas.
+- **`fila.liberar_cupo`** (provisional hasta T-036): `ZREM activos cuenta`, solo al terminar T3 (duda 102).
+- **`pagos`:** `intentos_en_proceso_antes_de` (paso A). Arreglo de T-021: `PasarelaSimulada` acepta `KC_PASARELA_URL` con o sin `/pasarela/v1` (duda 105).
+- **Soporte de pruebas:** `POST /api/prueba/compras-completadas` (pase directo, flujo real y token aprobado del simulador) y `GET /api/prueba/cuadre-dinero` (V03 §5.2, limitado a lo que existe: duda 110). `/api/prueba/trabajos/*` ya trae pasarela, cifradores y `vivo`. INV-05 e INV-09 se ejecutan ahora (con `CAST(:ahora AS timestamptz)`, duda 106).
+- **Para T-028 (web):** el botón "Continuar" del apartado puede crear la compra. El pago responde `202` con `pago.estado = "en_proceso"` cuando no hay respuesta: escuchar `compra:<id>` o consultar `GET /compras/{id}`, nunca reintentar con otra clave.
 
 ## Qué dejó T-020 (para quien siga)
 
@@ -731,6 +785,55 @@ T-002 a T-007 no tienen criterios CA propios que ya se puedan probar por API. Su
 94. **E05 §2.2 — motivos de `anular`.** `entradas.anular` acepta `reembolso` y `funcion_cancelada` (desde `vigente`) y `revendida` (desde `en_reventa`), los únicos que nombra E05. El cambio de función (RN-29, T-041) necesitará otro motivo (¿`cambio_funcion`?), que no está en E02: se pide fijarlo. Es idempotente: lo que ya no está en el estado de origen no se toca. Publica `entrada.anulada`; `emitir` publica `entrada.emitida` (E08 §1.2).
 95. **Cortesías en `emitir`.** Quedó el parámetro `cortesia_id` (precio 0, `t = CO`, `requiere_documento = false`), sin probar a fondo: lo completa T-042. Se eligió `requiere_documento = false` porque una cortesía no es tarifa reducida (RN-17); confirmar.
 96. **E06 §8 — claves foráneas pendientes.** `entrada.compra_id` y `compra_item_id` (T-023) y `cortesia_id` (T-042) quedan sin FK hasta que existan sus tablas, igual que `intento_pago.compra_id` (duda 85). `asiento_funcion.entrada_id → entrada(id)` ya se agregó, diferible como pide E06 §8.
+
+97. **G01 — F02, F04 y F05 en T-023, pero las terminan los avisos o `conciliar_pagos` (T-024).** Sin el aviso ni la conciliación, una caída después de cobrar nunca se resuelve. Decisión: T-023 trae `conciliar_pagos` con los pasos **A** (incluido `sin_cargo` tras 180 s) y **B**, que solo usan lo que ya existe. El **paso C** (`registrar_pago_sin_compra`, con `diferencia_conciliacion` y `reembolso`) y `POST /webhooks/pasarela/{pasarela}` quedan para T-024.
+98. **E07 §6 — `compra_resumen` no está definido.** `GET /yo/compras` devuelve la `compra` completa de §6.2, de la más reciente a la más antigua, paginada por `(creado_en, id)` con cursor base64url (como la cartelera).
+99. **E09 §5.3 — reembolso de la rama `reembolsando`.** `pagos.solicitar_reembolso` y la tabla `reembolso` son de T-025. Hoy la compra pasa a `reembolsando` (motivo `falla_post_cobro`), libera el apartado y publica `compra.reembolsando`, **sin crear el reembolso**. Hasta T-025, esa compra aparece en el cuadre como cobro sin destino y, a los 15 min, en INV-09: es correcto que se note.
+100. **V03 §2 — `compras-completadas`.** Da un pase directo de `pase_duracion_seg` (como `POST /pases`), aparta, compra con boleta sin DNI y paga con un token aprobado del simulador (Yape `123456` o tarjeta `4111…1111`, E08 §5.1). `medio: "efectivo"` responde `VALIDACION` hasta que exista la taquilla.
+101. **E01 S-40 frente a 3 pruebas de la verificadora.** `test_CA_RF_CLI_07_1_pagar_con_yape_completa_la_compra`, `test_CA_RF_CLI_07_1_el_mapa_muestra_vendido_y_la_entrada_su_precio` y `test_CA_RF_CLI_08_1_F05_…` piden `GET /funciones/{id}/mapa` con el mismo cliente **después** de completar la compra. Según E01 S-40 ("el pase de la fila se consume al completar la compra"), E09 §5.3 (`fila.liberar_cupo` tras T3), §6.6 y E08 §3.3 regla 6, el pase ya no existe, así que el mapa responde `PASE_REQUERIDO`. Todo lo demás de esas pruebas pasa. **No se cambiaron las pruebas.** Se sugiere a la verificadora mirar el mapa con otro cliente con pase, o con taquilla.
+102. **E09 §6.6 frente a §5.3 — cuándo se libera el cupo.** §6.6 dice "compra en estado final", pero el seudocódigo solo lo llama al terminar T3, y S-40 dice "al completar la compra". Decisión conservadora: solo al terminar T3 (`completada` o `reembolsando`). Una compra `fallida` o `expirada` conserva el pase (la persona puede volver a elegir), y así lo espera también `test_S_10_…` de la verificadora.
+103. **E02 — valores de `compra.motivo_fin`.** No están enumerados. Se usan `apartado_vencido` (E09 §4.3), `falla_post_cobro` (§5.3), `apartado_cancelado` (`DELETE /apartados/{id}`, nuevo) y, en `fallida`, el motivo del rechazo de la pasarela (`fondos_insuficientes`, `sospecha_fraude`, `sin_cargo`…). Conviene enumerarlos en E02.
+104. **E03 §7.1 — la sesión y la transacción de la petición.** `ConSesion` depende de `SesionBD`, cuya transacción sigue abierta hasta que termina el manejador. En `POST /compras/{id}/pagos` eso dejaría una transacción abierta durante el cobro. Se agregó `cuentas.ConSesionAparte`, que carga la sesión en su propia transacción y la confirma antes del manejador (con la misma etiqueta `sesion` en `x-kc-acceso`). La prueba de integración lo verifica con `pg_stat_activity`.
+105. **T-021 — `KC_PASARELA_URL` con `/pasarela/v1`.** `.env.ejemplo` y el reinicio del simulador usan la URL con el sufijo, pero `PasarelaSimulada` lo agregaba otra vez (`…/pasarela/v1/pasarela/v1/cargos`, `404`). No se vio antes porque T-021 no tenía ruta y sus pruebas pasaban la raíz. Ahora el adaptador acepta las dos formas.
+106. **V03 §5.1 — INV-05 e INV-09 con `:ahora`.** `:ahora - interval '…'` funciona en `psql`, pero con asyncpg el parámetro se infiere como `interval` y la consulta falla (`500` en `GET /api/prueba/invariantes`). En la copia del servidor va `CAST(:ahora AS timestamptz)`. Las de `pruebas/invariantes/` no se tocaron.
+107. **E07 §6 — `DELETE /apartados/{id}` con compra `cobrada`.** E07 solo nombra "un pago en proceso". Con la compra `cobrada`, la emisión está en curso o la retoma la conciliación: también responde `ESTADO_INVALIDO`.
+108. **E02 §9 — dueño de `expirar_apartados`.** Estaba en `inventario` (T-018), pero E09 §4.3 bloquea primero la compra, y `inventario` está por debajo de `compras` (E03 §4). Se mudó a `compras/trabajos.py`.
+109. **Pruebas de T-021 y la FK nueva.** Las 7 de `servidor/pruebas/integracion/pagos/test_intentos.py` insertaban intentos con un `compra_id` inventado. Miden los índices del intento, no la compra: su conexión usa el superusuario con `session_replication_role = replica` (sin FK, solo en esa conexión) y borra los intentos huérfanos al terminar.
+110. **V03 §5.2 — alcance de `cuadre-dinero`.** Sin `reembolso` ni `diferencia_conciliacion`, un cargo aprobado tiene destino solo si su compra está `completada` con todas sus entradas vivas, o si el simulador ya lo reembolsó entero. Los cargos `pendiente` no cuentan. Además del formato de V03, trae `cargos_duplicados` (punto 3: una clave en más de un cargo). T-024 y T-025 deben completar los puntos 1 y 2.
+111. **Detalles de E07 §6.2–6.3 que no se fijan.**
+    - **Orden de `POST /compras`:** dueño → apartado que ya tiene compra (`ESTADO_INVALIDO`) → vencido (`APARTADO_VENCIDO`) → ítems → comprobante → `DOCUMENTO_REQUERIDO` ("supera" = estrictamente mayor).
+    - `correo_entrega` en web → `VALIDACION`; se guarda nulo y al enviar se usa el correo de la cuenta. Una boleta con `ruc` → `VALIDACION`.
+    - Sin pasarela configurada → `PASARELA_NO_DISPONIBLE` con `Retry-After: 30`.
+    - Repetir la clave de un pago aprobado con la compra aún `cobrada` vuelve a intentar T3 (idempotente) y responde según el resultado.
+    - `PAGOS_BLOQUEADOS` y `antifraude.registrar_fallo` llegan con T-043.
+112. **`test_fase3_limites.py` depende del orden.** `test_CA_RF_CLI_07_2_…` espera que una función nueva cueste 18,00. En la suite completa, otros archivos dejan el reloj de prueba en una hora con otra regla de precio, y sale 12,50. Sola, pasa 3 de 3. Se sugiere a la verificadora fijar el reloj o leer el total del apartado.
+113. **Migración `0009` hacia abajo con compras.** Bajar borra `compra` (se pierden los datos, como en toda bajada que elimina una tabla) y deja `intento_pago` y `entrada` con `compra_id` huérfanos; al volver a subir, la FK falla. No se borran pagos en un `downgrade` (lo conservador). La ida y vuelta se probó con la base vacía, como en las migraciones anteriores.
+
+## Resumen de la sesión de la fase 3, sesión 2 (T-023, 2026-11-14)
+
+- **Hecha:** T-023 (compras: el flujo completo), en la rama `t-023-compras` desde `main` y fusionada con `--no-ff`. Cupo en una sesión: no queda nada a medias de su alcance. Lo que no se hizo es de T-024 a T-027 (ver abajo).
+- **Aceptación:** 184 pasan (antes 138). En la fase 3, 35 pasan limpias y 9 tienen el cuerpo en verde (el cierre falla por el cargo externo de F21, de T-024). Pasan por la API:
+  - CA-RF-CLI-07-1 (salvo la vista del mapa después de comprar, duda 101) y 07-2 (si se corre sola);
+  - CA-RF-CLI-26-1 y 26-2;
+  - CA-RF-SIS-01-1 a 3 y CA-RF-SIS-03-1 a 3;
+  - CA-RNF-COM-02-1;
+  - 7.3 (expirada, fallida, completada);
+  - F02, F04, F06 y F15 (F05 hasta `completada`).
+- **Caja blanca:** 471 unitarias y 169 de integración en el servidor. Cobertura de unitarias: `compras` 88,2 %, `pagos` 82,0 %.
+- **Sin probar:**
+  - F20 (`docker compose restart db`), que es de la fase 8;
+  - la rama `reembolsando`, solo hasta el estado: falta el reembolso (T-025);
+  - el canal `compra:<id>` con SSE real, solo con la prueba de la verificadora (pasa);
+  - las cortesías en `emitir`, que siguen como en la duda 95.
+- **Cambios fuera de `compras` que conviene revisar:** `cuentas.ConSesionAparte` (duda 104), el arreglo del adaptador de T-021 (duda 105), las 7 pruebas de `test_intentos.py` (duda 109) y el traslado de `expirar_apartados` (duda 108).
+- **Sin dependencias nuevas.**
+- **Sin publicar:** nada se subió a GitHub.
+- **Dudas nuevas:** de la 97 a la 113. Las más importantes:
+  - 97: la conciliación A y B, adelantada desde T-024;
+  - 99: el reembolso, pendiente de T-025;
+  - 101: S-40 frente a 3 pruebas;
+  - 102: cuándo se libera el cupo;
+  - 104: la transacción que `ConSesion` deja abierta.
 
 ## Resumen de la sesión de la fase 3, sesión 1 (T-021 y T-022, 2026-11-14)
 
