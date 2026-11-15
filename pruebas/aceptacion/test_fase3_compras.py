@@ -52,8 +52,7 @@ def test_CA_RF_CLI_07_1_pagar_con_yape_completa_la_compra(base: Apoyo, sim: Simu
     r, _ = pagar(u, c["id"], "yape", YAPE_APROBADO, sim=sim)
     pagada = compra_de(esperar_estado_ok(r, 200))
     _verificar_completada(sim, pagada, ["E-1", "E-2"])
-    fid = str(u.datos["funcion"]["funcion_id"])
-    assert estados(u, fid, ["E-1", "E-2"]) == {"E-1": "vendido", "E-2": "vendido"}
+    _vendidos_para_otro(base, u, ["E-1", "E-2"])
 
 
 def test_CA_RF_CLI_07_1_pagar_con_tarjeta_completa_la_compra(base: Apoyo, sim: Simulador) -> None:
@@ -62,6 +61,15 @@ def test_CA_RF_CLI_07_1_pagar_con_tarjeta_completa_la_compra(base: Apoyo, sim: S
     pagada = compra_de(esperar_estado_ok(r, 200))
     _verificar_completada(sim, pagada, ["F-1", "F-2"])
     assert pagada["pago"]["medio"] == "tarjeta" and pagada["pago"]["estado"] == "aprobado", pagada["pago"]
+
+
+def _vendidos_para_otro(apoyo: Apoyo, comprador: Usuario, etiquetas: list[str]) -> None:
+    """El mapa se mira con OTRO cliente con pase: al completarse la compra se
+    consume el pase del comprador (S-40, E09 §5.3 `fila.liberar_cupo`) y su
+    mapa responde, con razon, `PASE_REQUERIDO` (duda 36)."""
+    fid = str(comprador.datos["funcion"]["funcion_id"])
+    (otro,) = con_pase(apoyo, fid, prefijo="mira")
+    assert estados(otro, fid, etiquetas) == {e: "vendido" for e in etiquetas}
 
 
 def esperar_estado_ok(r: Any, estado: int) -> Any:
@@ -297,9 +305,7 @@ def test_CA_RF_CLI_07_1_el_mapa_muestra_vendido_y_la_entrada_su_precio(base: Apo
     for e in pagada["entradas"]:
         item = next(i for i in pagada["items"] if i["etiqueta"] == e["asiento_etiqueta"])
         assert e["precio"] == precios[item["asiento_id"]][e["tipo_entrada"]], e
-    fid = str(u.datos["funcion"]["funcion_id"])
-    p = por_etiqueta(mapa(u, fid))
-    assert p["B-1"]["estado"] == p["B-2"]["estado"] == "vendido"
+    _vendidos_para_otro(base, u, ["B-1", "B-2"])
 
 
 # --- E08 §3: canal `compra:<id>` --------------------------------------------------

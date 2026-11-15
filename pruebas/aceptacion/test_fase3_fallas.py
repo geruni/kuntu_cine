@@ -39,6 +39,7 @@ from kc.compras import (
     esperar_listo,
     fallas,
     forzar,
+    hubo_matar,
     invariantes_de_pago,
     nueva,
     obtener,
@@ -65,6 +66,8 @@ CONCILIACION_FORZADA_S = 60  # V03 §6: 10 s forzando; se deja margen por los re
 def global_ok(base: Apoyo, sim: Simulador) -> Iterator[Simulador]:
     """Criterio global de V01 §4.4 tras cada fila."""
     yield sim
+    if hubo_matar():
+        esperar_listo()  # que el cuadre no reciba el 502 del proxy (duda 117)
     cuadre_correcto(base)
     invariantes_de_pago(base)
 
@@ -140,7 +143,9 @@ def test_CA_RF_CLI_08_1_F05_error_durante_la_emision_se_completa_sin_duplicar(
     _completada_sin_duplicados(final, 2)
     _un_cargo(global_ok, c)
     fid = str(u.datos["funcion"]["funcion_id"])
-    assert estados(u, fid, ["C-1", "C-2"]) == {"C-1": "vendido", "C-2": "vendido"}
+    # Con otro cliente: el pase del comprador se consumio al completar (S-40, duda 36).
+    (mirador,) = con_pase(base, fid, prefijo="mira")
+    assert estados(mirador, fid, ["C-1", "C-2"]) == {"C-1": "vendido", "C-2": "vendido"}
 
 
 def test_CA_RF_CLI_08_1_F06_cae_despues_de_emitir_y_el_cliente_la_ve_completada(
@@ -194,8 +199,13 @@ def test_CA_RF_CLI_08_1_F07_respuesta_a_los_30_s_da_202_y_completa_el_aviso(
     r, _ = pagar(u, c["id"], "tarjeta", TARJETA_LENTA, sim=global_ok)
     esperar_estado(r, 202)
     cuerpo = compra_de(r)
-    assert cuerpo["estado"] == "iniciada" and cuerpo["pago"]["estado"] == "en_proceso", cuerpo
-    # Sin forzar la conciliacion: lo resuelve el aviso (≈ 1 s despues de los 30 s).
+    # El simulador aprueba el cargo al instante y solo demora la respuesta; el
+    # aviso sale ≈ 1 s despues (E08 §5.3), antes de los 10 s del servidor. Por
+    # eso el `202` puede traer la compra ya `completada` (duda 45).
+    assert (cuerpo["estado"], cuerpo["pago"]["estado"]) in (
+        ("iniciada", "en_proceso"), ("completada", "aprobado")
+    ), cuerpo
+    # Sin forzar la conciliacion: lo resuelve el aviso.
     final = esperar_estado_compra(base, u, c["id"], ("completada",), 45)
     _completada_sin_duplicados(final, 2)
     _un_cargo(global_ok, c)
@@ -311,10 +321,15 @@ def test_CA_RF_CLI_08_1_F16_funcion_cancelada_antes_de_emitir_termina_reembolsad
     fid = str(u.datos["funcion"]["funcion_id"])
     fallas(base, {"despues_de_cobrar": "demorar:5000"})
     resultado = en_segundo_plano(lambda: pagar(u, c["id"], timeout=60)[0])
-    hasta(lambda: global_ok.cargos_de(c["codigo"]), 10, mensaje="cargo creado (la emision esta demorada)")
-    ope = base.personal("operaciones.lol@prueba.kuntur")
-    esperar_estado(ope.post(f"/admin/funciones/{fid}/cancelacion", json={"motivo": "Falla del proyector"}), 200)
-    resultado(60)
+    try:
+        hasta(lambda: global_ok.cargos_de(c["codigo"]), 10, mensaje="cargo creado (la emision esta demorada)")
+        ope = base.personal("operaciones.lol@prueba.kuntur")
+        esperar_estado(ope.post(f"/admin/funciones/{fid}/cancelacion", json={"motivo": "Falla del proyector"}), 200)
+    finally:
+        # Si la cancelacion falla (T-041 aun no existe), el pago sigue en curso
+        # con 5 s de demora: hay que esperarlo, o el cierre mide el cuadre con
+        # la compra aun `iniciada` y reporta un cobro sin destino falso (duda 44).
+        resultado(60)
     final = completar_reembolsos(base, u, c["id"])
     assert all(e["estado"] != "vigente" for e in final["entradas"]), final["entradas"]
     _cargo_y_reembolso_total(global_ok, c)

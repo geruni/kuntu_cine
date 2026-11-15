@@ -19,7 +19,7 @@ import httpx
 
 from kc.apoyo import Apoyo
 from kc.asientos import apartar_ok, con_pase, ids
-from kc.http import Usuario, describir, esperar_estado, hasta
+from kc.http import Usuario, describir, esperar_estado
 from kc.simulador import Simulador
 
 FINALES = ("completada", "reembolsada", "fallida", "expirada")  # E05 §2.3 regla 3
@@ -128,18 +128,54 @@ def compra_de(r: httpx.Response) -> dict[str, Any]:
 
 
 # --- trabajos y procesos ----------------------------------------------------------
-def esperar_listo(maximo_s: float = 30) -> None:
-    """`GET /salud/listo` responde 200 (V03 §6: 30 s tras matar un proceso)."""
+# nginx (infra/nginx/nginx.conf) usa los valores por defecto del upstream:
+# max_fails=1 y fail_timeout=10 s. Tras un `matar`, las conexiones keepalive
+# hacia el proceso muerto fallan y nginx saca esa replica 10 s; si caen las
+# dos, responde 502 "no live upstreams". Un solo 200 de /salud/listo no basta:
+# nginx reintenta los GET en la otra replica y oculta la caida (duda 117 de la
+# implementadora).
+FAIL_TIMEOUT_PROXY_S = 10.0
+_ultimo_matar: list[float] = []
+
+
+def esperar_listo(maximo_s: float = 60, estable_s: float = FAIL_TIMEOUT_PROXY_S + 1) -> None:
+    """`GET /salud/listo` responde 200 sin interrupcion durante `estable_s`
+    (mas que el fail_timeout del proxy): asi las DOS replicas volvieron a la
+    rotacion. V03 §6 da 30 s para volver; se suma la ventana de estabilidad."""
     publico = Usuario(etiqueta="salud")
+    limite = time.monotonic() + maximo_s + estable_s
+    desde: float | None = None
+    ultimo = ""
+    try:
+        while True:
+            ahora = time.monotonic()
+            try:
+                r = publico.get("/salud/listo")
+                ok = r.status_code == 200
+                ultimo = str(r.status_code)
+            except httpx.HTTPError as e:
+                ok, ultimo = False, type(e).__name__
+            if ok:
+                desde = desde or ahora
+                if ahora - desde >= estable_s:
+                    return
+            else:
+                desde = None
+            if ahora >= limite:
+                raise AssertionError(
+                    f"/salud/listo no estuvo {estable_s} s seguidos en 200 en {maximo_s} s (ultimo: {ultimo})"
+                )
+            time.sleep(0.25)
+    finally:
+        publico.cerrar()
 
-    def listo() -> bool:
-        try:
-            return publico.get("/salud/listo").status_code == 200
-        except httpx.HTTPError:
-            return False
 
-    hasta(listo, maximo_s, cada_s=0.5, mensaje="GET /salud/listo")
-    publico.cerrar()
+def hubo_matar() -> bool:
+    """True si desde la ultima consulta se activo algun punto `matar`."""
+    if _ultimo_matar:
+        _ultimo_matar.clear()
+        return True
+    return False
 
 
 def forzar(apoyo: Apoyo, nombre: str, intentos: int = 4) -> bool:
@@ -333,5 +369,7 @@ def en_segundo_plano(tarea: Callable[[], Any]) -> Callable[[float], Any]:
 
 def fallas(apoyo: Apoyo, puntos: dict[str, str]) -> None:
     """Activa puntos de falla de E09 §5.6 (V03 §2 `POST /fallas`)."""
+    if any(str(v).startswith("matar") for v in puntos.values()):
+        _ultimo_matar.append(time.monotonic())
     r = apoyo.http.post("/fallas", json={"puntos": puntos})
     assert r.status_code in (200, 201, 204), describir(r)
