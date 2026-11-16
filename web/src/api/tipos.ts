@@ -236,6 +236,65 @@ export interface Lector {
   pendientes_reportados: number
 }
 
+/** E07 §8, `POST /ingreso/dispositivos`. */
+export interface Dispositivo {
+  id: string
+  sede_id: string
+  nombre: string
+}
+
+/** E07 §8, `GET /ingreso/funciones`. */
+export interface FuncionIngreso {
+  id: string
+  sala_numero: number
+  pelicula_titulo: string
+  clasificacion: string
+  inicia_en: string
+  ingreso_abre_en: string
+  ingreso_cierra_en: string
+}
+
+export type EstadoEntrada = 'vigente' | 'usada' | 'anulada' | 'en_reventa' | 'vencida'
+
+/** E07 §8.1. Sin datos personales. */
+export interface Manifiesto {
+  generado_en: string
+  parametros: { ingreso_abre_min_antes: number; ingreso_cierra_min_despues: number }
+  llaves: { kid: string; clave_publica: string }[]
+  funciones: {
+    id: string
+    sede_codigo: string
+    sala_numero: number
+    pelicula_titulo: string
+    clasificacion: string
+    inicia_en: string
+    termina_en: string
+    entradas: {
+      id: string
+      asiento_etiqueta: string
+      estado: EstadoEntrada
+      tipo_entrada: string
+      requiere_documento: boolean
+      fuera: boolean
+    }[]
+  }[]
+}
+
+/** E07 §8.2 (y dudas 144 y 147: `inicia_en`; `entrada`, `verificar` y `aforo` pueden ser nulos). */
+export interface ResultadoValidacion {
+  id: string
+  resultado: 'aceptada' | 'rechazada'
+  motivo_rechazo: string | null
+  entrada: { id: string; asiento_etiqueta: string; sala_numero: number; tipo_entrada: string; inicia_en?: string } | null
+  verificar: { documento: boolean; documento_texto: string | null; edad_18: boolean } | null
+  aforo: { dentro: number; capacidad: number } | null
+}
+
+/** E07 §8.3. */
+export interface ResultadoSincronizacion {
+  resultados: { id: string; estado: 'registrada' | 'ya_registrada'; conflicto: string | null }[]
+}
+
 /** Respuesta de cada operacion, por "METODO /ruta" (las mismas claves que acceso.ts). */
 export interface Respuestas {
   'GET /api/v1/yo': Cuenta
@@ -280,4 +339,11 @@ export interface Respuestas {
   'POST /api/v1/taquilla/entradas/{entrada_id}/regularizacion': Compra | Entrada
   'GET /api/v1/sedes/{sede_id}/aforo': Lista<AforoFuncion> & { conteo_completo: boolean }
   'GET /api/v1/sedes/{sede_id}/lectores': Lista<Lector> & { conteo_completo: boolean }
+  'GET /api/v1/entradas/llaves-publicas': { llaves: { kid: string; algoritmo: string; clave_publica: string }[] }
+  'POST /api/v1/ingreso/dispositivos': Dispositivo
+  'GET /api/v1/ingreso/funciones': Lista<FuncionIngreso>
+  'GET /api/v1/ingreso/manifiesto': Manifiesto
+  'POST /api/v1/ingreso/validaciones': ResultadoValidacion
+  'POST /api/v1/ingreso/sincronizaciones': ResultadoSincronizacion
+  'POST /api/v1/ingreso/latidos': undefined
 }

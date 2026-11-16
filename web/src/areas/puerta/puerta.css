@@ -1,0 +1,41 @@
+/* Área puerta (E12 §8). Celular primero; zonas táctiles grandes; contraste ≥ 4,5:1. */
+.lista-funciones { border: 0; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
+.lista-funciones legend { font-weight: 600; margin-bottom: 6px; }
+.funcion-puerta { min-height: 44px; border-bottom: 1px solid var(--borde); }
+.funcion-puerta input { width: 22px; height: 22px; margin: 2px 0 0; }
+.funcion-puerta .meta { display: block; }
+
+.aviso-salida { display: flex; flex-direction: column; gap: 10px; background: var(--aviso-fondo); color: var(--texto); border-left: 4px solid var(--aviso); border-radius: var(--radio); padding: 14px; margin-bottom: 16px; }
+.acciones-aviso { display: flex; flex-wrap: wrap; gap: 10px; }
+.boton.secundario { background: var(--superficie); color: var(--accion); border: 2px solid var(--accion); }
+
+.lector { display: flex; flex-direction: column; gap: 12px; }
+.conexion { font-weight: 700; padding: 8px 12px; border-radius: var(--radio); border: 2px solid currentColor; }
+.conexion-si { color: var(--exito); background: #eaf6ee; }
+.conexion-no { color: var(--error); background: var(--error-fondo); }
+
+.modos { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.modo { min-height: 56px; font: inherit; font-weight: 700; font-size: 1.05rem; border-radius: var(--radio); border: 2px solid var(--accion); background: var(--superficie); color: var(--accion); cursor: pointer; }
+.modo[aria-pressed='true'] { background: var(--accion); color: var(--accion-texto); }
+
+.visor { position: relative; background: #000; border-radius: var(--radio); overflow: hidden; aspect-ratio: 4 / 3; }
+.visor:focus-visible { outline: 2px solid var(--foco); outline-offset: 2px; }
+.video { width: 100%; height: 100%; object-fit: cover; display: block; }
+.marco-qr { position: absolute; inset: 15%; border: 3px solid rgba(255, 255, 255, 0.85); border-radius: 12px; pointer-events: none; }
+.visor-estado { position: absolute; inset: 0; display: flex; flex-direction: column; gap: 12px; align-items: center; justify-content: center; padding: 16px; text-align: center; color: #fff; background: rgba(0, 0, 0, 0.75); }
+
+.bloque-funciones { display: flex; flex-direction: column; gap: 6px; }
+
+/* Resultado a pantalla completa */
+.resultado { position: fixed; inset: 0; z-index: 50; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 16px; padding: max(24px, env(safe-area-inset-top)) 20px max(24px, env(safe-area-inset-bottom)); text-align: center; color: #fff; cursor: pointer; overflow-y: auto; }
+.resultado-ok { background: var(--exito); }
+.resultado-mal { background: var(--error); }
+.resultado-icono { font-size: 4rem; line-height: 1; font-weight: 800; }
+.resultado-titulo { font-size: 2rem; font-weight: 800; letter-spacing: 0.02em; overflow-wrap: anywhere; }
+.resultado-detalle { font-size: 1.15rem; max-width: 32ch; }
+.resultado-seguir { background: #fff; color: var(--texto); min-width: 200px; }
+.resultado :focus-visible { outline: 3px solid #fff; outline-offset: 3px; }
+.franja-verificar { width: 100%; max-width: 480px; min-height: 72px; display: flex; flex-direction: column; gap: 4px; align-items: center; justify-content: center; font: inherit; border: 0; border-radius: var(--radio); background: #ffc642; color: #1b2233; padding: 12px 16px; cursor: pointer; box-shadow: 0 0 0 4px #1b2233; }
+.franja-verificar:focus-visible { outline: 3px solid #fff; outline-offset: 4px; }
+.franja-texto { font-size: 1.3rem; font-weight: 800; }
+.franja-accion { font-size: 0.95rem; }
