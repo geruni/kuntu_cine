@@ -252,8 +252,16 @@ def test_CA_RF_CLI_08_1_F11_cae_al_recibir_el_aviso_y_termina_completada(
 ) -> None:
     u, c, _ = nueva(base, ("A-14", "A-15"))
     fallas(base, {"aviso_antes_de_procesar": "matar:una_vez"})
-    r, _ = pagar(u, c["id"], "tarjeta", TARJETA_LENTA, sim=global_ok)
-    assert r.status_code == 202, describir(r)
+    token = global_ok.tokenizar("tarjeta", TARJETA_LENTA)
+    r, clave = pagar(u, c["id"], "tarjeta", token=token)
+    if r.status_code == 502 and not r.headers.get("X-Traza-Id"):
+        # El `matar` tumbo la replica que atendia este POST y el proxy no lo reintenta
+        # (E11 §2.2; dudas 73 y 230). El cliente reintenta con la MISMA clave (E07 §6.3).
+        esperar_listo()
+        r, _ = pagar(u, c["id"], "tarjeta", clave=clave, token=token)
+        assert r.status_code in (200, 202), describir(r)
+    else:
+        assert r.status_code == 202, describir(r)
     # Reintento del aviso (5 s) o conciliacion: ambos caminos valen.
     final = esperar_estado_compra(base, u, c["id"], ("completada",), 90)
     _completada_sin_duplicados(final, 2)
@@ -324,7 +332,8 @@ def test_CA_RF_CLI_08_1_F16_funcion_cancelada_antes_de_emitir_termina_reembolsad
     try:
         hasta(lambda: global_ok.cargos_de(c["codigo"]), 10, mensaje="cargo creado (la emision esta demorada)")
         ope = base.personal("operaciones.lol@prueba.kuntur")
-        esperar_estado(ope.post(f"/admin/funciones/{fid}/cancelacion", json={"motivo": "Falla del proyector"}), 200)
+        # E07 §12: la cancelacion responde `202 {funcion_id, estado, compras_afectadas}` (antes se esperaba 200).
+        esperar_estado(ope.post(f"/admin/funciones/{fid}/cancelacion", json={"motivo": "Falla del proyector"}), 202)
     finally:
         # Si la cancelacion falla (T-041 aun no existe), el pago sigue en curso
         # con 5 s de demora: hay que esperarlo, o el cierre mide el cuadre con

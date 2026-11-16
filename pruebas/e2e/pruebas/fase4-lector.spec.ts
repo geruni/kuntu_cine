@@ -154,7 +154,7 @@ test('CA-RF-ING-01-3 sin red: rechaza una entrada anulada del manifiesto (espera
   const oferta = await como(request, original.cliente, 'POST', '/reventas', { entrada_id: original.entradas[0].id, precio: original.entradas[0].precio });
   expect(oferta.estado, oferta.texto).toBe(201);
   const comprador = await clienteConPase(request, fnIngreso, 'e2e-revende');
-  const compra = await como(request, comprador, 'POST', `/reventas/${oferta.cuerpo.id}/compras`, { comprobante: { tipo: 'boleta', dni: null } });
+  const compra = await como(request, comprador, 'POST', `/reventas/${(oferta.cuerpo.oferta ?? oferta.cuerpo).id}/compras`, { comprobante: { tipo: 'boleta', dni: null } });
   expect(compra.estado, compra.texto).toBe(201);
   const pago = await pagarConYape(request, comprador, (compra.cuerpo.compra ?? compra.cuerpo).id);
   expect(pago.estado, pago.texto).toBe(200);

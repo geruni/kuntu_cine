@@ -658,3 +658,239 @@ Reloj en cada prueba (el diseño no lo dice; duda 68):
 - La E2E de la fase 5 no se corrió en WebKit.
 - "Las compras en curso siguen con Redis caído" (CB-37) no se escribió (duda 64).
 - Tampoco el cierre de una preventa (`POST …/cierre`), `DELETE …/turnos/mio`, CB-40 (20 000 en un minuto: carga) ni CA-RNF-ESP-02-1 (carga, prueba 4.2).
+
+## Sesión del 2026-11-16 (tarde) — Fase 6 de G01 (reventa, cancelaciones y control interno, T-040 a T-045)
+
+Rama `pruebas-fase-6` (fusionada en `main` con `--no-ff`). Solo se tocaron `pruebas/` (salvo `pruebas/carga/`) y este archivo. Estado del sistema: `main` en 011e4fa (fase 5 cerrada; T-040 a T-045 sin empezar). Antes de medir se reconstruyó el entorno con `make levantar` (la imagen salió idéntica: estaba al día).
+
+### 0. Pendientes
+
+#### a. Fase 5 contra la fila real
+
+**Aceptación** (`-m fase5`, 34 pruebas, con la lenta): primera corrida **30 pasan, 4 fallan**; tras corregir las dudas 215, 216 y 227, **31 pasan, 3 fallan**.
+
+| Prueba | Clasificación |
+|---|---|
+| CA-RF-CLI-06-4 `[fn_preventa]` | **la prueba estaba mal** (duda 216). Corregida: **pasa** |
+| CA-RNF-ESP-04-1 agotado en ≤ 3 s | **la prueba estaba mal** (duda 215). Corregida: **pasa** |
+| CA-RNF-ESP-05-1 comprar una reventa sin pase | aún no implementado: T-040 (`POST /reventas` → 404) |
+| CA-RNF-SEG-09-1 cuarto código en 10 min | aún no implementado: T-043 (responde `202`) |
+| CA-RNF-SEG-09-1 "429 desde la 21" | **pasaba por un error de la prueba** (duda 227): el `GET` de calentamiento de `kc.proxy.rafaga` gastaba una ficha. Con el calentamiento en un archivo estático, el primer `429` es la **22** (`200`×21, `429`×9, en 0,02 s). La prueba sigue exigiendo el criterio: falla por la **duda 67/85** (criterio frente a `burst=20` de E11 §2.2) |
+
+**E2E de la fase 5** (con las dudas 219 y 220 corregidas):
+
+| Prueba | Chromium | Firefox | WebKit (Docker) |
+|---|---|---|---|
+| CA-RF-CLI-06-5 sala de espera → mapa | ✔ | ✔ | ✔ |
+| E12 §6 aviso de agotado en ≤ 10 s | ✔ | ✔ | ✔ |
+
+#### b. Dudas de la implementadora sobre pruebas de la fase 5
+
+| Duda | Decisión |
+|---|---|
+| 215 y 219 | **Prueba mal.** En la sala Prime, F-1 es `silla_ruedas` (V03 §3.2) y solo admite `discapacidad` (E07 §6.1; RN-08, S-14). `vender_filas` (`kc/preventas.py`, `tipos_fila_prime`) y la E2E de agotado mandan ahora `discapacidad` para F-1 |
+| 216 | **Prueba mal.** `funcion_06_4` relee `fn_preventa` de la semilla en lugar de usar la fixture de módulo `prev`, que queda vieja tras el reinicio de `cupo_general_5` (V03 §1 regla 5) |
+| 220 | **Prueba mal.** `pasadoMananaTemprano` suma ahora 30 s y redondea hacia arriba; el criterio (ver el horario de las 7:30) no cambia |
+| 227 | **Prueba mal** (pasaba por accidente). El calentamiento usa `/manifest.webmanifest` (fuera de `/api/`). La prueba ahora falla con la semántica real de nginx: lo que hay que corregir es el criterio o E11 (duda 85). La duda 67 queda **confirmada**, no cerrada |
+
+#### c. Duda 232 (regresión de las fases 3 y 4)
+
+Causa: un `Usuario` de las pruebas es un navegador con un solo origen, y el cajero de módulo (`cajero_lol`) encadena ventas y cierres sin pausa: pasa de 10 peticiones/s y el proxy le responde `429` (E11 §2.2, correcto). Lo que queda a medias (turno abierto o sin abrir) arrastra a las pruebas siguientes. No había `Usuario` con `origen=None` fuera de las pruebas del proxy; `Caja` y `Lector` usan un `Usuario` normal.
+
+Arreglo, sin tocar el límite del sistema: cada `Usuario` se frena solo (`kc/http.py`, "ritmo de las pruebas"):
+- por origen: cubeta de 8/s con ráfaga 16 (por debajo de 10 y 20);
+- por cuenta, en rutas que modifican: cubeta de 4/s con ráfaga 8 (por debajo de `limite_cuenta_por_seg` = 5 y ráfaga 10, E09 §13), para que T-043 no repita el problema;
+- solo clientes: a lo sumo 9 `POST /apartados` y 5 `POST /filas/*/turnos` por cada 61 s (E09 §13: 10 y 6 por minuto);
+- las pruebas que buscan el límite usan `ritmo=False` (`kc.antifraude.sin_ritmo`); `KC_PRUEBAS_SIN_RITMO=1` lo apaga todo (para comparar);
+- las dos pruebas que miden latencia (CA-RNF-REN-04-1 y el sexto pago con el cortacircuitos) descuentan la pausa (`Usuario.ultima_espera_s`).
+
+| Regresión `-m "(fase3 or fase4) and not lento"` | Pasan | Fallan | `ERROR` | `429` en pruebas que no los buscan |
+|---|---|---|---|---|
+| Antes (`KC_PRUEBAS_SIN_RITMO=1`) | 125 | 18 | 18 | 17 |
+| Después | 149 | 12 | 0 | 0 |
+| Después + CA-RF-CLI-09-1 corregida (ver abajo) | **150** | 11 | 0 | 0 |
+
+Las 11 que quedan: 6 por la duda 46 (SIS-02-1 ×3, SIS-02-2, F09, F13) y 5 aún no implementadas (F16 → T-041; FIN-01-1 y TAQ-04-3 auditoría → T-046; `ENTRADA_EN_REVENTA` → T-040; regularizar una cortesía → T-042).
+
+**CA-RF-CLI-09-1 ("la firma no verifica con la llave pública")**, que apareció en la regresión: el reinicio de V03 §2 crea otra llave de firma con el **mismo `kid`** (`k1`), y `GET /entradas/llaves-publicas` es `[caché 300 s]` (E07 §7). El proxy siguió sirviendo la llave anterior (`Cache-Status: hit`) hasta 300 s después; la renovó a los 5 min (`fwd=stale`), así que la caché cumple E07. La API, pedida sin caché, daba la llave nueva en las dos réplicas. Es un efecto del entorno de prueba (en producción una rotación usa un `kid` nuevo). La prueba y el accesorio `llaves` de la taquilla leen ahora la lista sin la micro-caché (`kc.qr.llaves_actuales`, parámetro único). Ver duda 86.
+
+#### d. Duda 231 (COOP y `page.reload` en Firefox)
+
+**Confirmada:** con la prueba sin cambios, CA-RF-CLI-12-1 en Firefox se colgó en `page.reload()` los 3 min completos (`page.reload: Test ended`), sin respetar su tiempo límite. Se cambiaron los dos `page.reload()` por `page.goto` a la misma ruta: es otra navegación, también la atiende el service worker y, sin red, la página sale de su caché, que es lo que pide el criterio. Resultado: **4 de 4** (Chromium y Firefox, `--repeat-each=2`). No hizo falta marcarla como limitación de Playwright.
+
+#### e. Decisiones de la implementadora que tocan mis pruebas o criterios
+
+| Duda | Qué decidió | ¿Fijar en el diseño? |
+|---|---|---|
+| 203 | `en_pausa` en el hash de la fila; la vía rápida lo respeta (mi 63) | Sí: E02 §13 y E09 §6.2 |
+| 204 | `fn_preventa_futura` usa `casona` (mi 59) | Sí: V03 §3.6 |
+| 205 | `LIMITE_ASIENTOS` trae `disponibles`, `maximo` y `ya_tiene` | Sí: E09 §3 / E07 §2 |
+| 209 | Fila de una preventa cerrada: `NO_ENCONTRADO` en turnos; `estado: cerrada` | Sí: E07 §5 |
+| 212 | Qué cuenta el límite por cuenta de una preventa | Sí: E09 §3 regla 2 |
+| 213 | Forma de `preventa` y de `POST /api/prueba/funciones` con `preventa` (mis 70 y 71) | Sí: E07 §5 y V03 §2 |
+| 217 | Ruta y textos de la sala de espera (mi 65) | Sí: E12 §2 y §6 |
+| 223 | Solo gzip, sin brotli | Sí: E11 §2.2 (quitar brotli o cambiar la imagen). Mi prueba acepta los dos |
+| 224 | `Cache-Status` (RFC 9211) (mi 61) | Sí: E11 §2.2 |
+| 225 | `X-KC-Origen-Simulado` en local, prueba y carga; `/api/prueba/` fuera del límite por origen (mi 58) | Sí: E11 §2.2 y E09 §13 |
+| 226 | `429` del proxy con `Retry-After: 1` y `problem+json` | Sí: E07 §1 |
+| 228 | `/fuentes/`, `/marca/` e `/iconos/` con `no-cache` | Sí: E11 §8 |
+
+Mis dudas 58 a 73, cerradas o no:
+
+| Duda | Estado |
+|---|---|
+| 58 | Cerrada (decisión 225). Las E2E no mandan la cabecera y no han llegado al límite |
+| 59 | Cerrada (204); falta corregir V03 §3.6 |
+| 60 | Cerrada: `503` con `Retry-After: 5` y `ERROR_INTERNO` (respuesta a la 60). Falta fijar el código en E02 §11 |
+| 61 | Cerrada (224) |
+| 62 | Sigue: el cuarto código espera T-043 |
+| 63 | Cerrada (203); ESP-04-2 pasa |
+| 64 | **Abierta**: el simulador usa el mismo Redis; CB-37 sigue sin probar |
+| 65 | Cerrada (217); la E2E pasa en los tres motores |
+| 66 | Cerrada: `fila_max_activos` = 5 se acepta y la prueba pasa |
+| 67 | **Confirmada** (227): el criterio choca con E11. Ver duda 85 |
+| 68 | Cerrada (respuesta a la 68) |
+| 69 | Cerrada: `en_espera` es un número; ESP-02-2 pasa |
+| 70, 71 | Cerradas (213) |
+| 72 | **Abierta**: `pruebas/carga/` sigue fuera de mi alcance |
+| 73 | Cerrada (230): el `502` es del diseño; F11 reintenta ahora con la **misma** `Idempotency-Key`, como pide E07 §6.3, y pasa |
+
+#### f. Pruebas escritas antes que esperaban la fase 6
+
+| Tarea | Prueba | Revisión |
+|---|---|---|
+| T-040 | `ENTRADA_EN_REVENTA` (`test_fase4_ingreso.py`) | Verifica el criterio. Espera T-040 |
+| T-040 | Entrada anulada en el lector (`fase4-lector.spec.ts`) | Verifica el criterio. Ahora acepta la oferta en la raíz o en `oferta` (E07 no lo fija) |
+| T-040 | CA-RNF-ESP-05-1 reventa sin pase (`test_fase5_pase.py`) | Verifica el criterio. Espera T-040 |
+| T-040 | CB-29 con una entrada `en_reventa` | **Escrita ahora** en `test_fase6_reventa.py` |
+| T-040 | `NO_REVENDIBLE` de CA-RF-GER-15-2 | **Escrita ahora** en `test_fase6_reventa.py` |
+| T-040 | Reventa vendida de CA-RF-CLI-14-1 | **Escrita ahora** en `test_fase6_reventa.py` |
+| T-041 | F16 (`test_fase3_fallas.py`) | **Prueba mal:** esperaba `200` al cancelar y E07 §12 da `202 {funcion_id, estado, compras_afectadas}`. Corregida. Espera T-041 |
+| T-041 | 7.4 (`test_fase1_catalogo.py`) | Verifica el criterio (`ESTADO_INVALIDO` sobre una `finalizada`) |
+| T-041 | Función cancelada de CA-RF-CLI-14-1 | **Escrita ahora** en `test_fase6_cancelaciones.py` |
+| T-042 | `bloqueado` de CA-RF-CLI-03-1 (`test_fase2_apartados.py`) | Verifica el criterio (cuerpo con `asiento_ids` y `motivo`) |
+| T-042 | Regularizar una cortesía, RN-17 (`test_fase4_taquilla.py`) | Verifica el criterio |
+| T-043 | Cuarto código de CA-RNF-SEG-09-1 (`test_fase5_proxy.py`) | Verifica el criterio |
+
+### 1. Qué se añadió
+
+- `kc/reventa.py`: publicar, retirar, listar las mías y las de una función; reservar y pagar una oferta; vendedor con entradas (pase del ámbito); entrada actual de una compra; pago al vendedor y su espera; comprobantes de RN-35 (boleta y nota de crédito con `comprobante_afectado`); comisión esperada sin `float`.
+- `kc/cancelaciones.py`: cancelar y reprogramar como `operaciones`; procesar el outbox; `GET /yo/opciones-cancelacion`, esperar la opción, elegir reembolso o cambio; notificaciones de función cancelada; reembolsos por motivo. El plazo de 48 h se cumple en la prueba con `POST /reloj` + `resolver_opciones_cancelacion`.
+- `kc/cortesias.py`: bloquear y desbloquear; pedir cortesías de una o varias funciones; masivas con `202`; listar; aprobar y rechazar; cupo; documento gratuito en el proveedor simulado.
+- `kc/antifraude.py`: alertas (leer, esperar, outbox vacío); códigos incorrectos (R1); pagos rechazados con varios medios (R2, R5); `sin_ritmo` (con un origen distinto por petición si hace falta); `es_limite`.
+- `kc/http.py`: ritmo de las pruebas (ver 0.c). `kc/qr.py`: `llaves_actuales`.
+- Marcador `fase6`. Aceptación: `test_fase6_reventa.py` (17), `test_fase6_cancelaciones.py` (17, una `lento`), `test_fase6_cortesias.py` (15), `test_fase6_antifraude.py` (14, una `lento`). E2E: `fase6-reventa.spec.ts` (3), `fase6-gestion.spec.ts` (1).
+
+Reloj en cada archivo (el simulador usa el reloj real: los pagos se hacen antes de mover el reloj):
+- **Reventa:** primero lo de `fn_ingreso` (la venta web cierra a los 10 min). Al final, CA-RF-CLI-15-6 adelanta hasta 60 s después del inicio de `fn_pronto` y fuerza `expirar_ofertas_reventa`.
+- **Cancelaciones:** sin mover el reloj, salvo las dos últimas: CA-RF-OPE-02-3 adelanta hasta pasar `vence_en` (48 h) y fuerza `resolver_opciones_cancelacion`; la del plazo tras un cambio adelanta hasta 119 min antes del inicio de la función destino.
+- **Cortesías:** no mueve el reloj.
+- **Antifraude:** las dos últimas mueven el reloj de negocio: 14 + 1 min para el bloqueo de acceso (R1) y 14 + 17 min para el de pagos (R2). Las ventanas de R1 a R6 no se cierran en ninguna prueba (duda 81).
+
+### Criterio → prueba → estado
+
+Hoy toda la fase 6 falla por "aún no implementado", salvo lo indicado.
+
+| Criterio | Archivo | Estado |
+|---|---|---|
+| CA-RF-CLI-15-1 (18,00 → 1,80 y 16,20; entrada `en_reventa` sin QR; en las dos listas) | `test_fase6_reventa.py` | escrita; T-040 |
+| CA-RF-CLI-15-2 (oferta `vendida`, original `anulada`, nueva `vigente`, `vence_en` a 480 s, pago de 16,20 al cargo del vendedor; la compra del vendedor sigue `completada`) | `test_fase6_reventa.py` | escrita; T-040 |
+| CA-RF-CLI-15-3 / CB-53 (puerta: `ENTRADA_EN_REVENTA`, `ENTRADA_ANULADA`, la nueva `aceptada`) | `test_fase6_reventa.py` | escrita; T-040 |
+| CA-RF-CLI-15-4 / CB-55: `nino`, 18,50, quinta oferta, cortesía | `test_fase6_reventa.py` | escrita; T-040 (cortesía: T-042 y duda 78) |
+| CA-RF-CLI-15-4 entrada de `fn_empezada` | `test_fase6_reventa.py` (CA-RF-CLI-15-6) | ambigua (duda 76): `fn_pronto` ya iniciada |
+| CA-RF-CLI-15-5 / CB-51, CB-52 (dos a la vez; reservada no se lista ni se retira) | `test_fase6_reventa.py` | escrita; T-040 |
+| CA-RF-CLI-15-6 / CB-54 | `test_fase6_reventa.py` | escrita; T-040 |
+| RN-35 (boleta 18,00; nota de crédito 16,20 sobre la boleta original) | `test_fase6_reventa.py` | escrita; T-040 |
+| RN-33 retirar; E07 §9 sin pase, ajena, sin sesión, el vendedor compra la suya (duda 77) | `test_fase6_reventa.py` | escrita; T-040 |
+| CB-29 con una entrada `en_reventa` | `test_fase6_reventa.py` | escrita; T-040 |
+| CA-RF-GER-15-2 `estudiante` no revendible | `test_fase6_reventa.py` | escrita; T-040 |
+| CA-RF-CLI-14-1 reventa vendida (bandeja, SSE, correo) | `test_fase6_reventa.py` | escrita; T-040 |
+| Fila de riesgo T-040 (INV-01, 02, 06, 07, 13; cuadre) | `test_fase6_reventa.py` | escrita (**pasa** hoy en vacío, sin reventas) |
+| CA-RF-OPE-02-1 (3 opciones a 48 h, entradas `anulada`, oferta `retirada`, apartado liberado, bandeja y correo; `compras_afectadas: 3`, duda 79) | `test_fase6_cancelaciones.py` | escrita; T-041 y T-040 |
+| CA-RF-OPE-02-1 cancelación masiva (108 compras, ≤ 120 s, `lento`) | `test_fase6_cancelaciones.py` | ambigua (duda 80); T-041 |
+| CA-RF-OPE-02-2 reembolso (100 %, `reembolsada`, elegir otra vez → `ESTADO_INVALIDO`, sin duplicar) | `test_fase6_cancelaciones.py` | escrita; T-041 |
+| CA-RF-OPE-02-2 cambio (`VALIDACION` por otra película o cantidad; sin cobro; `funcion_id` destino; la compra sigue `completada`; cancelar después con más de 2 h) | `test_fase6_cancelaciones.py` | escrita; T-041 |
+| CA-RF-OPE-02-2 a menos de 2 h de la destino → `FUERA_DE_PLAZO` | `test_fase6_cancelaciones.py` | escrita; T-041 |
+| CB-60 (cambio a asientos ocupados → `ASIENTO_NO_DISPONIBLE`; la opción sigue `pendiente`) | `test_fase6_cancelaciones.py` | escrita; T-041 |
+| CA-RF-OPE-02-3 (`FUERA_DE_PLAZO` al elegir tarde; `reembolso_automatico`; correr otra vez no duplica) | `test_fase6_cancelaciones.py` | escrita; T-041 |
+| CA-RF-OPE-02-4 (reprogramación enlazada y sugerida; `fn_empezada` → `ESTADO_INVALIDO`) | `test_fase6_cancelaciones.py` | escrita; T-041 |
+| CA-RF-OPE-02-5 / CB-61 (`outbox_antes_de_marcar: matar:una_vez`; 1 opción y 1 notificación por compra; repetir → `ESTADO_INVALIDO`) | `test_fase6_cancelaciones.py` | escrita; T-041 |
+| CB-59 (pago en vuelo → `reembolsada`; `iniciada` sin intento → `expirada`; apartado liberado; cuadre) | `test_fase6_cancelaciones.py` | escrita; T-041 |
+| E09 §8 (c) regularización reembolsada sola (`pendiente_en_taquilla`, pagada por el cajero) | `test_fase6_cancelaciones.py` | escrita; T-041 |
+| CA-RF-CLI-14-1 función cancelada (bandeja y SSE) | `test_fase6_cancelaciones.py` | escrita; T-041 |
+| E10 §4 cancelar y reprogramar (cajero, gerente, supervisor, operaciones de CUS, cliente); E10 §3 opción ajena | `test_fase6_cancelaciones.py` | escrita; T-041 |
+| CA-RF-OPE-03-1 (mapa `bloqueado`, apartar → `ASIENTO_NO_DISPONIBLE`, sugerencia sin ellos, desbloquear, vendido → `ASIENTO_NO_DISPONIBLE`) | `test_fase6_cortesias.py` | escrita; T-042 |
+| E10 §4 bloquear (cajero, supervisor, gerente, operaciones de CUS; sin motivo → `VALIDACION`) | `test_fase6_cortesias.py` | escrita; T-042 |
+| CA-RF-GER-09-1 (2 cortesías: `es_cortesia`, `0.00`, QR `t=CO`; correo `cortesia_emitida` con las 2; válida en puerta con `fn_ingreso`, duda 87) | `test_fase6_cortesias.py` | escrita; T-042 |
+| CA-RF-GER-09-1 registro en auditoría | `test_fase6_cortesias.py` | escrita; T-042 y T-046 |
+| CA-RF-GER-09-2 / CB-64 (motivo; 3 + 4 + 1 → `CUPO_CORTESIA_EXCEDIDO`; cajero, otra sede, cliente → `SIN_PERMISO`) | `test_fase6_cortesias.py` | escrita; T-042 |
+| CA-RF-GER-09-3 / CB-63 / E10 §5 (21 en 3 funciones → `202`; `bloqueado`; las pendientes cuentan para el cupo; `AUTOAPROBACION_PROHIBIDA`; aprobar → `vendido`; rechazar a la vez → uno `200`, otro `ESTADO_INVALIDO`, asientos `libre`) | `test_fase6_cortesias.py` | escrita; T-042 |
+| CA-RF-GER-09-4 (no revendible; sin `compra_id`) | `test_fase6_cortesias.py` | ambigua (duda 78); T-042 y T-040 |
+| CA-RNF-LEG-02-2 (documento `es_gratuita`, total 0, en el proveedor simulado) | `test_fase6_cortesias.py` | escrita; T-042 |
+| E10 §4 aprobaciones solo gerencia | `test_fase6_cortesias.py` | escrita (**pasa**) |
+| INV-14 e INV-15 | `test_fase6_cortesias.py` | escrita (**pasa**; INV-14 hoy en vacío) |
+| CA-RF-ADM-04-1 / CB-67 (5 incorrectos → el sexto, correcto, `CUENTA_BLOQUEADA`; a los 14 min sigue; a los 15 entra) | `test_fase6_antifraude.py` | escrita; T-043 |
+| CA-RF-ADM-04-2 / CB-26 (3 rechazos → `fallida`, asientos `libre`; `423 PAGOS_BLOQUEADOS` sin llamar a la pasarela; a los ≤ 29 min sigue; a los 31 paga) | `test_fase6_antifraude.py` | escrita; T-043 |
+| CA-RF-ADM-04-3 (5 compras sin alerta; la 6.ª → `velocidad_compras` y bandeja de `admin_ti`; revisión) | `test_fase6_antifraude.py` | escrita; T-043 |
+| R4, R5 (duda 82), R6 | `test_fase6_antifraude.py` | escrita; T-043 (R6 también T-040) |
+| CA-RNF-SEG-09-2 (11 `POST /apartados` a 0,3 s → la 11.ª `429` con `Retry-After`) | `test_fase6_antifraude.py` | escrita; T-043 |
+| E09 §13: 7 turnos en 1 min; 30 escrituras seguidas de una cuenta; lecturas sin límite (con control) | `test_fase6_antifraude.py` | escrita; T-043 |
+| E09 §13 falla abierta con Redis caído (con control con Redis sano, `lento`) | `test_fase6_antifraude.py` | escrita; T-043 |
+| E10 §4 alertas solo finanzas y `admin_ti` | `test_fase6_antifraude.py` | escrita; T-043 |
+| T-044 reventa completa entre dos clientes | `e2e/pruebas/fase6-reventa.spec.ts` | ambigua (duda 83); T-044 |
+| T-044 cancelar una compra; elegir reembolso o cambio tras una función cancelada | `e2e/pruebas/fase6-reventa.spec.ts` | ambigua (duda 83); T-044 y T-041 |
+| T-045 cambio grande de precios aprobado por `gerente2` (dos contextos) | `e2e/pruebas/fase6-gestion.spec.ts` | ambigua (duda 84); T-045 |
+
+### Resultado de la ejecución (2026-11-16, con T-001 a T-039 hechas)
+
+- **Aceptación de la fase 6** (`-m fase6`, 63 pruebas, ≈ 1 min 20 s): **3 pasan** (aprobaciones solo gerencia, INV-14/15 e invariantes de reventa; estas dos, en vacío). **El código está mal en la fase 6: 0.** Todo lo demás es "aún no implementado":
+  - **T-040 (16, todo `test_fase6_reventa.py` salvo las invariantes):** `POST /reventas` → `404` (3 son `ERROR` de la fixture `venta`).
+  - **T-041 (17, todo `test_fase6_cancelaciones.py`):** `POST /admin/funciones/{id}/cancelacion` y `…/reprogramacion` → `404`; 9 son `ERROR` de la fixture `cancelada`, que antes ya choca con `POST /reventas` (T-040).
+  - **T-042 (13):** `POST /admin/cortesias` y `POST/DELETE …/bloqueos` → `404`.
+  - **T-043 (14):** `GET /admin/alertas-antifraude` → `404`; ningún `429` por cuenta ni por ruta (`7 turnos` → 7×`200`; la 11.ª `POST /apartados` → `409 APARTADO_ACTIVO_EXISTENTE`); el sexto código → `CODIGO_INVALIDO` en vez de `CUENTA_BLOQUEADA`; el pago tras 3 rechazos → `200 completada` en vez de `423` (traza `74debc490d5c4f3bb794c832940db1dd`). Tres pruebas que antes pasaban en vacío (lecturas sin límite, Redis caído, desbloqueo de pagos) llevan ahora un control y fallan hasta T-043.
+- **Error del código fuera de la fase 6 (nuevo):** una vez, `POST /api/prueba/reinicio` → **`500 ERROR_INTERNO`**, traza `05cbd83a5248f1a77fcafd8e1035b1f2`: `deadlock detected` en el `TRUNCATE … CASCADE` del reinicio, mientras el `worker` y los avisos del simulador (≈ 1 s después de cada cargo) seguían procesando las 108 compras de la prueba masiva del archivo anterior. Criterio: V03 §2 ("vacía la base…") y V03 §1 regla 5. Todo el archivo siguiente falló en su preparación. Se repitió 3 veces sin carga y respondió `200`. No se tapó en las pruebas: el reinicio debería reintentar o detener el trabajo en curso (duda 88).
+- **E2E de la fase 6** (Chromium, Firefox y WebKit en Docker): **todas fallan por "aún no implementado"**. T-045: `/gestion` solo enlaza "Aforo" ("Las demás pantallas … todavía no están disponibles"). T-044: llega a "Mis entradas", "Historial de compras" y al detalle `/compra/<id>`, pero no hay control de reventa ni de cancelación; la tercera se detiene en `POST /admin/funciones/{id}/cancelacion` → `404` (T-041). TypeScript compila.
+- **Regresión** (`-m "(fase3 or fase4 or fase5) and not lento"`, 13 min 40 s): **179 pasan, 15 fallan, 1 se omite, 0 `ERROR`.**
+  - Duda 46 (6): SIS-02-1 ×3, SIS-02-2, F09, F13 (`200 completada` donde el criterio pide `202`).
+  - Aún no implementado (7): F16 (T-041); FIN-01-1 y TAQ-04-3 (T-046); `ENTRADA_EN_REVENTA` y ESP-05-1 (T-040); cortesía en RN-17 (T-042); cuarto código (T-043).
+  - Criterio frente a E11 (1): "429 desde la 21" (duda 85).
+  - F11 (1): `502` del proxy al tumbar la réplica del `POST` (duda 73/230). **Prueba corregida** (reintenta con la misma clave, E07 §6.3); sola, pasa.
+  - El código está mal: 0.
+- **`make invariantes`:** pasa; INV-13 e INV-14 se omiten (faltan `oferta_reventa` y `cortesia`).
+
+### Cómo se corre cada parte
+
+| Qué | Comando |
+|---|---|
+| Aceptación de la fase 6 | `cd pruebas && uv run pytest aceptacion -m fase6` (sin la masiva ni Redis caído: `-m "fase6 and not lento"`) |
+| Un archivo | `cd pruebas && uv run pytest aceptacion/test_fase6_reventa.py` (reventa: corre antes de 10 min de su reinicio lo de `fn_ingreso`) |
+| Redis en pausa | La prueba hace `docker compose pause redis` y lo reanuda en un `finally`; si se corta a mano: `docker compose unpause redis` |
+| E2E de la fase 6 | `cd pruebas/e2e && pnpm exec playwright test fase6`; tres motores con `KC_E2E_TODOS=1` (WebKit en Docker, nota de entorno de `avance/implementadora.md`) |
+| Regresión | `cd pruebas && uv run pytest aceptacion -m "(fase3 or fase4 or fase5) and not lento"` |
+| Comparar sin el ritmo de las pruebas | `KC_PRUEBAS_SIN_RITMO=1 uv run pytest …` |
+| Invariantes | `make invariantes` |
+
+### Dudas nuevas
+
+74. **Ritmo de las pruebas (duda 232).** Las pruebas se frenan solas por debajo de E11 §2.2 y E09 §13 (ver 0.c). Si el estudiante prefiere otra vía (por ejemplo, excluir del límite por cuenta las cuentas de prueba), basta con `ritmo=False` por omisión.
+75. **¿El límite de 10 `POST /apartados` por cuenta y minuto (E09 §13) alcanza al cajero?** Un cajero en hora punta puede pasar de 10 ventas por minuto. E09 no lo exceptúa. Las pruebas solo frenan a los clientes con esa ventana; si T-043 la aplica al cajero, la regresión de la taquilla lo mostrará.
+76. **"Una entrada de `fn_empezada`" (CA-RF-CLI-15-4).** `fn_empezada` está `en_curso` y la web no la vende; la taquilla sí, pero sin cuenta, así que nadie podría publicarla. Se usa una entrada de `fn_pronto` después de su inicio (`funcion_iniciada`). Propongo corregir el criterio o agregar a la semilla una entrada con cuenta en `fn_empezada`.
+77. **El vendedor compra su propia oferta** (E07 §9: "cliente (no el vendedor)") no tiene código fijado. La prueba acepta `VALIDACION`, `OFERTA_NO_DISPONIBLE` o `SIN_PERMISO`.
+78. **¿De quién es una entrada de cortesía?** Para que exista el `NO_REVENDIBLE` de CA-RF-CLI-15-4 y CA-RF-GER-09-4, un cliente tiene que poder intentar publicarla. Se supone que la cortesía con `destinatario_correo` de una cuenta queda a nombre de esa cuenta. Si no es de nadie, el sistema respondería `NO_ENCONTRADO` (E10 §3 regla 3) y el criterio no se podría cumplir.
+79. **Formas no fijadas en E07:** `opcion` (§6), `cortesia` (§14), alerta antifraude (§14) y `compras_afectadas` (§12). Se suponen las columnas de E06 y que `compras_afectadas` cuenta solo las compras `completada` con entradas en la función (3 en CA-RF-OPE-02-1).
+80. **Tiempo de una cancelación masiva.** El diseño fija 30 s para 3 compras (CA-RF-OPE-02-1), pero nada para cientos. La prueba `lento` exige 120 s para 108 compras e imprime el tiempo real.
+81. **Reloj de las ventanas de R1 a R6.** E09 §13 usa contadores en Redis (tiempo real) y verificación en PostgreSQL (reloj de negocio). Ninguna prueba depende de que una ventana se cierre; los bloqueos (`bloqueo.hasta`) se vencen con el reloj de negocio.
+82. **R5 "medios de pago distintos".** El servidor solo ve tokens (cada uno de un solo uso). E09 no dice cómo se distinguen: ¿por `ultimos4` del token (E08 §5.1)? La prueba usa dos tarjetas y un Yape rechazados.
+83. **Pantallas de T-044 (E12 §3).** Nombres tomados del árbol accesible actual: "Mis entradas" (`article` "… · Asiento A-1"), "Historial de compras", detalle `/compra/<id>`, pago en `/compra/<id>/pago`. Supuestos: un control /revender/ en la tarjeta de la entrada con /precio/ y /publicar/ (y la comisión visible antes de publicar); un enlace /reventa/ desde el mapa de la función hacia sus ofertas, cada una con /comprar/; /cancelar/ en el detalle de la compra con una confirmación que muestra el total; /reembolso/ y /cambio/ en el detalle de una compra de una función cancelada, con el mapa de la destino.
+84. **Pantallas de T-045 (E12 §3).** Supuestos: enlaces "Precios" y "Aprobaciones" en `/gestion`; /nueva versión/; una fila por sede, formato y clase con un campo de monto; /guardar/ y /publicar/; un aviso de aprobación pendiente; en "Aprobaciones", /aprobar/, que no está disponible (o da error) para quien pidió el cambio.
+85. **CA-RNF-SEG-09-1 "429 desde la 21" frente a E11 §2.2 (`burst=20 nodelay`).** Medido sin gastar fichas antes: pasan 21 y el primer `429` es la 22. Hay que corregir el criterio ("desde la 22") o la configuración (`burst=19`). Mientras tanto la prueba falla (no se ajustó).
+86. **Llave de firma tras el reinicio.** El reinicio de V03 §2 crea otra llave con el mismo `kid`, y la micro-caché (E07 §7, 300 s) sirve la anterior durante hasta 5 min. Las pruebas la piden sin caché. Propongo que el reinicio conserve la llave de la semilla o cambie el `kid`; si no, las E2E del lector (que leen el manifiesto con sus llaves) podrían fallar justo después de un reinicio.
+87. **"Válidas en puerta" (CA-RF-GER-09-1) con `fn_normal`.** El día D la ventana de ingreso está cerrada (`FUERA_DE_HORARIO`). Se valida aparte una cortesía de `fn_ingreso`, y en `fn_normal` se comprueba el QR (`t = CO`, `f` = la función).
+88. **El reinicio falla con actividad en curso** (traza `05cbd83a5248f1a77fcafd8e1035b1f2`, `deadlock detected` en el `TRUNCATE`). Es un error del código de apoyo (T-007): propongo que el reinicio pause el `worker` o reintente ante un interbloqueo.
+
+**Lo que quedó sin escribir o sin probar:**
+- Ninguna prueba de la fase 6 se pudo ver pasar contra el código real (T-040 a T-045 no existen): pueden aparecer errores de las propias pruebas cuando lleguen esas tareas, sobre todo en las formas no fijadas (dudas 77 a 79) y en las E2E (dudas 83 y 84).
+- CB-56 (el vendedor pagó en efectivo → su neto `pendiente_en_taquilla`) no se escribió: una compra en efectivo es de taquilla y no tiene cuenta que pueda publicarla.
+- R1 con contraseñas o TOTP del personal (E09 §13) no se probó; solo con códigos de cliente.
+- La cancelación masiva y la falla abierta con Redis caído (`lento`) solo se corrieron hasta su primer `404`.
+- La regresión con la duda 232 llegó a 150 en las fases 3 y 4, pero contando una corrección (CA-RF-CLI-09-1) verificada aparte; la corrida completa de las fases 3 a 5 dio 179.
