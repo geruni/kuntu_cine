@@ -164,6 +164,12 @@ async def pases(pedido: PedidoPases, request: Request) -> dict[str, Any]:
     )
 
 
+@router.get("/fila/{ambito}")
+async def fila_interna(ambito: str, request: Request) -> dict[str, Any]:
+    estado = _estado(request)
+    return await servicio.fila_interna(estado.bd, estado.redis, estado.reloj, ambito)
+
+
 @router.get("/reloj")
 async def ver_reloj(request: Request) -> dict[str, Any]:
     reloj = _estado(request).reloj

@@ -36,7 +36,7 @@ import structlog
 from fastapi import APIRouter, Query, Request
 from fastapi.responses import StreamingResponse
 
-from kuntur.plataforma.errores import ErrorDeNegocio
+from kuntur.plataforma.errores import ErrorDeNegocio, ServicioNoDisponible
 
 PREFIJO_REDIS = "kc:vivo:"  # E02 §13
 
@@ -371,6 +371,10 @@ async def _motivo_de_cierre(vivo: Vivo, request: Request, conexion: Conexion) ->
         await vivo.autorizar(identidad, conexion.canales)
     except ErrorDeNegocio:
         return "pase_vencido"
+    except ServicioNoDisponible:
+        # Sin Redis no se sabe si el pase sigue: la conexion ya abierta sigue y se vuelve a
+        # verificar en la proxima vuelta. Una conexion nueva si responde 503 (E09 §6.6).
+        return None
     return None
 
 

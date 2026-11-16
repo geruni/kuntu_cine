@@ -26,6 +26,7 @@ from kuntur.cuentas import fachada as cuentas
 from kuntur.cuentas.router import router as router_cuentas
 from kuntur.entradas import fachada as entradas
 from kuntur.entradas.router import router as router_entradas
+from kuntur.fila.router import router as router_fila
 from kuntur.ingreso import fachada as ingreso
 from kuntur.ingreso.router import router as router_ingreso
 from kuntur.inventario import fachada as inventario
@@ -198,6 +199,7 @@ def crear_app(config: Config | None = None) -> FastAPI:
     app.include_router(router_compras, prefix=PREFIJO_API)
     app.include_router(router_caja, prefix=PREFIJO_API)
     app.include_router(router_ingreso, prefix=PREFIJO_API)
+    app.include_router(router_fila, prefix=PREFIJO_API)
     app.include_router(router_entradas, prefix=PREFIJO_API)
     app.include_router(router_comprobantes, prefix=PREFIJO_API)
     app.include_router(router_notificaciones, prefix=PREFIJO_API)

@@ -105,6 +105,24 @@ class ErrorDeNegocio(Exception):
         super().__init__(codigo)
 
 
+class ServicioNoDisponible(Exception):
+    """Un servicio interno no responde y la ruta debe fallar cerrada: ``503`` con ``Retry-After``.
+
+    Lo usa la fila cuando Redis no responde (E09 §6.6, CB-37). E02 §11 no tiene un codigo para
+    este caso (duda 60 de la verificadora, duda 193): el cuerpo lleva ``ERROR_INTERNO``, el codigo
+    generico que ya existe, y no se inventa otro. Lo que el cliente debe mirar es el ``503`` y
+    ``Retry-After``.
+    """
+
+    ESTADO = 503
+    CODIGO = "ERROR_INTERNO"
+
+    def __init__(self, reintentar_seg: int, detalle: str) -> None:
+        super().__init__(detalle)
+        self.reintentar_seg = reintentar_seg
+        self.detalle = detalle
+
+
 def cuerpo_problema(
     codigo: str, detalle: str | None = None, datos: Mapping[str, Any] | None = None
 ) -> dict[str, Any]:
@@ -157,6 +175,19 @@ async def _manejar_negocio(_: Request, exc: Exception) -> JSONResponse:
     return respuesta_problema(exc.codigo, exc.detalle, exc.datos, exc.cabeceras)
 
 
+async def _manejar_no_disponible(_: Request, exc: Exception) -> JSONResponse:
+    assert isinstance(exc, ServicioNoDisponible)  # noqa: S101
+    _registro.warning("servicio_no_disponible", estado=exc.ESTADO)
+    cuerpo = cuerpo_problema(exc.CODIGO, exc.detalle)
+    cuerpo["status"] = exc.ESTADO
+    return JSONResponse(
+        cuerpo,
+        status_code=exc.ESTADO,
+        media_type=MEDIO_PROBLEMA,
+        headers={"Retry-After": str(exc.reintentar_seg)},
+    )
+
+
 async def _manejar_validacion(_: Request, exc: Exception) -> JSONResponse:
     assert isinstance(exc, RequestValidationError)  # noqa: S101
     # Solo campo y mensaje: el valor recibido ("input") podria ser un dato personal (E07 §2).
@@ -180,6 +211,7 @@ async def _manejar_inesperado(_: Request, exc: Exception) -> JSONResponse:
 
 def instalar(app: FastAPI) -> None:
     app.add_exception_handler(ErrorDeNegocio, _manejar_negocio)
+    app.add_exception_handler(ServicioNoDisponible, _manejar_no_disponible)
     app.add_exception_handler(RequestValidationError, _manejar_validacion)
     app.add_exception_handler(StarletteHTTPException, _manejar_http)
     app.add_exception_handler(Exception, _manejar_inesperado)
