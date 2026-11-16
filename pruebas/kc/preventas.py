@@ -162,5 +162,14 @@ def vender_filas(apoyo: Apoyo, fn: dict[str, Any], filas: str) -> list[dict[str,
     usuarios = fila.clientes(apoyo, len(filas))
     apoyo.pases(fn["ambito_fila"], [str(u.datos["cuenta_id"]) for u in usuarios])
     return [
-        completada(apoyo, u, str(fn["funcion_id"]), filas_prime(f)) for u, f in zip(usuarios, filas, strict=True)
+        completada(apoyo, u, str(fn["funcion_id"]), filas_prime(f), tipos=tipos_fila_prime(f))
+        for u, f in zip(usuarios, filas, strict=True)
     ]
+
+
+def tipos_fila_prime(fila_: str) -> list[str] | None:
+    """F-1 es `silla_ruedas` en la sala Prime (V03 §3.2) y solo admite `discapacidad`
+    (E07 §6.1); su acompanante F-2 va como `adulto` (RN-08, S-14). Duda 215."""
+    if fila_ != "F":
+        return None
+    return ["discapacidad"] + ["adulto"] * 9

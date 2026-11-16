@@ -176,7 +176,7 @@ def test_CA_RF_SIS_03_1_tras_5_fallas_el_sexto_pago_se_rechaza_al_instante_sin_l
     obtener(u, c["id"])  # deja abierta la conexion: se mide la ruta, no el saludo TLS
     inicio = time.monotonic()
     r, _ = pagar(u, c["id"], "yape", token=u.datos["token"])
-    duracion = time.monotonic() - inicio
+    duracion = time.monotonic() - inicio - u.ultima_espera_s  # sin la pausa del ritmo (kc.http)
     esperar_error(r, "PASARELA_NO_DISPONIBLE")
     assert r.status_code == 503 and r.headers.get("Retry-After"), describir(r)
     assert duracion < 0.1, f"el sexto pago tardo {duracion * 1000:.0f} ms (meta < 100 ms)"

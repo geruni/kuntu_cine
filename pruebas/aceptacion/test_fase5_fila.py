@@ -190,7 +190,10 @@ def funcion_06_4(request: pytest.FixtureRequest, apoyo: Apoyo) -> SimpleNamespac
     if request.param == "general":
         fid = str(apoyo.funcion()["funcion_id"])
         return SimpleNamespace(fid=fid, ambito="general")
-    return request.getfixturevalue("prev")
+    # Se relee la semilla: `cupo_general_5` (antes en el archivo) reinicia el escenario y la
+    # preventa de la fixture de modulo `prev` ya no existe (duda 216 de la implementadora).
+    fid = apoyo.funcion_id("fn_preventa")
+    return SimpleNamespace(fid=fid, ambito=ambito(fid))
 
 
 def test_CA_RF_CLI_06_4_pase_vencido_da_PASE_REQUERIDO_y_un_turno_nuevo_al_final(

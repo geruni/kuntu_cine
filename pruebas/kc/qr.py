@@ -67,3 +67,14 @@ def firmado_con_otra_llave(token: str) -> str:
     propia = Ed25519PrivateKey.generate()
     firma = propia.sign(f"KC1.{kid}.{c}".encode("ascii"))
     return f"KC1.{kid}.{c}.{b64url_sin_relleno(firma)}"
+
+
+def llaves_actuales(u: "Any") -> list[dict[str, Any]]:
+    """`GET /entradas/llaves-publicas` sin la micro-cache del proxy (E07 §7: 300 s). El
+    reinicio de V03 §2 crea otra llave con el mismo `kid`, y durante hasta 300 s el proxy
+    sigue sirviendo la anterior (duda 86). Un parametro unico evita la copia guardada."""
+    import uuid as _uuid
+
+    r = u.get("/entradas/llaves-publicas", params={"sin_cache": _uuid.uuid4().hex})
+    assert r.status_code == 200, r.text
+    return list(r.json()["llaves"])

@@ -336,7 +336,8 @@ def test_CA_RNF_REN_04_1_200_validaciones_en_linea_p99_menor_a_1_s(base_fresco: 
     for token, tipo in pasos:
         t0 = time.perf_counter()
         r = lector.validar(token, [fid], tipo=tipo)
-        tiempos.append(time.perf_counter() - t0)
+        # Se descuenta la pausa del ritmo de las pruebas (kc.http): no es tiempo del sistema.
+        tiempos.append(time.perf_counter() - t0 - lector.u.ultima_espera_s)
         assert r.status_code == 200 and r.json()["resultado"] == "aceptada", r.text
     tiempos.sort()
     p99 = tiempos[int(len(tiempos) * 0.99) - 1]

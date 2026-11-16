@@ -7,6 +7,9 @@ manda cada usuario.
 
 from __future__ import annotations
 
+import os
+import re
+import threading
 import time
 import uuid
 from collections.abc import Callable
@@ -41,6 +44,67 @@ HTTP_DE_CODIGO = {
 }
 
 
+# --- ritmo de las pruebas (dudas 232 de la implementadora y 74) -----------------------
+# Un navegador real no pasa de los limites de E11 §2.2 (10 peticiones/s por origen, rafaga
+# 20) ni de los de E09 §13 por cuenta (`limite_cuenta_por_seg` = 5/s con rafaga 10 en
+# rutas que modifican; 10 `POST /apartados` y 6 `POST /filas/*/turnos` por minuto). Las
+# pruebas encadenan peticiones sin pausa: cada `Usuario` se frena solo, con margen, para
+# que el limite del sistema no tumbe pruebas que no lo estan probando. Una prueba que SI
+# busca el limite crea su `Usuario` con `ritmo=False`.
+RITMO_ORIGEN = (8.0, 16)  # (fichas por segundo, rafaga); E11 §2.2: 10 y 20
+RITMO_CUENTA = (4.0, 8)  # E02 §10 `limite_cuenta_por_seg` = 5; E09 §13 rafaga 10
+VENTANAS_CUENTA = [  # (metodo, ruta, maximo, segundos); E09 §13
+    ("POST", re.compile(r"^/apartados/?$"), 9, 61.0),
+    ("POST", re.compile(r"^/filas/[^/]+/turnos/?$"), 5, 61.0),
+]
+
+
+class _Cubeta:
+    """Cubeta de fichas que se puede compartir entre hilos. `tomar` reserva una
+    ficha y devuelve cuanto hay que esperar antes de usarla."""
+
+    def __init__(self, ritmo: float, rafaga: int) -> None:
+        self.ritmo, self.rafaga = ritmo, float(rafaga)
+        self.fichas, self.t = float(rafaga), time.monotonic()
+        self.cerrojo = threading.Lock()
+
+    def tomar(self) -> float:
+        with self.cerrojo:
+            ahora = time.monotonic()
+            self.fichas = min(self.rafaga, self.fichas + (ahora - self.t) * self.ritmo)
+            self.t = ahora
+            self.fichas -= 1
+            return 0.0 if self.fichas >= 0 else -self.fichas / self.ritmo
+
+
+class _Ventana:
+    """A lo sumo `maximo` usos en cualquier ventana de `segundos` (reloj real)."""
+
+    def __init__(self, maximo: int, segundos: float) -> None:
+        self.maximo, self.segundos = maximo, segundos
+        self.usos: list[float] = []
+        self.cerrojo = threading.Lock()
+
+    def tomar(self) -> float:
+        with self.cerrojo:
+            ahora = time.monotonic()
+            self.usos = [u for u in self.usos if u > ahora - self.segundos]
+            turno = ahora if len(self.usos) < self.maximo else self.usos[-self.maximo] + self.segundos
+            self.usos.append(turno)
+            return max(0.0, turno - ahora)
+
+
+_cubetas: dict[tuple[str, str], Any] = {}
+_cerrojo_cubetas = threading.Lock()
+
+
+def _cubeta(clave: tuple[str, str], fabrica: Callable[[], Any]) -> Any:
+    with _cerrojo_cubetas:
+        if clave not in _cubetas:
+            _cubetas[clave] = fabrica()
+        return _cubetas[clave]
+
+
 def _limpiar_cookie(valor: str, nombre: str) -> str:
     # V03 no dice si "cookie_sesion" trae "kc_sesion=<token>" o solo el token.
     valor = valor.strip()
@@ -59,12 +123,15 @@ class Usuario:
         base: str = config.API,
         etiqueta: str = "",
         origen: str | None = "aleatorio",
+        ritmo: bool = True,
     ) -> None:
         self.etiqueta = etiqueta
         # Cada Usuario es un navegador distinto: con `docker-compose.carga.yml` el proxy
         # toma `X-KC-Origen-Simulado` como origen (E11 §2.2). Sin ese perfil se ignora.
         # `origen=None` manda las peticiones sin la cabecera (CA-RNF-SEG-09-1).
         self.origen = uuid.uuid4().hex if origen == "aleatorio" else origen
+        self.ritmo = ritmo
+        self.ultima_espera_s = 0.0  # lo que `pedir` espero por el ritmo (se resta al medir)
         self.cookies: dict[str, str] = {}
         if cookie_sesion:
             self.cookies["kc_sesion"] = _limpiar_cookie(cookie_sesion, "kc_sesion")
@@ -77,7 +144,29 @@ class Usuario:
         self.datos: dict[str, Any] = {}  # lo que la prueba quiera recordar (cuenta_id, correo…)
 
     # --- peticiones -------------------------------------------------------
+    def _esperar_ritmo(self, metodo: str, ruta: str) -> None:
+        self.ultima_espera_s = 0.0
+        if not self.ritmo or os.environ.get("KC_PRUEBAS_SIN_RITMO") == "1":  # para comparar (duda 232)
+            return
+        esperas = [_cubeta(("origen", self.origen or "ip"), lambda: _Cubeta(*RITMO_ORIGEN)).tomar()]
+        cuenta = self.datos.get("cuenta_id") or self.cookies.get("kc_sesion")
+        if cuenta and metodo.upper() in METODOS_QUE_MODIFICAN:
+            esperas.append(_cubeta(("cuenta", str(cuenta)), lambda: _Cubeta(*RITMO_CUENTA)).tomar())
+            camino = ruta.split("?", 1)[0]
+            # Las ventanas por minuto solo frenan a clientes: E09 §13 no dice si el limite de
+            # `POST /apartados` alcanza al cajero (duda 75); si lo alcanza, la regresion lo mostrara.
+            es_personal = self.datos.get("rol") not in (None, "cliente")
+            for m, patron, maximo, segundos in ([] if es_personal else VENTANAS_CUENTA):
+                if metodo.upper() == m and patron.match(camino):
+                    clave = (f"ventana {patron.pattern}", str(cuenta))
+                    esperas.append(_cubeta(clave, lambda: _Ventana(maximo, segundos)).tomar())
+        espera = max(esperas)
+        if espera > 0:
+            time.sleep(espera)  # tiempo real: ritmo de un navegador, no del sistema
+            self.ultima_espera_s = espera
+
     def pedir(self, metodo: str, ruta: str, **kw: Any) -> httpx.Response:
+        self._esperar_ritmo(metodo, ruta)
         cabeceras = dict(kw.pop("headers", None) or {})
         cabeceras.setdefault("Origin", config.BASE)
         if self.origen:

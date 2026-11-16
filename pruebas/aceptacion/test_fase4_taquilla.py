@@ -24,6 +24,7 @@ from kc.asientos import apartar, con_pase, ids, mapa, por_etiqueta
 from kc.caja import Caja, soles
 from kc.compras import _compra, completada, forzar, nueva
 from kc.flujos import ahora_prueba, fecha
+from kc.qr import llaves_actuales
 from kc.http import (
     Usuario,
     codigo,
@@ -58,7 +59,7 @@ def caja(cajero_lol: Caja) -> Iterator[Caja]:
 
 @pytest.fixture(scope="module")
 def llaves() -> dict[str, str]:
-    cuerpo = esperar_estado(Usuario().get("/entradas/llaves-publicas"), 200)
+    cuerpo = {"llaves": llaves_actuales(Usuario())}
     return {ll["kid"]: ll["clave_publica"] for ll in cuerpo["llaves"]}
 
 

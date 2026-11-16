@@ -39,7 +39,9 @@ async function clientes(req: APIRequestContext, cantidad: number): Promise<Sesio
 function pasadoMananaTemprano(): { segundos: number; dia: Date } {
   const lima = new Date(Date.now() + LIMA_MS);
   const objetivo = Date.UTC(lima.getUTCFullYear(), lima.getUTCMonth(), lima.getUTCDate() + 2, 12, 30); // 7:30 en Lima
-  return { segundos: Math.round((objetivo - Date.now()) / 1000), dia: new Date(objetivo + LIMA_MS) };
+  // +30 s: el servidor suma `inicia_en_seg` a su propio `ahora` (con milisegundos). Con un
+  // redondeo exacto la funcion podia caer a las 7:29:59 y mostrarse "7:29" (duda 220).
+  return { segundos: Math.ceil((objetivo - Date.now()) / 1000) + 30, dia: new Date(objetivo + LIMA_MS) };
 }
 
 async function preventaPropia(req: APIRequestContext, pelicula: string, sala: number, ritmo: number) {
@@ -122,6 +124,8 @@ test('E12 §6 FILA_AGOTADA: quien espera ve el aviso de agotado en <= 10 s', asy
     const fila = 'ABCDEF'[i];
     const hecha = await prueba<any>(request, 'POST', '/compras-completadas', {
       cuenta_id: c.cuentaId, funcion_id: p.fid, etiquetas: Array.from({ length: 10 }, (_, k) => `${fila}-${k + 1}`),
+      // F-1 es silla de ruedas en la sala Prime (V03 §3.2): solo `discapacidad` (E07 §6.1, duda 219).
+      ...(fila === 'F' ? { tipos: ['discapacidad', ...Array(9).fill('adulto')] } : {}),
     });
     expect((hecha.compra ?? hecha).estado).toBe('completada');
   }

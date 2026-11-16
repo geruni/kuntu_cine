@@ -30,6 +30,7 @@ from kc.compras import (
     ruc_valido,
 )
 from kc.flujos import fecha
+from kc.qr import llaves_actuales
 from kc.http import Usuario, codigo, describir, esperar_error, esperar_estado, items
 from kc.qr import CLAVES_CARGA, carga, firma_valida
 from kc.simulador import TARJETA_APROBADA, TARJETA_FRAUDE, YAPE_APROBADO, Simulador
@@ -149,7 +150,7 @@ def test_CA_RF_CLI_09_1_token_qr_con_formato_y_firma_que_verifica(base: Apoyo, p
     token = entrada["token_qr"]
     assert entrada["estado"] == "vigente" and token, entrada
 
-    llaves = esperar_estado(publico.get("/entradas/llaves-publicas"), 200)["llaves"]
+    llaves = llaves_actuales(publico)
     _, kid, _, _ = token.split(".")
     llave = next((ll for ll in llaves if ll["kid"] == kid), None)
     assert llave is not None, f"kid {kid} no esta en {[ll['kid'] for ll in llaves]}"

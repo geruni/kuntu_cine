@@ -294,14 +294,15 @@ test('CA-RF-CLI-12-1 mis entradas se ven sin conexion y el QR leido es el token_
   const page = await ctx.newPage();
   await page.goto('/');
   await page.evaluate(async () => { await navigator.serviceWorker?.ready; });
-  await page.reload(); // ya controlada por el service worker
+  // Otra navegacion, ya controlada por el service worker. `page.goto` y no `page.reload`:
+  // con COOP (E10 §8), `page.reload` de Playwright 1.49 se cuelga en Firefox (duda 231).
+  await page.goto('/');
   await page.getByRole('link', { name: /mis entradas/i }).first().click();
   await expect(page.getByText('G-1').first()).toBeVisible({ timeout: 15_000 });
   const rutaMisEntradas = new URL(page.url()).pathname;
 
   await ctx.setOffline(true);
-  await page.goto(rutaMisEntradas).catch(() => {});
-  await page.reload().catch(() => {});
+  await page.goto(rutaMisEntradas).catch(() => {}); // sin red: la sirve el service worker
   await expect(page.getByText(/sin conexi[oó]n/i).first()).toBeVisible({ timeout: 15_000 });
   await expect(page.getByText('G-1').first()).toBeVisible();
 

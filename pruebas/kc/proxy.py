@@ -143,7 +143,10 @@ def rafaga(ruta: str, cantidad: int = 30, cabeceras: dict[str, str] | None = Non
     """`cantidad` GET seguidos por una sola conexion, lo mas rapido posible.
     Devuelve las respuestas en orden de envio y los segundos que tomo."""
     with cliente() as c:
-        c.get("/api/v1/salud/vivo")  # abre la conexion antes de medir
+        # Abre la conexion antes de medir con un archivo estatico: esta fuera de /api/ y no
+        # gasta fichas del limite por origen (E11 §2.2). Antes se usaba /api/v1/salud/vivo,
+        # que si contaba y corria en uno el primer 429 de la rafaga (duda 227).
+        c.get("/manifest.webmanifest")
         t0 = time.monotonic()
         respuestas = [c.get(ruta, headers=cabeceras or {}) for _ in range(cantidad)]
         return respuestas, time.monotonic() - t0
