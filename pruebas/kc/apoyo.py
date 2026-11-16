@@ -60,7 +60,7 @@ class Apoyo:
             base_url=config.PRUEBA,
             verify=config.verificar_tls(),
             timeout=600.0,
-            headers={"X-KC-Clave-Prueba": config.clave_prueba()},
+            headers={"X-KC-Clave-Prueba": config.clave_prueba(), "X-KC-Origen-Simulado": "apoyo-pruebas"},
         )
         self._semilla: dict[str, Any] | None = None
         self._publico = Usuario(etiqueta="publico")

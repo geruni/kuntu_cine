@@ -21,6 +21,7 @@ markers = [
     "fase2: criterios de la fase 2 de G01",
     "fase3: criterios de la fase 3 de G01",
     "fase4: criterios de la fase 4 de G01",
+    "fase5: criterios de la fase 5 de G01 (fila, preventa, proxy)",
     "lento: usa el reloj real (TOTP) o muchas peticiones",
     "demo: necesita un entorno levantado con KC_ENTORNO=demo",
 ]

@@ -8,6 +8,7 @@ manda cada usuario.
 from __future__ import annotations
 
 import time
+import uuid
 from collections.abc import Callable
 from typing import Any
 
@@ -16,6 +17,7 @@ import httpx
 from kc import config
 
 METODOS_QUE_MODIFICAN = {"POST", "PUT", "PATCH", "DELETE"}
+CABECERA_ORIGEN = "X-KC-Origen-Simulado"  # E11 §2.2
 
 # E02 §11: codigo -> estado HTTP
 HTTP_DE_CODIGO = {
@@ -34,6 +36,8 @@ HTTP_DE_CODIGO = {
     "APARTADO_ACTIVO_EXISTENTE": 409,
     "FUNCION_SE_CRUZA": 409,
     "SALA_SIN_3D": 422,
+    "FILA_AGOTADA": 409,
+    "LIMITE_ASIENTOS": 422,
 }
 
 
@@ -54,8 +58,13 @@ class Usuario:
         csrf: str | None = None,
         base: str = config.API,
         etiqueta: str = "",
+        origen: str | None = "aleatorio",
     ) -> None:
         self.etiqueta = etiqueta
+        # Cada Usuario es un navegador distinto: con `docker-compose.carga.yml` el proxy
+        # toma `X-KC-Origen-Simulado` como origen (E11 §2.2). Sin ese perfil se ignora.
+        # `origen=None` manda las peticiones sin la cabecera (CA-RNF-SEG-09-1).
+        self.origen = uuid.uuid4().hex if origen == "aleatorio" else origen
         self.cookies: dict[str, str] = {}
         if cookie_sesion:
             self.cookies["kc_sesion"] = _limpiar_cookie(cookie_sesion, "kc_sesion")
@@ -71,6 +80,8 @@ class Usuario:
     def pedir(self, metodo: str, ruta: str, **kw: Any) -> httpx.Response:
         cabeceras = dict(kw.pop("headers", None) or {})
         cabeceras.setdefault("Origin", config.BASE)
+        if self.origen:
+            cabeceras.setdefault(CABECERA_ORIGEN, self.origen)
         if metodo.upper() in METODOS_QUE_MODIFICAN and "kc_csrf" in self.cookies:
             cabeceras.setdefault("X-KC-CSRF", self.cookies["kc_csrf"])
         if self.cookies:

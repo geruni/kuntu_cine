@@ -16,6 +16,8 @@ La cache de parametros (T-006) puede tardar hasta 10 s en reflejar el cambio
 
 from __future__ import annotations
 
+from decimal import Decimal
+
 import time
 from collections.abc import Iterator
 
@@ -60,7 +62,10 @@ def test_CA_RF_CLI_07_2_yape_sobre_el_maximo_es_monto_excede_limite_y_con_tarjet
     (u,) = con_pase(base, fid)
     ap = apartar_ok(u, fid, ids(fn, ["E-1"]))
     c = crear_ok(u, ap)
-    assert c["total"] == "18.00", c  # > S/ 10,00
+    # El criterio solo pide superar el maximo (S/ 10,00). El monto exacto depende del dia y
+    # la hora de la funcion (V03 §3.4: lunes a miercoles, sabado noche; duda 170 de la
+    # implementadora), asi que no se fija.
+    assert Decimal(c["total"]) > Decimal("10.00"), c
 
     r, _ = pagar(u, c["id"], "yape", YAPE_APROBADO, sim=sim)
     esperar_error(r, "MONTO_EXCEDE_LIMITE")
