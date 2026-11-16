@@ -15,6 +15,7 @@ const cliente: RouteObject = {
     { index: true, lazy: async () => ({ Component: (await import('./areas/cliente/Cartelera')).Cartelera }) },
     { path: 'buscar', lazy: async () => ({ Component: (await import('./areas/cliente/Busqueda')).Busqueda }) },
     { path: 'pelicula/:id', lazy: async () => ({ Component: (await import('./areas/cliente/Ficha')).Ficha }) },
+    { path: 'fila/:ambito', lazy: async () => ({ Component: (await import('./areas/cliente/fila/Fila')).Fila }) },
     { path: 'funcion/:id/asientos', lazy: async () => ({ Component: (await import('./areas/cliente/asientos/Asientos')).Asientos }) },
     { path: 'compra/entradas', lazy: async () => ({ Component: (await import('./areas/cliente/compra/PasoEntradas')).PasoEntradas }) },
     { path: 'compra/:id/pago', lazy: async () => ({ Component: (await import('./areas/cliente/compra/PasoPago')).PasoPago }) },

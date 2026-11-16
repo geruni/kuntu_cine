@@ -1,0 +1,42 @@
+/* Sala de espera (T-038). Va en su propio trozo; las clases llevan el sufijo -fila para no chocar
+   con otras áreas. Tarjeta en relieve; la posición es "tuya": cifra dorada sobre la sala oscura
+   (el oro puro solo va sobre carbón o sala). */
+
+.tarjeta-fila {
+  background: var(--superficie); border-radius: var(--radio-xl); box-shadow: var(--relieve-lg);
+  padding: var(--e-5) 18px; display: flex; flex-direction: column; gap: var(--e-4);
+}
+.tarjeta-fila > p { font-size: var(--t-15); }
+
+.cifras-fila { display: grid; grid-template-columns: 1fr; gap: var(--e-3); }
+.cifras-fila p {
+  background: var(--sala); color: var(--sala-texto); border-radius: var(--radio-lg);
+  box-shadow: var(--sala-hundido); padding: var(--e-4) 18px;
+  display: flex; flex-direction: column; gap: var(--e-1);
+}
+.cifras-fila span { font-size: var(--t-13); font-weight: 600; color: var(--sala-texto-2); letter-spacing: 0.04em; }
+.cifras-fila strong {
+  font-family: var(--fuente-titulo); font-size: var(--t-30); font-weight: 700; line-height: 1.1;
+  color: var(--oro); font-variant-numeric: tabular-nums;
+}
+.cifras-fila p + p strong { font-size: var(--t-20); color: var(--sala-texto); }
+
+/* Avance: canal hundido con relleno carbón. Decorativo (aria-hidden): las cifras ya lo dicen. */
+.avance-fila { height: 12px; border-radius: 999px; background: var(--canal); box-shadow: var(--hundido-sm); overflow: hidden; }
+.avance-fila > div {
+  height: 100%; border-radius: inherit; background: var(--accion);
+  border-right: 3px solid var(--oro); transition: width var(--dur-lenta) var(--curva-salida);
+}
+
+/* Es tu turno: la tarjeta "respira" mientras se abre el mapa (nada de ruedas). */
+.entrando-fila { font-weight: 600; padding: var(--e-4); border-radius: var(--radio-lg); animation: respirar 1.6s ease-in-out infinite alternate; }
+
+.nota-fila { color: var(--texto-2); }
+
+/* Reintento silencioso: una línea discreta, sin pantalla de error. */
+.reconectando-fila { font-size: var(--t-13); color: var(--aviso); padding-inline: var(--e-1); }
+
+@media (min-width: 720px) {
+  .tarjeta-fila { padding: 28px 26px; max-width: 640px; }
+  .cifras-fila { grid-template-columns: 1fr 1fr; }
+}

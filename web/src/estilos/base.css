@@ -389,6 +389,9 @@ h1:focus { outline: none; }
 .contenido > :nth-child(4) { animation-delay: 240ms; }
 .contenido > :nth-child(5) { animation-delay: 320ms; }
 .contenido > :nth-child(n + 6) { animation-delay: 400ms; }
+/* Un bloque con un QR no se desvanece al entrar: durante la animación el código sería casi
+   transparente y un lector (o una captura) no podría leerlo (CA-RF-CLI-12-1). */
+.contenido > *:has(.qr) { animation: none; }
 .lista-peliculas > li { animation: subir 650ms var(--curva-salida) both; }
 .lista-peliculas > li:nth-child(2) { animation-delay: 80ms; }
 .lista-peliculas > li:nth-child(3) { animation-delay: 160ms; }

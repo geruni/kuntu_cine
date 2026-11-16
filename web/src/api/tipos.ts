@@ -208,6 +208,33 @@ export interface Turno {
   motivo_diferencia: string | null
 }
 
+/** E07 §4.1 `funcion_detalle`: lo que la web usa de él (el ámbito de la fila, E09 §6.1). */
+export type FuncionDetalle = FuncionResumen & {
+  ambito_fila: string
+  limites: { max_asientos_por_compra: number; max_asientos_por_cuenta: number | null }
+}
+
+/** E07 §5 `estado_fila`. */
+export interface EstadoFila {
+  ambito: string
+  estado: 'programada' | 'abierta' | 'agotada' | 'cerrada'
+  en_pausa: boolean
+  abre_en: string | null
+  admitidos_hasta: number
+  ritmo_por_min: number
+  sondeo_seg: number
+  generado_en: string
+}
+
+/** E07 §5 `turno` de la fila (no confundir con `Turno`, el de caja). */
+export interface TurnoFila {
+  ambito: string
+  estado_turno: 'antes_de_apertura' | 'en_espera' | 'admitido'
+  ordinal: number | null
+  pase_vence_en: string | null
+  fila: EstadoFila
+}
+
 /** Respuesta del pago (E07 §6.3): la compra; en efectivo, con el vuelto que calculó el servidor. */
 export type CompraPagada = Compra & { vuelto?: Soles }
 
@@ -315,6 +342,11 @@ export interface Respuestas {
   'POST /api/v1/autenticacion/passkeys/acceso': Cuenta
   'GET /api/v1/yo/passkeys': Lista<LlaveDeAcceso>
   'DELETE /api/v1/yo/passkeys/{passkey_id}': undefined
+  'GET /api/v1/funciones/{funcion_id}': FuncionDetalle
+  'POST /api/v1/filas/{ambito}/turnos': TurnoFila
+  'GET /api/v1/filas/{ambito}/turnos/mio': TurnoFila
+  'DELETE /api/v1/filas/{ambito}/turnos/mio': undefined
+  'GET /api/v1/filas/{ambito}/estado': EstadoFila
   'GET /api/v1/funciones/{funcion_id}/mapa': MapaFuncion
   'POST /api/v1/funciones/{funcion_id}/sugerencias': Sugerencia
   'POST /api/v1/apartados': Apartado

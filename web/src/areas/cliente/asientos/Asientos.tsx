@@ -14,6 +14,7 @@ import { ExigeSesion } from '../../../componentes/ExigeSesion'
 import { diaYHora, soles } from '../../../componentes/formatos'
 import { Titulo } from '../../../componentes/Titulo'
 import { guardarEnCurso } from '../compra/logica'
+import { pedirTurnoDeFuncion, rutaFila } from '../fila/turno'
 import {
   contadorEnPalabras,
   etiquetasDe,
@@ -36,6 +37,7 @@ const OPERACIONES = [
   'POST /api/v1/funciones/{funcion_id}/sugerencias',
   'POST /api/v1/apartados',
   'DELETE /api/v1/apartados/{apartado_id}',
+  'POST /api/v1/filas/{ambito}/turnos',
 ] as const
 
 /** Lo que la ficha (paso 1) pasa al navegar, para mostrar qué función es. Es opcional. */
@@ -70,6 +72,11 @@ function PantallaAsientos({ funcionId }: { funcionId: string }) {
   const [estado, despachar] = useReducer(reducir, null)
   const [falla, setFalla] = useState<unknown>(null)
   const [sinPase, setSinPase] = useState(false)
+  const [agotada, setAgotada] = useState(false)
+  const [pidiendoTurno, setPidiendoTurno] = useState(false)
+  /** El turno automático se pide una sola vez por pantalla: si tras él sigue sin pase, se muestra el aviso. */
+  const turnoPedido = useRef(false)
+  const entrar = useRef<(senal?: AbortSignal) => Promise<void>>(async () => {})
   const [cancelada, setCancelada] = useState(false)
   const [vencido, setVencido] = useState(false)
   const [aviso, setAviso] = useState<Aviso | null>(null)
@@ -93,6 +100,11 @@ function PantallaAsientos({ funcionId }: { funcionId: string }) {
     },
     [funcion, funcionId, navegar],
   )
+
+  // Va antes del efecto del mapa: así este ya encuentra la versión al día.
+  useEffect(() => {
+    entrar.current = entrarALaFila
+  })
 
   useEffect(() => {
     let vigente = true
@@ -144,8 +156,12 @@ function PantallaAsientos({ funcionId }: { funcionId: string }) {
       },
       (e: unknown) => {
         if (!vigente) return
-        if (esPase(e)) setSinPase(true)
-        else setFalla(e)
+        if (!esPase(e)) return setFalla(e)
+        // Sin pase al llegar: se pide turno (E12 §2). Si no hace falta esperar, el mapa se carga
+        // sin que la persona vea la fila; si hay que esperar, va a la sala de espera.
+        if (turnoPedido.current) return setSinPase(true)
+        turnoPedido.current = true
+        void entrar.current(control.signal)
       },
     )
     return () => {
@@ -154,6 +170,30 @@ function PantallaAsientos({ funcionId }: { funcionId: string }) {
       vivo?.cerrar()
     }
   }, [funcionId, vuelta])
+
+  /** Pide turno para esta función: admitido → recarga el mapa; si hay espera → sala de espera. */
+  async function entrarALaFila(senal?: AbortSignal) {
+    setPidiendoTurno(true)
+    try {
+      const r = await pedirTurnoDeFuncion(funcionId, senal)
+      if (senal?.aborted) return
+      if (r.tipo === 'admitido') {
+        setSinPase(false)
+        setVuelta((v) => v + 1)
+      } else if (r.tipo === 'esperar') {
+        void navegar(rutaFila(r.ambito, funcionId), { replace: true, state: funcion })
+      } else if (r.tipo === 'agotada') {
+        setAgotada(true)
+      } else {
+        setSinPase(true)
+      }
+    } catch (e) {
+      if (senal?.aborted) return
+      setFalla(e)
+    } finally {
+      setPidiendoTurno(false)
+    }
+  }
 
   const alternar = useCallback((id: string) => despachar({ tipo: 'alternar', id }), [])
 
@@ -227,15 +267,32 @@ function PantallaAsientos({ funcionId }: { funcionId: string }) {
     </>
   )
 
+  if (agotada) {
+    return (
+      <>
+        {cabecera}
+        <div className="vacio" role="status">
+          <h2>Preventa agotada</h2>
+          <p>{mensajeDeError(new ErrorApi(409, 'FILA_AGOTADA', null, {}))}</p>
+          <Link to={volver} className="boton secundario">
+            Volver a la película
+          </Link>
+        </div>
+      </>
+    )
+  }
   if (sinPase) {
+    // PASE_REQUERIDO a mitad de la compra (el pase venció): vuelve a la fila con un turno nuevo,
+    // al final (E09 §6.2). En `general` sin congestión eso es entrar de inmediato.
     return (
       <>
         {cabecera}
         <div className="estado-error" role="alert">
           <p>{mensajeDeError(new ErrorApi(403, 'PASE_REQUERIDO', null, {}))}</p>
-          <Link to={volver} className="boton">
-            Volver a la película
-          </Link>
+          <button type="button" className="boton" disabled={pidiendoTurno} onClick={() => void entrarALaFila()}>
+            {pidiendoTurno ? 'Volviendo a la fila…' : 'Volver a la fila'}
+          </button>
+          <Link to={volver}>Volver a la película</Link>
         </div>
       </>
     )
