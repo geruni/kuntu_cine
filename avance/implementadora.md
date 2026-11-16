@@ -4,6 +4,8 @@
 
 | Tarea | Fecha | Rama | Resultado |
 |---|---|---|---|
+| T-039 `proxy` completo y perfil de carga | 2026-11-16 | `t-039-proxy` (fusionada) | `infra/nginx/nginx.conf` + `infra/nginx/kc/`: cabeceras de E10 §8 en toda respuesta (HTML, archivos, API 2xx/4xx/5xx, `429` del proxy y SSE; CSP sin `unsafe-*`); TLS 1.2 y 1.3 con cifrados modernos; `upstream` `least_conn` con `max_fails=2 fail_timeout=5s` y `keepalive 64`; micro-caché que respeta el `Cache-Control` de la API, con `proxy_cache_lock` y `use_stale`, y `Cache-Status` (RFC 9211, duda 224); límite por origen 10 r/s ráfaga 20 en `/api/` con `429` `problem+json` `LIMITE_DE_PETICIONES` y `Retry-After: 1`, fuera `GET /filas/*/estado`, y en local, prueba y carga también `/api/prueba/` (duda 225); origen = IP o `X-KC-Origen-Simulado` (duda 58); SSE sin búfer, caché ni gzip, 1300 s; `/assets/` `immutable`, `index.html`, `sw.js` y el resto `no-cache`; gzip (sin brotli: duda 223); cuerpo máximo 1 MB. `docker-compose.carga.yml` (2 réplicas, sin observabilidad, origen simulado). **Proxy 11 de 12** (falta el cuarto código, T-043). **E2E de CSP (SEG-03-2): pasa en Chromium y Firefox.** Regresión con `429` del cajero de las pruebas (duda 232) |
+| T-038 Web: sala de espera | 2026-11-16 | `t-038-web-sala-espera` (fusionada) | `/fila/:ambito?funcion=<id>` con posición, espera estimada, sala previa, pausa, agotado (E12 §6) y paso solo al mapa; reglas 1 a 6 de E07 §5 en `fila/logica.ts` (sondeo de `estado` ± 1 s al azar, `turnos/mio` al ser alcanzado o al abrir + 0 a 10 s, reintento a los 2 s); reintentos silenciosos (sin red, `5xx` con `Retry-After`, `429`); el mapa pide turno al faltarle el pase (en `general`, sin pasar por la sala) y "Volver a la fila" ante `PASE_REQUERIDO`; `aria-live` cada 30 s. Arreglo del QR desvanecido de T-020a (duda 221). **E2E de la fase 5: 06-5 pasa en los tres motores; agotado pasa con la prueba corregida (dudas 219 y 220).** Vitest 251 → **280**. axe: 0 violaciones en 10 vistas. Paquete inicial **111,5 KB** |
 | T-037 Preventas | 2026-11-16 | `t-037-preventas` (fusionada) | Migración `0016` (`preventa`, `preventa_viva_uq`, FK `funcion.preventa_id`); rutas `GET/POST /admin/preventas`, `PATCH`, `PUT …/ritmo` y `POST …/cierre` con `preventa.administrar` y su auditoría; estado de la fila en Redis creado al crear la preventa y reconstruido desde PostgreSQL (primer uso o ciclo siguiente); `ambito_de` con el estado de la preventa (async); `ambitos_vivos` y `existe_ambito` reales; `admitir_fila` con apertura en PostgreSQL antes del `tick`, agotado (`preventa.agotada`), pausa, cierre automático y ritmo leído en cada ciclo; `en_pausa` en el hash (duda 203) que respeta la vía rápida; límites de E09 §3 en web y taquilla, con candado por cuenta y película; semilla con `fn_preventa` abierta, `fn_preventa_futura` programada (en `casona`, duda 204) y la preventa de `carga`; `POST /api/prueba/funciones` con `preventa`. Integración nueva **10 de 10**. Aceptación: fila + preventas sin lentas **16 de 18** (las 2 que fallan son de la prueba: dudas 215 y 216), ESP-02-2 **pasa**, ESP-05-1 y ESP-05-2 **pasan** |
 | T-036 Fila: núcleo | 2026-11-16 | `t-036-fila-nucleo` (fusionada) | Scripts Lua `UNIRSE`, `MIO` y `TICK` (cada uno empieza con `abrir_si_corresponde`), más `SALIR`, `ESTADO` e `INTERNO`; cupo global entre ámbitos calculado dentro del script; `general` siempre abierta; rutas de E07 §5 (turnos, `turnos/mio`, `DELETE`, estado con `max-age=1`); trabajo `admitir_fila` cada 1 s; `GET /api/prueba/fila/{ambito}`; `503` + `Retry-After: 5` sin Redis (con `ERROR_INTERNO`: duda 193), con falla abierta del pase en `general`; `liberar_cupo` definitivo. Integración de `fila` **18 de 18** (cubeta `ritmo × t` ± 1 por ciclo en 5 casos); unitarias de `fila` 6. Aceptación: las 5 de `test_fase5_fila.py -k "general or inexistente"` y `E09_13` del proxy **pasan** |
 | T-034 Web: lector de puerta | 2026-11-16 | `t-034-web-lector` (fusionada) | Área `puerta` bajo demanda, en dos trozos: el liviano (registro, funciones, aviso de salida) se dibuja enseguida; el lector (`Lector-*.js`, 56 KB comprimido, con jsQR y la firma) se pide apenas abre el área y lo precarga el service worker. Ingreso con `AccesoPersonal` de T-031. Registro ("Nombre" → "Registrar", id de `crypto.randomUUID` guardado en IndexedDB; con dispositivo guardado no se vuelve a pedir). Funciones de `GET /ingreso/funciones` (sede del dispositivo, sin selector): casillas "Sala N · hora de Lima · película"; "Empezar" baja el manifiesto y lo guarda. Lector: cámara con `getUserMedia` y jsQR 1.4.0 sobre cada cuadro (ninguna imagen sale del dispositivo); firma Ed25519 con `@noble/ed25519` 3.2.0 (RFC 8032 estricto, base64url canónico); decisión de E09 §10.2: con red `POST /ingreso/validaciones` con 700 ms y, sin respuesta, sin conexión con el mismo `id` y `hlc`; sin red la tabla completa (también salida y reingreso). IndexedDB `kc-puerta`: manifiesto por función, llaves, usadas, asientos_ingresados, pendientes y hlc, sin datos personales; cada decisión en una sola transacción. hlc `<13>-<6>-<dispositivo_id>`. Mantenimiento: latido cada 20 s, manifiesto cada 30 s, y al volver la red sincroniza en lotes de ≤ 500 en orden de hlc, borrando solo lo confirmado. Resultado a pantalla completa (verde/rojo, motivo en palabras, sonido y vibración distintos), franjas ámbar que hay que tocar, indicador "En línea" / "Sin conexión · N pendientes", botones Ingreso / Salida / Reingreso. Salir con pendientes pide confirmación. **E2E del lector: Chromium 15 de 15, Firefox 23 de 24 (duda 192), WebKit 15 de 15 con una copia corregida de la prueba (duda 191).** Vitest 161 → **251**. axe: 0 violaciones en 20 vistas. Paquete inicial **109,7 KB** |
@@ -44,7 +46,53 @@
 
 ## Tarea siguiente
 
-T-037 hecha. Siguen T-038 (web: sala de espera) y T-039 (`proxy`), que ya pueden usar las preventas de la semilla. Antes, la verificadora debería mirar las dudas 215 y 216 (dos pruebas de la fase 5 con un error propio) y el diseño las dudas 203 a 214. Siguen pendientes con quien corresponda las dudas 115 a 117, 122, 125 a 158, 160, 161 a 170 y 193 a 202.
+T-038 y T-039 hechas: la fase 5 queda completa. Antes de seguir, la verificadora debería mirar las dudas 215, 216, 219, 220, 231 y 232 (pruebas de la fase 5 con errores propios, `page.reload` con COOP en Firefox y el cajero que pasa el límite por origen), y el diseño las dudas 217, 223 a 228 (textos de la sala, brotli, `Cache-Status`, origen simulado y `/api/prueba/`, el `429` del proxy, el criterio "desde la 21"). Siguen pendientes con quien corresponda las dudas 115 a 117, 122, 125 a 158, 160, 161 a 170, 193 a 202 y 203 a 214.
+
+## Estado de las pruebas (2026-11-16, tras T-039)
+
+- **`make revisar`:** pasa (ruff, mypy, import-linter, eslint, tsc), en las dos ramas.
+- **Unitarias:** servidor 642, simulador 22, Vitest **280** (251 → 280: 29 nuevas en `src/pruebas/fila.test.ts`). Todas pasan.
+- **`make levantar` desde cero** (`docker compose down` y luego `make levantar`): el `proxy` arranca limpio, sin avisos en su registro. `nginx -t` pasa también con `docker-compose.carga.yml`.
+- **Aceptación del proxy** (`test_fase5_proxy.py`): **11 de 12** (antes y después de excluir `/api/prueba/`). Falla solo la del cuarto código en 10 min, que espera T-043 (duda 62). La de "429 desde la 21" **pasa** sin cambiar E11 (5 de 5 ráfagas aparte: el primer `429` es la petición 21 de la ráfaga, ver duda 227).
+- **Fase 5 sin las lentas** (`-m "fase5 and not lento"`): **29 pasan, 4 fallan**, todas conocidas: 06-4 `[fn_preventa]` (duda 216), ESP-04-1 (duda 215), comprar una reventa (T-040) y el cuarto código (T-043). Ningún `429` en toda la corrida (antes de excluir `/api/prueba/`, que solo quita límites). **ESP-05-2** (`-k ESP_05_2`): pasa.
+- **Regresión** (`-m "(fase3 or fase4) and not lento"`, 10 min): **133 pasan, 21 fallan, 7 errores, 1 se omite** (línea base: 150 pasan, 11 fallan).
+  - Las **11 conocidas**, igual que antes: SIS-02-1 ×3, SIS-02-2, F09 y F13 (duda 46); FIN-01-1 y TAQ-04-3 (T-046); F16 (T-041); `ENTRADA_EN_REVENTA` (T-040); cortesía (T-042).
+  - **17 por el límite por origen (duda 232):** `429` del proxy en rutas públicas (`POST /taquilla/turnos`, `GET /taquilla/turnos/actual`, el mapa, un pago, una validación), pedidas por un mismo `Usuario` (el cajero `cajero_lol`, fixture de módulo) que encadena peticiones sin pausa a más de 10/s. Lo demás es arrastre: el turno queda abierto o sin abrir, y las pruebas siguientes de `test_fase4_caja.py` y `test_fase4_taquilla.py` fallan (`ESTADO_INVALIDO` "Ya tienes un turno de caja abierto", `TURNO_CAJA_REQUERIDO` esperado y `200` recibido). También SUP-01-2 (aforo). **No se tapó** (consigna de la duda 58).
+  - La primera corrida, antes de excluir `/api/prueba/`, dio 69 pasan, 28 fallan y 64 errores, todo por `429` en `/api/prueba/*` (duda 225).
+- **E2E**, con la CSP de E10 §8 ya activa:
+  - **CA-RNF-SEG-03-2** (`fase3-compra.spec.ts`, compra en 5 pantallas sin violaciones de CSP): **pasa en Chromium y en Firefox**.
+  - **La sala de espera detrás de la CSP:** guion propio (fuera de `pruebas/`) que escucha `securitypolicyviolation` y la consola, con las respuestas de la fila simuladas. **0 violaciones** en espera, sala previa, pausa, agotado y reconectando, a 360 y 1280 px, en Chromium y en Firefox. La CSP sí bloquea un guion en línea: la inyección de axe con `addScriptTag` ahora la rechaza, como debe ser.
+  - **Fase 5** (`fase5-fila.spec.ts`) tras T-039, en Chromium y Firefox: 06-5 pasa en Firefox; en Chromium cayó en la carrera de las 7:29 (duda 220). Agotado falla por la duda 219, como antes. Con la CSP no apareció ningún error nuevo.
+  - **CA-RF-CLI-12-1 en Firefox falla tras T-039** (duda 231: `page.reload()` de Playwright se cuelga con `Cross-Origin-Opener-Policy`). En Chromium pasa.
+- **`make invariantes`:** cero filas; INV-13 e INV-14 omitidas (faltan tablas).
+- **`make openapi`:** no se corrió: la API no cambió.
+
+**Sin probar:**
+- WebKit con la parte 2 (la CSP y COOP en WebKit). WebKit solo se corrió para la fase 5 antes de T-039 (2 de 2 con la copia corregida).
+- el perfil de carga bajo carga real (solo se validó la configuración y `nginx -t`), y el reparto `least_conn` con una réplica caída (duda 230);
+- brotli (duda 223).
+
+## Estado de las pruebas (2026-11-16, tras T-038)
+
+- **`make revisar`** y **`make probar-unitarias`**: pasan (servidor 642, simulador 22, Vitest 280).
+- **E2E de la fase 5** (`fase5-fila.spec.ts`):
+
+  | Prueba | Chromium | Firefox | WebKit (Docker) |
+  |---|---|---|---|
+  | CA-RF-CLI-06-5 sala de espera → mapa solo | ✔ (3 de 4; la que falló fue la carrera de las 7:29, duda 220) | ✔ | ✔ con la copia (una vez el navegador se cerró al abrir la página, duda 222) |
+  | Aviso de agotado (E12 §6) en ≤ 10 s | ✘ prueba (duda 219); ✔ con la copia corregida | ✘ prueba; ✔ con la copia | ✔ con la copia |
+
+  La copia corregida (en el scratchpad, no en `pruebas/`) solo manda `tipos` con `discapacidad` para F-1 y, para WebKit, suma 30 s a `inicia_en_seg` (duda 220).
+- **E2E anteriores** que pasan por la ficha o el mapa (`fase2-asientos.spec.ts`, `fase3-compra.spec.ts`), Chromium y Firefox: **10 de 12**. Las 2 que fallan son la de CSP (CA-RNF-SEG-03-2), que esperaba la parte 2 (ahora pasa). CA-RF-CLI-12-1 (QR sin conexión) **fallaba también en `main`**: se arregló aquí (duda 221).
+- **axe-core 4.10.2** (guion propio fuera de `pruebas/`, Chromium, 360 y 1280 px, respuestas de la fila simuladas con `page.route`): **0 violaciones** en espera, sala previa, pausa, agotado y reconectando (10 vistas).
+- **`LIMITE_ASIENTOS` por cuenta** en el navegador (guion propio con `fn_preventa`, 4 compradas y 3 más en el mapa): se ve "Puedes comprar hasta 6 entradas de esta película en preventa. Ya tienes 4."
+- **Paquete inicial:** 111,3 KB → **111,5 KB** (la sala de espera es un trozo aparte: `Fila-*.js` 3,1 KB y `Fila-*.css` 0,6 KB comprimidos).
+
+**Sin probar:**
+- la sala previa de verdad hasta la apertura (regla 4) en el navegador: solo con Vitest y con la vista simulada (la E2E no la cubre);
+- la pausa con datos reales en el navegador (solo simulada en axe);
+- el reintento silencioso con Redis en pausa en el navegador (solo Vitest y la vista simulada);
+- `PASE_REQUERIDO` a mitad de la compra con un pase vencido de verdad (se revisó el código; no hay E2E).
 
 ## Estado de las pruebas (2026-11-16, tras T-037)
 
@@ -597,6 +645,30 @@ T-002 a T-007 no tienen criterios CA propios que ya se puedan probar por API. Su
 | T-010: CA-RF-ADM-01-2, 3; CA-RF-ADM-02-1, 2; la prueba de rutas | **Caja blanca completa:** `servidor/pruebas/integracion/cuentas/test_personal.py` (TOTP, token nuevo, código reutilizado, restablecimiento, cambio de rol, sede y estado revoca al instante, validaciones de creación, primer ingreso, parámetros) y `pruebas/unitarias/cuentas/test_personal.py` (matriz, RFC 6238, Argon2id). **Prueba de rutas:** `pruebas/unitarias/cuentas/test_rutas_protegidas.py` recorre la app (`prueba` y `demo`) y `docs/api/openapi.json`. **Por API:** parcial; el resto espera la semilla con sedes (T-011) |
 | T-009: CA-RF-CLI-17-1 a 3, CA-RF-CLI-19-1, CA-RF-CLI-20-1, CA-RF-CLI-21-1 | **Pasan por API** (`test_fase1_cuentas_cliente.py`). En caja blanca: `servidor/pruebas/integracion/cuentas/test_clientes.py` (28) y `test_correo.py` (Mailpit real); unitarias en `pruebas/unitarias/cuentas/test_dominio.py` |
 | T-008: pruebas propias del simulador para cada valor de prueba y cada modo de falla | `simulador/pruebas/unitarias/test_reglas.py` (tabla de valores, firma, reglas de comprobantes) y `simulador/pruebas/integracion/` (cada tarjeta y código de Yape con su aviso firmado; `…0119`, `…0135` y `caida` con Uvicorn real; los 7 modos, `duracion_seg`, reintentos y abandono de avisos; idempotencia concurrente; reembolsos; comprobantes) |
+
+## Qué dejó T-039 (para quien siga)
+
+- **Archivos:** `infra/nginx/nginx.conf` y `infra/nginx/kc/`: `seguridad.conf` (cabeceras de E10 §8), `api.conf` (hacia las réplicas), `micro.conf` (micro-caché), `origen-con-cabecera.conf` y `origen-ip.conf` (de dónde sale `$origen`) y `prueba.conf` (`/api/prueba/` sin límite). `docker-compose.yml` monta los de `kc/` uno por uno, y `docker-compose.carga.yml` es el perfil de carga.
+- **Ojo al editar:** los archivos se montan sueltos. `sed -i` o un editor que reemplaza el archivo cambia el inodo y el contenedor sigue viendo el viejo: después de editar, `docker compose restart proxy` (un `nginx -s reload` no basta).
+- **`add_header` no se hereda** si un bloque define otro: cada `location` que agrega una cabecera incluye `seguridad.conf` (lo hacen `api.conf`, `@limite` y los estáticos). Si agregas una `location`, inclúyelo.
+- **Micro-caché:** guarda solo lo que la API marca `public` (nginx no guarda `no-store`, `private`, sin `Cache-Control` ni con `Set-Cookie`). La clave no lleva la cookie (E11 §8: lo `public` no depende de la sesión). Cabecera `Cache-Status: kuntur-proxy; hit` (o `fwd=uri-miss`, …), RFC 9211. Zona en `tmpfs`.
+- **Límite por origen:** `/api/` y el SSE, 10 r/s, ráfaga 20, `nodelay`. Fuera: `GET /filas/*/estado` (su propia `location`, con micro-caché) y los estáticos. El `429` lo arma `@limite` con `problem+json` de E07 §2, `Retry-After: 1`, `X-Traza-Id` y `traza_id` = `$request_id`. Origen: la IP o `X-KC-Origen-Simulado` (duda 58, en local, prueba y carga). `/api/prueba/` va sin límite en esos perfiles (`kc/prueba.conf`, montado aparte).
+- **SSE:** `location = /api/v1/eventos` sin búfer, sin caché, sin gzip, `proxy_read_timeout 1300s`.
+- **Estáticos:** `/assets/` `public, max-age=31536000, immutable`; `/posters/` una semana; todo lo demás (incluido `index.html` como respaldo de la SPA, `sw.js` y el manifiesto) `no-cache`.
+- **Para T-052 (observabilidad):** el registro de accesos sigue apagado (privacidad). Si se necesita para métricas, que no registre la URL con su consulta ni cabeceras.
+- **Para T-043:** el `429` de la API (`LIMITE_DE_PETICIONES`) pasa por el proxy sin cambios; el del proxy y el de la API tienen el mismo formato.
+- **Para T-054:** CSP sin `'unsafe-inline'`. Con la web actual no hay violaciones (Chromium y Firefox). El `connect-src` es solo `'self'`, porque la tokenización del simulador va por `/simulador/`. En `demo` habrá que agregar el origen de la pasarela.
+
+## Qué dejó T-038 (para quien siga)
+
+- **Archivos:** `web/src/areas/cliente/fila/` con `Fila.tsx` (pantalla), `logica.ts` (reglas 1 a 6 de E07 §5, sondeo, reintentos, anuncios; sin React ni red), `turno.ts` (pedir turno de una función y la ruta de la sala) y `fila.css` (clases con sufijo `-fila`). Pruebas en `web/src/pruebas/fila.test.ts`.
+- **Ruta:** `/fila/:ambito?funcion=<funcion_id>` (duda 217). La función viaja en la consulta para sobrevivir a una recarga; `FuncionElegida` (de T-020) viaja además en el estado de navegación para la cabecera.
+- **Cómo se llega:** el enlace "Elegir asientos" de la ficha no cambió. Es **el mapa** el que, al recibir `PASE_REQUERIDO` al cargar, pide `GET /funciones/{id}` (`ambito_fila`) y `POST /filas/{ambito}/turnos`: `admitido` → vuelve a pedir el mapa sin que se vea la fila (E12 §2); si hay espera → `/fila/…` con `replace`. Lo hace una sola vez por pantalla (sin bucles). `PASE_REQUERIDO` a mitad de la compra (apartar, sugerencias o el SSE con `pase_vencido`) muestra el mensaje de E12 §6 con "Volver a la fila", que hace lo mismo y da un turno nuevo al final (E09 §6.2).
+- **La sala:** siempre empieza con `POST …/turnos` (repetirlo da el mismo turno). Después solo `GET …/estado` cada `sondeo_seg` ± 1 s, y `turnos/mio` cuando `admitidos_hasta ≥ ordinal` o al llegar `abre_en` + 0 a 10 s. `turnos/mio` → `NO_ENCONTRADO` pide otro turno. `agotada` → aviso de E12 §6 y deja de consultar. `cerrada` o `NO_ENCONTRADO` → al mapa, que pedirá turno en `general`. Reintento silencioso tras `Retry-After` (o 5 s) con "Reconectando con la fila… Conservas tu lugar." "Salir de la fila" hace `DELETE …/turnos/mio`.
+- **Hora del servidor:** el desfase sale de `generado_en` de cada `estado_fila`.
+- **`ErrorApi.reintentarSeg`:** el cliente HTTP lee `Retry-After` (segundos o fecha). Sirve también para T-043 (`429`).
+- **Accesibilidad:** posición y espera en una región `aria-live="polite"` aparte, que habla cuando cambia el tipo de vista (espera, pausa, sala previa, entrando) o cada 30 s, no en cada sondeo.
+- **Arreglo de T-020a:** `.contenido > *:has(.qr)` sin la animación de entrada. Con ella, un QR que se mostraba quedaba casi transparente ~1 s (duda 221).
 
 ## Qué dejó T-037 (para quien siga)
 
@@ -1432,6 +1504,57 @@ T-002 a T-007 no tienen criterios CA propios que ya se puedan probar por API. Su
 - **63:** decidido con la persona a cargo: `en_pausa` va en el hash y la vía rápida lo respeta (duda 203). La prueba ESP-04-2 pasa.
 - **70:** la forma de `preventa` está en la duda 213: en la raíz, con `id`, `estado` y `ritmo_admision_por_min` (lo que leen las pruebas), entre otros.
 - **71:** duda 213: cada llamada crea una preventa nueva; la función se pide `programada` y `admitir_fila` la pasa a `en_preventa`. Coincide con lo que suponen `kc/preventas.py` y las pruebas.
+
+217. **E12 §2 y §6 — ruta, textos y llegada a la sala de espera (duda 65 de la verificadora).** Se siguió lo que supone `fase5-fila.spec.ts`, que no contradice el diseño:
+    - ruta `/fila/:ambito?funcion=<id>`;
+    - se llega desde el mapa (no desde la ficha) cuando falta el pase; ver "Qué dejó T-038";
+    - textos: "Posición N", "Espera estimada: unos 40 s" ("menos de 10 s", "unos N s" en decenas, "unos N min", "cerca de N h M min");
+    - sala previa: "La venta abre el <día · hora>. Al abrir, todas las personas de la sala previa reciben un lugar al azar, así que no hace falta llegar primero.";
+    - pausa (E12 no trae el texto; lo más conservador): "La fila está en pausa: ya no quedan asientos libres, pero hay compras sin terminar. Conservas tu lugar; si se liberan asientos, la fila volverá a avanzar.";
+    - agotado: el texto de E12 §6;
+    - "Salir de la fila" (`DELETE …/turnos/mio`), que E12 no pide.
+
+    **Pido fijarlos en E12.**
+218. **E07 §5 / E09 §6.6 — reintento sin `Retry-After`.** Sin red, o con un `5xx` sin `Retry-After` (un `502` del proxy), la sala reintenta a los 5 s, lo mismo que pide el servidor sin Redis. Un `429` también se reintenta en silencio tras su `Retry-After`. Un error de negocio (`NO_AUTENTICADO`, etc.) sí muestra el error de E12 §6 con "Reintentar".
+219. **Prueba de la verificadora: la E2E de agotado vende F-1 como `adulto`** (la misma causa que la duda 215). En la sala 9, F-1 es `silla_ruedas`: `POST /api/prueba/compras-completadas` responde `ASIENTO_RESTRINGIDO` y la prueba no llega al aviso. Con `tipos` = `discapacidad` para F-1 (copia en el scratchpad), pasa en Chromium, Firefox y WebKit: el aviso aparece en ≤ 10 s. Propongo mandar `tipos` en esa compra.
+220. **Prueba de la verificadora: `pasadoMananaTemprano` puede crear la función a las 7:29.** Redondea los segundos con el reloj del cliente, y el servidor suma ese número a su `ahora` (con milisegundos): si cae en 7:29:59, la ficha muestra "7:29 a. m." y la prueba no encuentra el horario de las 7:30. Pasó 3 veces en unas 10 corridas (Chromium y WebKit). Propongo sumar 30 s a `inicia_en_seg`: con eso, WebKit pasó 2 de 2.
+221. **Regresión de T-020a: el QR de una entrada se desvanecía al entrar** (CA-RF-CLI-12-1 fallaba en `main`, 4 de 4 en Chromium). La animación `subir` empieza en opacidad 0,01, así que la captura de la prueba (y una persona en la puerta durante ~1 s) veía un QR casi invisible. Ahora el bloque que contiene un `.qr` no se anima. Sin cambios de diseño.
+222. **WebKit en Docker: una vez el navegador se cerró al abrir la página** (`browserContext.newPage: Target page, context or browser has been closed`), en la primera prueba. No se repitió en 2 corridas más.
+223. **E11 §2.2 — brotli.** La imagen `nginx:stable` no trae el módulo brotli: el proxy comprime solo con gzip (la prueba acepta los dos). Para brotli haría falta otra imagen o compilar el módulo, y E11 fija `nginx` estable. **Pido decidir:** quitar brotli de E11 o cambiar la imagen.
+224. **E11 §2.2 — nombre de la cabecera de la micro-caché (duda 61).** Se usa `Cache-Status` de RFC 9211 (`kuntur-proxy; hit`, `kuntur-proxy; fwd=uri-miss`, `…; hit; detail=stale`), que es el estándar y no un nombre propio de nginx. Solo sale en `/api/`. Una respuesta que no se puede guardar también dice `fwd=uri-miss` (así lo informa nginx). **Pido fijarla en E11 §2.2.**
+225. **E11 §2.2 — `X-KC-Origen-Simulado` en local y prueba (duda 58).** Decidido con la persona a cargo: el proxy la acepta como origen en local, prueba y carga (`infra/nginx/kc/origen-con-cabecera.conf`). Sin la cabecera, el origen es la IP, y la prueba de `429` (que no la manda) lo sigue viendo. Para un entorno público queda `origen-ip.conf`, que la ignora.
+
+    Con solo eso, la regresión de las fases 3 y 4 dio **28 fallas y 64 errores**, todos por `429` en `/api/prueba/*` (reinicio, compras-completadas, funciones, reloj…). El `Apoyo` manda un origen **fijo** (`apoyo-pruebas`), así que toda la preparación de datos compartía una cubeta de 10/s. Ningún usuario simulado recibió `429`. Decidido después con la persona a cargo: **además, `/api/prueba/` queda fuera del límite por origen** en local, prueba y carga (`infra/nginx/kc/prueba.conf`; la API ya exige `X-KC-Clave-Prueba`). Un entorno público no monta ese archivo.
+
+    **Pido cambiar E11 §2.2 y E09 §13:** que la cabecera se acepte en local, prueba y carga, y agregar `/api/prueba/` a las exclusiones de esos perfiles.
+226. **E07 §1 — el `429` del proxy.** E07 §1 pide `Retry-After` sin decir cuánto. Se manda `Retry-After: 1`: a 10 r/s se repone una ficha cada 0,1 s, y 1 s es el mínimo entero. El cuerpo es `problem+json` con `codigo: "LIMITE_DE_PETICIONES"`, `title` y `detalle` propios, `datos: {}`, y `traza_id` = `$request_id` de nginx (32 hex), que también va en `X-Traza-Id`. Esa traza no llega a la API: es del proxy.
+227. **Duda 67 de la verificadora ("429 desde la 21").** Con `burst=20 nodelay` (E11), nginx deja pasar 21 peticiones seguidas a un origen nuevo. Pero `kc.proxy.rafaga` abre la conexión con un `GET /salud/vivo` que también cuenta: pasan 1 + 20 y el primer `429` es la petición 21 de la ráfaga. La prueba pasa (5 de 5) sin cambiar E11. Si se quitara esa petición previa, el primer `429` sería la 22. **Pido corregir el criterio:** "a partir de la petición 22 de un origen nuevo", o "21 contando la anterior".
+228. **E11 §8 — estáticos sin hash.** E11 §8 no dice nada de `/fuentes/`, `/marca/` ni `/iconos/`. Van con `no-cache` (se revalidan con `ETag`), lo más conservador. `/posters/` va con una semana, como dice E11 §8, aunque hoy no existe ese directorio (los pósteres dan 404 y la web muestra el sustituto).
+229. **E11 §2.2 — `proxy_cache_use_stale error timeout`.** Si las dos réplicas fallan, el proxy sigue sirviendo la última copia de lo `public` (cartelera, fichas, sedes, estado de la fila) hasta que se borre (`inactive=10m`). E11 lo pide. Se anota porque el estado de la fila podría quedar viejo con la API caída: la sala de espera seguiría mostrando la última posición, sin avanzar.
+230. **Duda 73 de la verificadora (F11, `502` al tumbar la réplica de un `POST`).** Ya está `max_fails=2 fail_timeout=5s` y `least_conn` (E11). nginx no reintenta un `POST` en la otra réplica (`proxy_next_upstream error timeout` sin `non_idempotent`, como dice E11). Así, un `POST` en curso en la réplica que se tumba, o el primero que sale por una conexión `keepalive` hacia ella, sigue dando `502`, y sin `X-Traza-Id` de la API. Es lo esperado del diseño: el cliente reintenta con la misma `Idempotency-Key`. Reintentar `POST` en nginx (`non_idempotent`) cambiaría E11 y no se hizo. La regresión no se corrió en paralelo con `matar`: no se midió si F11 sigue intermitente.
+231. **E10 §8 COOP frente a Playwright con Firefox (CA-RF-CLI-12-1).** Con `Cross-Origin-Opener-Policy: same-origin`, `page.reload()` de Playwright 1.49 en Firefox se cuelga, sin respetar ni su propio tiempo límite, si la página ya tiene service worker. Así se verificó:
+    - sin COOP y con todo lo demás de T-039, pasa;
+    - con COOP, `page.goto` a la misma página funciona;
+    - el `index.html` precacheado por el service worker trae la misma COOP y la misma CSP, así que no es un cambio de política;
+    - en Chromium pasa.
+
+    Parece un problema de la automatización de Firefox, no de la web. COOP es obligatoria (E10 §8, SEG-03-1). **Propongo** que la prueba use `page.goto(page.url())` en lugar de `page.reload()`, o que la verificadora lo confirme con otra versión de Playwright.
+
+232. **Pruebas de la verificadora: un `Usuario` de las pruebas pasa de 10 peticiones/s (E11 §2.2).** En la regresión de las fases 3 y 4, el cajero de `test_fase4_caja.py` y `test_fase4_taquilla.py` (`cajero_lol`, de módulo, con un solo `X-KC-Origen-Simulado`) recibe `429` del proxy en rutas públicas: encadena las ventas y los cierres de varias pruebas sin pausa. Es el límite de E11 funcionando: un navegador real no hace eso. Lo que esas pruebas dejan a medias (un turno abierto o sin abrir) hace fallar a las siguientes (17 en total). Propongo que `Usuario` cambie de origen por prueba (o por petición en el personal), o que la prueba respete la cubeta. No se cambió el proxy.
+
+**Respuesta a dudas de la verificadora (T-038 y T-039, 2026-11-16):**
+- **58:** decidido con la persona a cargo, en dos pasos (duda 225): el proxy acepta `X-KC-Origen-Simulado` como origen en local, prueba y carga (sin la cabecera, la IP), y `/api/prueba/` queda fuera del límite en esos perfiles, porque el `Apoyo` manda un origen fijo y su preparación de datos recibía `429`. Con las dos cosas la fase 5 no recibe `429`, pero la regresión sí, por el cajero de las pruebas, que pasa de 10/s con un solo origen (duda 232: es de las pruebas, no se tapó). Las E2E no mandan la cabecera, pero no llegaron al límite.
+- **61:** `Cache-Status` (RFC 9211) con `hit` (duda 224).
+- **65:** se siguió lo que supone la E2E (duda 217). Quedan dos errores de la propia prueba (dudas 219 y 220).
+- **67:** la prueba pasa con la configuración de E11, por la petición previa de `rafaga` (duda 227). Hay que corregir el texto del criterio.
+- **73:** `upstream` como pide E11. Un `POST` en curso en la réplica que se tumba sigue dando `502` por diseño (duda 230).
+
+## Resumen de la sesión de la fase 5, sesión 3 (T-038 y T-039, 2026-11-16)
+
+- **`t-038-web-sala-espera`** y **`t-039-proxy`** (fusionadas con `--no-ff`, en ese orden). Ver "Qué dejó T-038/T-039" y "Estado de las pruebas (tras T-038 / tras T-039)".
+- **Decisiones tomadas con la persona a cargo:** la 58 de la verificadora, en dos pasos: `X-KC-Origen-Simulado` aceptado en local, prueba y carga, y `/api/prueba/` fuera del límite por origen en esos perfiles (duda 225).
+- **Arreglo fuera de alcance:** el QR desvanecido por la animación de T-020a (duda 221), porque hacía fallar CA-RF-CLI-12-1 ya en `main`.
+- **Dudas nuevas:** de la 217 a la 232. Respondidas las 58, 61, 65, 67 y 73 de la verificadora.
 
 ## Resumen de la sesión de la fase 5, sesión 2 (T-037, 2026-11-16)
 
