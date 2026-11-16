@@ -5,8 +5,22 @@ import { Link } from 'react-router'
 
 import { useSesion } from '../contextoSesion'
 
-/** Marco de un área del personal: encabezado con el área y la sesión, y el contenido. */
-export function MarcoPersonal({ area, ancho = false, children }: { area: string; ancho?: boolean; children: ReactNode }) {
+/**
+ * Marco de un área del personal: encabezado con el área y la sesión, y el contenido. `alSalir`
+ * reemplaza al cierre directo de la sesión: la puerta lo usa para avisar si quedan validaciones sin
+ * enviar antes de borrar los datos del dispositivo.
+ */
+export function MarcoPersonal({
+  area,
+  ancho = false,
+  alSalir,
+  children,
+}: {
+  area: string
+  ancho?: boolean
+  alSalir?: () => void
+  children: ReactNode
+}) {
   const { cuenta, salir } = useSesion()
   return (
     <div className="app">
@@ -21,7 +35,7 @@ export function MarcoPersonal({ area, ancho = false, children }: { area: string;
         {cuenta?.tipo === 'personal' && (
           <div className="cuenta">
             <span>{cuenta.nombre}</span>
-            <button type="button" className="boton-enlace" onClick={() => void salir()}>
+            <button type="button" className="boton-enlace" onClick={() => (alSalir ? alSalir() : void salir())}>
               Salir
             </button>
           </div>
