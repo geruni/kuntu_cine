@@ -338,14 +338,21 @@ async def desactivar_fallas(redis: Any) -> dict[str, str]:
 async def otorgar_pases(
     bd: BaseDatos, redis: Any, reloj: Reloj, ambito: str, cuenta_ids: list[UUID]
 ) -> dict[str, Any]:
-    """``POST /pases`` (V03 §2): pase directo por ``pase_duracion_seg`` desde ahora. Provisional
-    hasta la fila completa (T-036)."""
+    """``POST /pases`` (V03 §2): pase directo por ``pase_duracion_seg`` desde ahora, sin turno
+    (para probar la compra sin pasar por la fila)."""
     ahora = reloj.ahora()
     async with bd.transaccion() as sesion:
         duracion = await parametros.valor(sesion, "pase_duracion_seg")
     vence = ahora + timedelta(seconds=duracion)
     await fila.otorgar_pases(redis, ambito, cuenta_ids, vence)
     return {"ambito": ambito, "otorgados": len(cuenta_ids), "vence_en": en_lima(vence)}
+
+
+async def fila_interna(bd: BaseDatos, redis: Any, reloj: Reloj, ambito: str) -> dict[str, Any]:
+    """``GET /fila/{ambito}`` (V03 §2): ``{estado, en_espera, activos, previa, fichas,
+    admitidos_hasta, seq}``, todas cantidades (``activos``: pases vigentes)."""
+    async with bd.transaccion() as sesion:
+        return await fila.interno(sesion, redis, ambito, reloj.ahora())
 
 
 # --- trabajos ------------------------------------------------------------------------------

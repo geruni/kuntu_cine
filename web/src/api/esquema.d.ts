@@ -1222,6 +1222,58 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/filas/{ambito}/turnos": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Pedir Turno */
+        post: operations["pedir_turno_api_v1_filas__ambito__turnos_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/filas/{ambito}/turnos/mio": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Mi Turno */
+        get: operations["mi_turno_api_v1_filas__ambito__turnos_mio_get"];
+        put?: never;
+        post?: never;
+        /** Dejar Turno */
+        delete: operations["dejar_turno_api_v1_filas__ambito__turnos_mio_delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/filas/{ambito}/estado": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Estado Fila */
+        get: operations["estado_fila_api_v1_filas__ambito__estado_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/entradas/llaves-publicas": {
         parameters: {
             query?: never;
@@ -4724,6 +4776,134 @@ export interface operations {
             header?: never;
             path: {
                 sede_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    pedir_turno_api_v1_filas__ambito__turnos_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                ambito: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    mi_turno_api_v1_filas__ambito__turnos_mio_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                ambito: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    dejar_turno_api_v1_filas__ambito__turnos_mio_delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                ambito: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    estado_fila_api_v1_filas__ambito__estado_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                ambito: string;
             };
             cookie?: never;
         };

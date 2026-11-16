@@ -3772,6 +3772,175 @@
         "x-kc-acceso": "permiso:lectores.ver"
       }
     },
+    "/api/v1/filas/{ambito}/turnos": {
+      "post": {
+        "tags": [
+          "fila"
+        ],
+        "summary": "Pedir Turno",
+        "operationId": "pedir_turno_api_v1_filas__ambito__turnos_post",
+        "parameters": [
+          {
+            "name": "ambito",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Ambito"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true,
+                  "title": "Response Pedir Turno Api V1 Filas  Ambito  Turnos Post"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "x-kc-acceso": "cliente"
+      }
+    },
+    "/api/v1/filas/{ambito}/turnos/mio": {
+      "get": {
+        "tags": [
+          "fila"
+        ],
+        "summary": "Mi Turno",
+        "operationId": "mi_turno_api_v1_filas__ambito__turnos_mio_get",
+        "parameters": [
+          {
+            "name": "ambito",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Ambito"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true,
+                  "title": "Response Mi Turno Api V1 Filas  Ambito  Turnos Mio Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "x-kc-acceso": "cliente"
+      },
+      "delete": {
+        "tags": [
+          "fila"
+        ],
+        "summary": "Dejar Turno",
+        "operationId": "dejar_turno_api_v1_filas__ambito__turnos_mio_delete",
+        "parameters": [
+          {
+            "name": "ambito",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Ambito"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "x-kc-acceso": "cliente"
+      }
+    },
+    "/api/v1/filas/{ambito}/estado": {
+      "get": {
+        "tags": [
+          "fila"
+        ],
+        "summary": "Estado Fila",
+        "operationId": "estado_fila_api_v1_filas__ambito__estado_get",
+        "parameters": [
+          {
+            "name": "ambito",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Ambito"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true,
+                  "title": "Response Estado Fila Api V1 Filas  Ambito  Estado Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "x-kc-acceso": "publico"
+      }
+    },
     "/api/v1/entradas/llaves-publicas": {
       "get": {
         "tags": [

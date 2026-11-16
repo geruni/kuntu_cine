@@ -35,6 +35,7 @@ from kuntur.compras import fachada as compras
 from kuntur.comprobantes import eventos as eventos_comprobantes
 from kuntur.comprobantes import fachada as comprobantes
 from kuntur.entradas import fachada as entradas
+from kuntur.fila import fachada as fila
 from kuntur.notificaciones import eventos as eventos_notificaciones
 from kuntur.notificaciones import fachada as notificaciones
 from kuntur.pagos import fachada as pagos
@@ -223,6 +224,7 @@ def trabajos_del_sistema() -> list[Trabajo]:
         Trabajo("emitir_comprobantes", comprobantes.emitir_comprobantes, cada_seg=2.0),
         Trabajo("enviar_correos", notificaciones.enviar_correos, cada_seg=2.0),
         Trabajo("vencer_entradas", entradas.vencer_entradas, cada_seg=300.0),
+        Trabajo("admitir_fila", fila.admitir_fila, cada_seg=1.0),
     ]
 
 
