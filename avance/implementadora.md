@@ -4,6 +4,7 @@
 
 | Tarea | Fecha | Rama | Resultado |
 |---|---|---|---|
+| T-036 Fila: núcleo | 2026-11-16 | `t-036-fila-nucleo` (fusionada) | Scripts Lua `UNIRSE`, `MIO` y `TICK` (cada uno empieza con `abrir_si_corresponde`), más `SALIR`, `ESTADO` e `INTERNO`; cupo global entre ámbitos calculado dentro del script; `general` siempre abierta; rutas de E07 §5 (turnos, `turnos/mio`, `DELETE`, estado con `max-age=1`); trabajo `admitir_fila` cada 1 s; `GET /api/prueba/fila/{ambito}`; `503` + `Retry-After: 5` sin Redis (con `ERROR_INTERNO`: duda 193), con falla abierta del pase en `general`; `liberar_cupo` definitivo. Integración de `fila` **18 de 18** (cubeta `ritmo × t` ± 1 por ciclo en 5 casos); unitarias de `fila` 6. Aceptación: las 5 de `test_fase5_fila.py -k "general or inexistente"` y `E09_13` del proxy **pasan** |
 | T-034 Web: lector de puerta | 2026-11-16 | `t-034-web-lector` (fusionada) | Área `puerta` bajo demanda, en dos trozos: el liviano (registro, funciones, aviso de salida) se dibuja enseguida; el lector (`Lector-*.js`, 56 KB comprimido, con jsQR y la firma) se pide apenas abre el área y lo precarga el service worker. Ingreso con `AccesoPersonal` de T-031. Registro ("Nombre" → "Registrar", id de `crypto.randomUUID` guardado en IndexedDB; con dispositivo guardado no se vuelve a pedir). Funciones de `GET /ingreso/funciones` (sede del dispositivo, sin selector): casillas "Sala N · hora de Lima · película"; "Empezar" baja el manifiesto y lo guarda. Lector: cámara con `getUserMedia` y jsQR 1.4.0 sobre cada cuadro (ninguna imagen sale del dispositivo); firma Ed25519 con `@noble/ed25519` 3.2.0 (RFC 8032 estricto, base64url canónico); decisión de E09 §10.2: con red `POST /ingreso/validaciones` con 700 ms y, sin respuesta, sin conexión con el mismo `id` y `hlc`; sin red la tabla completa (también salida y reingreso). IndexedDB `kc-puerta`: manifiesto por función, llaves, usadas, asientos_ingresados, pendientes y hlc, sin datos personales; cada decisión en una sola transacción. hlc `<13>-<6>-<dispositivo_id>`. Mantenimiento: latido cada 20 s, manifiesto cada 30 s, y al volver la red sincroniza en lotes de ≤ 500 en orden de hlc, borrando solo lo confirmado. Resultado a pantalla completa (verde/rojo, motivo en palabras, sonido y vibración distintos), franjas ámbar que hay que tocar, indicador "En línea" / "Sin conexión · N pendientes", botones Ingreso / Salida / Reingreso. Salir con pendientes pide confirmación. **E2E del lector: Chromium 15 de 15, Firefox 23 de 24 (duda 192), WebKit 15 de 15 con una copia corregida de la prueba (duda 191).** Vitest 161 → **251**. axe: 0 violaciones en 20 vistas. Paquete inicial **109,7 KB** |
 | T-035 Web: aforo en vivo | 2026-11-15 | `t-035-web-aforo` (fusionada) | Portada de `/gestion` con el enlace "Aforo", en el paquete principal (solo enlaces, sin esperar la sesión; duda 177). `/gestion/aforo` detrás del ingreso del personal: la sede es `cuenta.sede_id` de la sesión. Tabla de funciones (sala, película, hora de Lima, dentro/capacidad, porcentaje del servidor con barra, "▲ Alerta de aforo" con texto y fila marcada). Tabla de lectores (en línea o sin conexión con texto, último latido y última sincronización con segundos, pendientes). Aviso "el conteo puede estar incompleto, hay lectores sin sincronizar". Carga por GET y después `aforo:<sede_id>` con el cliente de T-004/T-014: `aforo.actualizado` cambia la fila; si la función no está, o hay `resincronizar` o una reconexión, se vuelve a pedir el GET; `aforo.alerta` marca la fila y se anuncia con `aria-live`. Lectores y aforo se refrescan cada 20 s solo con la pestaña visible. Estados de cargando, vacío ("No hay funciones con ingreso abierto") y error. **E2E de T-035: pasa en Chromium, Firefox y WebKit (5 de 5 en cada uno).** axe: 0 violaciones |
 | T-031 Web: taquilla | 2026-11-15 | `t-031-web-taquilla` (fusionada) | Ingreso del personal compartido (`componentes/personal/AccesoPersonal.tsx`: contraseña → TOTP; sin TOTP, enrolamiento con el QR de `uri_otpauth` y la clave en texto). Área `taquilla` bajo demanda: abrir turno ("Fondo inicial"); venta en una pantalla ancha (funciones del día de la sede **del turno** como botones de opción, mapa de T-020 dentro de `role="grid"`, tipos por asiento con `tipos_permitidos`, boleta/factura y `correo_entrega` opcional solo en memoria, cobro en efectivo, Yape o tarjeta con `Idempotency-Key` por compra en `sessionStorage`, 202 → consulta cada 3 s); "Apartar y ver total" crea la compra para mostrar el total **de la API**; resultado con código, total y vuelto del servidor, un QR por entrada (de T-028) e impresión con `@media print` (solo entradas, QR y código); "Buscar compra" por código (QR, reembolso `pendiente_en_taquilla` en efectivo, regularización a adulto con su cobro); cierre con arqueo (esperado de la API, motivo si el contado difiere, `ESTADO_INVALIDO` con apartados) y "Turno cerrado"; atajos F2, F4, F7, F8 y F9 a la vista y en `aria-keyshortcuts`. **E2E de T-031: pasa en Chromium, Firefox y WebKit.** axe: 0 violaciones en 11 pantallas. Paquete inicial **108,2 KB** |
@@ -42,7 +43,37 @@
 
 ## Tarea siguiente
 
-Fase 4 terminada: T-029 a T-035 hechas. Sigue la siguiente tarea de G01 (T-036 en adelante). La E2E de la entrada anulada en el lector (`fase4-lector.spec.ts:142`) espera T-040 (`POST /reventas` hoy da 404). Se pide a la verificadora corregir dos cosas de la E2E del lector en WebKit (duda 191). Siguen pendientes con quien corresponda las dudas 115 a 117, 122, 125 a 158, 160 y las nuevas 161 a 170. La 159 y la 153 se resolvieron en esta sesión; falta reflejarlas en E05 §2.1 y E06 §8. Piden corregir una prueba la 143 y la 170 (la de precios depende de la hora). De T-034 quedan las dudas 181 a 192; las que más conviene revisar son la 181 (precisión de `carga.m`), la 191 (la E2E en WebKit) y la 186 (borrar pendientes al salir desde otra área).
+T-036 hecha. Sigue T-037 (preventas), que se engancha en `fila/servicio.py` (`existe_ambito`, `ambitos_vivos`, `ambito_de`, `en_pausa`) y en `fila/trabajos.py` (ver "Qué dejó T-036"). Antes, el diseño debería decidir la duda 63 de la verificadora (pausa y vía rápida) y la 193 (código del `503`). Siguen pendientes con quien corresponda las dudas 115 a 117, 122, 125 a 158, 160, 161 a 170 y las nuevas 193 a 202.
+
+## Estado de las pruebas (2026-11-16, tras T-036)
+
+- **`make revisar`:** pasa (ruff, mypy, import-linter con 3 contratos, eslint, tsc).
+- **Unitarias:** servidor 639 (6 nuevas en `pruebas/unitarias/fila/`), simulador 22, Vitest 251. Todas pasan.
+- **Integración de `fila`** (`servidor/pruebas/integracion/fila/test_fila.py`, Redis real): **18 de 18**. Cubren:
+  - la cubeta: `ritmo × t` ± 1 en **cada** ciclo durante 90 ciclos, con 60, 500, 90 (fracciones), 7 (menos de 1 por ciclo) y 500 con ciclos irregulares; error < 10 % en el minuto y medio; tope de 5 s y de la ráfaga tras un hueco largo;
+  - `general` admite de inmediato y repetir da el mismo turno;
+  - cupo 5: el sexto espera y entra cuando vence un pase;
+  - el cupo descuenta los pases vigentes de otro ámbito (no los vencidos);
+  - pase vencido o consumido (`liberar_cupo`) → turno nuevo al final;
+  - `DELETE`; pausa; `admitidos_hasta`;
+  - apertura: 200 en la sala previa, `turnos/mio` a la hora exacta abre y da 1 a 200 en orden aleatorio, el que llega después recibe 201 y espera (fichas = 0);
+  - `FILA_AGOTADA`; preventa sin estado → `NO_ENCONTRADO`;
+  - sin Redis: `503` con 5 s, pase abierto en `general` y cerrado en una preventa.
+- **Aceptación de la fase 5:** `test_fase5_fila.py -k "general or inexistente"` **5 de 5** (06-3 y 06-4 en `[general]`, las dos de CA-RNF-ESP-01-1 y el ámbito inexistente), dos veces. `test_fase5_proxy.py -k E09_13` **pasa**, dos veces. Las demás de la fase 5 no se corrieron: esperan T-037 o T-039.
+- **Redis en pausa, a mano** (`docker compose pause redis`): `POST /filas/general/turnos`, `turnos/mio` y `estado` → `503`, `Retry-After: 5`, `ERROR_INTERNO`. El mapa de una función de `general` sin pase → `200`. Cada petición tardó 4 a 8 s (duda 202).
+- **Regresión** (`-m "(fase3 or fase4) and not lento"`, 10 min): **147 pasan, 14 fallan, 1 se omite.**
+  - Las 12 conocidas de la verificadora: SIS-02-1 ×3, SIS-02-2, F09 y F13 (duda 46); FIN-01-1 y TAQ-04-3 (T-046); F16 (T-041); `ENTRADA_EN_REVENTA` (T-040); cortesía (T-042); F11 (intermitente, duda 73).
+  - **LEG-02-1:** falló por un error de TLS del cliente (`SSL: RECORD_LAYER_FAILURE`), no por una aserción. Sola, pasa.
+  - **F03:** falló en la corrida completa y una vez más sola. Es intermitente **también en `main`** (con el código de `main`: 2 de 3), y en la rama pasó 4 de 4 después. No es de T-036 (duda 201).
+- **Fase 2** (`test_fase2_apartados.py` y `test_fase2_sugerencias.py`): 28 de 29. La que falla es la conocida que espera T-042 (bloqueos).
+- **`make invariantes`:** cero filas; INV-13 e INV-14 omitidas (faltan tablas).
+- **`make openapi`:** regenerado (4 rutas nuevas de la fila); también `web/src/api/esquema.d.ts` y `acceso.ts`.
+
+**Sin probar:**
+- la fila de una preventa de verdad por la API (no hay tabla hasta T-037; solo en integración, con el hash armado a mano);
+- el SSE de una preventa sin Redis (conexión nueva → `503`; conexión abierta sigue, duda 199): no hay preventa;
+- el trabajo `admitir_fila` corriendo en el `worker` contra una fila con gente esperando: en aceptación `general` admite por la vía rápida; el `tick` solo se probó en integración. CA-RNF-ESP-01-1 con el cupo 5 no lo necesita (el sexto queda esperando);
+- la E2E de la fase 5 y la prueba de carga.
 
 ## Estado de las pruebas (2026-11-16, tras T-034)
 
@@ -1324,6 +1355,9 @@ T-002 a T-007 no tienen criterios CA propios que ya se puedan probar por API. Su
 199. **E08 §3 — reverificación del SSE sin Redis.** Si Redis no responde al reverificar el pase de una conexión ya abierta de una preventa, la conexión **sigue**, y se reverifica en la vuelta siguiente. E08 no tiene un `motivo` de `fin` para "no se sabe", y cerrar con `pase_vencido` sería falso. Una conexión **nueva** sí recibe `503` (falla cerrada). La conexión abierta solo recibe cambios de asientos; para apartar hace falta el pase.
 200. **E09 §6.2 — cuenta con pase directo y sin turno.** Un pase de `POST /api/prueba/pases` no da turno. Si esa cuenta llama `POST …/turnos`, recibe un ordinal nuevo y, por la vía rápida, un pase de `pase_duracion_seg` desde ahora (`ZADD` reemplaza el vencimiento), como pide E09 §6.2 al pie de la letra. Solo pasa en pruebas.
 
+201. **F03 de la verificadora es intermitente (también en `main`).** `test_CA_RF_CLI_08_1_F03_…` a veces encuentra D-14 y D-15 `vendido` en lugar de `libre`. La prueba adelanta el reloj 601 s y fuerza `expirar_apartados`. Si en ese instante el `worker` corre su `conciliar_pagos` (cada 60 s reales), el intento en proceso ya tiene "601 s": la conciliación encuentra el cargo, la compra pasa a `cobrada` y se emite antes que la expiración libere los asientos. Con el código de `main` falló 1 de 3; en la rama, 2 de 6. Se sugiere a la verificadora tenerlo en cuenta (con el reloj movido, el `worker` también actúa) o revisar si E09 §4.3 / §5.7 deben coordinarse. No se cambió nada.
+202. **Tiempo de un `503` de la fila sin Redis.** Con Redis en pausa, cada petición tarda 4 a 8 s en responder `503`: el reloj de prueba, la caché de la sesión y la fila esperan cada uno el tiempo límite de 2 s del cliente de Redis (`plataforma/redis.py`). CB-37 no fija un tiempo. Si se quisiera responder antes, haría falta un cortacircuitos para Redis (no está en el diseño).
+
 **Respuesta a dudas de la verificadora (sesión del 2026-11-16):**
 - **60:** ver las dudas 193 y 198. Con Redis caído, el `503` lleva `Retry-After: 5` y `codigo: "ERROR_INTERNO"`. `POST /filas/general/turnos` y `GET /filas/general/estado` también dan `503`. En `general`, el mapa, apartar y el SSE siguen sin mirar el pase.
 - **63:** de acuerdo, es del diseño. La vía rápida de E09 §6.2 no mira `en_pausa`, y `en_pausa` no está en el hash de E02 §13: es un argumento del `tick`. T-036 lo implementa al pie de la letra (el `tick` no admite con `en_pausa`, y la vía rápida no lo mira). Además, el `tick` sigue sumando fichas en la pausa, hasta la ráfaga de 10 s. Se resuelve en T-037 cuando el diseño decida. Lo más simple sería guardar `en_pausa` en `kc:fila:<ambito>:estado` (cambia E02 §13) y que la vía rápida lo respete. No se tomó esa decisión aquí, porque agrega un campo a E02.
@@ -1332,7 +1366,7 @@ T-002 a T-007 no tienen criterios CA propios que ya se puedan probar por API. Su
 ## Resumen de la sesión de la fase 5, sesión 1 (T-036, 2026-11-16)
 
 - **`t-036-fila-nucleo`** (fusionada con `--no-ff`): núcleo de la fila. Ver "Qué dejó T-036" y "Estado de las pruebas (tras T-036)".
-- **Dudas nuevas:** de la 193 a la 200. Respondidas las 60, 63 y 68 de la verificadora.
+- **Dudas nuevas:** de la 193 a la 202. Respondidas las 60, 63 y 68 de la verificadora.
 
 ## Resumen de la sesión de la fase 4, sesión 5 (T-034, 2026-11-15 y 16)
 
