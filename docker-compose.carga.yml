@@ -1,0 +1,24 @@
+# Perfil de carga (E11 §1 y §2.2, V01 §4): `docker compose -f docker-compose.yml -f docker-compose.carga.yml up -d`.
+# 2 réplicas de `api` (api-1 y api-2, cada una con 2 procesos Uvicorn), sin recarga en caliente
+# (E04) y sin observabilidad (V01 §4: apagada o con muestreo; aquí, apagada). El límite por origen
+# sigue activo y toma X-KC-Origen-Simulado como origen: cada usuario simulado es un origen.
+name: kuntur
+
+services:
+  api-1:
+    environment:
+      KC_PROCESO: api
+      KC_OTEL_ENDPOINT: ""
+  api-2:
+    environment:
+      KC_PROCESO: api
+      KC_OTEL_ENDPOINT: ""
+  worker:
+    environment:
+      KC_PROCESO: worker
+      KC_OTEL_ENDPOINT: ""
+  proxy:
+    volumes:
+      # El mismo archivo que en local y prueba (duda 58); se monta aquí también para que el perfil
+      # de carga no dependa de ese cambio a E11 §2.2.
+      - ./infra/nginx/kc/origen-con-cabecera.conf:/etc/nginx/kc/origen.conf:ro

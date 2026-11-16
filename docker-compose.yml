@@ -100,8 +100,19 @@ services:
     ports: ["8443:8443", "8080:8080"]
     volumes:
       - ./infra/nginx/nginx.conf:/etc/nginx/nginx.conf:ro
+      - ./infra/nginx/kc/seguridad.conf:/etc/nginx/kc/seguridad.conf:ro
+      - ./infra/nginx/kc/api.conf:/etc/nginx/kc/api.conf:ro
+      - ./infra/nginx/kc/micro.conf:/etc/nginx/kc/micro.conf:ro
+      # Límite por origen en local y prueba: acepta X-KC-Origen-Simulado (duda 58)
+      - ./infra/nginx/kc/origen-con-cabecera.conf:/etc/nginx/kc/origen.conf:ro
+      # y /api/prueba/ fuera de ese límite (también duda 58).
+      - ./infra/nginx/kc/prueba.conf:/etc/nginx/kc/prueba.conf:ro
       - ./infra/nginx/certs:/etc/nginx/certs:ro
       - ./web/dist:/usr/share/nginx/html:ro
+    tmpfs:
+      - /var/cache/nginx/micro   # micro-caché (E11 §2.2): se pierde al reiniciar, sin problema
+    ulimits:
+      nofile: { soft: 65536, hard: 65536 }
     depends_on:
       api-1: { condition: service_healthy }
       api-2: { condition: service_healthy }
