@@ -19,7 +19,7 @@ export default defineConfig(({ mode }) => {
         registerType: 'prompt',
         injectRegister: false,
         manifestFilename: 'manifest.webmanifest',
-        injectManifest: { globPatterns: ['**/*.{js,css,html,png,svg,webmanifest}'] },
+        injectManifest: { globPatterns: ['**/*.{js,css,html,png,svg,woff2,webmanifest}'] },
         manifest: {
           name: 'Kuntur Cines',
           short_name: 'Kuntur',
@@ -30,8 +30,8 @@ export default defineConfig(({ mode }) => {
           scope: '/',
           display: 'standalone',
           orientation: 'portrait',
-          background_color: '#f5f6f8',
-          theme_color: '#14213d',
+          background_color: '#eeeae2',
+          theme_color: '#eeeae2',
           icons: [
             { src: '/iconos/icono-192.png', sizes: '192x192', type: 'image/png', purpose: 'any' },
             { src: '/iconos/icono-512.png', sizes: '512x512', type: 'image/png', purpose: 'any' },

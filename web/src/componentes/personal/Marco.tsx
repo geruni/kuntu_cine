@@ -29,8 +29,12 @@ export function MarcoPersonal({
       </a>
       <header className="encabezado no-imprimir">
         <Link to="/" className="marca" aria-label="Kuntur Cines, ir a la cartelera">
-          <img src="/iconos/icono-192.png" alt="" width={28} height={28} />
-          Kuntur <span>{area}</span>
+          <span className="marca-pastilla" aria-hidden="true">
+            <img src="/marca/kuntur-simbolo.svg" alt="" width={36} height={12} />
+          </span>
+          <span className="marca-texto">
+            Kuntur <span>{area}</span>
+          </span>
         </Link>
         {cuenta?.tipo === 'personal' && (
           <div className="cuenta">

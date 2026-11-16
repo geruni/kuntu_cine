@@ -1,37 +1,62 @@
 // Mapa de asientos accesible (E12 §4): cuadrícula ARIA con una fila por fila de la sala y un botón
 // por asiento, dibujado en SVG. Una sola parada de tabulación (foco itinerante); las flechas,
 // Inicio y Fin mueven el foco; Espacio o Enter eligen (el clic nativo del botón).
-import { useMemo, useRef, useState, type KeyboardEvent } from 'react'
+import { useMemo, useRef, useState, type CSSProperties, type KeyboardEvent } from 'react'
 
 import type { AsientoMapa } from '../../../api/tipos'
-import { esTecla, filasDe, moverFoco, nombreAccesible, vistaDe, type EstadoMapa, type Vista } from './logica'
+import { soles } from '../../../componentes/formatos'
+import { esTecla, filasDe, moverFoco, nombreAccesible, precioDe, vistaDe, type EstadoMapa, type Vista } from './logica'
 
-/** Dibujo de un asiento: cada estado se distingue por color **y** forma (E12 §4). */
+/**
+ * Dibujo de un asiento como butaca: respaldo, dos apoyabrazos y cojín. Cada estado se distingue por
+ * color **y** forma (E12 §4): libre (contorno), seleccionado (relleno dorado + ✓), apartado (rayado),
+ * vendido (relleno oscuro + ✕), bloqueado (diagonal). El asiento prime lleva el cojín largo; silla de
+ * ruedas y acompañante, su icono en el respaldo.
+ */
 export function DibujoAsiento({ vista, tipo, numero }: { vista: Vista; tipo: string; numero?: number }) {
   const lleno = vista === 'seleccionado' || vista === 'mio'
+  const silla = tipo === 'silla_ruedas'
+  const especial = silla || tipo === 'acompanante'
   return (
-    <svg viewBox="0 0 32 32" width="28" height="28" aria-hidden="true" focusable="false" className={`dibujo ${vista}`}>
-      <rect x="3" y="5" width="26" height="22" rx="5" className="cuerpo" />
-      {lleno && <path d="M9.5 16.5l4.5 4.5 8.5-9.5" className="trazo-claro" />}
-      {vista === 'vendido' && <path d="M10 10l12 12M22 10L10 22" className="trazo-claro" />}
-      {vista === 'bloqueado' && <path d="M6 24L26 8" className="trazo" />}
-      {vista === 'libre' && numero !== undefined && tipo !== 'silla_ruedas' && tipo !== 'acompanante' && (
-        <text x="16" y="20.5" textAnchor="middle" className="numero">
+    <svg
+      viewBox="0 0 36 34"
+      width="34"
+      height="33"
+      aria-hidden="true"
+      focusable="false"
+      className={`dibujo ${vista} tipo-${tipo}`}
+    >
+      {!silla && (
+        <>
+          <rect x="0.75" y="11" width="6" height="19" rx="3" className="brazo" />
+          <rect x="29.25" y="11" width="6" height="19" rx="3" className="brazo" />
+          {tipo === 'prime' ? (
+            <rect x="7" y="21.5" width="22" height="10" rx="3.5" className="cojin" />
+          ) : (
+            <rect x="7" y="24" width="22" height="7" rx="3" className="cojin" />
+          )}
+        </>
+      )}
+      {/* Respaldo 26 × 21 con radio 9 9 4 4. */}
+      <path d="M14 1.5h8a9 9 0 0 1 9 9v8a4 4 0 0 1-4 4H9a4 4 0 0 1-4-4v-8a9 9 0 0 1 9-9z" className="cuerpo" />
+      {lleno && <path d="M12.5 12l4 4 7-7.5" className="trazo-oscuro" />}
+      {vista === 'vendido' && <path d="M13.5 7.5l9 9M22.5 7.5l-9 9" className="trazo-marca" />}
+      {vista === 'bloqueado' && <path d="M7.5 19.5L28.5 4" className="trazo-marca" />}
+      {vista === 'libre' && numero !== undefined && !especial && (
+        <text x="18" y="16" textAnchor="middle" className="numero">
           {numero}
         </text>
       )}
-      {tipo === 'silla_ruedas' && (
+      {silla && vista !== 'vendido' && vista !== 'bloqueado' && (
         <g className="icono">
-          <circle cx="26" cy="7" r="6" className="insignia" />
-          <circle cx="26" cy="4.3" r="1.1" className="punto" />
-          <path d="M26 5.8v3h2.4l1 2.2M24.4 7.4a2.6 2.6 0 1 0 3.4 3.4" className="linea" />
+          <circle cx="18.6" cy="5.6" r="1.6" className="punto" />
+          <path d="M18.6 8.3v4.6h4l1.6 3.6M16.2 10.6a4 4 0 1 0 5.4 5.2" className="linea" />
         </g>
       )}
-      {tipo === 'acompanante' && (
+      {tipo === 'acompanante' && vista !== 'vendido' && vista !== 'bloqueado' && (
         <g className="icono">
-          <circle cx="26" cy="7" r="6" className="insignia" />
-          <circle cx="26" cy="4.8" r="1.4" className="punto" />
-          <path d="M23 11a3 3 0 0 1 6 0" className="linea" />
+          <circle cx="18" cy="7.4" r="2.4" className="punto" />
+          <path d="M13.2 16.5a4.8 4.8 0 0 1 9.6 0" className="linea" />
         </g>
       )}
     </svg>
@@ -44,7 +69,7 @@ function PatronesMapa() {
     <svg width="0" height="0" aria-hidden="true" focusable="false" style={{ position: 'absolute' }}>
       <defs>
         <pattern id="kc-rayado" patternUnits="userSpaceOnUse" width="5" height="5" patternTransform="rotate(45)">
-          <rect width="2.5" height="5" fill="#5f6779" />
+          <rect width="2.5" height="5" fill="#8c8579" />
         </pattern>
       </defs>
     </svg>
@@ -91,12 +116,13 @@ export function MapaAsientos({ estado, alternar, descripcionMarcas }: PropsMapa)
         className="mapa"
         onKeyDown={teclas}
       >
-        {filas.map((fila) => (
+        {filas.map((fila, i) => (
           <div
             role="row"
             key={fila[0]!.fila}
             className="fila-mapa"
-            style={{ gridTemplateColumns: `1.5rem repeat(${estado.columnas}, 44px) 1.5rem` }}
+            // `--fila`: orden de la cascada de entrada (desde la pantalla hacia atrás).
+            style={{ gridTemplateColumns: `1.5rem repeat(${estado.columnas}, 44px) 1.5rem`, '--fila': i } as CSSProperties}
           >
             <span className="letra-fila" aria-hidden="true">
               {fila[0]!.fila}
@@ -142,11 +168,18 @@ function Celda({ asiento, estado, parada, marcado, descripcion, registrar, alEnf
   const vista = vistaDe(estado, asiento.id)
   const elegible = (vista === 'libre' || vista === 'seleccionado') && !estado.miApartado
   return (
-    <div role="gridcell" style={{ gridColumn: asiento.columna + 1 }}>
+    <div
+      role="gridcell"
+      // `--dist`: distancia al centro de la fila, para que la cascada vaya del centro a los lados.
+      style={{ gridColumn: asiento.columna + 1, '--dist': Math.abs(asiento.columna - (estado.columnas + 1) / 2) } as CSSProperties}
+    >
       <button
         ref={registrar}
         type="button"
         data-id={asiento.id}
+        // Etiqueta que aparece un momento al elegir el asiento (solo visual: el nombre accesible es
+        // el `aria-label`).
+        data-etiqueta={etiquetaVisual(asiento, estado)}
         className={`asiento${marcado ? ` marca-${marcado}` : ''}`}
         tabIndex={parada ? 0 : -1}
         aria-label={nombreAccesible(estado, asiento)}
@@ -164,10 +197,16 @@ function Celda({ asiento, estado, parada, marcado, descripcion, registrar, alEnf
   )
 }
 
+function etiquetaVisual(asiento: AsientoMapa, estado: EstadoMapa): string {
+  const precio = precioDe(asiento, estado.precios)
+  return `${asiento.fila}${asiento.numero}${precio ? ` · ${soles(precio)}` : ''}`
+}
+
 /** Leyenda de los estados (E12 §2, paso 2) con el mismo dibujo que el mapa. */
 export function Leyenda() {
   const elementos: { vista: Vista; tipo: string; texto: string }[] = [
     { vista: 'libre', tipo: 'regular', texto: 'Libre' },
+    { vista: 'libre', tipo: 'prime', texto: 'Prime' },
     { vista: 'seleccionado', tipo: 'regular', texto: 'Tu selección' },
     { vista: 'apartado', tipo: 'regular', texto: 'Apartado por otra persona' },
     { vista: 'vendido', tipo: 'regular', texto: 'Vendido' },

@@ -1,57 +1,55 @@
-"""Genera los iconos del manifiesto (E12 §7): 192 y 512 px, y uno maskable de 512 px.
+"""Genera los iconos del manifiesto (E12 §7) a partir del logo oficial (docs/kuntur-logo-svg).
 
-Se ejecuta una vez y los PNG se versionan: ``uv run --with pillow python guiones/generar_iconos.py``.
-Dibujo: cumbres andinas doradas y un cóndor blanco sobre azul noche.
+Se ejecuta una vez y los PNG se versionan: ``python3 guiones/generar_iconos.py``. Necesita
+``rsvg-convert`` (librsvg). Salen:
+
+- ``icono-192.png`` e ``icono-512.png``: el icono de app tal cual (cuadro carbón redondeado).
+- ``icono-maskable-512.png``: fondo carbón a sangre y el cóndor dentro de la zona segura (el
+  círculo central del 80 %), porque el sistema recorta lo demás con su propia máscara.
+- ``apple-touch-icon.png`` (180 px): a sangre y opaco; iOS redondea las esquinas por su cuenta.
 """
 
+import re
+import subprocess
+import tempfile
 from pathlib import Path
 
-from PIL import Image, ImageDraw
-
-FONDO = (20, 33, 61)
-ORO = (224, 165, 38)
-BLANCO = (255, 255, 255)
-SALIDA = Path(__file__).resolve().parent.parent / "public" / "iconos"
+WEB = Path(__file__).resolve().parent.parent
+LOGO = WEB.parent / "docs" / "kuntur-logo-svg" / "kuntur-icono-app.svg"
+SALIDA = WEB / "public" / "iconos"
+CARBON = "#17161C"
 
 
-def dibujar(tamano: int, margen: float, redondeado: bool) -> Image.Image:
-    escala = 4  # se dibuja grande y se reduce, para suavizar los bordes
-    t = tamano * escala
-    img = Image.new("RGBA", (t, t), (0, 0, 0, 0))
-    d = ImageDraw.Draw(img)
-    if redondeado:
-        d.rounded_rectangle((0, 0, t - 1, t - 1), radius=int(t * 0.22), fill=FONDO)
-    else:
-        d.rectangle((0, 0, t, t), fill=FONDO)
-
-    # Zona útil: el maskable deja el 20 % de margen que el sistema puede recortar.
-    a = t * margen
-    b = t - a
-    w = b - a
-
-    def p(x: float, y: float) -> tuple[float, float]:
-        return (a + x * w, a + y * w)
-
-    d.polygon([p(0.02, 0.92), p(0.30, 0.52), p(0.45, 0.70), p(0.62, 0.42), p(0.98, 0.92)], fill=ORO)
-    d.polygon([p(0.40, 0.92), p(0.62, 0.42), p(0.70, 0.55), p(0.58, 0.92)], fill=(190, 135, 25))
-    # Cóndor: alas abiertas con las puntas hacia arriba.
-    d.polygon(
-        [
-            p(0.05, 0.22), p(0.22, 0.30), p(0.40, 0.33), p(0.47, 0.27), p(0.50, 0.25),
-            p(0.53, 0.27), p(0.60, 0.33), p(0.78, 0.30), p(0.95, 0.22), p(0.80, 0.38),
-            p(0.60, 0.42), p(0.52, 0.46), p(0.50, 0.50), p(0.48, 0.46), p(0.40, 0.42), p(0.20, 0.38),
-        ],
-        fill=BLANCO,
+def a_sangre(escala: float) -> str:
+    """El icono de app sin las esquinas redondeadas y con el cóndor reducido alrededor del centro."""
+    svg = LOGO.read_text(encoding="utf-8")
+    svg = re.sub(r'<rect [^>]*/>', f'<rect width="1024" height="1024" fill="{CARBON}"/>', svg, count=1)
+    desplazamiento = 512 * (1 - escala)
+    return svg.replace(
+        '<g transform="',
+        f'<g transform="translate({desplazamiento:.2f},{desplazamiento:.2f}) scale({escala}) ',
+        1,
     )
-    return img.resize((tamano, tamano), Image.LANCZOS)
+
+
+def convertir(svg: str, tamano: int, destino: Path) -> None:
+    with tempfile.NamedTemporaryFile("w", suffix=".svg", encoding="utf-8") as tmp:
+        tmp.write(svg)
+        tmp.flush()
+        subprocess.run(
+            ["rsvg-convert", "-w", str(tamano), "-h", str(tamano), "-o", str(destino), tmp.name],
+            check=True,
+        )
 
 
 def main() -> None:
     SALIDA.mkdir(parents=True, exist_ok=True)
-    dibujar(192, 0.12, True).save(SALIDA / "icono-192.png")
-    dibujar(512, 0.12, True).save(SALIDA / "icono-512.png")
-    dibujar(512, 0.20, False).save(SALIDA / "icono-maskable-512.png")
-    dibujar(180, 0.14, False).save(SALIDA / "apple-touch-icon.png")
+    original = LOGO.read_text(encoding="utf-8")
+    convertir(original, 192, SALIDA / "icono-192.png")
+    convertir(original, 512, SALIDA / "icono-512.png")
+    # El cóndor del icono ocupa ~86 % del ancho; con 0,82 sus alas caben en el círculo del 80 %.
+    convertir(a_sangre(0.82), 512, SALIDA / "icono-maskable-512.png")
+    convertir(a_sangre(0.9), 180, SALIDA / "apple-touch-icon.png")
 
 
 if __name__ == "__main__":

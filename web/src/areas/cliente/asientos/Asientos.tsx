@@ -388,6 +388,12 @@ function Contador({ venceEn, desfaseMs, alVencer }: { venceEn: string; desfaseMs
   }, [nivel, alVencer])
   return (
     <div className={`contador ${nivel}`}>
+      {/* Ya se anuncia con el `role="status"` de abajo; esto es solo para quien mira. */}
+      {nivel === 'urgente' && (
+        <span className="contador-aviso" aria-hidden="true">
+          ¡Último minuto!
+        </span>
+      )}
       <p role="timer" aria-label={`Tiempo restante: ${contadorEnPalabras(segundos)}`}>
         Tiempo para completar la compra: <strong>{formatoContador(segundos)}</strong>
       </p>
