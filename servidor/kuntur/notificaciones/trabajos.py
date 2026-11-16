@@ -38,6 +38,7 @@ CONTEXTO: dict[str, tuple[str, str] | None] = {
     "reventa_publicada": ("oferta", "oferta_id"),
     "reventa_vendida": ("oferta", "oferta_id"),
     "reventa_expirada": ("oferta", "oferta_id"),
+    "funcion_cancelada": ("opcion", "opcion_id"),
 }
 
 _registro = structlog.get_logger("kuntur.notificaciones")

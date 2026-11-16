@@ -240,6 +240,15 @@ async def vencidos(sesion: AsyncSession, ahora: datetime, limite: int) -> list[U
     return list(filas.scalars())
 
 
+async def activos_de_funcion(sesion: AsyncSession, funcion_id: UUID) -> list[UUID]:
+    """Para la cancelacion de una funcion (E09 §8 (a)), sin bloqueo."""
+    filas = await sesion.execute(
+        text("SELECT id FROM apartado WHERE funcion_id = :f AND estado = 'activo' ORDER BY id"),
+        {"f": funcion_id},
+    )
+    return list(filas.scalars())
+
+
 # --- venta (E09 §5.3, T3) -----------------------------------------------------------------
 
 

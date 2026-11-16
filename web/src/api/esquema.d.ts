@@ -601,6 +601,46 @@ export interface paths {
         patch: operations["modificar_funcion_api_v1_admin_funciones__funcion_id__patch"];
         trace?: never;
     };
+    "/api/v1/admin/funciones/{funcion_id}/cancelacion": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Cancelar Funcion
+         * @description ``202 {funcion_id, estado, compras_afectadas}``: avisos y opciones van en segundo plano.
+         */
+        post: operations["cancelar_funcion_api_v1_admin_funciones__funcion_id__cancelacion_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/funciones/{funcion_id}/reprogramacion": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Reprogramar Funcion
+         * @description ``201`` con la funcion nueva (S-20).
+         */
+        post: operations["reprogramar_funcion_api_v1_admin_funciones__funcion_id__reprogramacion_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/sedes": {
         parameters: {
             query?: never;
@@ -969,6 +1009,43 @@ export interface paths {
         get: operations["mis_compras_api_v1_yo_compras_get"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/yo/opciones-cancelacion": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Mis Opciones */
+        get: operations["mis_opciones_api_v1_yo_opciones_cancelacion_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/opciones-cancelacion/{opcion_id}/eleccion": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Elegir Opcion
+         * @description ``200 opcion``. ``cambio`` no cobra nada (S-21).
+         */
+        post: operations["elegir_opcion_api_v1_opciones_cancelacion__opcion_id__eleccion_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1891,6 +1968,11 @@ export interface components {
             /** Activo */
             activo?: boolean | null;
         };
+        /** PedidoCancelacion */
+        PedidoCancelacion: {
+            /** Motivo */
+            motivo: string;
+        };
         /** PedidoCierre */
         PedidoCierre: {
             /** Efectivo Contado */
@@ -1936,6 +2018,22 @@ export interface components {
             id: string;
             /** Nombre */
             nombre: string;
+        };
+        /**
+         * PedidoEleccion
+         * @description E07 §6: ``{eleccion: "reembolso"}`` o ``{eleccion: "cambio", funcion_destino_id,
+         *     asiento_ids}``.
+         */
+        PedidoEleccion: {
+            /**
+             * Eleccion
+             * @enum {string}
+             */
+            eleccion: "reembolso" | "cambio";
+            /** Funcion Destino Id */
+            funcion_destino_id?: string | null;
+            /** Asiento Ids */
+            asiento_ids?: string[] | null;
         };
         /** PedidoFuncion */
         PedidoFuncion: {
@@ -2141,6 +2239,18 @@ export interface components {
             authenticatorAttachment?: string | null;
             /** Nombre */
             nombre: string;
+        };
+        /** PedidoReprogramacion */
+        PedidoReprogramacion: {
+            /**
+             * Inicia En
+             * Format: date-time
+             */
+            inicia_en: string;
+            /** Sala Id */
+            sala_id?: string | null;
+            /** Motivo */
+            motivo: string;
         };
         /** PedidoRitmo */
         PedidoRitmo: {
@@ -3734,6 +3844,80 @@ export interface operations {
             };
         };
     };
+    cancelar_funcion_api_v1_admin_funciones__funcion_id__cancelacion_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                funcion_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PedidoCancelacion"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    reprogramar_funcion_api_v1_admin_funciones__funcion_id__reprogramacion_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                funcion_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PedidoReprogramacion"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     sedes_api_v1_sedes_get: {
         parameters: {
             query?: never;
@@ -4550,6 +4734,65 @@ export interface operations {
             cookie?: never;
         };
         requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    mis_opciones_api_v1_yo_opciones_cancelacion_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+        };
+    };
+    elegir_opcion_api_v1_opciones_cancelacion__opcion_id__eleccion_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                opcion_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PedidoEleccion"];
+            };
+        };
         responses: {
             /** @description Successful Response */
             200: {

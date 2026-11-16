@@ -14,7 +14,7 @@ from kuntur.notificaciones import plantillas, servicio
 from kuntur.notificaciones.adaptadores.smtp import CorreoSmtp
 from kuntur.notificaciones.puertos import Adjunto, ServicioCorreo
 from kuntur.notificaciones.servicio import Contexto, CuentaDeCompra, configurar
-from kuntur.notificaciones.suscriptores import MENSAJES
+from kuntur.notificaciones.suscriptores import MENSAJES, avisar_funcion_cancelada
 from kuntur.notificaciones.trabajos import enviar_correos
 from kuntur.plataforma.config import Config
 
@@ -25,6 +25,7 @@ __all__ = [
     "EnviadorCodigo",
     "ServicioCorreo",
     "avisar_finanzas",
+    "avisar_funcion_cancelada",
     "configurar",
     "crear_servicio_correo",
     "enviador_de_codigos",

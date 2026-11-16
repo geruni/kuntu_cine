@@ -18,6 +18,7 @@ ASUNTOS = {
     "reventa_publicada": "Tu entrada de $pelicula está publicada en reventa",
     "reventa_vendida": "Vendiste tu entrada de $pelicula",
     "reventa_expirada": "Tu oferta de reventa de $pelicula terminó",
+    "funcion_cancelada": "Se canceló tu función de $pelicula (compra $codigo)",
 }
 
 

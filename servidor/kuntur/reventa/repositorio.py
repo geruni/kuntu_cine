@@ -204,13 +204,16 @@ async def funciones_con_publicadas(sesion: AsyncSession) -> list[UUID]:
     return list(filas.scalars())
 
 
-async def publicadas_de_funcion(sesion: AsyncSession, funcion_id: UUID) -> list[UUID]:
-    """Para la cancelacion de una funcion (T-041): todas, con o sin reserva."""
+async def publicadas_de_funcion(
+    sesion: AsyncSession, funcion_id: UUID, entrada_ids: Sequence[UUID] | None = None
+) -> list[UUID]:
+    """Para la cancelacion de una funcion (T-041): todas, con o sin reserva; con ``entrada_ids``,
+    solo las de esas entradas."""
     filas = await sesion.execute(
         text(
             "SELECT id FROM oferta_reventa WHERE funcion_id = :f AND estado = 'publicada' "
-            "ORDER BY id"
+            "AND (CAST(:todas AS boolean) OR entrada_id = ANY(:entradas)) ORDER BY id"
         ),
-        {"f": funcion_id},
+        {"f": funcion_id, "todas": entrada_ids is None, "entradas": list(entrada_ids or [])},
     )
     return list(filas.scalars())

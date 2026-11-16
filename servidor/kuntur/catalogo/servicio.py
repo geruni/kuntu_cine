@@ -6,7 +6,7 @@ crean en la **misma transaccion** (E06 §3). Esos modulos estan por encima de ``
 """
 
 from collections.abc import Awaitable, Callable, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import date, datetime, time, timedelta
 from typing import Any
 from uuid import UUID
@@ -19,6 +19,7 @@ from kuntur.auditoria.fachada import Actor, registrar
 from kuntur.catalogo import dominio, repositorio
 from kuntur.cuentas.fachada import Usuario, exigir_sede
 from kuntur.parametros import fachada as parametros
+from kuntur.plataforma import outbox
 from kuntur.plataforma.errores import ErrorDeNegocio
 from kuntur.plataforma.reloj import en_lima
 
@@ -131,6 +132,7 @@ def vista_funcion(f: Any) -> dict[str, Any]:
         "venta_desde": en_lima(f.venta_desde),
         "estado": f.estado,
         "capacidad": f.capacidad,
+        "reprogramada_desde_id": _texto(getattr(f, "reprogramada_desde_id", None)),
     }
 
 
@@ -426,6 +428,7 @@ class FuncionNueva:
     estado: str
     capacidad: int
     funcion_id: UUID | None = None
+    reprogramada_desde_id: UUID | None = None  # S-20
 
 
 async def crear_funciones(
@@ -452,6 +455,7 @@ async def crear_funciones(
                 "estado": f.estado,
                 "capacidad": f.capacidad,
                 "creado_en": ahora,
+                "reprogramada_desde_id": f.reprogramada_desde_id,
             }
             for i, f in zip(ids, funciones, strict=True)
         ],
@@ -636,6 +640,148 @@ async def modificar_funcion(
 
 async def actualizar_estados(sesion: AsyncSession, ahora: datetime) -> dict[str, int]:
     return await repositorio.avanzar_estados(sesion, ahora)
+
+
+# --- cancelar y reprogramar (E09 §8, RF-OPE-02, S-20) -------------------------------------
+
+PERMISO_CANCELAR = "funcion.cancelar"
+
+# ``compras_afectadas`` de la respuesta (E07 §12) cuenta compras, que estan en ``compras`` (N6), por
+# encima de ``catalogo``: ``principal`` registra quien las cuenta (E03 §7.3).
+ContadorAfectadas = Callable[[AsyncSession, UUID], Awaitable[int]]
+_CONTADORES: list[ContadorAfectadas] = []
+
+
+def registrar_contador_afectadas(contador: ContadorAfectadas) -> None:
+    _CONTADORES[:] = [contador]
+
+
+async def _funcion_para_cancelar(
+    sesion: AsyncSession, usuario: Usuario, funcion_id: UUID, ahora: datetime
+) -> Any:
+    actual = await repositorio.funcion(sesion, funcion_id, bloquear=True)
+    if actual is None:
+        raise ErrorDeNegocio("NO_ENCONTRADO", "No existe esa funcion.")
+    exigir_sede(usuario, PERMISO_CANCELAR, actual.sede_id)  # la sede sale de la base (E10 §3)
+    # E07 §12: no se cancela una funcion en_curso, finalizada o ya cancelada. Una que ya empezo
+    # pero que el trabajo de estados aun no paso a en_curso tampoco: es la misma situacion.
+    if actual.estado not in repositorio.CANCELABLES or ahora >= actual.inicia_en:
+        raise ErrorDeNegocio("ESTADO_INVALIDO", "Esta funcion ya no se puede cancelar.")
+    return actual
+
+
+async def _cancelar(
+    sesion: AsyncSession,
+    usuario: Usuario,
+    actual: Any,
+    motivo: str,
+    ahora: datetime,
+    sugerida_id: UUID | None,
+) -> None:
+    if not await repositorio.cancelar(sesion, actual.id, motivo, ahora):
+        raise RuntimeError("la funcion cambio de estado con el bloqueo tomado")
+    await registrar(
+        sesion,
+        _actor(usuario),
+        "funcion.cancelada",
+        "funcion",
+        str(actual.id),
+        {"motivo": motivo, "funcion_sugerida_id": _texto(sugerida_id)},
+        ahora=ahora,
+    )
+
+
+async def _publicar_cancelada(
+    sesion: AsyncSession, funcion_id: UUID, motivo: str, sugerida_id: UUID | None, ahora: datetime
+) -> None:
+    # Los avisos, las opciones y los reembolsos los hacen los suscriptores, en segundo plano y una
+    # transaccion por compra (E09 §8; fila de riesgo de T-041 en G01).
+    await outbox.publicar(
+        sesion,
+        "funcion.cancelada",
+        funcion_id,
+        {
+            "funcion_id": str(funcion_id),
+            "motivo": motivo,
+            "funcion_sugerida_id": _texto(sugerida_id),
+        },
+        ahora=ahora,
+    )
+
+
+async def _afectadas(sesion: AsyncSession, funcion_id: UUID) -> int:
+    return sum([await contar(sesion, funcion_id) for contar in _CONTADORES])
+
+
+async def cancelar_funcion(
+    sesion: AsyncSession, usuario: Usuario, funcion_id: UUID, motivo: str, ahora: datetime
+) -> dict[str, Any]:
+    """``POST /admin/funciones/{id}/cancelacion`` → ``202`` (E07 §12): la funcion queda cancelada
+    en esta transaccion; lo demas, en segundo plano."""
+    actual = await _funcion_para_cancelar(sesion, usuario, funcion_id, ahora)
+    await _cancelar(sesion, usuario, actual, motivo, ahora, None)
+    await _publicar_cancelada(sesion, actual.id, motivo, None, ahora)
+    return {
+        "funcion_id": str(actual.id),
+        "estado": "cancelada",
+        "compras_afectadas": await _afectadas(sesion, actual.id),
+    }
+
+
+async def reprogramar_funcion(
+    sesion: AsyncSession, usuario: Usuario, funcion_id: UUID, datos: dict[str, Any], ahora: datetime
+) -> dict[str, Any]:
+    """``POST /admin/funciones/{id}/reprogramacion`` (S-20): crea la funcion nueva (RN-01 a 03,
+    ``reprogramada_desde_id``) y cancela la original con ``funcion_sugerida_id`` = la nueva, en una
+    sola transaccion. La original se cancela **antes** de insertar la nueva: asi la nueva puede
+    ocupar la misma sala a una hora que se cruzaba con la original (``funcion_sin_cruce`` no mira
+    las canceladas)."""
+    actual = await _funcion_para_cancelar(sesion, usuario, funcion_id, ahora)
+    sala_id = datos.get("sala_id") or actual.sala_id
+    sala = await repositorio.sala(sesion, sala_id)
+    if sala is None or not sala.activa:
+        raise _validacion("sala_id", "No existe esa sala o no esta activa.")
+    exigir_sede(usuario, PERMISO_CANCELAR, sala.sede_id)  # la nueva, en la sede del operador
+    inicia_en: datetime = datos["inicia_en"]
+    _validar_inicio(inicia_en, None, ahora)
+    motivo: str = datos["motivo"]
+    await _cancelar(sesion, usuario, actual, motivo, ahora, None)
+    # La venta de la nueva abre cuando abria la original (sus compradores deben poder cambiarse a
+    # ella, E09 §8); si eso ya paso, nace en_venta, como la dejaria actualizar_estados_funcion.
+    venta_desde = min(actual.venta_desde, dominio.venta_desde_por_defecto(inicia_en))
+    nueva = await preparar_funcion(
+        sesion,
+        pelicula_id=actual.pelicula_id,
+        sala=sala,
+        inicia_en=inicia_en,
+        formato=actual.formato,
+        idioma=actual.idioma,
+        venta_desde=venta_desde,
+        estado="en_venta" if venta_desde <= ahora else "programada",
+    )
+    nueva = replace(nueva, reprogramada_desde_id=actual.id)
+    por_validar = FuncionPorValidar(
+        sala.sede_id, nueva.formato, dominio.clase_de_sala(sala.tipo), inicia_en
+    )
+    for validar in _AL_VALIDAR:
+        await validar(sesion, por_validar, ahora)
+    nueva_id = await insertar_una(sesion, nueva, ahora)
+    await registrar(
+        sesion,
+        _actor(usuario),
+        "funcion.creada",
+        "funcion",
+        str(nueva_id),
+        {
+            "sala_id": str(sala.id),
+            "pelicula_id": str(nueva.pelicula_id),
+            "inicia_en": en_lima(inicia_en),
+            "reprogramada_desde_id": str(actual.id),
+        },
+        ahora=ahora,
+    )
+    await _publicar_cancelada(sesion, actual.id, motivo, nueva_id, ahora)
+    return vista_funcion(await repositorio.funcion(sesion, nueva_id))
 
 
 # --- semilla -----------------------------------------------------------------------------

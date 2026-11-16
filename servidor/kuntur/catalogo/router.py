@@ -1,5 +1,5 @@
-"""Administracion del catalogo (E07 §12, T-011). Cancelar, reprogramar y bloquear llegan con sus
-tareas (RF-OPE-02, RF-OPE-03)."""
+"""Administracion del catalogo (E07 §12, T-011). Cancelar y reprogramar (RF-OPE-02, T-041); los
+bloqueos llegan con su tarea (RF-OPE-03)."""
 
 from datetime import date
 from typing import Annotated, Any
@@ -15,8 +15,10 @@ from kuntur.catalogo.esquemas import (
     CambioSala,
     CambioSede,
     PedidoAsientos,
+    PedidoCancelacion,
     PedidoFuncion,
     PedidoPelicula,
+    PedidoReprogramacion,
     PedidoSala,
     PedidoSede,
 )
@@ -29,6 +31,8 @@ router = APIRouter(prefix="/admin", tags=["catalogo"])
 AdminSedes = Annotated[Usuario, Depends(requiere("sede.administrar"))]
 AdminPeliculas = Annotated[Usuario, Depends(requiere("pelicula.administrar"))]
 AdminCatalogo = Annotated[Usuario, Depends(requiere("catalogo.administrar"))]
+# La sede se mira en el servicio, con la de la funcion leida de la base (E10 §3 regla 2).
+CancelaFunciones = Annotated[Usuario, Depends(requiere("funcion.cancelar"))]
 
 
 def _ahora(request: Request) -> Any:
@@ -160,4 +164,32 @@ async def modificar_funcion(
 ) -> dict[str, Any]:
     return await servicio.modificar_funcion(
         sesion, usuario, funcion_id, _cambios(pedido), _ahora(request)
+    )
+
+
+@router.post("/funciones/{funcion_id}/cancelacion", status_code=202)
+async def cancelar_funcion(
+    funcion_id: UUID,
+    pedido: PedidoCancelacion,
+    usuario: CancelaFunciones,
+    request: Request,
+    sesion: SesionBD,
+) -> dict[str, Any]:
+    """``202 {funcion_id, estado, compras_afectadas}``: avisos y opciones van en segundo plano."""
+    return await servicio.cancelar_funcion(
+        sesion, usuario, funcion_id, pedido.motivo, _ahora(request)
+    )
+
+
+@router.post("/funciones/{funcion_id}/reprogramacion", status_code=201)
+async def reprogramar_funcion(
+    funcion_id: UUID,
+    pedido: PedidoReprogramacion,
+    usuario: CancelaFunciones,
+    request: Request,
+    sesion: SesionBD,
+) -> dict[str, Any]:
+    """``201`` con la funcion nueva (S-20)."""
+    return await servicio.reprogramar_funcion(
+        sesion, usuario, funcion_id, pedido.model_dump(), _ahora(request)
     )

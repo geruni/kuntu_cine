@@ -19,7 +19,7 @@ from typing import Any
 
 import structlog
 
-from kuntur.compras import dominio, flujo, repositorio
+from kuntur.compras import cancelacion, dominio, flujo, repositorio
 from kuntur.inventario import fachada as inventario
 from kuntur.pagos import fachada as pagos
 from kuntur.parametros import fachada as parametros
@@ -241,3 +241,11 @@ async def conciliar_pagos(ctx: Any) -> bool:
             "conciliacion", intentos_resueltos=a, compras_retomadas=b, cargos_atendidos=c
         )
     return False
+
+
+# --- resolver_opciones_cancelacion (E02 §9, RN-29) ------------------------------------------------
+
+
+async def resolver_opciones_cancelacion(ctx: Any) -> bool:
+    """Opciones ``pendiente`` vencidas → reembolso automatico (E09 §8)."""
+    return await cancelacion.resolver_opciones_cancelacion(entorno_de(ctx))

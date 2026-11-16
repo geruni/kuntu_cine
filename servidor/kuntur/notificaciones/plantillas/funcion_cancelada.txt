@@ -1,0 +1,17 @@
+Hola:
+
+Cancelamos la función de tu compra $codigo.
+
+Película: $pelicula
+Función cancelada: $funcion (sala $sala)
+$sugerida
+Puedes elegir una de estas opciones hasta el $limite:
+
+- Reembolso del 100 % (S/ $monto) al mismo medio con que pagaste.
+- Cambio a otra función de la misma película, sin pagar nada más.
+
+Elige aquí: ${enlace}/compras
+
+Si no eliges antes de esa fecha, te devolveremos el dinero automáticamente.
+
+Kuntur Cines

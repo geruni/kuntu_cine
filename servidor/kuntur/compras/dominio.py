@@ -30,6 +30,8 @@ MOTIVO_APARTADO_CANCELADO = "apartado_cancelado"
 MOTIVO_FALLA_POST_COBRO = "falla_post_cobro"
 # Regularizacion (E09 §17.3) que nadie pago antes de su ``vence_en`` (no tiene apartado).
 MOTIVO_VENCIDA = "vencida"
+# E09 §8 (a): compra `iniciada` sin intento en proceso de una funcion que se cancelo.
+MOTIVO_FUNCION_CANCELADA = "funcion_cancelada"
 
 
 def nuevo_codigo() -> str:

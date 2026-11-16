@@ -43,3 +43,12 @@ class PedidoPago(EsquemaEntrada):
     medio: Literal["yape", "tarjeta", "efectivo"]
     token: str | None = Field(default=None, min_length=1, max_length=200)
     monto_recibido: str | None = Field(default=None, max_length=20)
+
+
+class PedidoEleccion(EsquemaEntrada):
+    """E07 §6: ``{eleccion: "reembolso"}`` o ``{eleccion: "cambio", funcion_destino_id,
+    asiento_ids}``."""
+
+    eleccion: Literal["reembolso", "cambio"]
+    funcion_destino_id: UUID | None = None
+    asiento_ids: list[UUID] | None = Field(default=None, min_length=1, max_length=100)

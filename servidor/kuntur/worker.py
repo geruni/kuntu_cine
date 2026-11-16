@@ -34,6 +34,7 @@ from kuntur.compras import eventos as eventos_compras
 from kuntur.compras import fachada as compras
 from kuntur.comprobantes import eventos as eventos_comprobantes
 from kuntur.comprobantes import fachada as comprobantes
+from kuntur.entradas import eventos as eventos_entradas
 from kuntur.entradas import fachada as entradas
 from kuntur.fila import fachada as fila
 from kuntur.notificaciones import eventos as eventos_notificaciones
@@ -227,6 +228,9 @@ def trabajos_del_sistema() -> list[Trabajo]:
         Trabajo("vencer_entradas", entradas.vencer_entradas, cada_seg=300.0),
         Trabajo("admitir_fila", fila.admitir_fila, cada_seg=1.0),
         Trabajo("expirar_ofertas_reventa", reventa.expirar_ofertas_reventa, cada_seg=60.0),
+        Trabajo(
+            "resolver_opciones_cancelacion", compras.resolver_opciones_cancelacion, cada_seg=600.0
+        ),
     ]
 
 
@@ -242,6 +246,7 @@ def crear_contexto(config: Config) -> ContextoTrabajo:
     ctx = ContextoTrabajo(bd=bd, reloj=reloj, fallas=fallas, redis=cliente_redis, config=config)
     ctx.extras["despachador"] = outbox.Despachador(bd, reloj, fallas)
     eventos_compras.registrar()
+    eventos_entradas.registrar()
     # La conciliacion cobra, consulta y emite como la API: la misma pasarela y los mismos
     # cifradores (las entradas se firman con la llave de entradas).
     ctx.extras["pagos"] = pagos.crear_servicio_pagos(config, cliente_redis, reloj)
@@ -264,6 +269,7 @@ def crear_contexto(config: Config) -> ContextoTrabajo:
             "compra": compras.contexto_correo,
             "comprobante": comprobantes.contexto_correo,
             "oferta": reventa.contexto_correo,
+            "opcion": compras.contexto_correo_opcion,
         },
         correo_de_compra=compras.correo_de_compra,
     )
@@ -276,6 +282,20 @@ def crear_contexto(config: Config) -> ContextoTrabajo:
     compras.registrar_finalizador(reventa.ORIGEN, reventa.finalizar)
     entradas.registrar_ofertas_de_entradas(reventa.ofertas_de_entradas)
     reventa.registrar_resumen_funciones(cartelera.resumenes)
+    # T-041: la cancelacion (suscriptor de funcion.cancelada) tambien corre aqui.
+    compras.registrar_retiro_reventa(reventa.retirar_de_funcion)
+    compras.configurar_cancelacion(
+        compras.Entorno(
+            bd=bd,
+            reloj=reloj,
+            fallas=fallas,
+            redis=cliente_redis,
+            pagos=ctx.extras["pagos"],
+            cifrador_entradas=ctx.extras["cifrador_entradas"],
+            cifrador_datos=cifrador_datos,
+            vivo=ctx.extras["vivo"],
+        )
+    )
     return ctx
 
 

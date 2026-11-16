@@ -11,7 +11,18 @@ from uuid import UUID
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from kuntur.compras import dominio, flujo, repositorio, servicio
+from kuntur.compras import cancelacion, dominio, flujo, repositorio, servicio
+from kuntur.compras.cancelacion import (
+    configurar as configurar_cancelacion,
+)
+from kuntur.compras.cancelacion import (
+    contar_afectadas,
+    puede_cambiarse_a,
+    registrar_retiro_reventa,
+)
+from kuntur.compras.cancelacion import (
+    contexto_correo as contexto_correo_opcion,
+)
 from kuntur.compras.flujo import (
     CompraPorFinalizar,
     Entorno,
@@ -32,7 +43,11 @@ from kuntur.compras.flujo import (
     registrar_resumen_funciones,
     vista_de,
 )
-from kuntur.compras.trabajos import conciliar_pagos, expirar_apartados
+from kuntur.compras.trabajos import (
+    conciliar_pagos,
+    expirar_apartados,
+    resolver_opciones_cancelacion,
+)
 from kuntur.cuentas.fachada import Usuario
 from kuntur.plataforma.bd import BaseDatos
 from kuntur.plataforma.errores import ErrorDeNegocio
@@ -45,11 +60,15 @@ __all__ = [
     "PedidoCompra",
     "PedidoReventa",
     "autorizador_compra",
+    "cancelacion",
     "codigos_de",
     "completar_compra",
     "compras_para_cuadre",
     "conciliar_pagos",
+    "configurar_cancelacion",
+    "contar_afectadas",
     "contexto_correo",
+    "contexto_correo_opcion",
     "correo_de_compra",
     "crear_de_reventa",
     "cuenta_de_compra",
@@ -58,9 +77,12 @@ __all__ = [
     "emitir",
     "expirar_apartados",
     "procesar_resultado_pago",
+    "puede_cambiarse_a",
     "receptor_de_pagos",
     "registrar_finalizador",
     "registrar_resumen_funciones",
+    "registrar_retiro_reventa",
+    "resolver_opciones_cancelacion",
     "vista_de",
 ]
 

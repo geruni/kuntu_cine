@@ -1,7 +1,9 @@
 """Mapa de una funcion, sugerencias y acceso a su canal en vivo (E07 §4, §4.2; E08 §3.1).
 
 Quien puede verlo: un cliente con pase vigente para el ambito de la funcion, o el personal con
-``taquilla.vender`` de la sede de la funcion (la sede se lee de la base, E10 §3).
+``taquilla.vender`` de la sede de la funcion (la sede se lee de la base, E10 §3). Sin pase, tambien
+el cliente con una opcion de cancelacion pendiente de una funcion de la misma pelicula: el cambio
+de funcion se elige "sin exigir pase" (E09 §8) y sin mapa no puede elegir asientos (duda 251).
 """
 
 from datetime import datetime
@@ -11,6 +13,7 @@ from uuid import UUID
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from kuntur.catalogo import fachada as catalogo
+from kuntur.compras import fachada as compras
 from kuntur.cuentas.fachada import Usuario, exigir_permiso
 from kuntur.fila import fachada as fila
 from kuntur.inventario import fachada as inventario
@@ -25,9 +28,21 @@ async def _exigir_acceso(
 ) -> None:
     if usuario.es_cliente:
         ambito = await fila.ambito_de(sesion, funcion.preventa_id)
-        await fila.exigir_pase(redis, ambito, usuario.cuenta_id, ahora)
+        await _pase_o_cambio(sesion, redis, ambito, usuario, funcion, ahora)
     else:
         exigir_permiso(usuario, "taquilla.vender", funcion.sede_id)
+
+
+async def _pase_o_cambio(
+    sesion: AsyncSession, redis: Any, ambito: str, usuario: Usuario, funcion: Any, ahora: datetime
+) -> None:
+    try:
+        await fila.exigir_pase(redis, ambito, usuario.cuenta_id, ahora)
+    except ErrorDeNegocio:
+        if not await compras.puede_cambiarse_a(
+            sesion, usuario.cuenta_id, funcion.pelicula_id, ahora
+        ):
+            raise
 
 
 async def mapa(
@@ -73,9 +88,9 @@ def autorizador_funcion(bd: BaseDatos, redis: Any, reloj: Reloj) -> Autorizador:
             if funcion is None:
                 raise ErrorDeNegocio("NO_ENCONTRADO", "No existe esa funcion.")
             ambito = await fila.ambito_de(sesion, funcion.preventa_id)
-        if usuario.es_cliente:
-            await fila.exigir_pase(redis, ambito, usuario.cuenta_id, reloj.ahora())
-        else:
+            if usuario.es_cliente:
+                await _pase_o_cambio(sesion, redis, ambito, usuario, funcion, reloj.ahora())
+        if not usuario.es_cliente:
             exigir_permiso(usuario, "taquilla.vender", funcion.sede_id)
 
     return autorizar

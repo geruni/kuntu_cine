@@ -1802,6 +1802,120 @@
         "x-kc-acceso": "permiso:catalogo.administrar"
       }
     },
+    "/api/v1/admin/funciones/{funcion_id}/cancelacion": {
+      "post": {
+        "tags": [
+          "catalogo"
+        ],
+        "summary": "Cancelar Funcion",
+        "description": "``202 {funcion_id, estado, compras_afectadas}``: avisos y opciones van en segundo plano.",
+        "operationId": "cancelar_funcion_api_v1_admin_funciones__funcion_id__cancelacion_post",
+        "parameters": [
+          {
+            "name": "funcion_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Funcion Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PedidoCancelacion"
+              }
+            }
+          }
+        },
+        "responses": {
+          "202": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true,
+                  "title": "Response Cancelar Funcion Api V1 Admin Funciones  Funcion Id  Cancelacion Post"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "x-kc-acceso": "permiso:funcion.cancelar"
+      }
+    },
+    "/api/v1/admin/funciones/{funcion_id}/reprogramacion": {
+      "post": {
+        "tags": [
+          "catalogo"
+        ],
+        "summary": "Reprogramar Funcion",
+        "description": "``201`` con la funcion nueva (S-20).",
+        "operationId": "reprogramar_funcion_api_v1_admin_funciones__funcion_id__reprogramacion_post",
+        "parameters": [
+          {
+            "name": "funcion_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Funcion Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PedidoReprogramacion"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true,
+                  "title": "Response Reprogramar Funcion Api V1 Admin Funciones  Funcion Id  Reprogramacion Post"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "x-kc-acceso": "permiso:funcion.cancelar"
+      }
+    },
     "/api/v1/sedes": {
       "get": {
         "tags": [
@@ -3149,6 +3263,87 @@
                   "type": "object",
                   "additionalProperties": true,
                   "title": "Response Mis Compras Api V1 Yo Compras Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "x-kc-acceso": "cliente"
+      }
+    },
+    "/api/v1/yo/opciones-cancelacion": {
+      "get": {
+        "tags": [
+          "compras"
+        ],
+        "summary": "Mis Opciones",
+        "operationId": "mis_opciones_api_v1_yo_opciones_cancelacion_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "type": "object",
+                  "title": "Response Mis Opciones Api V1 Yo Opciones Cancelacion Get"
+                }
+              }
+            }
+          }
+        },
+        "x-kc-acceso": "cliente"
+      }
+    },
+    "/api/v1/opciones-cancelacion/{opcion_id}/eleccion": {
+      "post": {
+        "tags": [
+          "compras"
+        ],
+        "summary": "Elegir Opcion",
+        "description": "``200 opcion``. ``cambio`` no cobra nada (S-21).",
+        "operationId": "elegir_opcion_api_v1_opciones_cancelacion__opcion_id__eleccion_post",
+        "parameters": [
+          {
+            "name": "opcion_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Opcion Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PedidoEleccion"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true,
+                  "title": "Response Elegir Opcion Api V1 Opciones Cancelacion  Opcion Id  Eleccion Post"
                 }
               }
             }
@@ -5890,6 +6085,22 @@
         "title": "PedidoCambioPersonal",
         "description": "Solo cambia lo que viene; ``sede_id: null`` explicito quita la sede."
       },
+      "PedidoCancelacion": {
+        "properties": {
+          "motivo": {
+            "type": "string",
+            "maxLength": 500,
+            "minLength": 1,
+            "title": "Motivo"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "motivo"
+        ],
+        "title": "PedidoCancelacion"
+      },
       "PedidoCierre": {
         "properties": {
           "efectivo_contado": {
@@ -6030,6 +6241,54 @@
           "nombre"
         ],
         "title": "PedidoDispositivo"
+      },
+      "PedidoEleccion": {
+        "properties": {
+          "eleccion": {
+            "type": "string",
+            "enum": [
+              "reembolso",
+              "cambio"
+            ],
+            "title": "Eleccion"
+          },
+          "funcion_destino_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Funcion Destino Id"
+          },
+          "asiento_ids": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "type": "array",
+                "maxItems": 100,
+                "minItems": 1
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Asiento Ids"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "eleccion"
+        ],
+        "title": "PedidoEleccion",
+        "description": "E07 §6: ``{eleccion: \"reembolso\"}`` o ``{eleccion: \"cambio\", funcion_destino_id,\nasiento_ids}``."
       },
       "PedidoFuncion": {
         "properties": {
@@ -6560,6 +6819,40 @@
           "nombre"
         ],
         "title": "PedidoRegistroPasskey"
+      },
+      "PedidoReprogramacion": {
+        "properties": {
+          "inicia_en": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Inicia En"
+          },
+          "sala_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sala Id"
+          },
+          "motivo": {
+            "type": "string",
+            "maxLength": 500,
+            "minLength": 1,
+            "title": "Motivo"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "inicia_en",
+          "motivo"
+        ],
+        "title": "PedidoReprogramacion"
       },
       "PedidoRitmo": {
         "properties": {
