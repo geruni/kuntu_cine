@@ -243,3 +243,15 @@ async def vencer(sesion: AsyncSession, entrada_ids: Sequence[UUID]) -> list[UUID
         {"e": list(entrada_ids)},
     )
     return list(filas.scalars())
+
+
+async def vivas_de_cuenta(sesion: AsyncSession, cuenta_id: UUID, funcion_ids: list[UUID]) -> int:
+    resultado = await sesion.execute(
+        text(
+            "SELECT count(*) FROM entrada WHERE cuenta_id = :c "
+            "AND funcion_id = ANY(CAST(:ids AS uuid[])) "
+            "AND estado IN ('vigente','en_reventa','usada')"
+        ),
+        {"c": cuenta_id, "ids": funcion_ids},
+    )
+    return int(resultado.scalar_one())

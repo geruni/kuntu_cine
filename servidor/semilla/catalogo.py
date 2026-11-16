@@ -4,9 +4,12 @@ reinicio (``ahora``), del que salen el dia D y las funciones con alias.
 ``funciones_alias(ahora)`` es pura: la usan la siembra y ``GET /api/prueba/semilla``, que recalcula
 los alias con el ``creado_en`` de las funciones sembradas (asi no hace falta guardarlos aparte).
 
-Preventas (``fn_preventa``, ``fn_preventa_futura`` y ``titicaca`` en la semana siguiente) llegan
-con T-037: hasta entonces son funciones ``programada`` sin preventa que no se venden por la web
-(duda 49).
+Preventas (T-037): ``fn_preventa`` (``titicaca``) queda con su preventa ya abierta y la funcion
+``en_preventa``; ``fn_preventa_futura`` queda ``programada`` con una preventa que abre en 1 h. V03
+§3.6 pone las dos en ``titicaca``, pero ``preventa_viva_uq`` (E06 §6) permite una sola preventa viva
+por pelicula: ``fn_preventa_futura`` usa ``casona``, que ninguna prueba ocupa (duda 59 de la
+verificadora, decidido con la persona a cargo; duda 204). ``titicaca`` no va en la cartelera
+general: su unica funcion es ``fn_preventa``.
 """
 
 from collections.abc import Sequence
@@ -20,6 +23,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from kuntur.catalogo import fachada as catalogo
 from kuntur.cuentas import fachada as cuentas
+from kuntur.fila import fachada as fila
 from kuntur.parametros import fachada as parametros
 from kuntur.precios import fachada as precios
 from semilla import cuentas as semilla_cuentas
@@ -97,6 +101,7 @@ class FuncionAlias:
     pelicula: str
     inicia_en: datetime
     estado: str
+    preventa: str | None = None  # 'abierta' | 'futura' (V03 §3.6)
 
 
 def _a_las(dia: date, hora: int, minuto: int = 0) -> datetime:
@@ -153,8 +158,8 @@ def funciones_alias(ahora: datetime) -> list[FuncionAlias]:
             "fn_tardia", "CUS", 2, "kuntur", _al_minuto(ahora - timedelta(minutes=30)), "en_curso"
         ),
         FuncionAlias("fn_programada", "LOL", 1, "quipu", nueve, "programada"),
-        FuncionAlias("fn_preventa_futura", "LOL", 2, "titicaca", nueve, "programada"),
-        FuncionAlias("fn_preventa", "LOL", 3, "titicaca", nueve, "programada"),
+        FuncionAlias("fn_preventa_futura", "LOL", 2, "casona", nueve, "programada", "futura"),
+        FuncionAlias("fn_preventa", "LOL", 3, "titicaca", nueve, "programada", "abierta"),
     ]
 
 
@@ -178,13 +183,14 @@ def _nueva(
     inicia_en: datetime,
     estado: str,
     idioma: str = "doblada",
+    con_preventa: bool = False,
 ) -> catalogo.FuncionNueva:
     sala = c.salas[f"{sede}-{sala_numero}"]
     t = catalogo.dominio.tiempos(
         inicia_en, POR_ALIAS[pelicula].duracion_min, c.publicidad, c.limpieza
     )
-    if estado == "programada" and pelicula == "titicaca":
-        venta_desde = inicia_en  # sin preventa no se vende por la web (duda 49)
+    if estado == "programada" and con_preventa:
+        venta_desde = inicia_en  # se vende por su preventa, no por venta_desde (duda 49)
     elif estado == "programada":
         venta_desde = catalogo.dominio.venta_desde_por_defecto(inicia_en)
     else:
@@ -289,24 +295,56 @@ async def sembrar_vacio(sesion: AsyncSession, ahora: datetime, entorno: cuentas.
 async def sembrar_base(sesion: AsyncSession, ahora: datetime, entorno: cuentas.Entorno) -> None:
     await _sedes_y_personal(sesion, ahora, entorno, SEDES)
     c = await _contexto(sesion, ahora, con_peliculas=True)
+    definiciones = funciones_alias(ahora)
     alias = [
-        _nueva(c, a.sede, a.sala, a.pelicula, a.inicia_en, a.estado) for a in funciones_alias(ahora)
+        _nueva(c, a.sede, a.sala, a.pelicula, a.inicia_en, a.estado, con_preventa=bool(a.preventa))
+        for a in definiciones
     ]
     fin_semana_siguiente = catalogo.dominio.inicio_semana_de_cine(
         ahora.astimezone(ZONA).date()
     ) + timedelta(days=13)
     generales = _cartelera(c, SEDES, fin_semana_siguiente, list(alias))
-    await catalogo.crear_funciones(sesion, [*alias, *generales], ahora)
+    ids = await catalogo.crear_funciones(sesion, [*alias, *generales], ahora)
+    gerencia = await _gerencia(sesion)
+    for a, funcion_id in zip(definiciones, ids, strict=False):
+        if a.preventa is None:
+            continue
+        abierta = a.preventa == "abierta"
+        await fila.crear_preventa(
+            sesion,
+            fila.PreventaNueva(
+                pelicula_id=c.peliculas[a.pelicula],
+                nombre=f"Preventa {POR_ALIAS[a.pelicula].titulo}",
+                # La abierta abrio al reiniciar; la futura abre en 1 h (V03 §3.6).
+                inicia_en=ahora if abierta else ahora + timedelta(hours=1),
+                ritmo_admision_por_min=60,
+                max_asientos_por_compra=await parametros.valor(sesion, "max_asientos_por_compra"),
+                max_asientos_por_cuenta=6,
+                funcion_ids=(funcion_id,),
+                estado="abierta" if abierta else "programada",
+            ),
+            gerencia,
+            ahora,
+        )
+
+
+async def _gerencia(sesion: AsyncSession) -> UUID:
+    """Quien figura como creador de las preventas de la semilla (``gerencia_comercial``)."""
+    correo = "gerente1@prueba.kuntur"
+    return (await cuentas.ids_de_cuentas(sesion, [correo]))[correo]
 
 
 CARGA_SEDES = [s for s in SEDES if s.codigo in ("LOL", "SMG")]
 CARGA_FUNCIONES = 160
 CARGA_CLIENTES = 25_000
+CARGA_PREVENTA_FUNCIONES = 130  # V03 §3.7: ≈ 19 500 asientos de salas regulares
+CARGA_PREVENTA_RITMO = 500
 
 
 async def sembrar_carga(sesion: AsyncSession, ahora: datetime, entorno: cuentas.Entorno) -> None:
-    """V03 §3.7: LOL y SMG, 160 funciones ``en_venta`` en salas regulares en 7 dias y 25 000
-    clientes. La preventa de ``titicaca`` llega con T-037."""
+    """V03 §3.7: LOL y SMG, 160 funciones ``en_venta`` en salas regulares en 7 dias, una preventa
+    de ``titicaca`` con 130 funciones (ritmo 500/min, cupo 2 000) que abre 2 min despues del
+    reinicio, y 25 000 clientes."""
     await _sedes_y_personal(sesion, ahora, entorno, CARGA_SEDES)
     c = await _contexto(sesion, ahora, con_peliculas=True)
     hoy = ahora.astimezone(ZONA).date()
@@ -324,8 +362,47 @@ async def sembrar_carga(sesion: AsyncSession, ahora: datetime, entorno: cuentas.
                     if not _se_cruza(f, funciones):
                         funciones.append(f)
     await catalogo.crear_funciones(sesion, funciones, ahora)
+    await _preventa_carga(sesion, c, ahora)
     correos = [f"carga{i:05d}@prueba.kuntur" for i in range(1, CARGA_CLIENTES + 1)]
     await cuentas.asegurar_clientes(sesion, correos, ahora)
+
+
+async def _preventa_carga(sesion: AsyncSession, c: _Contexto, ahora: datetime) -> None:
+    """Las funciones de la preventa van despues de las 160 generales (dia 8 en adelante), en las
+    salas regulares de LOL y SMG, sin cruzarse."""
+    hoy = ahora.astimezone(ZONA).date()
+    funciones: list[catalogo.FuncionNueva] = []
+    dia = hoy + timedelta(days=8)
+    while len(funciones) < CARGA_PREVENTA_FUNCIONES:
+        for hora in HORAS:
+            for sede in CARGA_SEDES:
+                for numero, tipo in sede.salas:
+                    if tipo != "regular" or len(funciones) >= CARGA_PREVENTA_FUNCIONES:
+                        continue
+                    inicia = datetime.combine(dia, hora, tzinfo=ZONA)
+                    f = _nueva(
+                        c, sede.codigo, numero, "titicaca", inicia, "programada", con_preventa=True
+                    )
+                    if not _se_cruza(f, funciones):
+                        funciones.append(f)
+        dia += timedelta(days=1)
+    ids = await catalogo.crear_funciones(sesion, funciones, ahora)
+    await fila.crear_preventa(
+        sesion,
+        fila.PreventaNueva(
+            pelicula_id=c.peliculas["titicaca"],
+            nombre="Preventa Guardianes del Titicaca",
+            inicia_en=ahora + timedelta(minutes=2),
+            ritmo_admision_por_min=CARGA_PREVENTA_RITMO,
+            max_asientos_por_compra=await parametros.valor(sesion, "max_asientos_por_compra"),
+            max_asientos_por_cuenta=await parametros.valor(
+                sesion, "preventa_max_asientos_por_cuenta"
+            ),
+            funcion_ids=tuple(ids),
+        ),
+        await _gerencia(sesion),
+        ahora,
+    )
 
 
 # --- GET /api/prueba/semilla -------------------------------------------------------------

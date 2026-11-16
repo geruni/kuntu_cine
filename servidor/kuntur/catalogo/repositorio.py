@@ -448,3 +448,75 @@ async def funciones_entre(sesion: AsyncSession, desde: datetime, hasta: datetime
         {"desde": desde, "hasta": hasta},
     )
     return list(filas)
+
+
+# --- preventas (T-037): la fila lee y mueve sus funciones por aqui -------------------------
+
+
+async def funciones_basicas(sesion: AsyncSession, ids: Sequence[UUID]) -> list[Row[Any]]:
+    filas = await sesion.execute(
+        text(
+            "SELECT id, pelicula_id, estado, preventa_id, inicia_en FROM funcion "
+            "WHERE id = ANY(CAST(:ids AS uuid[]))"
+        ),
+        {"ids": list(ids)},
+    )
+    return list(filas.all())
+
+
+async def asignar_preventa(
+    sesion: AsyncSession, funcion_ids: Sequence[UUID], preventa_id: UUID
+) -> list[UUID]:
+    filas = await sesion.execute(
+        text(
+            "UPDATE funcion SET preventa_id = :p WHERE id = ANY(CAST(:ids AS uuid[])) "
+            "AND estado = 'programada' AND (preventa_id IS NULL OR preventa_id = :p) RETURNING id"
+        ),
+        {"ids": list(funcion_ids), "p": preventa_id},
+    )
+    return [f.id for f in filas.all()]
+
+
+async def soltar_preventa(
+    sesion: AsyncSession, preventa_id: UUID, conservar: Sequence[UUID]
+) -> list[UUID]:
+    filas = await sesion.execute(
+        text(
+            "UPDATE funcion SET preventa_id = NULL WHERE preventa_id = :p "
+            "AND estado = 'programada' AND NOT (id = ANY(CAST(:ids AS uuid[]))) RETURNING id"
+        ),
+        {"ids": list(conservar), "p": preventa_id},
+    )
+    return [f.id for f in filas.all()]
+
+
+async def abrir_funciones_de_preventa(sesion: AsyncSession, preventa_id: UUID) -> int:
+    resultado = await sesion.execute(
+        text(
+            "UPDATE funcion SET estado = 'en_preventa' WHERE preventa_id = :p "
+            "AND estado = 'programada'"
+        ),
+        {"p": preventa_id},
+    )
+    return int(resultado.rowcount)  # type: ignore[attr-defined]
+
+
+async def funciones_de_preventas(
+    sesion: AsyncSession, preventa_ids: Sequence[UUID]
+) -> list[Row[Any]]:
+    filas = await sesion.execute(
+        text(
+            "SELECT id, preventa_id, estado, inicia_en FROM funcion "
+            "WHERE preventa_id = ANY(CAST(:ids AS uuid[])) ORDER BY inicia_en, id"
+        ),
+        {"ids": list(preventa_ids)},
+    )
+    return list(filas.all())
+
+
+async def funciones_con_preventa_de_pelicula(sesion: AsyncSession, pelicula_id: UUID) -> list[UUID]:
+    filas = await sesion.execute(
+        text("SELECT id FROM funcion WHERE pelicula_id = :p AND preventa_id IS NOT NULL"),
+        {"p": pelicula_id},
+    )
+    return [f.id for f in filas.all()]

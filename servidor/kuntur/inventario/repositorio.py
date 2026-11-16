@@ -39,6 +39,39 @@ async def conteos(sesion: AsyncSession, funcion_ids: list[UUID]) -> list[Row[Any
     return list(filas)
 
 
+async def libres_y_apartados(sesion: AsyncSession, funcion_ids: list[UUID]) -> Row[Any]:
+    """Entre todas las funciones: asientos ``libre`` y ``apartado`` (E09 §6.5)."""
+    return (
+        await sesion.execute(
+            text(
+                "SELECT count(*) FILTER (WHERE estado = 'libre') AS libres, "
+                "count(*) FILTER (WHERE estado = 'apartado') AS apartados "
+                "FROM asiento_funcion WHERE funcion_id = ANY(CAST(:ids AS uuid[]))"
+            ),
+            {"ids": funcion_ids},
+        )
+    ).one()
+
+
+async def apartados_de_cuenta(
+    sesion: AsyncSession, cuenta_id: UUID, funcion_ids: list[UUID]
+) -> int:
+    """Asientos que siguen ``apartado`` por apartados de la cuenta (activos, o convertidos en una
+    compra que aun no emite sus entradas)."""
+    return int(
+        (
+            await sesion.execute(
+                text(
+                    "SELECT count(*) FROM asiento_funcion af JOIN apartado ap "
+                    "ON ap.id = af.apartado_id WHERE af.estado = 'apartado' "
+                    "AND ap.cuenta_id = :c AND af.funcion_id = ANY(CAST(:ids AS uuid[]))"
+                ),
+                {"c": cuenta_id, "ids": funcion_ids},
+            )
+        ).scalar_one()
+    )
+
+
 # --- apartados (E06 §5, E09 §4) -----------------------------------------------------------
 
 

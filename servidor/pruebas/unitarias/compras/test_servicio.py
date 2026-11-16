@@ -41,9 +41,10 @@ def entorno(monkeypatch: pytest.MonkeyPatch) -> dict[str, Any]:
             raise ErrorDeNegocio("PASE_REQUERIDO")
 
     async def apartar(
-        _s: Any, funcion: Any, ids: Any, titular: Any, ambito: str, ahora: Any
+        _s: Any, funcion: Any, ids: Any, titular: Any, ambito: str, ahora: Any, limites: Any = None
     ) -> Any:
         estado["titular"] = titular
+        estado["limites"] = limites
         cambio = inventario.Cambio(ids[0], "apartado", 1)
         return inventario.Resultado(
             {"id": "x"}, funcion.id, [cambio], ahora + timedelta(seconds=480)

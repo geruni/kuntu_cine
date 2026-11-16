@@ -4,8 +4,11 @@ Todo el estado vive en Redis; cada operacion es un script Lua (``scripts.py``) q
 del ``Reloj`` como argumento. Aqui se arma cada llamada (claves, parametros, ambitos vivos) y se
 traduce su respuesta a la forma de E07 §5.
 
-Ambitos: ``general`` siempre existe y esta abierto. Las preventas (``preventa-<id>``) llegan con
-T-037: ``ambitos_vivos`` y ``existe_ambito`` son los puntos donde las suma.
+Ambitos: ``general`` siempre existe y esta abierto. Una preventa (``preventa-<id>``) existe si
+esta en la tabla ``preventa``; tiene ambito propio mientras esta ``programada``, ``abierta`` o
+``agotada`` (E09 §6.1). Su estado en Redis lo crea ``preventas.sembrar`` y, si falta (Redis
+reiniciado), se vuelve a crear desde PostgreSQL al primer uso o en el siguiente ciclo de
+``admitir_fila``.
 
 Sin Redis (E09 §6.6, CB-37): las rutas de la fila responden ``503`` con ``Retry-After: 5``. La
 verificacion del pase falla cerrada en una preventa y abierta en ``general`` (PostgreSQL sigue
@@ -13,7 +16,7 @@ impidiendo la doble venta).
 """
 
 import re
-from collections.abc import Sequence
+from collections.abc import Awaitable, Callable, Sequence
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from typing import Any
@@ -23,7 +26,7 @@ import structlog
 from redis.exceptions import RedisError
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from kuntur.fila import scripts
+from kuntur.fila import repositorio, scripts
 from kuntur.parametros import fachada as parametros
 from kuntur.plataforma.errores import ErrorDeNegocio, ServicioNoDisponible
 from kuntur.plataforma.reloj import en_lima
@@ -66,28 +69,51 @@ def _de_ms(ms: float) -> datetime:
 # --- ambitos -------------------------------------------------------------------------------
 
 
-def ambito_de(preventa_id: UUID | None) -> str:
-    """E09 §6.1. Sin la tabla de preventas (T-037), una funcion con preventa usa su ambito
-    ``preventa-<id>`` y las demas el ``general``. T-037 mira tambien el estado de la preventa."""
-    return GENERAL if preventa_id is None else f"preventa-{preventa_id}"
+def ambito_de_preventa(preventa_id: UUID) -> str:
+    return f"preventa-{preventa_id}"
+
+
+def preventa_de_ambito(ambito: str) -> UUID | None:
+    """El id de la preventa de un ambito bien formado; ``None`` en ``general`` o mal formado."""
+    if ambito == GENERAL or _PATRON_AMBITO.fullmatch(ambito) is None:
+        return None
+    return UUID(ambito.removeprefix("preventa-"))
+
+
+async def ambito_de(sesion: AsyncSession, preventa_id: UUID | None) -> str:
+    """E09 §6.1: con preventa ``programada``, ``abierta`` o ``agotada`` → ``preventa-<id>``; si no
+    (``cerrada`` o sin preventa) → ``general``. El estado se lee de la base en cada llamada."""
+    if preventa_id is None:
+        return GENERAL
+    estado_preventa = await repositorio.estado_de(sesion, preventa_id)
+    return ambito_de_preventa(preventa_id) if estado_preventa in repositorio.VIVAS else GENERAL
 
 
 async def ambitos_vivos(sesion: AsyncSession) -> list[str]:
-    """Ambitos cuyo cupo se reparte (E09 §6.1). T-037 suma las preventas ``abierta``,
-    ``programada`` y ``agotada``."""
-    del sesion
-    return [GENERAL]
+    """Ambitos cuyo cupo se reparte (E09 §6.1): ``general`` y las preventas ``programada``,
+    ``abierta`` y ``agotada``."""
+    return [GENERAL, *(ambito_de_preventa(p.id) for p in await repositorio.vivas(sesion))]
+
+
+async def preventa_del_ambito(sesion: AsyncSession, ambito: str) -> Any:
+    """La fila de ``preventa`` del ambito, o ``None`` (``general`` o inexistente)."""
+    preventa_id = preventa_de_ambito(ambito)
+    return None if preventa_id is None else await repositorio.obtener(sesion, preventa_id)
 
 
 async def existe_ambito(sesion: AsyncSession, ambito: str) -> bool:
-    """``general`` siempre; una preventa, cuando exista su tabla (T-037)."""
-    del sesion
-    return _PATRON_AMBITO.fullmatch(ambito) is not None and ambito == GENERAL
+    """``general`` siempre; una preventa, si esta en la tabla (en cualquier estado)."""
+    return ambito == GENERAL or await preventa_del_ambito(sesion, ambito) is not None
 
 
-async def _exigir_ambito(sesion: AsyncSession, ambito: str) -> None:
-    if not await existe_ambito(sesion, ambito):
+async def _exigir_ambito(sesion: AsyncSession, ambito: str) -> Any:
+    """Devuelve la preventa del ambito (``None`` en ``general``)."""
+    if ambito == GENERAL:
+        return None
+    preventa = await preventa_del_ambito(sesion, ambito)
+    if preventa is None:
         raise ErrorDeNegocio("NO_ENCONTRADO", "No existe esa fila.")
+    return preventa
 
 
 # --- parametros ----------------------------------------------------------------------------
@@ -162,8 +188,7 @@ def estado_fila(
     return {
         "ambito": ambito,
         "estado": estado.get("estado", "abierta"),
-        # La pausa por falta de asientos libres llega con las preventas (T-037, E09 §6.5).
-        "en_pausa": False,
+        "en_pausa": estado.get("en_pausa") == "1",  # E09 §6.5; lo escribe tick (duda 203)
         "abre_en": en_lima(_de_ms(abre_en_ms)) if abre_en_ms > 0 else None,
         "admitidos_hasta": _entero(estado.get("admitidos_hasta")),
         "ritmo_por_min": _entero(estado.get("ritmo_por_min")),
@@ -194,12 +219,49 @@ def turno(
     }
 
 
+# --- estado de una preventa en Redis (E06 §6) ---------------------------------------------
+
+
+class SinEstado(ErrorDeNegocio):
+    """El script no encontro ``kc:fila:<ambito>:estado`` (o la preventa esta cerrada en Redis).
+    Para quien llama sin PostgreSQL es ``NO_ENCONTRADO``; con PostgreSQL, se reconstruye."""
+
+    def __init__(self) -> None:
+        super().__init__("NO_ENCONTRADO", "No existe esa fila.")
+
+
+async def sembrar(redis: Any, preventa: Any, ahora: datetime) -> str:
+    """Copia la configuracion de la preventa a su estado en Redis (o lo crea). Devuelve el
+    estado que queda en Redis. Sin Redis → ``503``."""
+    ambito = ambito_de_preventa(preventa.id)
+    return _texto(
+        await _ejecutar(
+            redis,
+            scripts.SEMBRAR,
+            [clave(ambito, "estado"), clave(ambito, "seq")],
+            [
+                preventa.estado,
+                str(_ms(preventa.inicia_en)),
+                str(preventa.ritmo_admision_por_min),
+                str(preventa.max_activos),
+                str(_ms(ahora)),
+            ],
+        )
+    )
+
+
 # --- operaciones de la API -----------------------------------------------------------------
 
 
-async def _preparar(sesion: AsyncSession, ambito: str) -> tuple[Configuracion, list[str]]:
-    await _exigir_ambito(sesion, ambito)
-    return await configuracion(sesion), await ambitos_vivos(sesion)
+async def _preparar(sesion: AsyncSession, ambito: str) -> tuple[Configuracion, list[str], Any]:
+    preventa = await _exigir_ambito(sesion, ambito)
+    return await configuracion(sesion), await ambitos_vivos(sesion), preventa
+
+
+def _exigir_turnos(preventa: Any) -> None:
+    """Una preventa cerrada no da turnos: sus funciones ya estan en ``general`` (E09 §6.1)."""
+    if preventa is not None and preventa.estado == "cerrada":
+        raise ErrorDeNegocio("NO_ENCONTRADO", "Esa fila ya cerro.")
 
 
 async def unirse_en(
@@ -219,7 +281,7 @@ async def unirse_en(
     )
     tipo = _texto(respuesta[0])
     if tipo == "NO_EXISTE":
-        raise ErrorDeNegocio("NO_ENCONTRADO", "No existe esa fila.")
+        raise SinEstado
     if tipo == "AGOTADA":
         raise ErrorDeNegocio("FILA_AGOTADA")
     return turno(ambito, respuesta, cfg, ahora)
@@ -242,25 +304,51 @@ async def mio_en(
         _claves(ambito, vivos),
         _argumentos(ambito, cfg, ahora, None, str(cuenta_id)),
     )
-    if _texto(respuesta[0]) in ("NO_EXISTE", "NINGUNO"):
+    tipo = _texto(respuesta[0])
+    if tipo == "NO_EXISTE":
+        raise SinEstado
+    if tipo == "NINGUNO":
         raise ErrorDeNegocio("NO_ENCONTRADO", "No tiene turno en esta fila.")
     return turno(ambito, respuesta, cfg, ahora)
+
+
+async def _con_estado[T](
+    redis: Any, preventa: Any, ahora: datetime, operacion: Callable[[], Awaitable[T]]
+) -> T:
+    """Corre la operacion; si a la preventa le falta su estado en Redis (preventa recien creada
+    sin Redis, o Redis reiniciado), lo reconstruye desde PostgreSQL y la repite una vez."""
+    try:
+        return await operacion()
+    except SinEstado:
+        if preventa is None:
+            raise
+        await sembrar(redis, preventa, ahora)
+        return await operacion()
 
 
 async def unirse(
     sesion: AsyncSession, redis: Any, ambito: str, cuenta_id: UUID, ahora: datetime
 ) -> dict[str, Any]:
     """``POST /filas/{ambito}/turnos``. Repetirla devuelve el mismo turno (RN-41)."""
-    cfg, vivos = await _preparar(sesion, ambito)
-    return await unirse_en(redis, ambito, cuenta_id, cfg, vivos, ahora)
+    cfg, vivos, preventa = await _preparar(sesion, ambito)
+    _exigir_turnos(preventa)
+    return await _con_estado(
+        redis,
+        preventa,
+        ahora,
+        lambda: unirse_en(redis, ambito, cuenta_id, cfg, vivos, ahora),
+    )
 
 
 async def mio(
     sesion: AsyncSession, redis: Any, ambito: str, cuenta_id: UUID, ahora: datetime
 ) -> dict[str, Any]:
     """``GET /filas/{ambito}/turnos/mio``."""
-    cfg, vivos = await _preparar(sesion, ambito)
-    return await mio_en(redis, ambito, cuenta_id, cfg, vivos, ahora)
+    cfg, vivos, preventa = await _preparar(sesion, ambito)
+    _exigir_turnos(preventa)
+    return await _con_estado(
+        redis, preventa, ahora, lambda: mio_en(redis, ambito, cuenta_id, cfg, vivos, ahora)
+    )
 
 
 async def salir(sesion: AsyncSession, redis: Any, ambito: str, cuenta_id: UUID) -> None:
@@ -270,14 +358,18 @@ async def salir(sesion: AsyncSession, redis: Any, ambito: str, cuenta_id: UUID) 
 
 
 async def estado(sesion: AsyncSession, redis: Any, ambito: str, ahora: datetime) -> dict[str, Any]:
-    """``GET /filas/{ambito}/estado`` (publico)."""
-    cfg, _ = await _preparar(sesion, ambito)
-    respuesta = await _ejecutar(
-        redis, scripts.ESTADO, _claves(ambito), _argumentos(ambito, cfg, ahora, None, "")
-    )
-    if _texto(respuesta[0]) == "NO_EXISTE":
-        raise ErrorDeNegocio("NO_ENCONTRADO", "No existe esa fila.")
-    return estado_fila(ambito, _hash(respuesta[1]), cfg, ahora)
+    """``GET /filas/{ambito}/estado`` (publico). Una preventa cerrada responde ``cerrada``."""
+    cfg, _, preventa = await _preparar(sesion, ambito)
+
+    async def leer() -> dict[str, Any]:
+        respuesta = await _ejecutar(
+            redis, scripts.ESTADO, _claves(ambito), _argumentos(ambito, cfg, ahora, None, "")
+        )
+        if _texto(respuesta[0]) == "NO_EXISTE":
+            raise SinEstado
+        return estado_fila(ambito, _hash(respuesta[1]), cfg, ahora)
+
+    return await _con_estado(redis, preventa, ahora, leer)
 
 
 # --- admision (trabajo admitir_fila) ---------------------------------------------------------
@@ -292,12 +384,19 @@ async def tick(
     *,
     ritmo_por_min: int | None = None,
     en_pausa: bool = False,
+    retener: bool = False,
 ) -> int:
     """E09 §6.4 para un ambito. Devuelve cuantos admitio. En ``general`` el ritmo es el
-    parametro; en una preventa, el que el trabajo leyo de PostgreSQL en este ciclo (T-037)."""
+    parametro; en una preventa, el que el trabajo leyo de PostgreSQL en este ciclo, y es
+    obligatorio. ``retener``: no admitir en este ciclo (PostgreSQL aun no confirmo la apertura)."""
+    if ambito != GENERAL and ritmo_por_min is None:
+        raise ValueError("en una preventa el ritmo es obligatorio")
     respuesta = await redis.register_script(scripts.TICK)(
         keys=_claves(ambito, vivos),
-        args=_argumentos(ambito, cfg, ahora, ritmo_por_min, "1" if en_pausa else "0"),
+        args=[
+            *_argumentos(ambito, cfg, ahora, ritmo_por_min, "1" if en_pausa else "0"),
+            "1" if retener else "0",
+        ],
     )
     return int(_texto(respuesta[1]))
 

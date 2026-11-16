@@ -20,9 +20,12 @@ from kuntur.plataforma.reloj import Reloj
 from kuntur.plataforma.vivo import Autorizador, IdentidadVivo
 
 
-async def _exigir_acceso(redis: Any, usuario: Usuario, funcion: Any, ahora: datetime) -> None:
+async def _exigir_acceso(
+    sesion: AsyncSession, redis: Any, usuario: Usuario, funcion: Any, ahora: datetime
+) -> None:
     if usuario.es_cliente:
-        await fila.exigir_pase(redis, fila.ambito_de(funcion.preventa_id), usuario.cuenta_id, ahora)
+        ambito = await fila.ambito_de(sesion, funcion.preventa_id)
+        await fila.exigir_pase(redis, ambito, usuario.cuenta_id, ahora)
     else:
         exigir_permiso(usuario, "taquilla.vender", funcion.sede_id)
 
@@ -33,7 +36,7 @@ async def mapa(
     funcion = await catalogo.obtener_funcion(sesion, funcion_id)
     if funcion is None:
         raise ErrorDeNegocio("NO_ENCONTRADO", "No existe esa funcion.")
-    await _exigir_acceso(redis, usuario, funcion, ahora)
+    await _exigir_acceso(sesion, redis, usuario, funcion, ahora)
     cuenta = usuario.cuenta_id if usuario.es_cliente else None
     return await inventario.mapa(sesion, funcion, cuenta, ahora)
 
@@ -52,7 +55,7 @@ async def sugerencias(
     funcion = await catalogo.obtener_funcion(sesion, funcion_id)
     if funcion is None:
         raise ErrorDeNegocio("NO_ENCONTRADO", "No existe esa funcion.")
-    await _exigir_acceso(redis, usuario, funcion, ahora)
+    await _exigir_acceso(sesion, redis, usuario, funcion, ahora)
     return await inventario.sugerir(
         sesion, funcion, cantidad, preferencia, presupuesto_centimos, ahora
     )
@@ -67,8 +70,12 @@ def autorizador_funcion(bd: BaseDatos, redis: Any, reloj: Reloj) -> Autorizador:
             raise ErrorDeNegocio("SIN_PERMISO")
         async with bd.transaccion() as sesion:
             funcion = await catalogo.obtener_funcion(sesion, UUID(funcion_id))
-        if funcion is None:
-            raise ErrorDeNegocio("NO_ENCONTRADO", "No existe esa funcion.")
-        await _exigir_acceso(redis, usuario, funcion, reloj.ahora())
+            if funcion is None:
+                raise ErrorDeNegocio("NO_ENCONTRADO", "No existe esa funcion.")
+            ambito = await fila.ambito_de(sesion, funcion.preventa_id)
+        if usuario.es_cliente:
+            await fila.exigir_pase(redis, ambito, usuario.cuenta_id, reloj.ahora())
+        else:
+            exigir_permiso(usuario, "taquilla.vender", funcion.sede_id)
 
     return autorizar

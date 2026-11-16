@@ -157,6 +157,10 @@ async def reiniciar(
         await parametros.restablecer(sesion, ahora=ahora)
         for sembrar in SEMBRADORES[escenario]:
             await sembrar(sesion, ahora, entorno)
+    # Despues del COMMIT: el estado en Redis de las preventas de la semilla (fn_preventa,
+    # fn_preventa_futura, la del escenario carga).
+    async with bd.transaccion() as sesion:
+        await fila.sembrar_vivas(sesion, redis, ahora)
     return {"escenario": escenario, "generado_en": en_lima(ahora)}
 
 
@@ -166,11 +170,28 @@ async def semilla(bd: BaseDatos) -> dict[str, Any]:
         return await semilla_catalogo.ids(sesion)
 
 
-async def crear_funcion(bd: BaseDatos, reloj: Reloj, pedido: dict[str, Any]) -> dict[str, Any]:
+CREADOR_PREVENTAS = "gerente1@prueba.kuntur"  # gerencia_comercial (E10 §4); V03 §3.5
+
+
+async def creador_de_preventas(sesion: AsyncSession) -> UUID:
+    ids = await cuentas.ids_de_cuentas(sesion, [CREADOR_PREVENTAS])
+    if CREADOR_PREVENTAS not in ids:
+        raise ErrorDeNegocio("NO_ENCONTRADO", "Falta la cuenta de gerencia de la semilla.")
+    return ids[CREADOR_PREVENTAS]
+
+
+async def crear_funcion(
+    bd: BaseDatos, redis: Any, reloj: Reloj, pedido: dict[str, Any]
+) -> dict[str, Any]:
     """``POST /api/prueba/funciones``: una funcion en el estado pedido, a cualquier hora, que
-    respeta RN-02 y RN-03 (V03 §2). Las preventas llegan con T-037."""
-    if pedido.get("preventa") is not None:
-        raise ErrorDeNegocio("VALIDACION", "Las preventas llegan con T-037.")
+    respeta RN-02 y RN-03 (V03 §2).
+
+    Con ``preventa``, cada llamada crea una preventa nueva de la pelicula con esa sola funcion,
+    ``programada`` para abrir en ``ahora + preventa.inicia_en_seg`` (duda 71 de la verificadora).
+    La funcion debe pedirse ``programada`` (si no, ``ESTADO_INVALIDO``, como en E07 §5), y la
+    pelicula no puede tener otra preventa viva. La abre el primer script de la fila o
+    ``admitir_fila`` (E09 §6.3), que pasa la funcion a ``en_preventa``."""
+    datos_preventa = pedido.get("preventa")
     ahora = reloj.ahora()
     async with bd.transaccion() as sesion:
         salas = await catalogo.salas_por_codigo(sesion)
@@ -184,7 +205,7 @@ async def crear_funcion(bd: BaseDatos, reloj: Reloj, pedido: dict[str, Any]) -> 
         except ValueError:
             raise ErrorDeNegocio("NO_ENCONTRADO", "No existe esa pelicula.") from None
         inicia_en = ahora + timedelta(seconds=pedido["inicia_en_seg"])
-        estado = pedido.get("estado") or "en_venta"
+        estado = pedido.get("estado") or ("programada" if datos_preventa else "en_venta")
         nueva = await catalogo.preparar_funcion(
             sesion,
             pelicula_id=pelicula_id,
@@ -197,10 +218,28 @@ async def crear_funcion(bd: BaseDatos, reloj: Reloj, pedido: dict[str, Any]) -> 
         )
         funcion_id = await catalogo.insertar_una(sesion, nueva, ahora)
         asientos = await catalogo.asientos_de_sala(sesion, sala.id)
+        preventa = None
+        if datos_preventa:
+            preventa = await fila.crear_preventa(
+                sesion,
+                fila.PreventaNueva(
+                    pelicula_id=pelicula_id,
+                    nombre=f"Preventa de prueba {str(funcion_id)[-6:]}",
+                    inicia_en=ahora + timedelta(seconds=datos_preventa["inicia_en_seg"]),
+                    ritmo_admision_por_min=datos_preventa["ritmo_admision_por_min"],
+                    max_asientos_por_compra=datos_preventa["max_asientos_por_compra"],
+                    max_asientos_por_cuenta=datos_preventa["max_asientos_por_cuenta"],
+                    funcion_ids=(funcion_id,),
+                ),
+                await creador_de_preventas(sesion),
+                ahora,
+            )
+    if preventa is not None:
+        await fila.sembrar(redis, preventa, ahora)
     return {
         "funcion_id": str(funcion_id),
-        "preventa_id": None,
-        "ambito_fila": "general",
+        "preventa_id": None if preventa is None else str(preventa.id),
+        "ambito_fila": "general" if preventa is None else fila.ambito_de_preventa(preventa.id),
         "asientos": asientos,
     }
 
@@ -459,13 +498,12 @@ async def compra_completada(
             a.etiqueta: a.id for a in await catalogo.plano_de_sala(sesion, funcion.sala_id)
         }
         duracion = await parametros.valor(sesion, "pase_duracion_seg")
+        ambito = await fila.ambito_de(sesion, funcion.preventa_id)
     faltan = [e for e in etiquetas if e not in por_etiqueta]
     if faltan:
         raise ErrorDeNegocio("VALIDACION", f"Etiquetas desconocidas: {faltan}")
     cuenta_id: UUID = pedido["cuenta_id"]
-    await fila.otorgar_pases(
-        redis, fila.ambito_de(funcion.preventa_id), [cuenta_id], ahora + timedelta(seconds=duracion)
-    )
+    await fila.otorgar_pases(redis, ambito, [cuenta_id], ahora + timedelta(seconds=duracion))
     usuario = cuentas.Usuario(
         cuenta_id=cuenta_id, sesion_id=uuid6.uuid7(), tipo="cliente", rol="cliente",
         sede_id=None, mfa_verificado_en=None, debe_cambiar_contrasena=False,

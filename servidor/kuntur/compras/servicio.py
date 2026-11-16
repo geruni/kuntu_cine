@@ -17,6 +17,7 @@ from kuntur.caja import fachada as caja
 from kuntur.catalogo import fachada as catalogo
 from kuntur.compras import dominio, flujo, repositorio
 from kuntur.cuentas.fachada import Usuario, exigir_permiso
+from kuntur.entradas import fachada as entradas
 from kuntur.fila import fachada as fila
 from kuntur.inventario import fachada as inventario
 from kuntur.pagos import fachada as pagos
@@ -42,6 +43,29 @@ async def _funcion(sesion: AsyncSession, funcion_id: UUID) -> Any:
     return funcion
 
 
+async def _limites(
+    sesion: AsyncSession, funcion: Any, cuenta_id: UUID | None
+) -> inventario.LimitesPreventa | None:
+    """E09 §3 reglas 1 y 2 en una preventa viva. Con cuenta, cuenta sus entradas vivas y sus
+    asientos apartados (activos o en una compra sin emitir) en las funciones de la misma pelicula
+    con preventa (CB-39).
+
+    Compras concurrentes de la misma cuenta: un candado de transaccion por (cuenta, pelicula) hace
+    que la segunda cuente lo que aparto la primera. Se toma antes que cualquier otro bloqueo (el
+    orden de E03 §8 empieza despues) y solo lo toma ``apartar``, asi que no forma ciclos."""
+    lim = await fila.limites_de_preventa(sesion, funcion.preventa_id)
+    if lim is None:
+        return None
+    if cuenta_id is None:
+        return inventario.LimitesPreventa(lim.max_asientos_por_compra)
+    await repositorio.candado_cuenta_pelicula(sesion, cuenta_id, lim.pelicula_id)
+    funciones = await catalogo.funciones_con_preventa_de_pelicula(sesion, lim.pelicula_id)
+    ya = await entradas.vivas_de_cuenta(
+        sesion, cuenta_id, funciones
+    ) + await inventario.asientos_apartados_de_cuenta(sesion, cuenta_id, funciones)
+    return inventario.LimitesPreventa(lim.max_asientos_por_compra, lim.max_asientos_por_cuenta, ya)
+
+
 async def apartar(
     sesion: AsyncSession,
     redis: Any,
@@ -56,7 +80,7 @@ async def apartar(
     # E09 §4.1: primero la venta del canal, despues el pase.
     if not catalogo.dominio.venta_web_abierta(funcion.estado, funcion.inicia_en, ahora):
         raise ErrorDeNegocio("VENTA_CERRADA")
-    ambito = fila.ambito_de(funcion.preventa_id)
+    ambito = await fila.ambito_de(sesion, funcion.preventa_id)
     await fila.exigir_pase(redis, ambito, usuario.cuenta_id, ahora)
     resultado = await inventario.apartar(
         sesion,
@@ -65,6 +89,7 @@ async def apartar(
         inventario.Titular("web", cuenta_id=usuario.cuenta_id),
         ambito,
         ahora,
+        await _limites(sesion, funcion, usuario.cuenta_id),
     )
     gracia = await parametros.valor(sesion, "pago_gracia_seg")
     posterior = Posterior(
@@ -95,8 +120,9 @@ async def _apartar_en_taquilla(
         funcion,
         asiento_ids,
         inventario.Titular("taquilla", turno_caja_id=turno.id),
-        fila.ambito_de(funcion.preventa_id),
+        await fila.ambito_de(sesion, funcion.preventa_id),
         ahora,
+        await _limites(sesion, funcion, None),
     )
     posterior = Posterior(
         canal=f"funcion:{funcion.id}", cambios=[c.a_json() for c in resultado.cambios]

@@ -16,6 +16,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from kuntur.cartelera import dominio, repositorio
 from kuntur.catalogo.fachada import dominio as catalogo
+from kuntur.fila import fachada as fila
 from kuntur.parametros import fachada as parametros
 from kuntur.plataforma.dinero import a_texto
 from kuntur.plataforma.errores import ErrorDeNegocio
@@ -172,11 +173,10 @@ async def ficha(
         sesion, ahora=ahora, pelicula_id=pelicula_id, sede_id=sede_id, desde=desde, hasta=hasta
     )
     calc = await precios.calculadora(sesion, ahora)
-    # Las preventas llegan con T-037: hasta entonces no hay ninguna.
     return {
         "pelicula": vista_pelicula(p),
         "funciones": [resumen(f, ahora, calc) for f in filas],
-        "preventa": None,
+        "preventa": await fila.preventa_de_pelicula(sesion, pelicula_id),
     }
 
 
@@ -245,13 +245,18 @@ async def detalle(sesion: AsyncSession, funcion_id: UUID, ahora: datetime) -> di
         if not tabla
         else {dominio.clase_de_sala(f.sala_tipo): {t: a_texto(c) for t, c in tabla.items()}}
     )
+    lim = await fila.limites_de_preventa(sesion, f.preventa_id)
     return {
         **resumen(f, ahora, calc),
-        "ambito_fila": "general" if f.preventa_id is None else f"preventa-{f.preventa_id}",
+        "ambito_fila": await fila.ambito_de(sesion, f.preventa_id),
         "precios": por_clase,
         "limites": {
-            "max_asientos_por_compra": await parametros.valor(sesion, "max_asientos_por_compra"),
-            "max_asientos_por_cuenta": None,  # solo en preventa (T-037)
+            "max_asientos_por_compra": (
+                await parametros.valor(sesion, "max_asientos_por_compra")
+                if lim is None
+                else lim.max_asientos_por_compra
+            ),
+            "max_asientos_por_cuenta": None if lim is None else lim.max_asientos_por_cuenta,
         },
         "aviso_menores": dominio.aviso_menores(f.clasificacion),
     }

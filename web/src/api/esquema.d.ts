@@ -1274,6 +1274,75 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/admin/preventas": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Listar Preventas */
+        get: operations["listar_preventas_api_v1_admin_preventas_get"];
+        put?: never;
+        /** Crear Preventa */
+        post: operations["crear_preventa_api_v1_admin_preventas_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/preventas/{preventa_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Modificar Preventa */
+        patch: operations["modificar_preventa_api_v1_admin_preventas__preventa_id__patch"];
+        trace?: never;
+    };
+    "/api/v1/admin/preventas/{preventa_id}/ritmo": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Cambiar Ritmo */
+        put: operations["cambiar_ritmo_api_v1_admin_preventas__preventa_id__ritmo_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/preventas/{preventa_id}/cierre": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Cerrar Preventa */
+        post: operations["cerrar_preventa_api_v1_admin_preventas__preventa_id__cierre_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/entradas/llaves-publicas": {
         parameters: {
             query?: never;
@@ -1574,6 +1643,23 @@ export interface components {
             popularidad_estimada?: number | string | null;
             /** Activa */
             activa?: boolean | null;
+        };
+        /** CambioPreventa */
+        CambioPreventa: {
+            /** Pelicula Id */
+            pelicula_id?: string | null;
+            /** Nombre */
+            nombre?: string | null;
+            /** Inicia En */
+            inicia_en?: string | null;
+            /** Ritmo Admision Por Min */
+            ritmo_admision_por_min?: number | null;
+            /** Max Asientos Por Compra */
+            max_asientos_por_compra?: number | null;
+            /** Max Asientos Por Cuenta */
+            max_asientos_por_cuenta?: number | null;
+            /** Funcion Ids */
+            funcion_ids?: string[] | null;
         };
         /** CambioSala */
         CambioSala: {
@@ -1897,6 +1983,29 @@ export interface components {
              */
             popularidad_estimada: number | string;
         };
+        /** PedidoPreventa */
+        PedidoPreventa: {
+            /**
+             * Pelicula Id
+             * Format: uuid
+             */
+            pelicula_id: string;
+            /** Nombre */
+            nombre: string;
+            /**
+             * Inicia En
+             * Format: date-time
+             */
+            inicia_en: string;
+            /** Ritmo Admision Por Min */
+            ritmo_admision_por_min: number;
+            /** Max Asientos Por Compra */
+            max_asientos_por_compra: number;
+            /** Max Asientos Por Cuenta */
+            max_asientos_por_cuenta: number;
+            /** Funcion Ids */
+            funcion_ids: string[];
+        };
         /** PedidoPublicacion */
         PedidoPublicacion: {
             /**
@@ -1948,6 +2057,11 @@ export interface components {
             authenticatorAttachment?: string | null;
             /** Nombre */
             nombre: string;
+        };
+        /** PedidoRitmo */
+        PedidoRitmo: {
+            /** Ritmo Admision Por Min */
+            ritmo_admision_por_min: number;
         };
         /** PedidoSala */
         PedidoSala: {
@@ -4904,6 +5018,170 @@ export interface operations {
             header?: never;
             path: {
                 ambito: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    listar_preventas_api_v1_admin_preventas_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+        };
+    };
+    crear_preventa_api_v1_admin_preventas_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PedidoPreventa"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    modificar_preventa_api_v1_admin_preventas__preventa_id__patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                preventa_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CambioPreventa"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    cambiar_ritmo_api_v1_admin_preventas__preventa_id__ritmo_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                preventa_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PedidoRitmo"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    cerrar_preventa_api_v1_admin_preventas__preventa_id__cierre_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                preventa_id: string;
             };
             cookie?: never;
         };

@@ -281,3 +281,11 @@ async def regularizaciones_vencidas(sesion: AsyncSession, ahora: datetime, n: in
         {"ahora": ahora, "n": n},
     )
     return list(filas.scalars())
+
+
+async def candado_cuenta_pelicula(sesion: AsyncSession, cuenta_id: UUID, pelicula_id: UUID) -> None:
+    """Candado de transaccion por (cuenta, pelicula): limite por cuenta en preventa (E09 §3)."""
+    await sesion.execute(
+        text("SELECT pg_advisory_xact_lock(hashtext(:c))"),
+        {"c": f"preventa_cuenta:{cuenta_id}:{pelicula_id}"},
+    )
