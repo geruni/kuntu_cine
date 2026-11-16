@@ -1,17 +1,26 @@
-// Área `gestion` (E03 §10). Sus pantallas llegan en tareas posteriores de G01; hasta entonces
-// solo se carga bajo demanda y lleva de vuelta a la cartelera.
-import { Link } from 'react-router'
+// Área `gestion` (E03 §10, E12 §3). Sus pantallas se cargan bajo demanda (rutas.tsx); la portada
+// (`/gestion`) va aparte, en Portada.tsx. Por ahora: el aforo en vivo del supervisor (T-035); las
+// demás pantallas de E12 §3 llegan en otras tareas.
+import { Navigate, Route, Routes } from 'react-router'
 
-import { Titulo } from '../../componentes/Titulo'
+import { AccesoPersonal } from '../../componentes/personal/AccesoPersonal'
+import { MarcoPersonal } from '../../componentes/personal/Marco'
+import { Aforo } from './aforo/Aforo'
 
 export function Area() {
   return (
-    <main id="principal" className="contenido">
-      <Titulo texto="Gestión">Gestión</Titulo>
-      <p>Esta área de Kuntur Cines todavía no está disponible. Aquí estará las pantallas de gestión.</p>
-      <p>
-        <Link to="/">Ir a la cartelera</Link>
-      </p>
-    </main>
+    <Routes>
+      <Route
+        path="aforo"
+        element={
+          <MarcoPersonal area="Gestión" ancho>
+            <AccesoPersonal area="Gestión">
+              <Aforo />
+            </AccesoPersonal>
+          </MarcoPersonal>
+        }
+      />
+      <Route path="*" element={<Navigate to="/gestion" replace />} />
+    </Routes>
   )
 }

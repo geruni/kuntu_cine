@@ -1,0 +1,19 @@
+/* Tablero de aforo (E12 §3). Va en su propio trozo. */
+.tablero-aforo { gap: 16px; }
+.bloque-aforo { display: flex; flex-direction: column; gap: 10px; background: var(--superficie); border: 1px solid var(--borde); border-radius: var(--radio); padding: 14px; }
+.tabla-desplazable { overflow-x: auto; overscroll-behavior-x: contain; }
+.tabla-desplazable:focus-visible { outline: 2px solid var(--foco); outline-offset: 2px; }
+.tabla { width: 100%; border-collapse: collapse; font-size: 0.95rem; }
+.tabla th, .tabla td { text-align: left; padding: 10px 8px; border-bottom: 1px solid var(--borde); vertical-align: middle; white-space: nowrap; }
+.tabla thead th { font-size: 0.85rem; color: var(--texto-2); font-weight: 600; }
+.tabla tbody th { font-weight: 700; }
+.tabla .cifra { font-variant-numeric: tabular-nums; }
+.tabla tr.en-alerta { background: var(--error-fondo); }
+.tabla tr.en-alerta th:first-child { box-shadow: inset 4px 0 0 var(--error); }
+.marca-alerta { color: var(--error); font-weight: 700; }
+.barra-aforo { display: inline-block; width: 64px; height: 8px; border-radius: 4px; background: var(--seleccion); border: 1px solid var(--borde-fuerte); margin-right: 8px; vertical-align: middle; overflow: hidden; }
+.barra-aforo span { display: block; height: 100%; background: var(--accion); }
+.en-alerta .barra-aforo span { background: var(--error); }
+.en-linea { color: var(--exito); font-weight: 600; }
+.fuera-linea { color: var(--error); font-weight: 600; }
+.aviso-conteo { background: var(--aviso-fondo); color: var(--aviso); border-left: 4px solid var(--aviso); }
