@@ -57,6 +57,40 @@ def registrar_resumen_funciones(fuente: ResumenFunciones) -> None:
     _resumen_funciones[:] = [fuente]
 
 
+@dataclass(frozen=True)
+class ItemPorFinalizar:
+    id: UUID
+    asiento_id: UUID
+    tipo_entrada: str
+    precio_centimos: int
+
+
+@dataclass(frozen=True)
+class CompraPorFinalizar:
+    """Lo que un finalizador ve de la compra ``cobrada`` (ya bloqueada por T3)."""
+
+    id: UUID
+    cuenta_id: UUID | None
+    funcion_id: UUID
+    oferta_reventa_id: UUID | None
+    total_centimos: int
+    items: list[ItemPorFinalizar]
+
+
+# Cuerpo de T3 de un origen que vive en otro modulo (E03 §7.3: ``reventa`` registra 'reventa').
+# Corre en la transaccion de T3, despues del bloqueo de la compra. Devuelve las entradas emitidas
+# (la compra pasa a 'completada') o ``None`` si ya no se puede entregar lo cobrado (la compra pasa
+# a 'reembolsando' con el reembolso del total, E09 §11.3 "si no"). La compra la cambia compras.
+Finalizador = Callable[
+    [AsyncSession, Cifrador, CompraPorFinalizar, datetime], Awaitable[list[UUID] | None]
+]
+_finalizadores: dict[str, Finalizador] = {}
+
+
+def registrar_finalizador(origen: str, fn: Finalizador) -> None:
+    _finalizadores[origen] = fn
+
+
 @dataclass
 class Entorno:
     """Lo que el flujo necesita fuera de la base. Lo arma ``principal`` (API) o el ``worker``."""
@@ -500,6 +534,105 @@ async def crear(
     return await vista(sesion, entorno, compra, ahora)
 
 
+@dataclass(frozen=True)
+class PedidoReventa:
+    """Lo que ``reventa`` pasa para crear la compra de una oferta (E09 §11.2)."""
+
+    oferta_id: UUID
+    funcion_id: UUID
+    asiento_id: UUID
+    entrada_original_id: UUID
+    precio_centimos: int
+    comprobante_tipo: str
+    dni: str | None = None
+    ruc: str | None = None
+    razon_social: str | None = None
+
+
+async def crear_de_reventa(
+    sesion: AsyncSession,
+    entorno: Entorno,
+    usuario: Usuario,
+    pedido: PedidoReventa,
+    vence_en: datetime,
+    ahora: datetime,
+) -> UUID:
+    """``INSERT compra`` de origen ``reventa`` (E09 §11.2): web, de la cuenta del comprador, total
+    = precio de la oferta, un item ``adulto`` del asiento de la entrada. Se inserta **antes** de la
+    reserva porque ``oferta_reventa.reserva_compra_id`` es FK a ``compra``; si la reserva no se
+    obtiene, quien llama lanza y la compra se revierte con la transaccion."""
+    comprobante = dominio.comprobante(
+        pedido.comprobante_tipo, pedido.dni, pedido.ruc, pedido.razon_social
+    )
+    dominio.exigir_documento(
+        comprobante,
+        pedido.precio_centimos,
+        await parametros.valor(sesion, "boleta_monto_dni_centimos"),
+    )
+    compra_id = uuid6.uuid7()
+    datos = {
+        "id": compra_id,
+        "canal": "web",
+        "origen": "reventa",
+        "cuenta_id": usuario.cuenta_id,
+        "funcion_id": pedido.funcion_id,
+        "apartado_id": None,
+        "oferta_reventa_id": pedido.oferta_id,
+        "total_centimos": pedido.precio_centimos,
+        "comprobante_tipo": comprobante.tipo,
+        "receptor_doc_tipo": comprobante.doc_tipo,
+        "receptor_doc_cifrado": None
+        if comprobante.documento is None
+        else entorno.cifrador_datos.cifrar(comprobante.documento, AAD_DOCUMENTO),
+        "receptor_nombre": comprobante.razon_social,
+        "correo_entrega": None,
+        "vence_en": vence_en,
+        "creado_en": ahora,
+    }
+    for intento in range(INTENTOS_CODIGO):
+        try:
+            await repositorio.insertar(sesion, {**datos, "codigo": dominio.nuevo_codigo()})
+            break
+        except repositorio.CodigoRepetido:
+            if intento == INTENTOS_CODIGO - 1:
+                raise
+    await repositorio.insertar_items(
+        sesion,
+        [
+            {
+                "id": uuid6.uuid7(),
+                "compra_id": compra_id,
+                "asiento_id": pedido.asiento_id,
+                "tipo_entrada": "adulto",
+                "precio_centimos": pedido.precio_centimos,
+                # Una entrada adulto no se regulariza (RN-17): la tarifa adulto de esta compra es
+                # su propio precio.
+                "precio_adulto_centimos": pedido.precio_centimos,
+                "detalle_precio": dominio.detalle_json(
+                    {
+                        "reventa": {
+                            "oferta_id": str(pedido.oferta_id),
+                            "entrada_original_id": str(pedido.entrada_original_id),
+                            "precio_centimos": pedido.precio_centimos,
+                        }
+                    }
+                ),
+            }
+        ],
+    )
+    return compra_id
+
+
+async def vista_de(
+    sesion: AsyncSession, entorno: Entorno, compra_id: UUID, ahora: datetime
+) -> dict[str, Any]:
+    """La ``compra`` de E07 §6.2 por su id, sin control de acceso (quien llama ya lo hizo)."""
+    compra = await repositorio.obtener(sesion, compra_id)
+    if compra is None:
+        raise _no_existe()
+    return await vista(sesion, entorno, compra, ahora)
+
+
 # --- pagar (E09 §5.1) ----------------------------------------------------------------------
 
 
@@ -792,12 +925,19 @@ async def _registrar_rechazo(
         if compra.apartado_id is None
         else await inventario.apartado_de(sesion, compra.apartado_id, bloquear=True)
     )
+    if compra.origen == "reventa":
+        # Sin apartado: lo que se puede seguir pagando es la reserva de la oferta, que vence con
+        # la compra (E09 §11.2). Un rechazo reintentable con la reserva vigente deja la compra
+        # 'iniciada', como con un apartado activo.
+        vigente = ahora < compra.vence_en
+    else:
+        vigente = ap is not None and ap.estado == "activo"
     destino = dominio.destino_tras_resultado(
         estado_resultado="rechazado",
         reintentable=resultado.reintentable,
         rechazos_tras_este=rechazos,
         max_intentos=await parametros.valor(sesion, "pago_max_intentos"),
-        apartado_activo=ap is not None and ap.estado == "activo",
+        apartado_activo=vigente,
     )
     cuenta = None if compra.cuenta_id is None else str(compra.cuenta_id)
     estado = compra.estado
@@ -861,8 +1001,59 @@ async def _cuerpo_t3(
     elif compra.origen == "regularizacion":
         await _emitir_regularizacion(sesion, compra, ahora, avisos)
     else:
-        # Reventa (§11.3) llega con su tarea (T-040).
-        raise NotImplementedError(f"emision de origen {compra.origen}")
+        await _emitir_con_finalizador(sesion, entorno, compra, ahora, avisos)
+
+
+async def _emitir_con_finalizador(
+    sesion: AsyncSession, entorno: Entorno, compra: Any, ahora: datetime, avisos: Avisos
+) -> None:
+    """Cuerpo de T3 de un origen registrado (``reventa``, E09 §11.3). Sin finalizador se lanza:
+    la compra queda 'cobrada' y la retoma ``conciliar_pagos`` cuando el proceso lo tenga."""
+    finalizador = _finalizadores.get(compra.origen)
+    if finalizador is None:
+        raise RuntimeError(f"sin finalizador para el origen {compra.origen}")
+    items = await repositorio.items(sesion, compra.id)
+    entrada_ids = await finalizador(
+        sesion,
+        entorno.cifrador_entradas,
+        CompraPorFinalizar(
+            id=compra.id,
+            cuenta_id=compra.cuenta_id,
+            funcion_id=compra.funcion_id,
+            oferta_reventa_id=compra.oferta_reventa_id,
+            total_centimos=compra.total_centimos,
+            items=[
+                ItemPorFinalizar(i.id, i.asiento_id, i.tipo_entrada, int(i.precio_centimos))
+                for i in items
+            ],
+        ),
+        ahora,
+    )
+    if entrada_ids is None:
+        await _a_reembolsando(sesion, compra, ahora, avisos)
+    else:
+        if not await repositorio.pasar(sesion, compra.id, "cobrada", "completada", ahora):
+            raise RuntimeError("la compra dejo de estar cobrada con el bloqueo tomado")
+        await outbox.publicar(
+            sesion,
+            "compra.completada",
+            compra.id,
+            {
+                "compra_id": str(compra.id),
+                "cuenta_id": None if compra.cuenta_id is None else str(compra.cuenta_id),
+                "funcion_id": str(compra.funcion_id),
+                "canal": compra.canal,
+                "origen": compra.origen,
+                "total_centimos": compra.total_centimos,
+                "entrada_ids": [str(e) for e in entrada_ids],
+            },
+            ahora=ahora,
+        )
+        avisos.compra.append(actualizada(compra.id, "completada", "aprobado", None))
+    if compra.cuenta_id is not None and compra.canal == "web":
+        # Como en una venta: el pase con que se compro se suelta al terminar T3 (duda 102).
+        funcion = await _funcion(sesion, compra.funcion_id)
+        avisos.liberar_cupo = (await fila.ambito_de(sesion, funcion.preventa_id), compra.cuenta_id)
 
 
 async def _medio_aprobado(sesion: AsyncSession, compra_id: UUID) -> Any:
@@ -1069,6 +1260,10 @@ async def cancelar(
     anuladas = await entradas.anular(sesion, ids, "reembolso", ahora)
     if not anuladas:
         raise ErrorDeNegocio("ESTADO_INVALIDO", "La compra no tiene entradas vigentes.")
+    if len(anuladas) != len(ids):
+        # Alguna dejo de estar 'vigente' entre la lectura y el bloqueo (p. ej. se publico en
+        # reventa a la vez): la regla es la de arriba, toda la compra o nada (ROLLBACK).
+        raise ErrorDeNegocio("ESTADO_INVALIDO", "Una entrada de la compra cambio de estado.")
     cambios = await inventario.liberar_vendidos(sesion, funcion.id, anuladas, ahora)
     precio = {e.id: e.precio_centimos for e in vigentes}
     aprobado = next(
@@ -1317,16 +1512,19 @@ async def correo_de_compra(sesion: AsyncSession, compra_id: UUID) -> str | None:
     return await repositorio.correo_entrega(sesion, compra_id)
 
 
-# --- expirar las regularizaciones sin pagar (E09 §4.3, ultimo parrafo) ----------------------
+# --- expirar las compras sin apartado que no se pagaron (E09 §4.3, ultimo parrafo) ---------
 
 
-async def expirar_regularizacion(entorno: Entorno, compra_id: UUID) -> bool:
+async def expirar_sin_apartado(entorno: Entorno, compra_id: UUID) -> bool:
+    """Una regularizacion o una compra de reventa ``iniciada`` que vencio sin intento en proceso
+    pasa a ``expirada`` (E05 §2.3). En una reventa no hay nada mas que soltar: la reserva de la
+    oferta vence a la misma hora que la compra y la oferta vuelve a la lista sola (§11.2)."""
     ahora = entorno.reloj.ahora()
     async with entorno.bd.transaccion() as sesion:
         compra = await repositorio.obtener(sesion, compra_id, bloquear=True)
         if (
             compra is None
-            or compra.origen != "regularizacion"
+            or compra.origen not in ("regularizacion", "reventa")
             or compra.estado != "iniciada"
             or compra.vence_en > ahora
         ):
@@ -1341,7 +1539,11 @@ async def expirar_regularizacion(entorno: Entorno, compra_id: UUID) -> bool:
             sesion,
             "compra.expirada",
             compra.id,
-            {"compra_id": str(compra.id), "cuenta_id": None, "motivo": dominio.MOTIVO_VENCIDA},
+            {
+                "compra_id": str(compra.id),
+                "cuenta_id": None if compra.cuenta_id is None else str(compra.cuenta_id),
+                "motivo": dominio.MOTIVO_VENCIDA,
+            },
             ahora=ahora,
         )
     await publicar(

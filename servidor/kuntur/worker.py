@@ -46,6 +46,7 @@ from kuntur.plataforma.config import Config, obtener_config
 from kuntur.plataforma.cripto import Cifrador
 from kuntur.plataforma.fallas import PuntosDeFalla
 from kuntur.plataforma.reloj import Reloj
+from kuntur.reventa import fachada as reventa
 
 ZONA = ZoneInfo("America/Lima")
 REVISION_HORA_FIJA_SEG = 30.0
@@ -225,6 +226,7 @@ def trabajos_del_sistema() -> list[Trabajo]:
         Trabajo("enviar_correos", notificaciones.enviar_correos, cada_seg=2.0),
         Trabajo("vencer_entradas", entradas.vencer_entradas, cada_seg=300.0),
         Trabajo("admitir_fila", fila.admitir_fila, cada_seg=1.0),
+        Trabajo("expirar_ofertas_reventa", reventa.expirar_ofertas_reventa, cada_seg=60.0),
     ]
 
 
@@ -258,7 +260,11 @@ def crear_contexto(config: Config) -> ContextoTrabajo:
         ctx.extras["vivo"],
         config.url_publica,
         compras.cuenta_de_compra,
-        {"compra": compras.contexto_correo, "comprobante": comprobantes.contexto_correo},
+        {
+            "compra": compras.contexto_correo,
+            "comprobante": comprobantes.contexto_correo,
+            "oferta": reventa.contexto_correo,
+        },
         correo_de_compra=compras.correo_de_compra,
     )
     eventos_notificaciones.registrar()
@@ -266,6 +272,10 @@ def crear_contexto(config: Config) -> ContextoTrabajo:
     entradas.registrar_resumen_funciones(cartelera.resumenes)
     entradas.registrar_codigos_compra(compras.codigos_de)
     compras.registrar_resumen_funciones(cartelera.resumenes)
+    # Reventa (E03 §7.3): el paso B de conciliar_pagos vuelve a emitir compras de reventa.
+    compras.registrar_finalizador(reventa.ORIGEN, reventa.finalizar)
+    entradas.registrar_ofertas_de_entradas(reventa.ofertas_de_entradas)
+    reventa.registrar_resumen_funciones(cartelera.resumenes)
     return ctx
 
 

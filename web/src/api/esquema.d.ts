@@ -1554,6 +1554,91 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/reventas": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Publicar */
+        post: operations["publicar_api_v1_reventas_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/reventas/{oferta_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Retirar */
+        delete: operations["retirar_api_v1_reventas__oferta_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/yo/reventas": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Mias */
+        get: operations["mias_api_v1_yo_reventas_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/funciones/{funcion_id}/reventas": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** De Funcion */
+        get: operations["de_funcion_api_v1_funciones__funcion_id__reventas_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/reventas/{oferta_id}/compras": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Comprar */
+        post: operations["comprar_api_v1_reventas__oferta_id__compras_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/admin/parametros": {
         parameters: {
             query?: never;
@@ -1827,24 +1912,13 @@ export interface components {
             apartado_id: string;
             /** Items */
             items: components["schemas"]["PedidoItem"][];
-            comprobante: components["schemas"]["PedidoComprobante"];
+            comprobante: components["schemas"]["kuntur__compras__esquemas__PedidoComprobante"];
             /** Correo Entrega */
             correo_entrega?: string | null;
         };
-        /**
-         * PedidoComprobante
-         * @description E07 §6.2. La forma de cada tipo (boleta con DNI opcional, factura con RUC y razon social)
-         *     la valida ``dominio.comprobante``.
-         */
-        PedidoComprobante: {
-            /** Tipo */
-            tipo: string;
-            /** Dni */
-            dni?: string | null;
-            /** Ruc */
-            ruc?: string | null;
-            /** Razon Social */
-            razon_social?: string | null;
+        /** PedidoCompraReventa */
+        PedidoCompraReventa: {
+            comprobante: components["schemas"]["kuntur__reventa__esquemas__PedidoComprobante"];
         };
         /** PedidoContrasena */
         PedidoContrasena: {
@@ -2015,6 +2089,16 @@ export interface components {
             vigente_desde: string;
             /** Vigente Hasta */
             vigente_hasta?: string | null;
+        };
+        /** PedidoPublicar */
+        PedidoPublicar: {
+            /**
+             * Entrada Id
+             * Format: uuid
+             */
+            entrada_id: string;
+            /** Precio */
+            precio: string;
         };
         /** PedidoRechazo */
         PedidoRechazo: {
@@ -2315,6 +2399,35 @@ export interface components {
             precios_base: components["schemas"]["PrecioBaseEntrada"][];
             /** Reglas */
             reglas?: components["schemas"]["ReglaEntrada"][];
+        };
+        /**
+         * PedidoComprobante
+         * @description E07 §6.2. La forma de cada tipo (boleta con DNI opcional, factura con RUC y razon social)
+         *     la valida ``dominio.comprobante``.
+         */
+        kuntur__compras__esquemas__PedidoComprobante: {
+            /** Tipo */
+            tipo: string;
+            /** Dni */
+            dni?: string | null;
+            /** Ruc */
+            ruc?: string | null;
+            /** Razon Social */
+            razon_social?: string | null;
+        };
+        /**
+         * PedidoComprobante
+         * @description Como el de ``POST /compras`` (E07 §6.2); la forma de cada tipo la valida ``compras``.
+         */
+        kuntur__reventa__esquemas__PedidoComprobante: {
+            /** Tipo */
+            tipo: string;
+            /** Dni */
+            dni?: string | null;
+            /** Ruc */
+            ruc?: string | null;
+            /** Razon Social */
+            razon_social?: string | null;
         };
     };
     responses: never;
@@ -5577,6 +5690,166 @@ export interface operations {
         responses: {
             /** @description Successful Response */
             200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    publicar_api_v1_reventas_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PedidoPublicar"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    retirar_api_v1_reventas__oferta_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                oferta_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    mias_api_v1_yo_reventas_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+        };
+    };
+    de_funcion_api_v1_funciones__funcion_id__reventas_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                funcion_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    comprar_api_v1_reventas__oferta_id__compras_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                oferta_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PedidoCompraReventa"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };

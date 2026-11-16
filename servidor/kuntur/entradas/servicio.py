@@ -45,8 +45,11 @@ _ORIGEN_ANULACION: dict[str, tuple[str, ...]] = {
 
 ResumenFunciones = Callable[[AsyncSession, Sequence[UUID], datetime], Awaitable[dict[UUID, Any]]]
 CodigosCompra = Callable[[AsyncSession, Sequence[UUID]], Awaitable[dict[UUID, str]]]
+# ``oferta_reventa_id`` de E07 §7: la oferta ``publicada`` de cada entrada (reventa, N7).
+OfertasDeEntradas = Callable[[AsyncSession, Sequence[UUID]], Awaitable[dict[UUID, UUID]]]
 _resumen_funciones: list[ResumenFunciones] = []
 _codigos_compra: list[CodigosCompra] = []
+_ofertas_de_entradas: list[OfertasDeEntradas] = []
 
 
 def registrar_resumen_funciones(fuente: ResumenFunciones) -> None:
@@ -55,6 +58,10 @@ def registrar_resumen_funciones(fuente: ResumenFunciones) -> None:
 
 def registrar_codigos_compra(fuente: CodigosCompra) -> None:
     _codigos_compra[:] = [fuente]
+
+
+def registrar_ofertas_de_entradas(fuente: OfertasDeEntradas) -> None:
+    _ofertas_de_entradas[:] = [fuente]
 
 
 # --- llaves -----------------------------------------------------------------------------
@@ -275,6 +282,12 @@ async def _vistas(
     )
     compra_ids = sorted({e.compra_id for e in entradas if e.compra_id is not None})
     codigos = await _codigos_compra[0](sesion, compra_ids) if _codigos_compra and compra_ids else {}
+    en_reventa = [e.id for e in entradas if e.estado == "en_reventa"]
+    ofertas = (
+        await _ofertas_de_entradas[0](sesion, en_reventa)
+        if _ofertas_de_entradas and en_reventa
+        else {}
+    )
     firmadores: dict[str, Firmador | None] = {}
     vistas = []
     for e in entradas:
@@ -301,7 +314,7 @@ async def _vistas(
                 "documento_texto": tipo.documento_texto if e.requiere_documento else None,
                 "token_qr": token,
                 "revendible": revendible(e, funcion, tipo, ahora),
-                "oferta_reventa_id": None,  # llega con la reventa (T-040)
+                "oferta_reventa_id": None if e.id not in ofertas else str(ofertas[e.id]),
                 "emitida_en": en_lima(e.emitida_en),
             }
         )
@@ -314,10 +327,32 @@ def revendible(entrada: Any, funcion: Any, tipo: Any, ahora: datetime) -> bool:
     revisa ``POST /reventas``."""
     return (
         entrada.estado == "vigente"
-        and bool(tipo.revendible)
+        and tipo_revendible(entrada.tipo_entrada, tipo)
         and not entrada.es_cortesia
         and catalogo.dominio.venta_web_abierta(funcion.estado, funcion.inicia_en, ahora)
     )
+
+
+def tipo_revendible(codigo: str, tipo: Any) -> bool:
+    """E09 §11.1: "su tipo es revendible (``adulto``)". Se piden las dos cosas: aunque alguien
+    marcara ``revendible`` en otro tipo, la entrada nueva del comprador siempre es ``adulto``
+    (§11.2) y una tarifa reducida no puede volverse adulta en la reventa (RN-31)."""
+    return codigo == "adulto" and bool(tipo is not None and tipo.revendible)
+
+
+async def marcar_en_reventa(sesion: AsyncSession, entrada_id: UUID) -> bool:
+    """``vigente → en_reventa`` (E05 §2.2). Falso si ya no estaba ``vigente``."""
+    return await repositorio.pasar(sesion, entrada_id, "vigente", "en_reventa")
+
+
+async def retirar_de_reventa(sesion: AsyncSession, entrada_id: UUID) -> bool:
+    """``en_reventa → vigente`` (oferta ``retirada`` o ``expirada``)."""
+    return await repositorio.pasar(sesion, entrada_id, "en_reventa", "vigente")
+
+
+async def datos_tipo(sesion: AsyncSession, codigo: str) -> Any:
+    """La fila de ``tipo_entrada`` (o ``None``), para RN-31 en ``reventa``."""
+    return (await precios.datos_tipos(sesion)).get(codigo)
 
 
 def _orden_por_omision(vistas_y_filas: list[tuple[Any, Any]], ahora: datetime) -> list[Any]:

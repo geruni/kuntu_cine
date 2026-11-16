@@ -4,8 +4,8 @@ Corren en la transaccion del despachador: solo insertan (bandeja y ``correo_sali
 aguantar dos entregas del mismo evento (F19). La hora es la del evento (el suscriptor no recibe el
 reloj). El ``tipo`` de cada notificacion es el nombre del evento que la origino (E06 §11).
 
-Lo que todavia no se publica no tiene suscriptor aqui: ``funcion.cancelada`` (T-041), ``oferta.*``
-(T-040), ``reclamo.registrado`` (T-047),
+Lo que todavia no se publica no tiene suscriptor aqui: ``funcion.cancelada`` (T-041),
+``reclamo.registrado`` (T-047),
 ``cuenta.eliminada`` y ``antifraude.alerta_creada`` (T-043).
 """
 
@@ -70,6 +70,35 @@ MENSAJES: dict[str, tuple[str, str, str | None]] = {
     "conciliacion.diferencia_detectada": (
         "Diferencia de conciliación",
         "La conciliación con la pasarela encontró una diferencia ({tipo}).",
+        None,
+    ),
+    "oferta.publicada": (
+        "Tu entrada está en reventa",
+        "Publicamos tu entrada a S/ {precio}. Si alguien la compra, recibirás S/ {neto}.",
+        "reventa_publicada",
+    ),
+    "oferta.vendida": (
+        "Vendiste tu entrada",
+        "Alguien compró tu entrada en reventa. Te devolveremos S/ {neto} al medio con que pagaste.",
+        "reventa_vendida",
+    ),
+    "oferta.expirada": (
+        "Tu oferta de reventa terminó",
+        "La función empezó sin que nadie comprara tu entrada. Vuelve a estar en Mis entradas.",
+        "reventa_expirada",
+    ),
+    # E08 §1.2: solo si la funcion se cancelo (la retirada por el vendedor no se avisa). E08 §2 no
+    # trae plantilla: solo bandeja.
+    "oferta.retirada": (
+        "Tu oferta de reventa se retiró",
+        "La función se canceló y retiramos tu oferta de reventa.",
+        None,
+    ),
+    # E08 §1.2 reembolso.completado: "en pago_a_vendedor_reventa, avisa al vendedor". Sin
+    # plantilla en E08 §2: solo bandeja.
+    "reembolso.pago_a_vendedor": (
+        "Recibiste el pago de tu reventa",
+        "Devolvimos S/ {monto} al medio con que pagaste tu entrada.",
         None,
     ),
     # Sin evento propio en E02 §8 (duda 123): los avisa quien los detecta, en su transaccion.
@@ -175,6 +204,47 @@ async def reembolso_solicitado(sesion: AsyncSession, evento: Evento) -> None:
     await _a_cliente(
         sesion, evento, cuenta_id, datos, monto=a_texto(int(evento.datos["monto_centimos"]))
     )
+
+
+async def oferta(sesion: AsyncSession, evento: Evento) -> None:
+    """``oferta.*`` (E08 §1.2 y §2): bandeja y correo al vendedor. ``oferta.retirada`` solo si la
+    funcion se cancelo. Los montos del texto salen de la oferta (el evento solo trae ids)."""
+    datos = evento.datos
+    if evento.tipo == "oferta.retirada" and datos.get("motivo") != "funcion_cancelada":
+        return
+    vendedor = datos.get("vendedor_cuenta_id")
+    if vendedor is None or datos.get("oferta_id") is None:
+        return
+    fuente = servicio.config().contextos.get("oferta")
+    aportado = None if fuente is None else await fuente(sesion, UUID(str(datos["oferta_id"])))
+    valores = {} if aportado is None else aportado[0]
+    await _a_cliente(
+        sesion,
+        evento,
+        UUID(str(vendedor)),
+        _ids(datos, "oferta_id"),
+        precio=valores.get("precio", "?"),
+        neto=valores.get("neto", "?"),
+    )
+
+
+async def reembolso_completado(sesion: AsyncSession, evento: Evento) -> None:
+    """Solo ``pago_a_vendedor_reventa``: avisa al vendedor que ya se le pago (E08 §1.2). Los
+    demas motivos los avisa ``compra.reembolsada``."""
+    datos = evento.datos
+    if datos.get("motivo") != "pago_a_vendedor_reventa" or datos.get("compra_id") is None:
+        return
+    cuenta_id = await servicio.cuenta_de_compra(sesion, UUID(str(datos["compra_id"])))
+    if cuenta_id is None:
+        return
+    titulo, cuerpo, _ = _texto(
+        "reembolso.pago_a_vendedor", monto=a_texto(int(datos["monto_centimos"]))
+    )
+    await servicio.notificar(
+        sesion, cuenta_id, evento.tipo, titulo, cuerpo,
+        _ids(datos, "reembolso_id", "compra_id", "monto_centimos"), f"{evento.id}:{cuenta_id}",
+        evento.creado_en,
+    )  # fmt: skip
 
 
 async def comprobante_emitido(sesion: AsyncSession, evento: Evento) -> None:
@@ -302,4 +372,9 @@ SUSCRIPTORES = {
     "conciliacion.diferencia_detectada": diferencia_detectada,
     "caja.diferencia_registrada": diferencia_de_caja,
     "aforo.umbral_alcanzado": aforo_umbral,
+    "oferta.publicada": oferta,
+    "oferta.vendida": oferta,
+    "oferta.expirada": oferta,
+    "oferta.retirada": oferta,
+    "reembolso.completado": reembolso_completado,
 }

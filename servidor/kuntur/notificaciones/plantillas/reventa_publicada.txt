@@ -1,0 +1,18 @@
+Hola:
+
+Publicamos tu entrada en reventa.
+
+Película: $pelicula
+Función: $funcion (sala $sala)
+Asiento: $asiento
+Precio: S/ $precio
+Comisión de Kuntur: S/ $comision
+Recibirás: S/ $neto
+
+Mientras esté publicada, tu entrada no tiene código QR. Si cambias de idea, puedes retirar la
+oferta desde Mis entradas mientras nadie la esté comprando. Si la función empieza sin que nadie
+la compre, la entrada vuelve a ser tuya y puedes usarla.
+
+$enlace
+
+Kuntur Cines

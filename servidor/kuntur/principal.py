@@ -45,6 +45,8 @@ from kuntur.plataforma.fallas import PuntosDeFalla
 from kuntur.plataforma.reloj import Reloj
 from kuntur.precios import fachada as precios
 from kuntur.precios.router import router as router_precios
+from kuntur.reventa import fachada as reventa
+from kuntur.reventa.router import router as router_reventa
 
 PREFIJO_API = "/api/v1"  # E07 §1
 
@@ -66,6 +68,15 @@ class MiddlewareReloj:
                 # Sin Redis se sigue con el ultimo desfase conocido; /salud/listo ya avisa la caida.
                 _registro.warning("reloj_sin_sincronizar")
         await self.app(scope, receive, send)
+
+
+def _registrar_reventa() -> None:
+    """E03 §7.3: reventa (N7) termina las compras de su origen (compras, N6), da la oferta de una
+    entrada (entradas, N5) y usa el ``funcion_resumen`` de cartelera (hermana en N7). Lo llaman
+    la API y el ``worker`` (el paso B de ``conciliar_pagos`` tambien emite)."""
+    compras.registrar_finalizador(reventa.ORIGEN, reventa.finalizar)
+    entradas.registrar_ofertas_de_entradas(reventa.ofertas_de_entradas)
+    reventa.registrar_resumen_funciones(cartelera.resumenes)
 
 
 def crear_app(config: Config | None = None) -> FastAPI:
@@ -106,6 +117,7 @@ def crear_app(config: Config | None = None) -> FastAPI:
     entradas.registrar_resumen_funciones(cartelera.resumenes)
     entradas.registrar_codigos_compra(compras.codigos_de)
     compras.registrar_resumen_funciones(cartelera.resumenes)
+    _registrar_reventa()
     canal_vivo.configurar_acceso(
         cuentas.identificar_vivo,
         {
@@ -144,7 +156,11 @@ def crear_app(config: Config | None = None) -> FastAPI:
         canal_vivo,
         config.url_publica,
         compras.cuenta_de_compra,
-        {"compra": compras.contexto_correo, "comprobante": comprobantes.contexto_correo},
+        {
+            "compra": compras.contexto_correo,
+            "comprobante": comprobantes.contexto_correo,
+            "oferta": reventa.contexto_correo,
+        },
         correo_de_compra=compras.correo_de_compra,
     )
     eventos_notificaciones.registrar()
@@ -205,6 +221,7 @@ def crear_app(config: Config | None = None) -> FastAPI:
     app.include_router(router_notificaciones, prefix=PREFIJO_API)
     app.include_router(router_aprobaciones, prefix=PREFIJO_API)
     app.include_router(router_pagos, prefix=PREFIJO_API)
+    app.include_router(router_reventa, prefix=PREFIJO_API)
     # parametros esta por debajo de cuentas (E03 §4): el permiso se lo pone principal (duda 17).
     app.include_router(
         router_parametros,

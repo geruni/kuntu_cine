@@ -293,6 +293,32 @@ async def bloquear_vendidos(
     return [f.asiento_id for f in filas]
 
 
+async def reasignar_entrada(
+    sesion: AsyncSession,
+    funcion_id: UUID,
+    asiento_id: UUID,
+    entrada_anterior_id: UUID,
+    entrada_nueva_id: UUID,
+    ahora: datetime,
+) -> bool:
+    """El asiento sigue ``vendido``; solo cambia a que entrada apunta (INV-02, E09 §11.3)."""
+    r = await sesion.execute(
+        text(
+            "UPDATE asiento_funcion SET entrada_id = :nueva, actualizado_en = :ahora "
+            "WHERE funcion_id = :f AND asiento_id = :a AND entrada_id = :anterior "
+            "AND estado = 'vendido'"
+        ),
+        {
+            "f": funcion_id,
+            "a": asiento_id,
+            "anterior": entrada_anterior_id,
+            "nueva": entrada_nueva_id,
+            "ahora": ahora,
+        },
+    )
+    return bool(getattr(r, "rowcount", 0))
+
+
 async def liberar_vendidos(
     sesion: AsyncSession, funcion_id: UUID, entrada_ids: Sequence[UUID], ahora: datetime
 ) -> list[Row[Any]]:

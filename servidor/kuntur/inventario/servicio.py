@@ -408,6 +408,22 @@ async def liberar_vendidos(
     return [Cambio(f.asiento_id, "libre", f.version) for f in filas]
 
 
+async def reasignar_entrada(
+    sesion: AsyncSession,
+    funcion_id: UUID,
+    asiento_id: UUID,
+    entrada_anterior_id: UUID,
+    entrada_nueva_id: UUID,
+    ahora: datetime,
+) -> bool:
+    """Reventa (E09 §11.3): el asiento vendido pasa a la entrada nueva del comprador sin dejar de
+    estar ``vendido`` (no hay cambio visible en el mapa). Quien llama ya lo bloqueo con
+    ``bloquear_vendidos`` y ya anulo la entrada anterior. Falso si el asiento no apuntaba a ella."""
+    return await repositorio.reasignar_entrada(
+        sesion, funcion_id, asiento_id, entrada_anterior_id, entrada_nueva_id, ahora
+    )
+
+
 async def vencidos(sesion: AsyncSession, ahora: datetime) -> list[UUID]:
     return await repositorio.vencidos(sesion, ahora, LOTE_EXPIRAR)
 

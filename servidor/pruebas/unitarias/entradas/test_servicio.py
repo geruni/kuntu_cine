@@ -18,6 +18,7 @@ def _entrada(**c: object) -> SimpleNamespace:
         "requiere_documento": True,
         "emitida_en": AHORA,
         "estado": "vigente",
+        "tipo_entrada": "adulto",
     }
     return SimpleNamespace(**{**base, **c})
 
@@ -60,6 +61,10 @@ def test_revendible_rn_31() -> None:
     iniciada = _funcion(inicia_en=AHORA - timedelta(minutes=1))
     assert not servicio.revendible(_entrada(), iniciada, adulto, AHORA)
     assert not servicio.revendible(_entrada(), _funcion(estado="cancelada"), adulto, AHORA)
+    # E09 §11.1 "su tipo es revendible (adulto)": un tipo marcado revendible que no es adulto no
+    # alcanza (la entrada nueva del comprador siempre es adulto, §11.2).
+    otro = SimpleNamespace(revendible=True)
+    assert not servicio.revendible(_entrada(tipo_entrada="estudiante"), _funcion(), otro, AHORA)
 
 
 def test_orden_por_omision_no_terminadas_primero() -> None:
