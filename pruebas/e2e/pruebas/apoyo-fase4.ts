@@ -181,13 +181,19 @@ export class Pintor {
 }
 
 // --- camara simulada ---------------------------------------------------------------------
+// Lo aprendido en WebKit (duda 191 de la implementadora):
+// - asignar `navigator.mediaDevices.getUserMedia` en la instancia no siempre
+//   tapa la funcion nativa: se reemplaza tambien en `MediaDevices.prototype`;
+// - `createImageBitmap(new Blob(...))` a veces no lee el Blob. El PNG se
+//   decodifica en Node con pngjs y la pagina solo recibe los pixeles RGBA, que
+//   pinta con `putImageData`: no carga nada, asi que no depende de la CSP.
 export async function instalarCamara(ctx: BrowserContext) {
   await ctx.addInitScript(() => {
     const lienzo = document.createElement('canvas');
     lienzo.width = 640;
     lienzo.height = 480;
     const g = lienzo.getContext('2d')!;
-    let imagen: ImageBitmap | null = null;
+    let imagen: HTMLCanvasElement | null = null;
     const pintar = () => {
       g.imageSmoothingEnabled = false;
       g.fillStyle = '#ffffff';
@@ -201,9 +207,15 @@ export async function instalarCamara(ctx: BrowserContext) {
     pintar();
     const flujo = (lienzo as any).captureStream(25) as MediaStream;
     (window as any).__kcCamara = {
-      async mostrar(base64: string) {
-        const bytes = Uint8Array.from(atob(base64), (c) => c.charCodeAt(0));
-        imagen = await createImageBitmap(new Blob([bytes], { type: 'image/png' }));
+      mostrar(ancho: number, alto: number, rgbaBase64: string) {
+        const bin = atob(rgbaBase64);
+        const px = new Uint8ClampedArray(bin.length);
+        for (let i = 0; i < bin.length; i++) px[i] = bin.charCodeAt(i);
+        const c = document.createElement('canvas');
+        c.width = ancho;
+        c.height = alto;
+        c.getContext('2d')!.putImageData(new ImageData(px, ancho, alto), 0, 0);
+        imagen = c;
         pintar();
       },
       vaciar() { imagen = null; pintar(); },
@@ -211,18 +223,37 @@ export async function instalarCamara(ctx: BrowserContext) {
     const md = navigator.mediaDevices as any;
     if (md) {
       const original = md.getUserMedia?.bind(md);
-      md.getUserMedia = async (c: MediaStreamConstraints) => (c && c.video ? flujo.clone() : original(c));
-      md.enumerateDevices = async () => [
+      const falso = async (c: MediaStreamConstraints) => (c && c.video ? flujo.clone() : original(c));
+      const dispositivos = async () => [
         { deviceId: 'kc-camara', groupId: 'kc', kind: 'videoinput', label: 'Camara de prueba', toJSON() { return this; } },
       ];
+      const reemplazar = (o: any) => {
+        if (!o) return;
+        try {
+          Object.defineProperty(o, 'getUserMedia', { value: falso, configurable: true, writable: true });
+          Object.defineProperty(o, 'enumerateDevices', { value: dispositivos, configurable: true, writable: true });
+        } catch { /* propiedad no configurable: queda la otra */ }
+      };
+      reemplazar(Object.getPrototypeOf(md));
+      reemplazar(md);
     }
   });
 }
 
 export async function mostrarQr(page: Page, png: Buffer) {
-  await page.evaluate((b64) => (window as any).__kcCamara.mostrar(b64), png.toString('base64'));
+  const p = PNG.sync.read(png);
+  await page.evaluate(
+    ([w, h, b64]) => (window as any).__kcCamara.mostrar(w, h, b64),
+    [p.width, p.height, Buffer.from(p.data).toString('base64')] as const,
+  );
 }
 
 export async function vaciarCamara(page: Page) {
   await page.evaluate(() => (window as any).__kcCamara.vaciar());
+}
+
+/** Solo Chromium conoce el permiso `camera`; en WebKit pedirlo deja roto el
+ * contexto (duda 191) y Firefox lo ignora. Con la camara simulada no hace falta. */
+export async function permitirCamara(ctx: BrowserContext, navegador: string) {
+  if (navegador === 'chromium') await ctx.grantPermissions(['camera']);
 }

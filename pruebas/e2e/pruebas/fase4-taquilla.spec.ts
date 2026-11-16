@@ -39,15 +39,10 @@ test('T-031 venta en efectivo completa y cierre de caja', async ({ browser, requ
   await page.getByRole('button', { name: /abrir turno/i }).click();
   await expect.poll(async () => (await como(request, cajero, 'GET', '/taquilla/turnos/actual')).estado).toBe(200);
 
-  // Venta: funcion → asientos → cobro
-  const funcion = page.getByRole('option', { name: /sala 5/i }).or(page.getByRole('button', { name: /sala 5/i }))
-    .or(page.getByRole('radio', { name: /sala 5/i })).first();
-  const combo = page.getByRole('combobox', { name: /funci[oó]n/i });
-  if (await combo.isVisible().catch(() => false)) {
-    await combo.selectOption({ label: (await combo.locator('option', { hasText: /sala 5/i }).first().textContent()) ?? '' });
-  } else {
-    await funcion.click();
-  }
+  // Venta: funcion → asientos → cobro. La pantalla real (T-031) lista las funciones del
+  // dia como radios del grupo "Funcion" ("3:47 a. m. Sala 5 · …"); la primera de la sala 5
+  // es fn_ingreso, la mas proxima. Antes se probaba un combo con `isVisible`, que no espera.
+  await page.getByRole('group', { name: /funci[oó]n/i }).getByRole('radio', { name: /sala 5/i }).first().check();
   const grilla = page.getByRole('grid');
   await grilla.getByRole('button', { name: /^Fila A, asiento 1,/ }).click();
   await grilla.getByRole('button', { name: /^Fila A, asiento 2,/ }).click();

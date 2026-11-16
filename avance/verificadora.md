@@ -457,3 +457,204 @@ Las pruebas de `fn_ingreso` y `fn_m18` deben terminar antes de 40 min tras el re
 57. **F03 intermitente.** En la regresión completa terminó con `D-14` y `D-15` `vendido` donde se esperaba `libre`. En las dos corridas de la matriz sola, pasó. La prueba activa `sin_avisos` y `despues_de_cobrar: matar:una_vez`, avanza 601 s y ejecuta `expirar_apartados`. Si el `matar` no llega a tumbar el proceso antes de emitir (por ejemplo, porque el reintento de E09 §5.4 o la otra réplica atienden), la compra se completa y el criterio no se puede comprobar. Hace falta repetirla con el registro de `api` para ver si el proceso murió; no se clasifica todavía como error del código.
 
 **Lo que quedó sin escribir:** la prueba Vitest de la tabla de decisión sin conexión (T-034) es de la implementadora. `ASIENTO_YA_INGRESADO` y `ENTRADA_VENCIDA` sin conexión no tienen criterio CA propio y no se probaron. El correo a `correo_entrega` de una venta de taquilla (E08 §2, regla 1) tampoco tiene criterio en estas filas.
+
+## Sesión del 2026-11-16 — Fase 5 de G01 (fila y preventa, T-036 a T-039)
+
+Rama `pruebas-fase-5` (fusionada en `main` con `--no-ff`). Solo se tocaron `pruebas/` (salvo `pruebas/carga/`) y este archivo. Estado del sistema: `main` en 68c6f65 (fase 4 cerrada; T-036 a T-039 sin empezar).
+
+### 0. Pendientes
+
+#### a. Fase 4 contra el código ya hecho
+
+**Aceptación** (`-m fase4`, 81 pruebas): **77 pasan, 4 fallan**.
+
+| Prueba | Clasificación |
+|---|---|
+| CA-RF-TAQ-04-3, registro `caja.turno_cerrado` (`GET /admin/auditoria` → 404) | aún no implementado: T-046 |
+| CA-RF-ING-01-2 `ENTRADA_EN_REVENTA` (`POST /reventas` → 404) | aún no implementado: T-040 |
+| RN-17 cortesía (`POST /admin/cortesias` → 404) | aún no implementado: T-042 |
+| CA-RF-CLI-09-2 carga alterada (`aceptada`) | **la prueba estaba mal** (duda 143 de la implementadora): con `fn_ingreso` (APT) una entrada adulto ya trae `t="AD"`, `d=0` (E09 §9.1), así que la "alteración" daba el mismo token. Ahora cambia la tarifa de verdad (`AD`↔`AM` y el bit 0 de `d`) y comprueba que el token sea distinto. **Pasa** |
+
+**E2E** de la fase 4 (6 pruebas por motor):
+
+| Prueba | Chromium | Firefox | WebKit (Docker) |
+|---|---|---|---|
+| T-031 venta en efectivo y cierre | ✔ | ✔ | ✔ |
+| T-035 aforo cambia al validar | ✔ (tras corregir el selector) | ✔ | ✔ |
+| CA-RF-ING-01-3 vigente, segunda lectura, firma inválida, sincroniza | ✔ ×4 | ✔ ×6 | ✔ ×4 |
+| CA-RF-ING-01-3 anulada del manifiesto | ✘ T-040 | ✘ T-040 | ✘ T-040 |
+| CA-RF-ING-01-4 emitida después / `ENTRADA_DESCONOCIDA` | ✔ ×4 | ✔ ×6 | ✔ ×4 |
+| CA-RF-ING-05-2 franja de verificación | ✔ ×4 | ✔ ×6 | ✔ ×4 |
+
+Vueltas del lector: Chromium 1 + 3 (`--repeat-each=3`), Firefox 1 + 5 (`--repeat-each=5`), WebKit 1 + 3. **Todas las pruebas vivas del lector pasaron en todas las vueltas** (Chromium 12/12, Firefox 18/18, WebKit 12/12). La única que falla es la anulada, por `POST /reventas` → 404 (T-040).
+
+Selectores comparados con las pantallas reales (árbol accesible leído con Playwright, sin abrir `web/src`). Coinciden con las suposiciones de la duda 49: taquilla ("Fondo inicial", "Abrir turno", radios del grupo "Función" con "… Sala 5 · …", "Cobrar", "Cerrar turno"), puerta ("Nombre", "Registrar", casilla "Sala 5 · …", "Empezar") y gestión (enlace "Aforo", tabla "Aforo por función" con "Dentro / capacidad" = "0 / 150"). Solo se ajustaron selectores, nunca el criterio:
+- taquilla: se elige el radio de la sala 5 dentro del grupo "Función"; se quitó la rama con un combo que se decidía con `isVisible()` (no espera);
+- lector: el botón es exactamente "Empezar";
+- aforo: se espera el enlace antes del clic (duda 177) y el conteo se busca como "N / 150". Buscar `\b1\b` podía coincidir con la hora de inicio. `textContent` junta las celdas ("0 / 1500 %"): por eso no lleva `\b` al final. Esto hizo fallar una corrida y se corrigió.
+
+#### b. Duda 191 (WebKit)
+
+Aplicado en `apoyo-fase4.ts` y `fase4-lector.spec.ts`:
+- `permitirCamara`: `grantPermissions(['camera'])` solo en Chromium.
+- `instalarCamara`: `getUserMedia` y `enumerateDevices` se reemplazan en `MediaDevices.prototype` y en la instancia.
+- `mostrar`: el PNG se decodifica en Node con `pngjs`. La página recibe los píxeles RGBA y los pinta con `putImageData`, sin `createImageBitmap` ni Blob, así que no depende de la CSP.
+- El tiempo de decisión (≤ 1 s) se mide desde que el QR está frente a la cámara. Pasar ≈ 400 KB de píxeles a la página no es parte de la decisión del lector.
+
+Resultado: WebKit 12/12 en las pruebas vivas del lector (ver la tabla).
+
+#### c. Duda 192 (Firefox)
+
+**Causa encontrada; era de la prueba.** `abrirLector` hacía `registrar.isVisible({ timeout: 10_000 })`, que no espera (es lo mismo de la duda 177). Si el formulario de registro aún no se había dibujado (primera carga, en frío), la prueba se saltaba el registro, y la casilla "Sala 5" no aparecía nunca: es justo el síntoma reportado. Ahora espera a que aparezca el botón "Registrar" o la casilla. Después del cambio, Firefox pasó 18 de 18 (1 + 5 vueltas): no se reprodujo y no hubo traza que guardar.
+
+#### d. Dudas de la implementadora que tocan las pruebas
+
+| Duda | Decisión |
+|---|---|
+| 143 | Prueba mal; corregida (ver arriba) |
+| 170 | Prueba mal: CA-RF-CLI-07-2 solo pide superar el máximo de Yape (S/ 10). El total exacto (18,00) dependía del día y la hora (V03 §3.4, sábado noche). Ahora exige `total > 10.00` |
+| 177 | Prueba mal; corregida (espera el enlace) |
+| 181 | La prueba CA-RF-ING-01-4 verifica el criterio con la decisión `(m + 1) s ≤ generado_en`: la "anterior y ausente" se compra minutos antes de la descarga y la "nueva", después. **Hay que fijarlo en el diseño:** E09 §10.2 compara `carga.m` (segundos enteros, E09 §9.1) con `generado_en` (con fracciones) |
+| 182 | Coincide con el ejemplo de E12 §8 ("Verificar DNI: adulto mayor"). La prueba busca `verificar (dni|documento)`. Sin cambios |
+| 183 | La prueba solo exige "YA USADA". E12 §8 muestra la hora ("YA USADA a las 7:12 p. m."), pero ni E07 §8.1 ni §8.2 la traen. **Hay que fijarlo en el diseño** (un campo `usada_en`, o el ejemplo sin la hora) |
+| 191 | Prueba mal; corregida |
+| 192 | Prueba mal; corregida (causa de arriba) |
+| 161 a 169, 171 a 176, 178 a 180, 184 a 190 | No piden cambiar ninguna prueba de `pruebas/`. La 175 (la E2E de T-031 cerca de la medianoche de Lima) es cierta: `fn_ingreso` "en 10 min" cae al día siguiente después de las 23:50. Se anota, sin cambio |
+
+#### e. Pruebas que esperaban T-036 y T-039
+
+- **Fila `general` del generador de carga (duda 38):** detecta `POST /filas/general/turnos` por "≠ 404"; hoy da 404, así que sigue con `POST /api/prueba/pases`. Cuando exista la fila, la usará sin cambios. Pero en lugar de seguir las reglas 2 y 3 del cliente (E07 §5: consultar `GET …/estado` cada `sondeo_seg`), consulta `GET …/turnos/mio` cada `sondeo_seg` (duda 72). En `general` no importa, porque admite de inmediato. No se corrigió porque `pruebas/carga/` estaba fuera de alcance en esta sesión.
+- **SSE sin pase con `PASE_REQUERIDO` (duda 15):** **pasa** desde T-018 (`test_fase2_apartados.py -k sin_pase`: 2 de 2). Verifica E08 §3.1 en `general`. La duda 15 queda cerrada. El mismo caso en `fn_preventa` está en CA-RNF-ESP-05-1.
+- **CSP (CA-RNF-SEG-03-2, fase 3):** la E2E de la fase 3 sigue esperando la cabecera (T-039). En esta fase la cubre además `test_CA_RNF_SEG_03_1_toda_respuesta_trae_las_cabeceras_de_E10_8`, que compara la CSP directiva por directiva con E10 §8 en 11 respuestas (HTML, archivos, API 200/401/403/404/422 y SSE).
+
+### 1. Qué se añadió
+
+- `kc/fila.py`:
+  - pedir turno, repetirlo y pedirlo desde otra sesión de la misma cuenta (`otra_sesion`: `POST /sesiones` con el mismo correo);
+  - `GET …/turnos/mio`, `DELETE`, estado público y estado interno (`interno`, que acepta campos con números o con listas);
+  - `posicion` y espera estimada (regla 1);
+  - `esperar_admision` según las reglas 2 a 4 de E07 §5 (sondeo de `sondeo_seg` ± 1 s);
+  - `clientes` (`POST /sesiones {cantidad, prefijo}` con un prefijo único);
+  - `Medicion` (admisiones por lo que baja `en_espera`, con lo que sube `activos` como control) y `spearman`.
+- `kc/preventas.py`:
+  - crear, listar, modificar, cerrar y cambiar el ritmo como `gerente1`;
+  - `funcion_con_preventa` (`POST /api/prueba/funciones` con `preventa`);
+  - `funcion_prime` (una sola función de 60 butacas, LOL 9, desde el día 30);
+  - `vender_filas` (filas enteras con pase directo y `compras-completadas`);
+  - esperas de `abierta` y `en_preventa`.
+- `kc/proxy.py`:
+  - peticiones crudas sin `X-KC-Origen-Simulado`;
+  - comprobación de las cabeceras de E10 §8 (la CSP por directiva);
+  - estado de la micro-caché (duda 61);
+  - TLS con una sola versión forzada. Baja el nivel de seguridad del cliente y distingue la alerta del servidor de un error del propio OpenSSL;
+  - ráfagas de N peticiones por una conexión.
+- `kc/http.py`: cada `Usuario` manda `X-KC-Origen-Simulado` con un valor propio, y `Apoyo` manda uno fijo (duda 58). Sin el perfil de carga se ignora.
+- Marcador `fase5`. Aceptación: `test_fase5_fila.py` (11), `test_fase5_preventas.py` (8), `test_fase5_pase.py` (3), `test_fase5_proxy.py` (12). E2E: `fase5-fila.spec.ts` (2).
+
+Reloj en cada prueba (el diseño no lo dice; duda 68):
+- **La fila admite con el `tick` real** (cada 1 s) y con `ahora_ms` del reloj de negocio. Las mediciones (06-1, ESP-02-2, ESP-03-1, ESP-04-1) no mueven el reloj.
+- **Mueven el reloj** y van al final de su archivo:
+  - 06-4: 601 s;
+  - 06-2: hasta `abre_en` + 1 s;
+  - ESP-04-2: 481 s;
+  - GER-10-1: 61 s.
+- **Reinicia el escenario:** el cupo general reducido a 5.
+
+### Criterio → prueba → estado
+
+"Espera T-0xx" = la prueba o su preparación usa una ruta de esa tarea. Hoy todas las de la fase 5 fallan por "aún no implementado", salvo las indicadas.
+
+| Criterio | Archivo | Estado |
+|---|---|---|
+| CA-RF-CLI-06-1 (`fn_preventa`, 30 clientes, ordinales crecientes, `posicion` baja) | `test_fase5_fila.py` | escrita; espera T-036 y T-037 (preventa de la semilla) |
+| CA-RF-CLI-06-2 (200 en `antes_de_apertura`, 1 a 200 al abrir, \|ρ\| < 0,3, el que llega 1 s después > 200) | `test_fase5_fila.py` | escrita; espera T-036 y T-037 (duda 68) |
+| CA-RF-CLI-06-3 (repetir, otra sesión, `turnos/mio`) en `general` y en `fn_preventa` | `test_fase5_fila.py` | escrita; T-036 (`general`) y T-037 |
+| CA-RF-CLI-06-4 (601 s → `PASE_REQUERIDO` en mapa y apartar; ordinal > `seq`) en `general` y en `fn_preventa` | `test_fase5_fila.py` | escrita; T-036 y T-037 |
+| CA-RF-CLI-06-5 sala de espera; aviso de agotado (E12 §6) | `e2e/pruebas/fase5-fila.spec.ts` | ambigua (duda 65); espera T-037 y T-038 |
+| CA-RF-GER-10-1 (+ `ESTADO_INVALIDO` en `PATCH` tras abrir) | `test_fase5_preventas.py` | escrita (duda 70); espera T-037 |
+| E07 §5 `ESTADO_INVALIDO` (función no `programada`; película con otra preventa viva) · E10 §4 cliente → `SIN_PERMISO` | `test_fase5_preventas.py` | escrita; espera T-037 |
+| CA-RF-GER-10-2 (4 + 3 → `LIMITE_ASIENTOS`, `disponibles: 2`; con 2 se aparta) | `test_fase5_preventas.py` | escrita; espera T-037. Duda 16: cerrada (la implementadora confirmó `LIMITE_ASIENTOS` en los dos canales con 11 asientos; la cubre CA-RF-TAQ-01-3, que pasa) |
+| E09 §3 regla 1, máximo por compra de la preventa | `test_fase5_preventas.py` | escrita; espera T-037 |
+| CA-RNF-ESP-01-1 `general` admite de inmediato (+ `Cache-Control: public, max-age=1` del estado) | `test_fase5_fila.py` | escrita; espera T-036 |
+| CA-RNF-ESP-01-1 cupo 5 → el sexto `en_espera` (devuelve el parámetro) | `test_fase5_fila.py` | ambigua (duda 66); espera T-036 |
+| CA-RNF-ESP-02-1 | — | de Carga (prueba 4.2): solo anotado |
+| CA-RNF-ESP-02-2 (54 a 66; tras `PUT …/ritmo` 120, 108 a 132; ritmo visible en ≤ 2 s) | `test_fase5_preventas.py` | escrita (`lento`, ≈ 2,5 min; duda 69); espera T-037 |
+| CA-RNF-ESP-03-1 | `test_fase5_fila.py` | escrita; espera T-037 (preventa propia) |
+| CA-RNF-ESP-04-1 (`agotada` en ≤ 3 s; `FILA_AGOTADA` 409) | `test_fase5_preventas.py` | escrita; espera T-037 |
+| CA-RNF-ESP-04-1 "todo cliente lo ve en ≤ 10 s" | `e2e/pruebas/fase5-fila.spec.ts` | ambigua (duda 65); espera T-038 |
+| CA-RNF-ESP-04-2 (`en_pausa`; nadie admitido, ni el primero con la cola vacía; al vencer el apartado, sin pausa) | `test_fase5_preventas.py` | escrita (duda 63); espera T-037 |
+| CA-RNF-ESP-05-1 mapa, apartar, sugerencias, SSE (+ control con pase) | `test_fase5_pase.py` | escrita; espera T-037 (hoy `fn_preventa` da `VENTA_CERRADA`) |
+| CA-RNF-ESP-05-1 comprar una reventa | `test_fase5_pase.py` | escrita; espera T-037 y T-040 |
+| CA-RNF-ESP-05-2 (503 + `Retry-After` en turnos, `turnos/mio`, estado y mapa de `fn_preventa`; `general` sin pase ve el mapa) | `test_fase5_pase.py` | escrita (dudas 60 y 64); espera T-036 y T-037 |
+| E07 §5 ámbito inexistente → `NO_ENCONTRADO`; sin turno → `NO_ENCONTRADO` | `test_fase5_fila.py` | escrita; espera T-036 |
+| CA-RNF-OPE-06-1 micro-caché de `/cartelera` y cabecera de estado | `test_fase5_proxy.py` | ambigua (duda 61); espera T-039 |
+| CA-RNF-OPE-06-1 `/assets/` `immutable`; `/yo/entradas` `no-store` | `test_fase5_proxy.py` | escrita; espera T-039 (hoy `/assets/` sin `Cache-Control`) |
+| E11 §8 `index.html` `no-cache`; E11 §2.2 compresión | `test_fase5_proxy.py` | escrita (sin CA propio); espera T-039 |
+| CA-RNF-SEG-03-1 `http://` → `https://` (puerto y ruta) | `test_fase5_proxy.py` | escrita (**pasa**) |
+| CA-RNF-SEG-03-1 TLS 1.0 y 1.1 rechazados (alerta `protocol_version` del servidor); 1.2 y 1.3 aceptados | `test_fase5_proxy.py` | escrita (**pasa**) |
+| CA-RNF-SEG-03-1 cabeceras de E10 §8 en toda respuesta | `test_fase5_proxy.py` | escrita; espera T-039 (hoy no hay ninguna) |
+| CA-RNF-SEG-09-1 30 en 1 s → 429 con `Retry-After` desde la 21 (+ `LIMITE_DE_PETICIONES` y cabeceras en el 429) | `test_fase5_proxy.py` | ambigua (duda 67); espera T-039 |
+| E09 §13 `GET /filas/*/estado` fuera del límite por origen | `test_fase5_proxy.py` | escrita; espera T-036 |
+| CA-RNF-SEG-09-1 cuarto código en 10 min → `LIMITE_DE_PETICIONES` | `test_fase5_proxy.py` | escrita; espera **T-043** (duda 62; hoy el cuarto da `202`) |
+| CA-RNF-SEG-03-2 (CSP en el navegador) | `e2e/pruebas/fase3-compra.spec.ts` (fase 3) | escrita; espera T-039 |
+
+### Resultado de la ejecución (2026-11-16, con T-001 a T-035 hechas)
+
+- **Aceptación de la fase 5** (`-m fase5`, 34 pruebas, 1 min 20 s): **4 pasan, 23 fallan, 7 `ERROR`.** Los `ERROR` son la preparación (`fn_preventa` aún está en `general`).
+  - **Pasan (4):** CA-RNF-SEG-03-1: `http://` → `https://` con puerto y ruta; TLS 1.0 y 1.1 rechazados con la alerta `protocol_version` del servidor; TLS 1.2 y 1.3 aceptados.
+  - **Aún no implementado (30):**
+    - **T-036 (6):** `POST` y `GET /filas/…` → `404` en 06-3 `[general]`, 06-4 `[general]`, las dos de ESP-01-1, el ámbito inexistente (ahora exige que la ruta exista) y la exclusión del estado en el límite por origen.
+    - **T-037 (17):** `fn_preventa` y `fn_preventa_futura` siguen en `general` (los 7 `ERROR`, y 06-2); `POST /api/prueba/funciones` con `preventa` → `422 VALIDACION` "Las preventas llegan con T-037" (ESP-03-1, regla 1, ESP-04-1, ESP-04-2); `POST /admin/preventas` → `404` (GER-10-1, `ESTADO_INVALIDO`); `fn_preventa` responde `VENTA_CERRADA`, porque sigue `programada` (las dos de ESP-05-1 y ESP-05-2).
+    - **T-039 (6):** micro-caché sin cabecera de estado; `/assets/` e `index.html` sin `Cache-Control`; sin compresión; ninguna cabecera de E10 §8 en las 11 respuestas; 30 peticiones en 0,07 s sin ningún `429`.
+    - **T-043 (1):** el cuarto código en 10 min responde `202` (duda 62).
+  - **El código está mal: 0.**
+- **E2E de la fase 5** (Chromium y Firefox): **2 fallan, las dos por "aún no implementado"**. Fallan al preparar los datos: `POST /api/prueba/funciones` con `preventa` → `422` (T-037), y `/fila/:ambito` todavía no existe (T-038). TypeScript compila. **WebKit no se corrió con esta fase**: fallaría en la misma preparación; queda para cuando exista T-038.
+- **E2E de la fase 4:** ver la tabla del paso 0.a.
+- **Regresión** (`-m "(fase3 or fase4) and not lento"`, 10 min): **149 pasan, 12 fallan, 1 se omite.**
+  - Por la duda 46 (6): SIS-02-1 ×3, SIS-02-2, F09 y F13.
+  - Aún no implementado (5): FIN-01-1 y TAQ-04-3 (T-046), F16 (T-041), `ENTRADA_EN_REVENTA` (T-040), regularización de una cortesía (T-042).
+  - Intermitente (1): F11, con `502` de nginx en `POST …/pagos` y sin `X-Traza-Id` (duda 73). Sola pasó 2 de 2.
+  - El código está mal: 0.
+- **`make invariantes`:** pasa; INV-13 e INV-14 se omiten (faltan `oferta_reventa` y `cortesia`).
+
+### Cómo se corre cada parte
+
+| Qué | Comando |
+|---|---|
+| Aceptación de la fase 5 | `cd pruebas && uv run pytest aceptacion -m fase5` (sin la de ≈ 2,5 min: `-m "fase5 and not lento"`) |
+| Solo el proxy | `cd pruebas && uv run pytest aceptacion/test_fase5_proxy.py` |
+| Redis en pausa | `test_fase5_pase.py` hace `docker compose pause redis` y lo reanuda en un `finally`. Si se corta a mano: `docker compose unpause redis` |
+| E2E de la fase 5 | `cd pruebas/e2e && pnpm exec playwright test fase5`. Tres motores: `KC_E2E_TODOS=1`; WebKit, en Docker (nota de entorno de `avance/implementadora.md`) |
+| Lector varias vueltas | `pnpm exec playwright test fase4-lector --project=firefox --repeat-each=5` |
+| Regresión | `cd pruebas && uv run pytest aceptacion -m "(fase3 or fase4) and not lento"` |
+
+### Dudas nuevas
+
+58. **El límite por origen de T-039 y la suite de pruebas.** E11 §2.2 aplica 10 peticiones/s (ráfaga 20) por IP a todo `/api/`, `/api/prueba` incluido. Las pruebas salen todas de la misma IP y muchas pasan de ese ritmo (200 turnos seguidos, sesiones en masa, consultas cada 0,25 s). Después de T-039 recibirían `429` en todas las fases. Las pruebas mandan ahora `X-KC-Origen-Simulado` (un valor por `Usuario` y otro para `Apoyo`), pero E11 solo lo acepta con `docker-compose.carga.yml`. Propongo aceptarlo también en `local` y `prueba` (no en `demo`), o excluir `/api/prueba`. Las E2E (navegadores en la misma IP) tienen el mismo riesgo.
+59. **E06 §6 `preventa_viva_uq` frente a V03 §3.6.** `fn_preventa` (abierta) y `fn_preventa_futura` (programada, abre en 1 h) son las dos de `titicaca`. Si son preventas distintas, el índice único por película las prohíbe. Pido cambiar la película de una de ellas o aclarar que son la misma preventa (no puede ser: una ya está abierta). Lo mismo pasa con la preventa de `titicaca` del escenario `carga`.
+60. **Código del `503` con Redis caído (E09 §6.6, CB-37).** E02 §11 no tiene un código para "fila no disponible" (`PASARELA_NO_DISPONIBLE` es de la pasarela). La prueba solo exige `503` y `Retry-After`. Tampoco se dice qué responden `POST /filas/general/turnos` ni `GET /filas/general/estado` con Redis caído: no se prueban. Lo único que se prueba de "general falla abierta" es que un cliente sin pase ve el mapa.
+61. **Cabecera de estado de la micro-caché (CA-RNF-OPE-06-1).** Ni V02 ni E11 dan su nombre. Se acepta `X-Cache-Status`, `X-Cache`, `X-KC-Cache`, `X-Proxy-Cache`, `X-Micro-Cache` o `Cache-Status` (RFC 9211) con `HIT`. Pido fijarla en E11 §2.2.
+62. **CA-RNF-SEG-09-1 está asignado a T-039, pero su segunda mitad es de T-043.** "3 códigos por correo cada 10 min" está en `antifraude` (E09 §13), y esa es T-043. Hoy el cuarto código responde `202`. Se clasifica "espera T-043".
+63. **CA-RNF-ESP-04-2 frente a la vía rápida de E09 §6.2.** `unirse` admite al instante si la cola está vacía y `fichas ≥ 1`, sin mirar `en_pausa`. Además, `tick` sigue sumando fichas durante la pausa. Así, en una pausa con la cola vacía, el primero que llega entra, y el criterio dice "nadie es admitido". La prueba exige que nadie entre, ni siquiera ese. Si falla por esto, es del diseño: propongo guardar `en_pausa` en `kc:fila:<ambito>:estado` y que `unirse` lo respete, o no sumar fichas en pausa.
+64. **El `simulador` usa el mismo Redis** (E11 §2.1, base 1). Con `docker compose pause redis` también se cae la pasarela simulada, así que "las compras ya en curso siguen" (CB-37) no se puede probar desde fuera. No se escribió.
+65. **Sala de espera (E12 §2 y §6).** No están fijados ni la ruta exacta, ni los textos, ni cómo se llega. La E2E supone:
+    - se llega desde la ficha (combo "Sede", grupos "Día" y "Horario", enlace "Elegir asientos": nombres reales del paso 1) y la URL pasa por `/fila/…`;
+    - se ven "posición" con un número y la espera con "espera" o "estimad" y una unidad (s, seg o min);
+    - al ser admitido, la URL pasa sola a `/funcion/<id>/asientos` con el mapa;
+    - el aviso de agotado es el texto de E12 §6, en ≤ 10 s desde la última venta.
+
+    Hoy `/fila/general` dice "Esta página no existe".
+66. **"Cupo general" de CA-RNF-ESP-01-1.** Se supone `fila_max_activos` (E02 §10), que es el cupo de `general` (E09 §6.1). La prueba lo baja a 5 y espera 11 s por la caché de parámetros (duda 4). Si el mínimo del parámetro es mayor que 5, `PUT` dará `VALIDACION` y el criterio no se podrá preparar.
+67. **"429 desde la 21" (CA-RNF-SEG-09-1).** Con `limit_req … burst=20 nodelay` (E11 §2.2), nginx deja pasar la primera petición más 20 de ráfaga: 21 pasan y el primer `429` es la 22. La prueba exige el criterio tal como está: primer `429` en la posición ≤ 21 + lo que se repone mientras dura la ráfaga (10/s). Una ráfaga de 0,07 s no repone nada, así que la prueba fallaría con la semántica estándar de nginx. Pido corregir el criterio ("desde la 22") o la configuración (`burst=19`). Además, nginx no añade `Retry-After` ni el cuerpo `problem+json` de E07 §2 por sí solo: hay que configurarlo.
+68. **Reloj de la fila.** El diseño no dice qué reloj usan las pruebas de la fila. Se usa el `tick` real con el reloj de negocio sin mover. En CA-RF-CLI-06-2, "1 s después de `abre_en`" se logra adelantando el reloj (el desfase es entero, así que el instante real cae entre 1 y 2 s después). Las llamadas a `turnos/mio` tras abrir se hacen enseguida: la espera aleatoria de 0 a 10 s de la regla 4 es para repartir la carga, no cambia el resultado.
+69. **Cómo se cuentan las admisiones (CA-RNF-ESP-02-2).** Por lo que baja `en_espera` en `GET /api/prueba/fila/{ambito}`. V03 no dice si ese campo es un número o una lista; se aceptan las dos formas. La segunda ventana empieza al responder `PUT …/ritmo`, así que incluye los ≤ 2 s que tarda en aplicarse.
+70. **Forma de `preventa` (E07 §5).** No se define el cuerpo de `201 preventa`. Se supone `{id, estado, ritmo_admision_por_min, …}`, quizá dentro de `preventa`.
+71. **`POST /api/prueba/funciones` con `preventa` (V03 §2).** No dice en qué `estado` pedir la función ni si cada llamada crea una preventa nueva. Las pruebas piden `programada`, esperan que `admitir_fila` la pase a `en_preventa` (E09 §6.3) y usan una película distinta por preventa (duda 59).
+72. **El generador de carga no sigue las reglas 2 y 3 del cliente** (consulta `turnos/mio` en lugar de `estado`). En `general` no cambia nada; para la preventa del escenario `carga` sí. Hay que corregirlo en `pruebas/carga/` antes de la medición "después".
+73. **F11 intermitente en la regresión completa.** `POST /compras/{id}/pagos` recibió `502 Bad Gateway` de nginx, sin `X-Traza-Id`. F11 tumba la réplica que recibe el aviso con `matar`; si esa misma réplica atendía el pago, nginx no reintenta el `POST` y responde `502`. Sola pasó 2 de 2. Es el mismo fenómeno de la duda 56 (`proxy` y `matar`). Se revisará con la configuración de `upstream` de T-039 (`max_fails=2 fail_timeout=5s`).
+
+**Lo que quedó sin escribir o sin probar:**
+- Ninguna prueba de la fase 5 se pudo ver pasar contra una fila real (T-036 a T-039 no existen): pueden aparecer errores de las propias pruebas cuando lleguen esas tareas.
+- La E2E de la fase 5 no se corrió en WebKit.
+- "Las compras en curso siguen con Redis caído" (CB-37) no se escribió (duda 64).
+- Tampoco el cierre de una preventa (`POST …/cierre`), `DELETE …/turnos/mio`, CB-40 (20 000 en un minuto: carga) ni CA-RNF-ESP-02-1 (carga, prueba 4.2).

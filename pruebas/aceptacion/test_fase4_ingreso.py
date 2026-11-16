@@ -36,7 +36,7 @@ from kc.ingreso import (
     entrada_actual,
     entradas,
 )
-from kc.qr import con_carga_alterada, firmado_con_otra_llave
+from kc.qr import carga, con_carga_alterada, firmado_con_otra_llave
 
 pytestmark = pytest.mark.fase4
 
@@ -200,7 +200,15 @@ def test_CA_RF_ING_01_2_entrada_de_fn_normal_da_FUERA_DE_HORARIO(puerta: SimpleN
 def test_CA_RF_CLI_09_2_carga_alterada_da_FIRMA_INVALIDA(puerta: SimpleNamespace) -> None:
     e = puerta.adultos.tomar_entrada()
     _rechazada(puerta.lector.validar_ok(con_carga_alterada(e["token_qr"]), [puerta.ingreso]), "FIRMA_INVALIDA")
-    _rechazada(puerta.lector.validar_ok(con_carga_alterada(e["token_qr"], d=0, t="AD"), [puerta.ingreso]), "FIRMA_INVALIDA")
+    # Cambiar la tarifa (E09 §9.1: `t` y el bit 0 de `d`). La entrada es adulto de una
+    # pelicula APT (t="AD", d=0): se pasa a adulto mayor con documento, para que la
+    # carga cambie de verdad (duda 143 de la implementadora: antes salia identica).
+    datos, _ = carga(e["token_qr"])
+    otra_tarifa = con_carga_alterada(
+        e["token_qr"], t="AM" if datos["t"] == "AD" else "AD", d=int(datos["d"]) ^ 1
+    )
+    assert otra_tarifa != e["token_qr"], "la carga alterada debe ser distinta del original"
+    _rechazada(puerta.lector.validar_ok(otra_tarifa, [puerta.ingreso]), "FIRMA_INVALIDA")
     _aceptada(puerta.lector.validar_ok(e["token_qr"], [puerta.ingreso]))  # el original sigue valido
 
 

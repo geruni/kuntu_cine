@@ -22,11 +22,15 @@ test('T-035 el tablero de aforo cambia al validar un ingreso', async ({ browser,
   const page = await ctx.newPage();
   await page.goto('/gestion');
   const enlace = page.getByRole('link', { name: /aforo/i }).first();
-  if (await enlace.isVisible({ timeout: 10_000 }).catch(() => false)) await enlace.click();
+  // isVisible no espera (duda 177 de la implementadora): se espera el enlace antes del clic.
+  await expect(enlace).toBeVisible({ timeout: 10_000 });
+  await enlace.click();
   const tarjeta = page.getByRole('row').filter({ hasText: /sala 5/i })
     .or(page.locator('li, article, section').filter({ hasText: /sala 5/i })).last();
   await expect(tarjeta).toBeVisible({ timeout: 15_000 });
-  await expect(tarjeta).toContainText(/\b0\b/);
+  // La tabla real muestra "Dentro / capacidad" como "0 / 150"; buscar solo \b0\b podia
+  // coincidir con la hora de inicio. textContent junta las celdas ("0 / 1500 %"): sin \b al final.
+  await expect(tarjeta).toContainText(/(^|\D)0 \/ 150/);
 
   // Un lector (por la API) valida dos ingresos.
   const ingreso = await sesionPersonal(request, 'ingreso.lol@prueba.kuntur');
@@ -40,7 +44,7 @@ test('T-035 el tablero de aforo cambia al validar un ingreso', async ({ browser,
       hlc: `${String(ahora.getTime()).padStart(13, '0')}-${String(i).padStart(6, '0')}-${dispositivo}`,
     });
     expect(r.cuerpo?.resultado, r.texto).toBe('aceptada');
-    await expect(tarjeta).toContainText(new RegExp(`\\b${i + 1}\\b`), { timeout: 3_000 });
+    await expect(tarjeta).toContainText(new RegExp(`(^|\\D)${i + 1} / 150`), { timeout: 3_000 });
   }
   await ctx.close();
 });

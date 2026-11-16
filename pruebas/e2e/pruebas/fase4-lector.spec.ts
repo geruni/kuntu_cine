@@ -23,7 +23,7 @@ import { test, expect, type APIRequestContext, type Browser, type BrowserContext
 import { reinicio, semilla } from './apoyo';
 import {
   Pintor, clienteConPase, como, comprar, conCargaAlterada, entrarComo, instalarCamara, mostrarQr, pagarConYape,
-  sesionPersonal, vaciarCamara,
+  permitirCamara, sesionPersonal, vaciarCamara,
 } from './apoyo-fase4';
 
 let fnIngreso = '';
@@ -61,20 +61,25 @@ async function abrirLector(
   const ctx = await browser.newContext();
   await instalarCamara(ctx);
   if (preparar) await preparar(ctx);
-  await ctx.grantPermissions(['camera']).catch(() => {}); // Firefox no conoce el permiso; con el lienzo no hace falta
+  await permitirCamara(ctx, browser.browserType().name()); // solo Chromium (duda 191)
   await entrarComo(ctx, await sesionPersonal(request, 'ingreso.lol@prueba.kuntur'));
   const page = await ctx.newPage();
   await page.goto('/puerta');
   // E12 §7: el area puerta se precarga entera; se da hasta 10 s al service worker.
   await page.evaluate(() => Promise.race([navigator.serviceWorker?.ready, new Promise((r) => setTimeout(r, 10_000))]));
+  // `isVisible({timeout})` no espera (duda 177): si el formulario aun no se dibujo, la
+  // prueba se saltaba el registro y la casilla "Sala 5" no aparecia nunca (es la
+  // falla de Firefox de la duda 192). Se espera a que aparezca una de las dos pantallas.
   const registrar = page.getByRole('button', { name: /registrar/i });
-  if (await registrar.isVisible({ timeout: 10_000 }).catch(() => false)) {
+  const casilla = page.getByRole('checkbox', { name: /sala 5/i });
+  await expect(registrar.or(casilla).first()).toBeVisible({ timeout: 20_000 });
+  if (await registrar.isVisible()) {
     await page.getByRole('textbox', { name: /nombre/i }).fill(nombre);
     await registrar.click();
   }
   const manifiesto = page.waitForResponse((r) => r.url().includes('/api/v1/ingreso/manifiesto') && r.ok(), { timeout: 30_000 });
-  await page.getByRole('checkbox', { name: /sala 5/i }).check();
-  await page.getByRole('button', { name: /empezar|abrir lector|leer|continuar|listo/i }).click();
+  await casilla.check();
+  await page.getByRole('button', { name: /^empezar$/i }).click(); // nombre real de la pantalla (T-034)
   await manifiesto;
   await expect(page.getByText(/en l[ií]nea/i).first()).toBeVisible({ timeout: 15_000 });
   return { ctx, page };
@@ -87,8 +92,10 @@ async function sinRed(ctx: BrowserContext, page: Page) {
 
 /** Muestra un QR a la camara y espera la decision; devuelve los ms hasta verla. */
 async function leer(page: Page, png: Buffer, esperado: RegExp): Promise<number> {
-  const t0 = Date.now();
+  // El tiempo corre desde que el QR esta frente a la camara: pasar los pixeles
+  // a la pagina (unos cientos de KB) no es parte de la decision del lector.
   await mostrarQr(page, png);
+  const t0 = Date.now();
   await expect(page.getByText(esperado).first()).toBeVisible({ timeout: 10_000 });
   const ms = Date.now() - t0;
   await vaciarCamara(page);
