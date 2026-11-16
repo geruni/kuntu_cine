@@ -4,11 +4,13 @@ Corren en la transaccion del despachador: solo insertan (bandeja y ``correo_sali
 aguantar dos entregas del mismo evento (F19). La hora es la del evento (el suscriptor no recibe el
 reloj). El ``tipo`` de cada notificacion es el nombre del evento que la origino (E06 §11).
 
-Lo que todavia no se publica no tiene suscriptor aqui: ``funcion.cancelada`` (T-041),
-``reclamo.registrado`` (T-047),
+``funcion.cancelada`` no tiene suscriptor aqui: el aviso a cada comprador lo pide ``compras`` con
+``avisar_funcion_cancelada``, en la misma transaccion en que crea su opcion (T-041, duda 250). Lo
+que todavia no se publica tampoco tiene suscriptor: ``reclamo.registrado`` (T-047),
 ``cuenta.eliminada`` y ``antifraude.alerta_creada`` (T-043).
 """
 
+from datetime import datetime
 from typing import Any
 from uuid import UUID
 
@@ -19,6 +21,7 @@ from kuntur.notificaciones import servicio
 from kuntur.plataforma import bd
 from kuntur.plataforma.dinero import a_texto
 from kuntur.plataforma.outbox import Evento
+from kuntur.plataforma.reloj import ZONA_LIMA
 
 # (titulo, cuerpo, plantilla de correo o None). Sin datos personales.
 MENSAJES: dict[str, tuple[str, str, str | None]] = {
@@ -100,6 +103,14 @@ MENSAJES: dict[str, tuple[str, str, str | None]] = {
         "Recibiste el pago de tu reventa",
         "Devolvimos S/ {monto} al medio con que pagaste tu entrada.",
         None,
+    ),
+    # E08 §2: con la plantilla funcion_cancelada (enlace para elegir y fecha limite).
+    "funcion.cancelada": (
+        "Se canceló una función de tu compra",
+        "Puedes elegir el reembolso del 100 % (S/ {monto}) o cambiar a otra función de la misma "
+        "película hasta el {limite}.{sugerida} Si no eliges, te devolveremos el dinero "
+        "automáticamente.",
+        "funcion_cancelada",
     ),
     # Sin evento propio en E02 §8 (duda 123): los avisa quien los detecta, en su transaccion.
     "reembolso.requiere_revision": (
@@ -378,3 +389,46 @@ SUSCRIPTORES = {
     "oferta.retirada": oferta,
     "reembolso.completado": reembolso_completado,
 }
+
+
+async def avisar_funcion_cancelada(
+    sesion: AsyncSession,
+    *,
+    cuenta_id: UUID | None,
+    compra_id: UUID,
+    opcion_id: UUID,
+    monto_centimos: int,
+    vence_en: datetime,
+    sugerida: bool,
+    ahora: datetime,
+) -> None:
+    """E08 §1.2 y §2: bandeja y correo ``funcion_cancelada`` al comprador de una compra con
+    opcion. Lo llama ``compras`` en la transaccion que crea la opcion: asi, si la cancelacion se
+    corta y se reanuda (CB-61), cada compra tiene exactamente una opcion y un aviso. La clave es la
+    de la opcion (unica por compra y funcion). Sin cuenta (taquilla), solo el correo a
+    ``correo_entrega``, si lo hay (E08 §2 regla 1)."""
+    tipo = "funcion.cancelada"
+    datos = {
+        "opcion_id": str(opcion_id),
+        "compra_id": str(compra_id),
+        "monto_centimos": monto_centimos,
+    }
+    titulo, cuerpo, plantilla = _texto(
+        tipo,
+        monto=a_texto(monto_centimos),
+        limite=vence_en.astimezone(ZONA_LIMA).strftime("%d/%m/%Y %H:%M"),
+        sugerida=" Te sugerimos la nueva función reprogramada." if sugerida else "",
+    )
+    assert plantilla is not None  # noqa: S101
+    clave = f"{tipo}:{opcion_id}"
+    if cuenta_id is None:
+        destino = await servicio.correo_de_compra(sesion, compra_id)
+        if destino is not None:
+            await servicio.encolar_correo_a(
+                sesion, destino, plantilla, datos, f"{clave}:{plantilla}", ahora
+            )
+        return
+    await servicio.notificar(sesion, cuenta_id, tipo, titulo, cuerpo, datos, clave, ahora)
+    await servicio.encolar_correo(
+        sesion, cuenta_id, plantilla, datos, f"{clave}:{plantilla}", ahora
+    )

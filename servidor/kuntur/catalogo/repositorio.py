@@ -233,6 +233,7 @@ async def guardar_pelicula(sesion: AsyncSession, datos: dict[str, Any], *, nueva
 _FUNCION = (
     "f.id, f.pelicula_id, f.sala_id, f.sede_id, f.formato, f.idioma, f.inicia_en, f.termina_en, "
     "f.ocupa_sala_hasta, f.venta_desde, f.estado, f.preventa_id, f.capacidad, f.creado_en, "
+    "f.reprogramada_desde_id, f.cancelada_en, f.motivo_cancelacion, "
     "p.titulo, s.numero AS sala_numero"
 )
 
@@ -241,13 +242,15 @@ async def insertar_funciones(sesion: AsyncSession, filas: Sequence[dict[str, Any
     await sesion.execute(
         text(
             "INSERT INTO funcion (id, pelicula_id, sala_id, sede_id, formato, idioma, inicia_en, "
-            "termina_en, ocupa_sala_hasta, venta_desde, estado, capacidad, creado_en) "
+            "termina_en, ocupa_sala_hasta, venta_desde, estado, capacidad, creado_en, "
+            "reprogramada_desde_id) "
             "SELECT * FROM unnest(CAST(:ids AS uuid[]), CAST(:peliculas AS uuid[]), "
             "CAST(:salas AS uuid[]), CAST(:sedes AS uuid[]), CAST(:formatos AS text[]), "
             "CAST(:idiomas AS text[]), CAST(:inicios AS timestamptz[]), "
             "CAST(:finales AS timestamptz[]), CAST(:ocupas AS timestamptz[]), "
             "CAST(:ventas AS timestamptz[]), CAST(:estados AS text[]), "
-            "CAST(:capacidades AS int[]), CAST(:creados AS timestamptz[]))"
+            "CAST(:capacidades AS int[]), CAST(:creados AS timestamptz[]), "
+            "CAST(:reprogramadas AS uuid[]))"
         ),
         {
             "ids": [f["id"] for f in filas],
@@ -263,6 +266,7 @@ async def insertar_funciones(sesion: AsyncSession, filas: Sequence[dict[str, Any
             "estados": [f["estado"] for f in filas],
             "capacidades": [f["capacidad"] for f in filas],
             "creados": [f["creado_en"] for f in filas],
+            "reprogramadas": [f.get("reprogramada_desde_id") for f in filas],
         },
     )
 
@@ -358,6 +362,21 @@ async def actualizar_funcion(sesion: AsyncSession, funcion_id: UUID, datos: dict
         ),
         {**datos, "id": funcion_id},
     )
+
+
+CANCELABLES = ("programada", "en_venta", "en_preventa")
+
+
+async def cancelar(sesion: AsyncSession, funcion_id: UUID, motivo: str, ahora: datetime) -> bool:
+    """``→ cancelada`` (E05 §2.4) solo desde un estado que aun no empezo. Falso si no cambio."""
+    r = await sesion.execute(
+        text(
+            "UPDATE funcion SET estado = 'cancelada', cancelada_en = :ahora, "
+            "motivo_cancelacion = :motivo WHERE id = :id AND estado = ANY(:origenes)"
+        ),
+        {"id": funcion_id, "ahora": ahora, "motivo": motivo, "origenes": list(CANCELABLES)},
+    )
+    return bool(getattr(r, "rowcount", 0))
 
 
 async def avanzar_estados(sesion: AsyncSession, ahora: datetime) -> dict[str, int]:

@@ -16,6 +16,7 @@ VALORES = {
     "sala": "3", "asientos": "E-1, E-2", "total": "36.00", "monto": "36.00",
     "comprobante": "B001-1", "tipo_nombre": "boleta", "tipo": "cambio_precio", "enlace": "https://x",
     "asiento": "A-15", "precio": "18.00", "comision": "1.80", "neto": "16.20",
+    "limite": "21/11/2026 12:00", "sugerida": "",
 }  # fmt: skip
 
 
@@ -226,3 +227,44 @@ async def test_diferencia_a_finanzas(reg: Registro) -> None:
     ev = _ev("conciliacion.diferencia_detectada", diferencia_id="d", tipo="pago_sin_compra")
     await suscriptores.diferencia_detectada(SESION, ev)
     assert reg.notificadas == [(f, ev.tipo, f"{ev.id}:{f}")] and reg.correos == []
+
+
+async def test_funcion_cancelada_bandeja_y_correo_con_la_clave_de_la_opcion(reg: Registro) -> None:
+    """T-041: una opcion, un aviso; la clave es la de la opcion (CB-61)."""
+    cuenta, compra, opcion = uuid4(), uuid4(), uuid4()
+    datos: dict[str, Any] = {"compra_id": compra, "opcion_id": opcion, "monto_centimos": 3600,
+             "vence_en": AHORA + timedelta(hours=48), "sugerida": True, "ahora": AHORA}  # fmt: skip
+    await suscriptores.avisar_funcion_cancelada(SESION, cuenta_id=cuenta, **datos)
+    await suscriptores.avisar_funcion_cancelada(SESION, cuenta_id=cuenta, **datos)
+    clave = f"funcion.cancelada:{opcion}"
+    # El repositorio es quien descarta la segunda (ON CONFLICT): aqui las dos piden la misma clave.
+    assert reg.notificadas == [(cuenta, "funcion.cancelada", clave)] * 2
+    assert reg.correos == [(cuenta, "funcion_cancelada", f"{clave}:funcion_cancelada")] * 2
+
+
+async def test_funcion_cancelada_sin_cuenta_solo_correo_de_entrega(reg: Registro) -> None:
+    compra, opcion = uuid4(), uuid4()
+    reg.correo_entrega = "taquilla@ejemplo.pe"
+    await suscriptores.avisar_funcion_cancelada(
+        SESION, cuenta_id=None, compra_id=compra, opcion_id=opcion, monto_centimos=1550,
+        vence_en=AHORA, sugerida=False, ahora=AHORA,
+    )  # fmt: skip
+    assert reg.notificadas == [] and reg.correos == []
+    ((destino, plantilla, _, datos),) = reg.a_destino
+    assert (destino, plantilla, datos["opcion_id"]) == ("taquilla@ejemplo.pe", "funcion_cancelada",
+                                                       str(opcion))  # fmt: skip
+    reg.correo_entrega = None
+    await suscriptores.avisar_funcion_cancelada(
+        SESION, cuenta_id=None, compra_id=compra, opcion_id=uuid4(), monto_centimos=1550,
+        vence_en=AHORA, sugerida=False, ahora=AHORA,
+    )  # fmt: skip
+    assert len(reg.a_destino) == 1  # sin correo de entrega no hay a quien escribir
+
+
+def test_el_correo_funcion_cancelada_lleva_el_enlace_la_fecha_y_la_sugerida() -> None:
+    armado = plantillas.armar(
+        "funcion_cancelada", **{**VALORES, "sugerida": "La función se reprogramó para el 22/11."}
+    )
+    assert "cancel" in armado.asunto.lower()
+    assert "https://x/compras" in armado.texto and 'href="https://x/compras"' in armado.html
+    assert "21/11/2026 12:00" in armado.texto and "reprogramó" in armado.texto

@@ -294,3 +294,154 @@ async def candado_cuenta_pelicula(sesion: AsyncSession, cuenta_id: UUID, pelicul
         text("SELECT pg_advisory_xact_lock(hashtext(:c))"),
         {"c": f"preventa_cuenta:{cuenta_id}:{pelicula_id}"},
     )
+
+
+# --- cancelacion de una funcion (E09 §8, T-041) -------------------------------------------
+
+_OPCION = (
+    "o.id, o.compra_id, o.funcion_id, o.funcion_sugerida_id, o.estado, o.monto_centimos, "
+    "o.entradas, o.funcion_destino_id, o.vence_en, o.resuelta_en"
+)
+
+
+async def contar_completadas(sesion: AsyncSession, compra_ids: Sequence[UUID]) -> int:
+    """Las que reciben opcion (E09 §8 (b)): ``completada`` y que no son regularizaciones."""
+    return int(
+        (
+            await sesion.execute(
+                text(
+                    "SELECT count(*) FROM compra WHERE id = ANY(:ids) AND estado = 'completada' "
+                    "AND origen <> 'regularizacion'"
+                ),
+                {"ids": list(compra_ids)},
+            )
+        ).scalar_one()
+    )
+
+
+async def iniciadas_sin_apartado_de_funcion(sesion: AsyncSession, funcion_id: UUID) -> list[UUID]:
+    """Regularizaciones y compras de reventa ``iniciada`` de la funcion (las de venta tienen
+    apartado y se tratan con el)."""
+    filas = await sesion.execute(
+        text(
+            "SELECT id FROM compra WHERE funcion_id = :f AND estado = 'iniciada' "
+            "AND apartado_id IS NULL ORDER BY id"
+        ),
+        {"f": funcion_id},
+    )
+    return list(filas.scalars())
+
+
+async def regularizaciones_completadas(
+    sesion: AsyncSession, entrada_ids: Sequence[UUID]
+) -> list[UUID]:
+    """E09 §8 (c): las regularizaciones ``completada`` de esas entradas."""
+    if not entrada_ids:
+        return []
+    filas = await sesion.execute(
+        text(
+            "SELECT id FROM compra WHERE origen = 'regularizacion' AND estado = 'completada' "
+            "AND entrada_regularizada_id = ANY(:ids) ORDER BY id"
+        ),
+        {"ids": list(entrada_ids)},
+    )
+    return list(filas.scalars())
+
+
+async def insertar_opcion(sesion: AsyncSession, datos: dict[str, Any]) -> bool:
+    """``UNIQUE (compra_id, funcion_id)``: la segunda entrega del evento no crea otra (CB-61)."""
+    fila = (
+        await sesion.execute(
+            text(
+                "INSERT INTO opcion_cancelacion (id, compra_id, funcion_id, funcion_sugerida_id, "
+                "estado, monto_centimos, entradas, vence_en) VALUES (:id, :compra_id, "
+                ":funcion_id, :funcion_sugerida_id, 'pendiente', :monto_centimos, "
+                "CAST(:entradas AS uuid[]), :vence_en) "
+                "ON CONFLICT (compra_id, funcion_id) DO NOTHING RETURNING id"
+            ),
+            datos,
+        )
+    ).one_or_none()
+    return fila is not None
+
+
+async def opcion(
+    sesion: AsyncSession, opcion_id: UUID, *, bloquear: bool = False
+) -> Row[Any] | None:
+    sufijo = " FOR UPDATE" if bloquear else ""
+    return (
+        await sesion.execute(
+            text(f"SELECT {_OPCION} FROM opcion_cancelacion o WHERE o.id = :id{sufijo}"),  # noqa: S608
+            {"id": opcion_id},
+        )
+    ).one_or_none()
+
+
+async def opcion_de(sesion: AsyncSession, compra_id: UUID, funcion_id: UUID) -> Row[Any] | None:
+    return (
+        await sesion.execute(
+            text(
+                f"SELECT {_OPCION} FROM opcion_cancelacion o "  # noqa: S608
+                "WHERE o.compra_id = :c AND o.funcion_id = :f"
+            ),
+            {"c": compra_id, "f": funcion_id},
+        )
+    ).one_or_none()
+
+
+async def opciones_de_cuenta(sesion: AsyncSession, cuenta_id: UUID) -> list[Row[Any]]:
+    filas = await sesion.execute(
+        text(
+            f"SELECT {_OPCION}, c.codigo AS compra_codigo FROM opcion_cancelacion o "  # noqa: S608
+            "JOIN compra c ON c.id = o.compra_id WHERE c.cuenta_id = :c "
+            "ORDER BY o.vence_en DESC, o.id DESC"
+        ),
+        {"c": cuenta_id},
+    )
+    return list(filas)
+
+
+async def pasar_opcion(
+    sesion: AsyncSession,
+    opcion_id: UUID,
+    destino: str,
+    ahora: datetime,
+    *,
+    funcion_destino_id: UUID | None = None,
+) -> bool:
+    """``pendiente → destino``. Falso si ya no estaba ``pendiente`` (otra eleccion o el trabajo)."""
+    r = await sesion.execute(
+        text(
+            "UPDATE opcion_cancelacion SET estado = :destino, resuelta_en = :ahora, "
+            "funcion_destino_id = :fd WHERE id = :id AND estado = 'pendiente'"
+        ),
+        {"id": opcion_id, "destino": destino, "ahora": ahora, "fd": funcion_destino_id},
+    )
+    return bool(getattr(r, "rowcount", 0))
+
+
+async def opciones_vencidas(sesion: AsyncSession, ahora: datetime, n: int) -> list[UUID]:
+    """Usa ``opcion_cancelacion_vence_idx``."""
+    filas = await sesion.execute(
+        text(
+            "SELECT id FROM opcion_cancelacion WHERE estado = 'pendiente' AND vence_en <= :ahora "
+            "ORDER BY vence_en, id LIMIT :n"
+        ),
+        {"ahora": ahora, "n": n},
+    )
+    return list(filas.scalars())
+
+
+async def funciones_con_opcion_pendiente(
+    sesion: AsyncSession, cuenta_id: UUID, ahora: datetime
+) -> list[UUID]:
+    """Las funciones canceladas en que la cuenta todavia puede elegir (pendiente y en plazo)."""
+    filas = await sesion.execute(
+        text(
+            "SELECT DISTINCT o.funcion_id FROM opcion_cancelacion o JOIN compra c "
+            "ON c.id = o.compra_id WHERE c.cuenta_id = :c AND o.estado = 'pendiente' "
+            "AND o.vence_en > :ahora"
+        ),
+        {"c": cuenta_id, "ahora": ahora},
+    )
+    return list(filas.scalars())

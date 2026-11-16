@@ -9,8 +9,8 @@ from uuid import UUID
 from fastapi import APIRouter, Depends, Header, Query, Request, Response
 from fastapi.responses import JSONResponse
 
-from kuntur.compras import flujo, servicio
-from kuntur.compras.esquemas import PedidoApartado, PedidoCompra, PedidoPago
+from kuntur.compras import cancelacion, flujo, servicio
+from kuntur.compras.esquemas import PedidoApartado, PedidoCompra, PedidoEleccion, PedidoPago
 from kuntur.cuentas.fachada import Cliente, ConSesion, ConSesionAparte, Usuario, requiere
 from kuntur.fila import fachada as fila
 from kuntur.plataforma import bd
@@ -189,6 +189,55 @@ async def mis_compras(
         "items": items,
         "cursor_siguiente": None if siguiente is None else _escribir_cursor(siguiente),
     }
+
+
+# --- opciones por funcion cancelada (E07 §6, RN-29, E09 §8) -----------------------------------
+
+
+@router.get("/yo/opciones-cancelacion")
+async def mis_opciones(usuario: Cliente, request: Request, sesion: SesionBD) -> dict[str, Any]:
+    return await cancelacion.de_cuenta(sesion, usuario, request.app.state.reloj.ahora())
+
+
+@router.post("/opciones-cancelacion/{opcion_id}/eleccion")
+async def elegir_opcion(
+    opcion_id: UUID,
+    pedido: PedidoEleccion,
+    usuario: Cliente,
+    request: Request,
+    sesion: SesionBD,
+) -> dict[str, Any]:
+    """``200 opcion``. ``cambio`` no cobra nada (S-21)."""
+    if pedido.eleccion == "cambio":
+        faltan = [c for c in ("funcion_destino_id", "asiento_ids") if getattr(pedido, c) is None]
+    else:
+        # Un reembolso con datos de cambio es un pedido ambiguo: se rechaza en vez de adivinar.
+        faltan = [
+            c for c in ("funcion_destino_id", "asiento_ids") if getattr(pedido, c) is not None
+        ]
+    if faltan:
+        raise ErrorDeNegocio(
+            "VALIDACION",
+            "Pedido de eleccion incompleto o con campos de mas.",
+            errores=[{"campo": c, "mensaje": "Revisa este campo"} for c in faltan],
+        )
+    entorno = _entorno(request)
+    opcion, avisos = await cancelacion.elegir(
+        sesion,
+        entorno,
+        usuario,
+        opcion_id,
+        pedido.eleccion,
+        pedido.funcion_destino_id,
+        pedido.asiento_ids,
+        request.app.state.reloj.ahora(),
+    )
+
+    async def avisar() -> None:
+        await flujo.publicar(entorno, avisos)
+
+    bd.al_confirmar(sesion, avisar)
+    return opcion
 
 
 # --- taquilla (E07 §6, §11) ----------------------------------------------------------------

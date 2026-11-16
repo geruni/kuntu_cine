@@ -243,13 +243,22 @@ async def retirar(
     return await _vista(sesion, oferta.id, ahora)
 
 
-async def retirar_de_funcion(sesion: AsyncSession, funcion_id: UUID, ahora: datetime) -> list[UUID]:
-    """Para la cancelacion de una funcion (E08 §1.2 ``funcion.cancelada``; T-041): retira todas
-    sus ofertas publicadas, aunque esten reservadas (el finalizador de esa compra vera la oferta
+async def retirar_de_funcion(
+    sesion: AsyncSession,
+    funcion_id: UUID,
+    ahora: datetime,
+    entrada_ids: Sequence[UUID] | None = None,
+) -> list[UUID]:
+    """Para la cancelacion de una funcion (E08 §1.2 ``funcion.cancelada``; T-041): retira sus
+    ofertas publicadas, aunque esten reservadas (el finalizador de esa compra vera la oferta
     cerrada y la funcion cancelada, y devolvera el dinero). Devuelve las entradas que volvieron a
-    ``vigente``, para que quien cancela las anule en la misma transaccion (E05 §2.2, CB-06)."""
+    ``vigente``, para que quien cancela las anule en la misma transaccion (E05 §2.2, CB-06).
+
+    Con ``entrada_ids`` solo toca las ofertas de esas entradas: la cancelacion va compra por
+    compra (una transaccion cada una) y cada entrada debe hacer ``en_reventa → vigente →
+    anulada`` en la transaccion de su compra, no en la de otra."""
     vueltas: list[UUID] = []
-    for oferta_id in await repositorio.publicadas_de_funcion(sesion, funcion_id):
+    for oferta_id in await repositorio.publicadas_de_funcion(sesion, funcion_id, entrada_ids):
         oferta = await repositorio.obtener(sesion, oferta_id, bloquear=True)
         if oferta is None:
             continue

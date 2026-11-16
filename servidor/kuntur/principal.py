@@ -24,6 +24,7 @@ from kuntur.comprobantes import fachada as comprobantes
 from kuntur.comprobantes.router import router as router_comprobantes
 from kuntur.cuentas import fachada as cuentas
 from kuntur.cuentas.router import router as router_cuentas
+from kuntur.entradas import eventos as eventos_entradas
 from kuntur.entradas import fachada as entradas
 from kuntur.entradas.router import router as router_entradas
 from kuntur.fila.router import router as router_fila
@@ -77,6 +78,9 @@ def _registrar_reventa() -> None:
     compras.registrar_finalizador(reventa.ORIGEN, reventa.finalizar)
     entradas.registrar_ofertas_de_entradas(reventa.ofertas_de_entradas)
     reventa.registrar_resumen_funciones(cartelera.resumenes)
+    # T-041 (duda 248): la cancelacion de una funcion retira las ofertas de cada compra en su
+    # transaccion, antes de anular sus entradas (E05 §2.2, CB-06).
+    compras.registrar_retiro_reventa(reventa.retirar_de_funcion)
 
 
 def crear_app(config: Config | None = None) -> FastAPI:
@@ -108,6 +112,8 @@ def crear_app(config: Config | None = None) -> FastAPI:
     catalogo.registrar_al_crear_funciones(ingreso.crear_aforos)
     # S-43: una sede sin precios base vigentes no crea funciones (precios esta sobre catalogo).
     catalogo.registrar_al_validar_funcion(precios.exigir_precio_base)
+    # compras_afectadas de la cancelacion (E07 §12): las compras estan sobre catalogo.
+    catalogo.registrar_contador_afectadas(compras.contar_afectadas)
     # La ocupacion de E09 §2.1 es de inventario, que esta sobre precios (simulacion, RF-GER-05).
     precios.registrar_fuente_ocupacion(inventario.ocupaciones)
     caja.registrar_apartados_activos(inventario.apartados_activos_de_turno)
@@ -149,6 +155,9 @@ def crear_app(config: Config | None = None) -> FastAPI:
     )
     # La API tambien despacha la bandeja en pruebas (/api/prueba/trabajos/despachar_outbox).
     eventos_compras.registrar()
+    eventos_entradas.registrar()
+    # El suscriptor de funcion.cancelada abre sus transacciones (una por compra, E09 §8).
+    compras.configurar_cancelacion(entorno_compras)
     eventos_comprobantes.registrar()
     # notificaciones (N2) arma los correos con lo que aportan compras y comprobantes (encima).
     notificaciones.configurar(
@@ -160,6 +169,7 @@ def crear_app(config: Config | None = None) -> FastAPI:
             "compra": compras.contexto_correo,
             "comprobante": comprobantes.contexto_correo,
             "oferta": reventa.contexto_correo,
+            "opcion": compras.contexto_correo_opcion,
         },
         correo_de_compra=compras.correo_de_compra,
     )

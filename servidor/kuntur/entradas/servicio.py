@@ -21,6 +21,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from kuntur.catalogo import fachada as catalogo
 from kuntur.entradas import dominio, repositorio
+from kuntur.inventario import fachada as inventario
 from kuntur.plataforma import outbox
 from kuntur.plataforma.cripto import Cifrador
 from kuntur.plataforma.dinero import a_texto
@@ -161,6 +162,8 @@ class EntradaPorEmitir:
     tipo_entrada: str
     precio_centimos: int
     compra_item_id: UUID | None = None
+    # La entrada que esta reemplaza (cambio de funcion, E09 §8); si es nulo vale el de ``emitir``.
+    entrada_origen_id: UUID | None = None
 
 
 async def emitir(
@@ -207,7 +210,7 @@ async def emitir(
                 "precio_centimos": item.precio_centimos,
                 # Una cortesia no es tarifa reducida: no hay documento que verificar (RN-17).
                 "requiere_documento": bool(tipo.requiere_documento) and not es_cortesia,
-                "entrada_origen_id": entrada_origen_id,
+                "entrada_origen_id": item.entrada_origen_id or entrada_origen_id,
                 "kid": kid,
                 "emitida_en": ahora,
             }
@@ -452,3 +455,35 @@ async def vivas_de_cuenta(
     if not funcion_ids:
         return 0
     return await repositorio.vivas_de_cuenta(sesion, cuenta_id, list(funcion_ids))
+
+
+# --- cancelacion de una funcion (E09 §8, T-041) -------------------------------------------
+
+
+async def compras_con_vivas(
+    sesion: AsyncSession, funcion_id: UUID, despues_de: UUID | None, limite: int
+) -> list[UUID]:
+    """Las compras con entradas ``vigente`` o ``en_reventa`` **en esa funcion** (por
+    ``entrada.funcion_id``: tras un cambio de funcion una compra tiene entradas en otra), en orden
+    de ``compra_id`` y desde ``despues_de``, para recorrerlas por lotes."""
+    return await repositorio.compras_con_vivas(sesion, funcion_id, despues_de, limite)
+
+
+async def ids_de_funcion(sesion: AsyncSession, funcion_id: UUID) -> list[UUID]:
+    """Todas las entradas de la funcion, en cualquier estado (para hallar sus regularizaciones)."""
+    return await repositorio.ids_de_funcion(sesion, funcion_id)
+
+
+async def al_cancelar_funcion(sesion: AsyncSession, evento: outbox.Evento) -> None:
+    """Suscriptor de ``funcion.cancelada`` (E08 §1.2, E09 §8): las cortesias de la funcion pasan a
+    ``anulada`` (``funcion_cancelada``) y sus asientos a ``libre`` (INV-02). Son pocas (las limita
+    ``cortesia_cupo_pct``): basta la transaccion del despachador. Idempotente: ``anular`` solo
+    cambia las que siguen ``vigente``. Orden de bloqueo: ``asiento_funcion`` → ``entrada``."""
+    funcion_id = UUID(str(evento.datos["funcion_id"]))
+    ids = await repositorio.cortesias_vigentes(sesion, funcion_id)
+    if not ids:
+        return
+    await inventario.bloquear_vendidos(sesion, funcion_id, ids)
+    anuladas = await anular(sesion, ids, "funcion_cancelada", evento.creado_en)
+    if anuladas:
+        await inventario.liberar_vendidos(sesion, funcion_id, anuladas, evento.creado_en)

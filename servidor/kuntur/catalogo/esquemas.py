@@ -95,3 +95,13 @@ class CambioFuncion(EsquemaEntrada):
     formato: Literal["2D", "3D"] | None = None
     idioma: Literal["doblada", "subtitulada"] | None = None
     venta_desde: AwareDatetime | None = None
+
+
+class PedidoCancelacion(EsquemaEntrada):
+    motivo: str = Field(min_length=1, max_length=500)
+
+
+class PedidoReprogramacion(EsquemaEntrada):
+    inicia_en: AwareDatetime
+    sala_id: UUID | None = None
+    motivo: str = Field(min_length=1, max_length=500)

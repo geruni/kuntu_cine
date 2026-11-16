@@ -329,6 +329,11 @@ async def liberar_apartado(
     return [Cambio(f.asiento_id, "libre", f.version) for f in liberados]
 
 
+async def activos_de_funcion(sesion: AsyncSession, funcion_id: UUID) -> list[UUID]:
+    """Los apartados ``activo`` de una funcion (E09 §8 (a): se liberan al cancelarla)."""
+    return await repositorio.activos_de_funcion(sesion, funcion_id)
+
+
 async def apartado_de(sesion: AsyncSession, apartado_id: UUID, *, bloquear: bool = False) -> Any:
     return await repositorio.apartado(sesion, apartado_id, bloquear=bloquear)
 

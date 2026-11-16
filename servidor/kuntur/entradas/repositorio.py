@@ -264,3 +264,36 @@ async def vivas_de_cuenta(sesion: AsyncSession, cuenta_id: UUID, funcion_ids: li
         {"c": cuenta_id, "ids": funcion_ids},
     )
     return int(resultado.scalar_one())
+
+
+async def compras_con_vivas(
+    sesion: AsyncSession, funcion_id: UUID, despues_de: UUID | None, limite: int
+) -> list[UUID]:
+    filas = await sesion.execute(
+        text(
+            "SELECT DISTINCT compra_id FROM entrada WHERE funcion_id = :f "
+            "AND estado IN ('vigente','en_reventa') AND compra_id IS NOT NULL "
+            "AND (CAST(:desde AS uuid) IS NULL OR compra_id > :desde) "
+            "ORDER BY compra_id LIMIT :limite"
+        ),
+        {"f": funcion_id, "desde": despues_de, "limite": limite},
+    )
+    return list(filas.scalars())
+
+
+async def ids_de_funcion(sesion: AsyncSession, funcion_id: UUID) -> list[UUID]:
+    filas = await sesion.execute(
+        text("SELECT id FROM entrada WHERE funcion_id = :f ORDER BY id"), {"f": funcion_id}
+    )
+    return list(filas.scalars())
+
+
+async def cortesias_vigentes(sesion: AsyncSession, funcion_id: UUID) -> list[UUID]:
+    filas = await sesion.execute(
+        text(
+            "SELECT id FROM entrada WHERE funcion_id = :f AND es_cortesia "
+            "AND estado = 'vigente' ORDER BY id"
+        ),
+        {"f": funcion_id},
+    )
+    return list(filas.scalars())
