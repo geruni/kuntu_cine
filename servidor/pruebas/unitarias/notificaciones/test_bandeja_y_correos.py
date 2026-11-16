@@ -15,6 +15,7 @@ VALORES = {
     "codigo": "KC-7H2K9QXM", "pelicula": "Los Andes en llamas", "funcion": "19/11/2026 19:30",
     "sala": "3", "asientos": "E-1, E-2", "total": "36.00", "monto": "36.00",
     "comprobante": "B001-1", "tipo_nombre": "boleta", "tipo": "cambio_precio", "enlace": "https://x",
+    "asiento": "A-15", "precio": "18.00", "comision": "1.80", "neto": "16.20",
 }  # fmt: skip
 
 

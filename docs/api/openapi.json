@@ -4745,6 +4745,222 @@
         "x-kc-acceso": "publico"
       }
     },
+    "/api/v1/reventas": {
+      "post": {
+        "tags": [
+          "reventa"
+        ],
+        "summary": "Publicar",
+        "operationId": "publicar_api_v1_reventas_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PedidoPublicar"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "type": "object",
+                  "title": "Response Publicar Api V1 Reventas Post"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "x-kc-acceso": "cliente"
+      }
+    },
+    "/api/v1/reventas/{oferta_id}": {
+      "delete": {
+        "tags": [
+          "reventa"
+        ],
+        "summary": "Retirar",
+        "operationId": "retirar_api_v1_reventas__oferta_id__delete",
+        "parameters": [
+          {
+            "name": "oferta_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Oferta Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true,
+                  "title": "Response Retirar Api V1 Reventas  Oferta Id  Delete"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "x-kc-acceso": "cliente"
+      }
+    },
+    "/api/v1/yo/reventas": {
+      "get": {
+        "tags": [
+          "reventa"
+        ],
+        "summary": "Mias",
+        "operationId": "mias_api_v1_yo_reventas_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "type": "object",
+                  "title": "Response Mias Api V1 Yo Reventas Get"
+                }
+              }
+            }
+          }
+        },
+        "x-kc-acceso": "cliente"
+      }
+    },
+    "/api/v1/funciones/{funcion_id}/reventas": {
+      "get": {
+        "tags": [
+          "reventa"
+        ],
+        "summary": "De Funcion",
+        "operationId": "de_funcion_api_v1_funciones__funcion_id__reventas_get",
+        "parameters": [
+          {
+            "name": "funcion_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Funcion Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true,
+                  "title": "Response De Funcion Api V1 Funciones  Funcion Id  Reventas Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "x-kc-acceso": "cliente"
+      }
+    },
+    "/api/v1/reventas/{oferta_id}/compras": {
+      "post": {
+        "tags": [
+          "reventa"
+        ],
+        "summary": "Comprar",
+        "operationId": "comprar_api_v1_reventas__oferta_id__compras_post",
+        "parameters": [
+          {
+            "name": "oferta_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Oferta Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PedidoCompraReventa"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true,
+                  "title": "Response Comprar Api V1 Reventas  Oferta Id  Compras Post"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "x-kc-acceso": "cliente"
+      }
+    },
     "/api/v1/admin/parametros": {
       "get": {
         "tags": [
@@ -5733,7 +5949,7 @@
             "title": "Items"
           },
           "comprobante": {
-            "$ref": "#/components/schemas/PedidoComprobante"
+            "$ref": "#/components/schemas/kuntur__compras__esquemas__PedidoComprobante"
           },
           "correo_entrega": {
             "anyOf": [
@@ -5757,57 +5973,18 @@
         ],
         "title": "PedidoCompra"
       },
-      "PedidoComprobante": {
+      "PedidoCompraReventa": {
         "properties": {
-          "tipo": {
-            "type": "string",
-            "maxLength": 20,
-            "title": "Tipo"
-          },
-          "dni": {
-            "anyOf": [
-              {
-                "type": "string",
-                "maxLength": 20
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Dni"
-          },
-          "ruc": {
-            "anyOf": [
-              {
-                "type": "string",
-                "maxLength": 20
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Ruc"
-          },
-          "razon_social": {
-            "anyOf": [
-              {
-                "type": "string",
-                "maxLength": 200
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Razon Social"
+          "comprobante": {
+            "$ref": "#/components/schemas/kuntur__reventa__esquemas__PedidoComprobante"
           }
         },
         "additionalProperties": false,
         "type": "object",
         "required": [
-          "tipo"
+          "comprobante"
         ],
-        "title": "PedidoComprobante",
-        "description": "E07 §6.2. La forma de cada tipo (boleta con DNI opcional, factura con RUC y razon social)\nla valida ``dominio.comprobante``."
+        "title": "PedidoCompraReventa"
       },
       "PedidoContrasena": {
         "properties": {
@@ -6254,6 +6431,27 @@
           "vigente_desde"
         ],
         "title": "PedidoPublicacion"
+      },
+      "PedidoPublicar": {
+        "properties": {
+          "entrada_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Entrada Id"
+          },
+          "precio": {
+            "type": "string",
+            "maxLength": 20,
+            "title": "Precio"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "entrada_id",
+          "precio"
+        ],
+        "title": "PedidoPublicar"
       },
       "PedidoRechazo": {
         "properties": {
@@ -7056,6 +7254,110 @@
         ],
         "title": "VersionEntrada",
         "description": "``PUT`` con la version completa (E07 §13.1). Los campos de solo lectura que trae el\n``GET`` se aceptan y se ignoran (duda 11 de la verificadora)."
+      },
+      "kuntur__compras__esquemas__PedidoComprobante": {
+        "properties": {
+          "tipo": {
+            "type": "string",
+            "maxLength": 20,
+            "title": "Tipo"
+          },
+          "dni": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 20
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Dni"
+          },
+          "ruc": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 20
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ruc"
+          },
+          "razon_social": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 200
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Razon Social"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "tipo"
+        ],
+        "title": "PedidoComprobante",
+        "description": "E07 §6.2. La forma de cada tipo (boleta con DNI opcional, factura con RUC y razon social)\nla valida ``dominio.comprobante``."
+      },
+      "kuntur__reventa__esquemas__PedidoComprobante": {
+        "properties": {
+          "tipo": {
+            "type": "string",
+            "maxLength": 20,
+            "title": "Tipo"
+          },
+          "dni": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 20
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Dni"
+          },
+          "ruc": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 20
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ruc"
+          },
+          "razon_social": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 200
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Razon Social"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "tipo"
+        ],
+        "title": "PedidoComprobante",
+        "description": "Como el de ``POST /compras`` (E07 §6.2); la forma de cada tipo la valida ``compras``."
       }
     }
   }

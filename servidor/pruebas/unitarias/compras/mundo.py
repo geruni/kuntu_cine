@@ -321,7 +321,7 @@ class Mundo:
         mp.setattr(r, "por_codigo", self._por_codigo)
         mp.setattr(r, "item", self._item)
         mp.setattr(r, "regularizacion_abierta", self._regularizacion_abierta)
-        mp.setattr(r, "regularizaciones_vencidas", self._regularizaciones_vencidas)
+        mp.setattr(r, "sin_apartado_vencidas", self._sin_apartado_vencidas)
         mp.setattr(r, "correo_entrega", self._correo_entrega)
         mp.setattr(caja, "exigir_turno", self._exigir_turno)
         mp.setattr(caja, "turno", self._turno)
@@ -374,10 +374,11 @@ class Mundo:
             for c in self.compras.values()
         )
 
-    async def _regularizaciones_vencidas(self, _s: Any, ahora: datetime, _n: int) -> list[UUID]:
+    async def _sin_apartado_vencidas(self, _s: Any, ahora: datetime, _n: int) -> list[UUID]:
         return [
             c.id for c in self.compras.values()
-            if c.origen == "regularizacion" and c.estado == "iniciada" and c.vence_en <= ahora
+            if c.origen in ("regularizacion", "reventa") and c.estado == "iniciada"
+            and c.vence_en <= ahora
         ]  # fmt: skip
 
     async def _correo_entrega(self, _s: Any, compra_id: UUID) -> Any:
@@ -441,7 +442,7 @@ class Mundo:
         base = {
             "origen": "venta", "estado": "iniciada", "rechazos": 0, "motivo_fin": None,
             "cobrada_en": None, "completada_en": None, "finalizada_en": None,
-            "turno_caja_id": None, "entrada_regularizada_id": None,
+            "turno_caja_id": None, "entrada_regularizada_id": None, "oferta_reventa_id": None,
         }  # fmt: skip
         self.compras[datos["id"]] = SimpleNamespace(**{**base, **datos})
 

@@ -335,6 +335,7 @@ async def solicitar_reembolso(
     ahora: datetime,
     *,
     solicitado_por: UUID | None = None,
+    oferta_reventa_id: UUID | None = None,
 ) -> UUID:
     """Crea el reembolso ``pendiente`` en la transaccion de quien llama (que la envia
     ``procesar_reembolsos``). Idempotente por ``clave``: la segunda vez devuelve el mismo ``id``.
@@ -363,9 +364,10 @@ async def solicitar_reembolso(
             text(
                 "INSERT INTO reembolso (id, compra_id, intento_pago_id, pasarela, "
                 "cargo_referencia, motivo, monto_centimos, medio, estado, clave_idempotencia, "
-                "solicitado_por, proximo_intento_en, creado_en) VALUES (:id, :compra, :intento, "
-                ":pasarela, :ref, :motivo, :monto, :medio, 'pendiente', :clave, :por, :ahora, "
-                ":ahora) ON CONFLICT (clave_idempotencia) DO NOTHING RETURNING id"
+                "solicitado_por, oferta_reventa_id, proximo_intento_en, creado_en) VALUES (:id, "
+                ":compra, :intento, :pasarela, :ref, :motivo, :monto, :medio, 'pendiente', "
+                ":clave, :por, :oferta, :ahora, :ahora) "
+                "ON CONFLICT (clave_idempotencia) DO NOTHING RETURNING id"
             ),
             {
                 "id": uuid6.uuid7(),
@@ -378,6 +380,7 @@ async def solicitar_reembolso(
                 "medio": intento.medio,
                 "clave": clave,
                 "por": solicitado_por,
+                "oferta": oferta_reventa_id,
                 "ahora": ahora,
             },
         )

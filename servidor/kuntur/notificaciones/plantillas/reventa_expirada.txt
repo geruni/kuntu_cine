@@ -1,0 +1,13 @@
+Hola:
+
+La función empezó y nadie compró la entrada que publicaste en reventa.
+
+Película: $pelicula
+Función: $funcion (sala $sala)
+Asiento: $asiento
+
+La entrada vuelve a ser tuya, con su código QR, en Mis entradas. No se te cobró nada.
+
+$enlace
+
+Kuntur Cines

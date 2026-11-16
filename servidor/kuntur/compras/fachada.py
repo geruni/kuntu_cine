@@ -13,17 +13,24 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from kuntur.compras import dominio, flujo, repositorio, servicio
 from kuntur.compras.flujo import (
+    CompraPorFinalizar,
     Entorno,
+    Finalizador,
+    ItemPorFinalizar,
     PedidoCompra,
+    PedidoReventa,
     codigos_de,
     contexto_correo,
     correo_de_compra,
+    crear_de_reventa,
     cuenta_de_compra,
     datos_para_comprobante,
     emitir,
     procesar_resultado_pago,
     receptor_de_pagos,
+    registrar_finalizador,
     registrar_resumen_funciones,
+    vista_de,
 )
 from kuntur.compras.trabajos import conciliar_pagos, expirar_apartados
 from kuntur.cuentas.fachada import Usuario
@@ -31,8 +38,12 @@ from kuntur.plataforma.bd import BaseDatos
 from kuntur.plataforma.errores import ErrorDeNegocio
 
 __all__ = [
+    "CompraPorFinalizar",
     "Entorno",
+    "Finalizador",
+    "ItemPorFinalizar",
     "PedidoCompra",
+    "PedidoReventa",
     "autorizador_compra",
     "codigos_de",
     "completar_compra",
@@ -40,6 +51,7 @@ __all__ = [
     "conciliar_pagos",
     "contexto_correo",
     "correo_de_compra",
+    "crear_de_reventa",
     "cuenta_de_compra",
     "datos_para_comprobante",
     "dominio",
@@ -47,7 +59,9 @@ __all__ = [
     "expirar_apartados",
     "procesar_resultado_pago",
     "receptor_de_pagos",
+    "registrar_finalizador",
     "registrar_resumen_funciones",
+    "vista_de",
 ]
 
 

@@ -161,6 +161,15 @@ async def anular(
     return list(filas)
 
 
+async def pasar(sesion: AsyncSession, entrada_id: UUID, origen: str, destino: str) -> bool:
+    """``origen → destino`` sin mas efectos (``vigente ⇄ en_reventa``, E05 §2.2)."""
+    r = await sesion.execute(
+        text("UPDATE entrada SET estado = :destino WHERE id = :id AND estado = :origen"),
+        {"id": entrada_id, "origen": origen, "destino": destino},
+    )
+    return bool(getattr(r, "rowcount", 0))
+
+
 # --- ingreso (E09 §10.1) y vencimiento (E05 §2.2) ------------------------------------------
 
 

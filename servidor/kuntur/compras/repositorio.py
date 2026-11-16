@@ -15,7 +15,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 _COLUMNAS = (
     "id, codigo, canal, origen, cuenta_id, turno_caja_id, funcion_id, apartado_id, "
-    "entrada_regularizada_id, estado, total_centimos, comprobante_tipo, receptor_doc_tipo, "
+    "entrada_regularizada_id, oferta_reventa_id, estado, total_centimos, comprobante_tipo, "
+    "receptor_doc_tipo, "
     "vence_en, rechazos, motivo_fin, "
     "creado_en, cobrada_en, completada_en, finalizada_en"
 )
@@ -37,11 +38,12 @@ async def insertar(sesion: AsyncSession, datos: dict[str, Any]) -> None:
             await sesion.execute(
                 text(
                     "INSERT INTO compra (id, codigo, canal, origen, cuenta_id, turno_caja_id, "
-                    "funcion_id, apartado_id, entrada_regularizada_id, estado, total_centimos, "
-                    "comprobante_tipo, receptor_doc_tipo, receptor_doc_cifrado, receptor_nombre, "
-                    "correo_entrega, vence_en, creado_en) VALUES (:id, :codigo, :canal, :origen, "
-                    ":cuenta_id, :turno_caja_id, :funcion_id, :apartado_id, "
-                    ":entrada_regularizada_id, 'iniciada', :total_centimos, :comprobante_tipo, "
+                    "funcion_id, apartado_id, entrada_regularizada_id, oferta_reventa_id, estado, "
+                    "total_centimos, comprobante_tipo, receptor_doc_tipo, receptor_doc_cifrado, "
+                    "receptor_nombre, correo_entrega, vence_en, creado_en) VALUES (:id, :codigo, "
+                    ":canal, :origen, :cuenta_id, :turno_caja_id, :funcion_id, :apartado_id, "
+                    ":entrada_regularizada_id, :oferta_reventa_id, 'iniciada', :total_centimos, "
+                    ":comprobante_tipo, "
                     ":receptor_doc_tipo, :receptor_doc_cifrado, :receptor_nombre, "
                     ":correo_entrega, :vence_en, :creado_en)"
                 ),
@@ -49,6 +51,7 @@ async def insertar(sesion: AsyncSession, datos: dict[str, Any]) -> None:
                     "origen": "venta",
                     "turno_caja_id": None,
                     "entrada_regularizada_id": None,
+                    "oferta_reventa_id": None,
                     **datos,
                 },
             )
@@ -209,7 +212,8 @@ async def cobradas_antes_de(sesion: AsyncSession, limite_en: datetime, n: int) -
 
 async def para_cuadre(sesion: AsyncSession, intento_ids: Sequence[UUID]) -> dict[UUID, Row[Any]]:
     """Por intento de pago: el estado de su compra, cuantos items tiene, cuantas entradas vivas
-    (emitidas y no anuladas) y cuantas anuladas por reembolso o cancelacion (V03 §5.2)."""
+    (emitidas y no anuladas) y cuantas anuladas por reembolso, cancelacion o reventa (V03 §5.2
+    punto 2: la de un vendedor se anula al venderse y su pago es un reembolso parcial)."""
     filas = await sesion.execute(
         text(
             "SELECT i.id AS intento_id, c.id AS compra_id, c.estado, c.total_centimos, "
@@ -217,7 +221,7 @@ async def para_cuadre(sesion: AsyncSession, intento_ids: Sequence[UUID]) -> dict
             "(SELECT count(*) FROM entrada e WHERE e.compra_id = c.id "
             " AND e.estado IN ('vigente','en_reventa','usada','vencida')) AS vivas, "
             "(SELECT count(*) FROM entrada e WHERE e.compra_id = c.id AND e.estado = 'anulada' "
-            " AND e.motivo_anulacion IN ('reembolso','funcion_cancelada')) AS anuladas "
+            " AND e.motivo_anulacion IN ('reembolso','funcion_cancelada','revendida')) AS anuladas "
             "FROM intento_pago i JOIN compra c ON c.id = i.compra_id "
             "WHERE i.id = ANY(CAST(:ids AS uuid[]))"
         ),
@@ -270,12 +274,13 @@ async def regularizacion_abierta(sesion: AsyncSession, entrada_id: UUID) -> bool
     ).first() is not None
 
 
-async def regularizaciones_vencidas(sesion: AsyncSession, ahora: datetime, n: int) -> list[UUID]:
-    """E09 §4.3: las compras de regularizacion ``iniciada`` con ``vence_en <= ahora`` (sin apartado
-    que las expire)."""
+async def sin_apartado_vencidas(sesion: AsyncSession, ahora: datetime, n: int) -> list[UUID]:
+    """E09 §4.3: las compras de regularizacion o de reventa ``iniciada`` con ``vence_en <= ahora``
+    (no tienen apartado que las expire)."""
     filas = await sesion.execute(
         text(
-            "SELECT id FROM compra WHERE origen = 'regularizacion' AND estado = 'iniciada' "
+            "SELECT id FROM compra WHERE origen IN ('regularizacion','reventa') "
+            "AND estado = 'iniciada' "
             "AND vence_en <= :ahora ORDER BY vence_en LIMIT :n"
         ),
         {"ahora": ahora, "n": n},

@@ -3,6 +3,7 @@
 Solo existe en ``local`` y ``prueba``: ``principal`` no monta el router en ``demo`` (CS-35).
 """
 
+import asyncio
 import re
 import time
 from collections.abc import Awaitable, Callable
@@ -16,6 +17,7 @@ import httpx
 import uuid6
 from sqlalchemy import text
 from sqlalchemy.engine import make_url
+from sqlalchemy.exc import DBAPIError
 from sqlalchemy.ext.asyncio import AsyncSession, create_async_engine
 
 from kuntur import worker
@@ -101,6 +103,30 @@ def _url_privilegiada(config: Config) -> str:
     return url.render_as_string(hide_password=False)
 
 
+INTENTOS_VACIAR = 5
+
+
+def _es_interbloqueo(exc: DBAPIError) -> bool:
+    return getattr(exc.orig, "sqlstate", None) == "40P01" or "deadlock detected" in str(exc)
+
+
+async def _vaciar_base_con_reintentos(config: Config) -> None:
+    """Fuera del alcance de T-040 (duda 88 de la verificadora): ``TRUNCATE`` toma
+    ``AccessExclusiveLock`` tabla por tabla, y un trabajo del ``worker`` que ya leyo una tabla y va
+    por otra (el despacho de la bandeja, por ejemplo) forma un ciclo con el reinicio. PostgreSQL
+    deshace a uno de los dos; si es el reinicio, toda su transaccion ya se revirtio y repetirla es
+    seguro. No se detiene el ``worker``: el reinicio no tiene como hacerlo y lo demas que hace
+    (con la base vacia) no estorba."""
+    for intento in range(INTENTOS_VACIAR):
+        try:
+            await _vaciar_base(config)
+            return
+        except DBAPIError as exc:
+            if not _es_interbloqueo(exc) or intento == INTENTOS_VACIAR - 1:
+                raise
+            await asyncio.sleep(0.2 * (intento + 1))
+
+
 async def _vaciar_base(config: Config) -> None:
     """Vacia todas las tablas, auditoria incluida.
 
@@ -144,7 +170,7 @@ async def reiniciar(
     reloj: Reloj,
     entorno: cuentas.Entorno,
 ) -> dict[str, str]:
-    await _vaciar_base(config)
+    await _vaciar_base_con_reintentos(config)
     # Redis solo guarda estado reconstruible (E03 §1): vaciarlo pone el reloj en desfase 0 y borra
     # las fallas activas, la fila, las caches y los limites.
     await redis.flushdb()

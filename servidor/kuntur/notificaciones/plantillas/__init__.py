@@ -14,6 +14,10 @@ ASUNTOS = {
     "compra_reembolsada": "Reembolso completado de tu compra $codigo",
     "reembolso_en_taquilla": "Tu reembolso de la compra $codigo te espera en taquilla",
     "aprobacion_pendiente": "Solicitud de aprobación pendiente en Kuntur Cines",
+    # Sin "vend" en la de publicada: el asunto de la venta es el unico que lo lleva.
+    "reventa_publicada": "Tu entrada de $pelicula está publicada en reventa",
+    "reventa_vendida": "Vendiste tu entrada de $pelicula",
+    "reventa_expirada": "Tu oferta de reventa de $pelicula terminó",
 }
 
 
