@@ -81,6 +81,8 @@ const MENSAJES: Record<string, Plantilla> = {
     'Ya tienes asientos apartados para esta función. No se apartó ninguno nuevo. Continúa con ellos o libéralos para elegir otros.',
   VENTA_CERRADA: () =>
     'La venta para esta función ya cerró. No se apartó ningún asiento ni se hizo ningún cobro. Elige otro horario.',
+  TURNO_CAJA_REQUERIDO: () => 'No tienes un turno de caja abierto. No se apartó ni se cobró nada. Abre un turno para vender.',
+  MFA_REQUERIDO: () => 'Falta tu segundo factor. Ingresa de nuevo con tu contraseña y el código de tu aplicación.',
   NO_ENCONTRADO: () => 'No encontramos lo que buscas. Puede que ya no esté disponible; vuelve a la cartelera.',
 }
 
