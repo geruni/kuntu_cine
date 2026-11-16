@@ -192,6 +192,50 @@ export interface Compra {
   motivo_fin: string | null
 }
 
+/** E07 §11 `turno` (caja), con el arqueo parcial mientras está abierto. */
+export interface Turno {
+  id: string
+  estado: 'abierto' | 'cerrado'
+  sede_id: string
+  abierto_en: string
+  cerrado_en: string | null
+  fondo_inicial: Soles
+  ventas: { efectivo: Soles; yape: Soles; tarjeta: Soles }
+  reembolsos_efectivo: Soles
+  efectivo_esperado: Soles
+  efectivo_contado: Soles | null
+  diferencia: Soles | null
+  motivo_diferencia: string | null
+}
+
+/** Respuesta del pago (E07 §6.3): la compra; en efectivo, con el vuelto que calculó el servidor. */
+export type CompraPagada = Compra & { vuelto?: Soles }
+
+/** E07 §6, `POST /taquilla/reembolsos/{id}/pago-en-efectivo`. */
+export type Reembolso = Compra['reembolsos'][number]
+
+/** E07 §8, `GET /sedes/{id}/aforo`. */
+export interface AforoFuncion {
+  funcion_id: string
+  sala_numero: number
+  pelicula_titulo: string
+  inicia_en: string
+  dentro: number
+  capacidad: number
+  porcentaje: number
+  en_alerta: boolean
+}
+
+/** E07 §8, `GET /sedes/{id}/lectores`. */
+export interface Lector {
+  dispositivo_id: string
+  nombre: string
+  en_linea: boolean
+  ultimo_latido_en: string | null
+  ultima_sincronizacion_en: string | null
+  pendientes_reportados: number
+}
+
 /** Respuesta de cada operacion, por "METODO /ruta" (las mismas claves que acceso.ts). */
 export interface Respuestas {
   'GET /api/v1/yo': Cuenta
@@ -220,8 +264,20 @@ export interface Respuestas {
   'POST /api/v1/compras': Compra
   'GET /api/v1/compras/{compra_id}': Compra
   // 200 o 202 (pago en proceso): en los dos casos, la compra (E07 §6.3).
-  'POST /api/v1/compras/{compra_id}/pagos': Compra
+  'POST /api/v1/compras/{compra_id}/pagos': CompraPagada
   'GET /api/v1/yo/compras': Lista<Compra> & { cursor_siguiente: string | null }
   'GET /api/v1/yo/entradas': Lista<Entrada>
   'GET /api/v1/entradas/{entrada_id}': Entrada
+  'POST /api/v1/autenticacion/personal/sesiones': { mfa: 'verificar' | 'enrolar' }
+  'POST /api/v1/autenticacion/personal/totp/enrolamiento': { uri_otpauth: string; secreto: string }
+  'POST /api/v1/autenticacion/personal/totp/verificacion': Cuenta
+  'POST /api/v1/taquilla/turnos': Turno
+  'GET /api/v1/taquilla/turnos/actual': Turno
+  'POST /api/v1/taquilla/turnos/actual/cierre': Turno
+  'GET /api/v1/taquilla/compras': Compra
+  'POST /api/v1/taquilla/reembolsos/{reembolso_id}/pago-en-efectivo': Reembolso
+  // 201 compra de regularización, o 200 entrada si la diferencia es 0 (E07 §6, E09 §17.3).
+  'POST /api/v1/taquilla/entradas/{entrada_id}/regularizacion': Compra | Entrada
+  'GET /api/v1/sedes/{sede_id}/aforo': Lista<AforoFuncion> & { conteo_completo: boolean }
+  'GET /api/v1/sedes/{sede_id}/lectores': Lista<Lector> & { conteo_completo: boolean }
 }

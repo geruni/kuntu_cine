@@ -1,0 +1,71 @@
+/* Área "taquilla" (E12 §3): una sola pantalla ancha. Va en su propio trozo. */
+
+.taquilla { display: flex; flex-direction: column; gap: 16px; }
+.cabecera-taquilla { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; }
+.cabecera-taquilla .meta { flex: 1 1 280px; }
+.acciones-venta { display: flex; flex-wrap: wrap; gap: 8px; }
+
+.panel-taquilla, .paso-venta {
+  background: var(--superficie); border: 1px solid var(--borde); border-radius: var(--radio);
+  padding: 14px; display: flex; flex-direction: column; gap: 12px; min-width: 0;
+}
+.cabecera-paso { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px 12px; }
+
+.venta { display: flex; flex-direction: column; gap: 16px; }
+.venta-funcion { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; align-items: start; }
+@media (min-width: 1100px) {
+  .venta-funcion { grid-template-columns: minmax(0, 1.7fr) minmax(320px, 1fr); }
+  .panel-cobro { position: sticky; top: 12px; }
+}
+
+.lista-funciones { border: 0; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 8px; }
+.funcion-taquilla { position: relative; cursor: pointer; text-align: left; }
+.funcion-taquilla input { width: 18px; height: 18px; margin: 0 0 2px; accent-color: var(--accion); }
+.funcion-taquilla:has(input:checked) { border-color: var(--accion); background: var(--seleccion); box-shadow: inset 0 0 0 1px var(--accion); }
+.funcion-taquilla:has(input:focus-visible) { outline: 2px solid var(--foco); outline-offset: 2px; }
+
+.lista-taquilla { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.lista-taquilla li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 12px; min-height: 44px; border-bottom: 1px solid var(--borde); padding-bottom: 6px; }
+.lista-taquilla label { font-weight: 600; }
+.lista-taquilla select { min-height: 44px; border: 1px solid var(--borde-fuerte); border-radius: 8px; padding: 0 10px; font: inherit; background: var(--superficie); color: var(--texto); }
+
+.comprobante-taquilla { border: 1px solid var(--borde); border-radius: var(--radio); padding: 0 12px; }
+.comprobante-taquilla summary { min-height: 44px; display: flex; align-items: center; font-weight: 600; cursor: pointer; }
+.comprobante-taquilla fieldset { border: 0; padding: 0 0 12px; margin: 0; display: flex; flex-direction: column; gap: 10px; }
+
+.cobro { display: flex; flex-direction: column; gap: 12px; border-top: 1px solid var(--borde); padding-top: 12px; }
+.total-cobro strong { font-size: 1.35rem; }
+.medios { border: 0; padding: 0; margin: 0; display: flex; flex-wrap: wrap; gap: 4px 18px; }
+.medios legend { font-weight: 600; padding: 0; margin-bottom: 4px; }
+.opcion { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; }
+.opcion input { width: 20px; height: 20px; accent-color: var(--accion); }
+
+.montos { display: grid; grid-template-columns: auto 1fr; gap: 4px 16px; margin: 0; }
+.montos dt { color: var(--texto-2); }
+.montos dd { margin: 0; }
+.montos .vuelto { font-size: 1.5rem; font-weight: 700; }
+
+.resultado-venta { display: flex; flex-direction: column; gap: 12px; }
+.codigo-compra { font-family: ui-monospace, monospace; letter-spacing: 0.05em; }
+.entradas-impresas { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 12px; }
+.entrada-impresa { display: flex; flex-direction: column; gap: 8px; align-items: flex-start; border: 1px dashed var(--borde-fuerte); border-radius: var(--radio); padding: 10px; }
+.entrada-impresa .qr { max-width: 100%; height: auto; }
+.imprimible { display: flex; flex-direction: column; gap: 10px; }
+
+.atajos { font-size: 0.9rem; background: var(--superficie); border: 1px solid var(--borde); border-radius: var(--radio); padding: 10px 14px; }
+.atajos h2 { font-size: 1rem; margin-bottom: 6px; }
+.atajos ul { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 6px 18px; }
+
+/* Impresión (E12 §3): solo las entradas, su QR y el código de la compra. Se ocultan (display: none,
+   para que no queden hojas en blanco) todos los elementos que no son ni contienen el bloque a
+   imprimir; con el botón "Imprimir entradas", solo el de esa compra. */
+@media print {
+  @page { margin: 12mm; }
+  body, .contenido { background: #fff; padding: 0; }
+  body *:not(:has(.imprimible)):not(.imprimible):not(.imprimible *) { display: none !important; }
+  body.imprimiendo *:not(:has(.imprimir-esto)):not(.imprimir-esto):not(.imprimir-esto *) { display: none !important; }
+  .venta-funcion, .taquilla, .venta { display: block; }
+  .paso-venta, .panel-taquilla, .panel-cobro { border: 0; padding: 0; position: static; box-shadow: none; }
+  .imprimible .no-imprimir { display: none !important; }
+  .entrada-impresa { break-inside: avoid; border-color: #000; }
+}
