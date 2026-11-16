@@ -4,6 +4,7 @@ import { createBrowserRouter, type RouteObject } from 'react-router'
 
 import { ErrorDeRuta } from './componentes/ErrorDeRuta'
 import { Esqueleto } from './componentes/Estados'
+import { PortadaGestion } from './areas/gestion/Portada'
 
 const cliente: RouteObject = {
   path: '/',
@@ -29,6 +30,8 @@ const cliente: RouteObject = {
 }
 
 const otrasAreas: RouteObject[] = [
+  // Solo enlaces: se ve apenas abre la página, sin esperar un trozo ni la sesión.
+  { path: '/gestion', element: <PortadaGestion /> },
   { path: '/taquilla/*', lazy: async () => ({ Component: (await import('./areas/taquilla/Area')).Area }) },
   { path: '/puerta/*', lazy: async () => ({ Component: (await import('./areas/puerta/Area')).Area }) },
   { path: '/gestion/*', lazy: async () => ({ Component: (await import('./areas/gestion/Area')).Area }) },

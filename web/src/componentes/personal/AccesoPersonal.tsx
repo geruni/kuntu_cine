@@ -1,9 +1,8 @@
 // Ingreso del personal (E12 §3 "Ingresar (con segundo factor)", E07 §3, RF-ADM-02), compartido por
 // las áreas `taquilla`, `puerta` y `gestion`. Contraseña → código TOTP; si la cuenta aún no tiene
 // TOTP, se enrola con lo que da la API. Solo lo importan áreas que se cargan bajo demanda: no entra
-// al paquete inicial del área cliente.
+// al paquete inicial del área cliente (trae el QR). El marco está aparte, en Marco.tsx.
 import { useState, type FormEvent, type ReactNode } from 'react'
-import { Link } from 'react-router'
 
 import { api } from '../../api/cliente'
 import type { Cuenta } from '../../api/tipos'
@@ -12,35 +11,6 @@ import { useSesion } from '../contextoSesion'
 import { Esqueleto } from '../Estados'
 import { Titulo } from '../Titulo'
 import { codigoTotpValido, mensajeIngresoPersonal, normalizarCodigo } from './logica'
-
-/** Marco de un área del personal: encabezado con el área y la sesión, y el contenido. */
-export function MarcoPersonal({ area, ancho = false, children }: { area: string; ancho?: boolean; children: ReactNode }) {
-  const { cuenta, salir } = useSesion()
-  return (
-    <div className="app">
-      <a className="saltar no-imprimir" href="#principal">
-        Saltar al contenido
-      </a>
-      <header className="encabezado no-imprimir">
-        <Link to="/" className="marca" aria-label="Kuntur Cines, ir a la cartelera">
-          <img src="/iconos/icono-192.png" alt="" width={28} height={28} />
-          Kuntur <span>{area}</span>
-        </Link>
-        {cuenta?.tipo === 'personal' && (
-          <div className="cuenta">
-            <span>{cuenta.nombre}</span>
-            <button type="button" className="boton-enlace" onClick={() => void salir()}>
-              Salir
-            </button>
-          </div>
-        )}
-      </header>
-      <main id="principal" className={`contenido${ancho ? ' contenido-ancho' : ''}`}>
-        {children}
-      </main>
-    </div>
-  )
-}
 
 /**
  * Muestra `children` solo con una sesión de personal con segundo factor (GET /yo responde

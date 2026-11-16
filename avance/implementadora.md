@@ -4,6 +4,7 @@
 
 | Tarea | Fecha | Rama | Resultado |
 |---|---|---|---|
+| T-035 Web: aforo en vivo | 2026-11-15 | `t-035-web-aforo` (fusionada) | Portada de `/gestion` con el enlace "Aforo", en el paquete principal (solo enlaces, sin esperar la sesión; duda 177). `/gestion/aforo` detrás del ingreso del personal: la sede es `cuenta.sede_id` de la sesión. Tabla de funciones (sala, película, hora de Lima, dentro/capacidad, porcentaje del servidor con barra, "▲ Alerta de aforo" con texto y fila marcada). Tabla de lectores (en línea o sin conexión con texto, último latido y última sincronización con segundos, pendientes). Aviso "el conteo puede estar incompleto, hay lectores sin sincronizar". Carga por GET y después `aforo:<sede_id>` con el cliente de T-004/T-014: `aforo.actualizado` cambia la fila; si la función no está, o hay `resincronizar` o una reconexión, se vuelve a pedir el GET; `aforo.alerta` marca la fila y se anuncia con `aria-live`. Lectores y aforo se refrescan cada 20 s solo con la pestaña visible. Estados de cargando, vacío ("No hay funciones con ingreso abierto") y error. **E2E de T-035: pasa en Chromium, Firefox y WebKit (5 de 5 en cada uno).** axe: 0 violaciones |
 | T-031 Web: taquilla | 2026-11-15 | `t-031-web-taquilla` (fusionada) | Ingreso del personal compartido (`componentes/personal/AccesoPersonal.tsx`: contraseña → TOTP; sin TOTP, enrolamiento con el QR de `uri_otpauth` y la clave en texto). Área `taquilla` bajo demanda: abrir turno ("Fondo inicial"); venta en una pantalla ancha (funciones del día de la sede **del turno** como botones de opción, mapa de T-020 dentro de `role="grid"`, tipos por asiento con `tipos_permitidos`, boleta/factura y `correo_entrega` opcional solo en memoria, cobro en efectivo, Yape o tarjeta con `Idempotency-Key` por compra en `sessionStorage`, 202 → consulta cada 3 s); "Apartar y ver total" crea la compra para mostrar el total **de la API**; resultado con código, total y vuelto del servidor, un QR por entrada (de T-028) e impresión con `@media print` (solo entradas, QR y código); "Buscar compra" por código (QR, reembolso `pendiente_en_taquilla` en efectivo, regularización a adulto con su cobro); cierre con arqueo (esperado de la API, motivo si el contado difiere, `ESTADO_INVALIDO` con apartados) y "Turno cerrado"; atajos F2, F4, F7, F8 y F9 a la vista y en `aria-keyshortcuts`. **E2E de T-031: pasa en Chromium, Firefox y WebKit.** axe: 0 violaciones en 11 pantallas. Paquete inicial **108,2 KB** |
 | T-033 Sincronización y lectores | 2026-11-15 | `t-033-sincronizacion` (fusionada) | `POST /ingreso/sincronizaciones` (E09 §10.3: una transacción por validación en orden de `hlc`, máx. 500; `id` repetido → `ya_registrada` sin efecto, también a la vez; nunca rechaza una aceptada: `vigente → usada`, `usada` → `duplicada` con `conflicto_con_id`, anulada/en reventa/vencida → `entrada_no_vigente`, el aforo se mueve siempre (S-31) y `dentro` se recalcula; salida y reingreso mueven `fuera`; las rechazadas solo se registran; `modo = 'sin_conexion'`, `recibida_en = Reloj.ahora()`; alerta del 90 % una sola vez; un `aforo.actualizado` por función tras el `COMMIT`; `ultima_sincronizacion_en`). `POST /ingreso/latidos` (`204`; `ultimo_latido_en`, `pendientes_reportados`, `funciones_activas`). `conteo_completo` ya usaba esos campos. **Aceptación de T-033: 11 de 11 pasan** |
 | T-032b Arreglos de `vencer_entradas` | 2026-11-15 | `t-032b-arreglos` (fusionada) | Duda 159: al vencer, el asiento pasa `vendido → libre` en el mismo lote y la misma transacción (orden `asiento_funcion` → `entrada`, `SKIP LOCKED`). Duda 153: migración `0015` con el índice parcial `entrada_vigente_idx`, que la consulta usa (*Index Only Scan*). INV-02 queda en cero filas |
@@ -40,7 +41,29 @@
 
 ## Tarea siguiente
 
-Fase 4: T-029, T-030, T-031, T-032 y T-033 hechas. Sigue T-035 (tablero de aforo, en esta misma sesión) y después T-034 (lector de puerta en la web). Para T-034, el ingreso del personal ya existe: `componentes/personal/AccesoPersonal.tsx` (ver "Qué dejó T-031"). El lector usa el manifiesto, `POST /ingreso/validaciones`, `POST /ingreso/sincronizaciones` y `POST /ingreso/latidos` tal cual. Lo que el lector debe saber de la sincronización: el `hlc` tiene que terminar en su `dispositivo_id` (duda 168), un ítem mal formado hace `422` a toda la petición, y los resultados vuelven en el orden en que se mandaron. T-035 (tablero de aforo) puede leer `GET /sedes/{id}/aforo`, `GET /sedes/{id}/lectores` y el canal `aforo:<sede_id>`. Siguen pendientes con quien corresponda las dudas 115 a 117, 122, 125 a 158, 160 y las nuevas 161 a 170. La 159 y la 153 se resolvieron en esta sesión; falta reflejarlas en E05 §2.1 y E06 §8. Piden corregir una prueba la 143 y la 170 (la de precios depende de la hora).
+Fase 4: T-029 a T-033 y T-035 hechas. Sigue T-034 (lector de puerta en la web). Para T-034, el ingreso del personal ya existe: `componentes/personal/AccesoPersonal.tsx` y `Marco.tsx` (ver "Qué dejó T-031" y "Qué dejó T-035"). El lector usa el manifiesto, `POST /ingreso/validaciones`, `POST /ingreso/sincronizaciones` y `POST /ingreso/latidos` tal cual. Lo que el lector debe saber de la sincronización: el `hlc` tiene que terminar en su `dispositivo_id` (duda 168), un ítem mal formado hace `422` a toda la petición, y los resultados vuelven en el orden en que se mandaron. T-035 (tablero de aforo) puede leer `GET /sedes/{id}/aforo`, `GET /sedes/{id}/lectores` y el canal `aforo:<sede_id>`. Siguen pendientes con quien corresponda las dudas 115 a 117, 122, 125 a 158, 160 y las nuevas 161 a 170. La 159 y la 153 se resolvieron en esta sesión; falta reflejarlas en E05 §2.1 y E06 §8. Piden corregir una prueba la 143 y la 170 (la de precios depende de la hora).
+
+## Estado de las pruebas (2026-11-15, tras T-035)
+
+**E2E de la fase 4** (`fase4-aforo.spec.ts` y `fase4-taquilla.spec.ts`), 5 veces cada una (`--repeat-each=5`): **20 de 20 en Chromium y Firefox y 10 de 10 en WebKit**. Antes del cambio de la portada (duda 177), la de aforo fallaba en WebKit 3 de cada 5 veces.
+
+**Regresión E2E de las fases 1 a 3 en Chromium:** pasan 9 y falla 1, la de la CSP (T-039). Es lo mismo que tras T-031.
+
+**Revisión propia con axe-core 4.10.2:** 0 violaciones en 8 vistas (a 360 px y a 1280 px):
+- la portada de gestión;
+- el tablero normal con un lector con pendientes (se ve el aviso de conteo incompleto);
+- el tablero con una alerta (`en_alerta` y `conteo_completo: false` puestos en la respuesta con `page.route`: llegar al 90 % de verdad pide 135 ingresos); se comprobó que el anuncio por `aria-live` dice "Alerta de aforo: la sala 5 llegó al 90.7 % (136 de 150 personas).";
+- el tablero vacío.
+
+Se repitió la revisión de la taquilla tras mover el marco: sigue sin violaciones.
+
+**Web:** Vitest **161** (12 nuevas en `src/pruebas/aforo.test.ts`). `make revisar` pasa. Paquete inicial **109,2 KB**: la portada de gestión suma 1 KB. `make invariantes`: 17 en `ok`. No se tocó el servidor.
+
+**Sin probar:**
+- `aforo.alerta` real por el canal: la lógica tiene Vitest y el servidor ya lo publica (T-032), pero en el navegador solo se vio la alerta que trae el GET;
+- la reconexión del SSE en este tablero: usa el mismo cliente que la fase 2, que sí se prueba con `resincronizar`;
+- que el refresco se detenga con la pestaña oculta: no se probó;
+- un supervisor sin sede.
 
 ## Estado de las pruebas (2026-11-15, tras T-031)
 
@@ -481,6 +504,12 @@ T-002 a T-007 no tienen criterios CA propios que ya se puedan probar por API. Su
 | T-010: CA-RF-ADM-01-2, 3; CA-RF-ADM-02-1, 2; la prueba de rutas | **Caja blanca completa:** `servidor/pruebas/integracion/cuentas/test_personal.py` (TOTP, token nuevo, código reutilizado, restablecimiento, cambio de rol, sede y estado revoca al instante, validaciones de creación, primer ingreso, parámetros) y `pruebas/unitarias/cuentas/test_personal.py` (matriz, RFC 6238, Argon2id). **Prueba de rutas:** `pruebas/unitarias/cuentas/test_rutas_protegidas.py` recorre la app (`prueba` y `demo`) y `docs/api/openapi.json`. **Por API:** parcial; el resto espera la semilla con sedes (T-011) |
 | T-009: CA-RF-CLI-17-1 a 3, CA-RF-CLI-19-1, CA-RF-CLI-20-1, CA-RF-CLI-21-1 | **Pasan por API** (`test_fase1_cuentas_cliente.py`). En caja blanca: `servidor/pruebas/integracion/cuentas/test_clientes.py` (28) y `test_correo.py` (Mailpit real); unitarias en `pruebas/unitarias/cuentas/test_dominio.py` |
 | T-008: pruebas propias del simulador para cada valor de prueba y cada modo de falla | `simulador/pruebas/unitarias/test_reglas.py` (tabla de valores, firma, reglas de comprobantes) y `simulador/pruebas/integracion/` (cada tarjeta y código de Yape con su aviso firmado; `…0119`, `…0135` y `caida` con Uvicorn real; los 7 modos, `duracion_seg`, reintentos y abandono de avisos; idempotencia concurrente; reembolsos; comprobantes) |
+
+## Qué dejó T-035 (para quien siga)
+
+- **`/gestion`:** la portada (`areas/gestion/Portada.tsx`) va en el paquete principal (`rutas.tsx`, ruta exacta `/gestion`). El resto (`/gestion/*`) se carga bajo demanda desde `areas/gestion/Area.tsx`, con sus propias `Routes`. Una pantalla nueva de gestión se agrega allí, envuelta en `MarcoPersonal` + `AccesoPersonal`, y se enlaza desde la portada.
+- **`componentes/personal/Marco.tsx`:** `MarcoPersonal` quedó aparte de `AccesoPersonal.tsx` porque este importa el QR (`uqr`). Lo que entra al paquete principal debe importar solo `Marco.tsx`.
+- **Tablero:** `areas/gestion/aforo/` (`Aforo.tsx`, `logica.ts`, `aforo.css`). La lógica pura aplica `aforo.actualizado` y `aforo.alerta` sobre la instantánea. Una función desconocida pide el GET. `en_alerta` solo lo cambian el GET o `aforo.alerta`.
 
 ## Qué dejó T-031 (para quien siga)
 
@@ -1209,6 +1238,28 @@ T-002 a T-007 no tienen criterios CA propios que ya se puedan probar por API. Su
 174. **El total antes de cobrar.** El navegador no suma precios (CLAUDE.md), y el total solo existe cuando se crea la compra (`POST /compras`). Por eso "Apartar y ver total" aparta y crea la compra, y "Cobrar" hace los pasos que falten (apartar → crear la compra → pagar). Con la compra creada, los tipos y el comprobante quedan fijos: para cambiarlos se cancela la venta (`DELETE /apartados/{id}`, la compra pasa a `expirada`) y se empieza otra. Antes de apartar, cada asiento muestra el precio de adulto que da el mapa, sin sumarlos. Si el diseño prefiere ver el total antes de crear la compra, haría falta una simulación en la API.
 175. **"Funciones del día".** Se toma la fecha calendario de Lima del navegador. Una función que empieza pasada la medianoche cuenta como del día siguiente: a las 23:55 el cajero no ve la de las 00:05 hasta que cambie el día. La E2E de T-031 (`fn_ingreso`, "hoy en 10 min") fallaría si se corre entre las 23:50 y las 24:00 de Lima. Que E12 diga si el "día" de la taquilla es el día calendario o un día operativo.
 176. **Ingreso del personal: dónde vive y qué pasa al recargar.** E03 §10 no tiene un área para lo compartido. El ingreso y el marco de las áreas del personal están en `web/src/componentes/personal/`; solo los importan áreas que se cargan bajo demanda, así que no entran al paquete inicial. Si se recarga la página entre la contraseña y el código, `GET /yo` responde `MFA_REQUERIDO` y se vuelve a pedir la contraseña: es lo más simple y no deja nada a medias. Que la web no compare roles (CLAUDE.md) significa que un rol sin `caja.operar` ve la pantalla y recibe `SIN_PERMISO` con su mensaje.
+177. **La E2E de T-035 (`fase4-aforo.spec.ts`) mira el enlace "Aforo" una sola vez.** `enlace.isVisible({ timeout: 10_000 })` no espera: Playwright ignora ese `timeout` en `isVisible`. Si en ese instante la portada de `/gestion` no se ha dibujado, la prueba no hace clic, busca la fila en la portada y falla. Pasaba en WebKit (3 de 5), porque la portada esperaba su trozo y la revisión de la sesión. **Decisión:** la portada solo tiene enlaces, así que se movió al paquete principal (+1 KB) y no espera a la sesión: es mejor para la persona y la prueba deja de depender del tiempo (5 de 5 en los tres navegadores). Las pantallas con datos siguen bajo demanda y detrás del ingreso. Se pide a la verificadora usar `await enlace.waitFor()` (o `expect(enlace).toBeVisible()`) antes del clic. No se tocó `pruebas/`.
+178. **E08 §3.2 — `aforo.actualizado` no trae `en_alerta`.** La web no recalcula el umbral. Con el evento cambian `dentro`, `capacidad` y `porcentaje`; la marca de alerta solo la ponen `aforo.alerta` y el GET (`en_alerta`). Si salen personas y se baja del 90 %, la marca sigue hasta el próximo GET (como mucho 20 s) o se queda, según qué signifique `en_alerta` en el servidor. Que E07 §8 diga si `en_alerta` es "ahora sobre el umbral" o "ya alertó".
+179. **Refresco del tablero.** Los lectores no tienen eventos, y `conteo_completo` depende de sus latidos. Además, una función que deja de listarse (pasó `ocupa_sala_hasta`) no avisa por el canal. Por eso, cada 20 s y solo con la pestaña visible, se piden `GET /sedes/{id}/lectores` y `GET /sedes/{id}/aforo`; al volver a la pestaña, de inmediato. El aviso de conteo incompleto aparece si cualquiera de las dos respuestas trae `conteo_completo: false`.
+180. **Sede del supervisor.** Es `cuenta.sede_id` de `GET /yo`, sin selector. Una cuenta sin sede (un rol global con `aforo.ver`, si existiera) ve un mensaje y no se le ofrece elegir: E07 no define cómo elegiría sede un rol global.
+
+## Resumen de la sesión de la fase 4, sesión 4 (T-031 y T-035, 2026-11-15)
+
+- **Parte 1, `t-031-web-taquilla`** (fusionada con `--no-ff`): taquilla completa en la web. Incluye el ingreso del personal, compartido por las tres áreas; el reembolso en efectivo y la regularización de tarifa (cupieron reusando el mismo cobro); y la impresión. No hizo falta tocar el servidor.
+- **Parte 2, `t-035-web-aforo`** (fusionada con `--no-ff`): tablero de aforo y lectores con el canal `aforo:<sede_id>`. La portada de `/gestion` pasó al paquete principal para no depender del tiempo de carga (duda 177).
+- **Pruebas:**
+  - las E2E de T-031 y T-035 pasan en Chromium, Firefox y WebKit (5 de 5 en cada uno);
+  - en la regresión de las fases 1 a 3 solo falla la conocida de la CSP (T-039);
+  - Vitest 123 → **161**;
+  - axe sin violaciones en 19 vistas, con un guion propio fuera de `pruebas/` porque las E2E no traen axe;
+  - paquete inicial 108,2 → **109,2 KB**.
+- **Sin probar:** Yape y tarjeta en taquilla en el navegador, la consulta tras un `202`, el reembolso y la regularización en el navegador, la alerta que llega por el canal y la impresión en papel. El detalle está en los dos "Estado de las pruebas".
+- **Sin dependencias nuevas.** No se publicó nada (no hay push).
+- **Dudas nuevas:** de la 171 a la 180. Las que más conviene revisar:
+  - 171: la taquilla no ve las funciones ya empezadas que RN-06 deja vender;
+  - 174: el total solo existe al crear la compra;
+  - 175: el "día" de la taquilla y la E2E cerca de la medianoche;
+  - 177: la prueba de aforo no espera el enlace; se pide corregir la prueba.
 
 ## Resumen de la sesión de la fase 4, sesión 3 (T-032b y T-033, 2026-11-15)
 

@@ -1,0 +1,35 @@
+// Marco de las áreas del personal (taquilla, puerta, gestión). Está aparte del ingreso porque la
+// portada de gestión lo usa sin cargarse bajo demanda: aquí no se importa nada pesado.
+import type { ReactNode } from 'react'
+import { Link } from 'react-router'
+
+import { useSesion } from '../contextoSesion'
+
+/** Marco de un área del personal: encabezado con el área y la sesión, y el contenido. */
+export function MarcoPersonal({ area, ancho = false, children }: { area: string; ancho?: boolean; children: ReactNode }) {
+  const { cuenta, salir } = useSesion()
+  return (
+    <div className="app">
+      <a className="saltar no-imprimir" href="#principal">
+        Saltar al contenido
+      </a>
+      <header className="encabezado no-imprimir">
+        <Link to="/" className="marca" aria-label="Kuntur Cines, ir a la cartelera">
+          <img src="/iconos/icono-192.png" alt="" width={28} height={28} />
+          Kuntur <span>{area}</span>
+        </Link>
+        {cuenta?.tipo === 'personal' && (
+          <div className="cuenta">
+            <span>{cuenta.nombre}</span>
+            <button type="button" className="boton-enlace" onClick={() => void salir()}>
+              Salir
+            </button>
+          </div>
+        )}
+      </header>
+      <main id="principal" className={`contenido${ancho ? ' contenido-ancho' : ''}`}>
+        {children}
+      </main>
+    </div>
+  )
+}
