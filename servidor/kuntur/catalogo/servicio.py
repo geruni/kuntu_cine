@@ -786,3 +786,46 @@ async def plano_de_sala(sesion: AsyncSession, sala_id: UUID) -> list[Any]:
     """Asientos activos: ``id, fila, numero, etiqueta, tipo, clase_precio, columna,
     pareja_asiento_id``."""
     return await repositorio.asientos(sesion, sala_id)
+
+
+# --- para las preventas (T-037; E09 §6.3, E05 §2.4) ------------------------------------------
+
+
+async def funciones_basicas(sesion: AsyncSession, ids: Sequence[UUID]) -> dict[UUID, Any]:
+    """Por ``id``: ``pelicula_id, estado, preventa_id, inicia_en``."""
+    return {f.id: f for f in await repositorio.funciones_basicas(sesion, ids)}
+
+
+async def asignar_preventa(
+    sesion: AsyncSession, funcion_ids: Sequence[UUID], preventa_id: UUID
+) -> set[UUID]:
+    """Pone ``preventa_id`` a las funciones ``programada`` sin otra preventa. Devuelve las que
+    cambiaron (o ya eran de esa preventa): quien llama compara con lo que pidio."""
+    return set(await repositorio.asignar_preventa(sesion, funcion_ids, preventa_id))
+
+
+async def soltar_preventa(
+    sesion: AsyncSession, preventa_id: UUID, conservar: Sequence[UUID]
+) -> set[UUID]:
+    """Quita la preventa a sus funciones ``programada`` que no estan en ``conservar``."""
+    return set(await repositorio.soltar_preventa(sesion, preventa_id, conservar))
+
+
+async def abrir_funciones_de_preventa(sesion: AsyncSession, preventa_id: UUID) -> int:
+    """E05 §2.4 ``programada → en_preventa`` (``UPDATE … WHERE estado = 'programada'``)."""
+    return await repositorio.abrir_funciones_de_preventa(sesion, preventa_id)
+
+
+async def funciones_de_preventas(
+    sesion: AsyncSession, preventa_ids: Sequence[UUID]
+) -> dict[UUID, list[Any]]:
+    """Por preventa: sus funciones (``id, estado, inicia_en``), en orden de inicio."""
+    resultado: dict[UUID, list[Any]] = {p: [] for p in preventa_ids}
+    for f in await repositorio.funciones_de_preventas(sesion, preventa_ids):
+        resultado[f.preventa_id].append(f)
+    return resultado
+
+
+async def funciones_con_preventa_de_pelicula(sesion: AsyncSession, pelicula_id: UUID) -> list[UUID]:
+    """E09 §3 regla 2: "funciones de la misma pelicula con preventa"."""
+    return await repositorio.funciones_con_preventa_de_pelicula(sesion, pelicula_id)

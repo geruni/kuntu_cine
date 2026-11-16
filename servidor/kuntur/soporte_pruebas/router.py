@@ -96,6 +96,15 @@ async def semilla(request: Request) -> dict[str, Any]:
     return await servicio.semilla(_estado(request).bd)
 
 
+class PedidoPreventaPrueba(EsquemaEntrada):
+    """V03 §2 ``preventa`` (rangos de E06 §6)."""
+
+    inicia_en_seg: int
+    ritmo_admision_por_min: int = Field(ge=1, le=5000)
+    max_asientos_por_compra: int = Field(ge=1, le=10)
+    max_asientos_por_cuenta: int = Field(ge=1, le=2_147_483_647)
+
+
 class PedidoFuncion(EsquemaEntrada):
     alias: str | None = Field(default=None, max_length=60)
     pelicula: str = Field(min_length=1, max_length=60)
@@ -105,13 +114,13 @@ class PedidoFuncion(EsquemaEntrada):
     formato: Literal["2D", "3D"] | None = None
     idioma: Literal["doblada", "subtitulada"] | None = None
     estado: Literal["programada", "en_venta", "en_preventa", "en_curso", "finalizada"] | None = None
-    preventa: dict[str, Any] | None = None
+    preventa: PedidoPreventaPrueba | None = None
 
 
 @router.post("/funciones")
 async def funciones(pedido: PedidoFuncion, request: Request) -> dict[str, Any]:
     e = _estado(request)
-    respuesta = await servicio.crear_funcion(e.bd, e.reloj, pedido.model_dump())
+    respuesta = await servicio.crear_funcion(e.bd, e.redis, e.reloj, pedido.model_dump())
     return {"alias": pedido.alias, **respuesta}
 
 

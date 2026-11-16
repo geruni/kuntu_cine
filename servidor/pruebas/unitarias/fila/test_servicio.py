@@ -59,10 +59,31 @@ def test_claves_ponen_primero_las_propias_y_despues_los_activos_de_los_demas() -
     assert claves[6:] == ["kc:fila:preventa-a:activos"]
 
 
-async def test_solo_general_existe_hasta_las_preventas() -> None:
+async def test_general_existe_sin_base_y_un_ambito_mal_formado_no_es_preventa() -> None:
     assert await servicio.existe_ambito(None, GENERAL)  # type: ignore[arg-type]
-    assert not await servicio.existe_ambito(None, f"preventa-{uuid.uuid4()}")  # type: ignore[arg-type]
     assert not await servicio.existe_ambito(None, "cualquiera")  # type: ignore[arg-type]
+    preventa_id = uuid.uuid4()
+    assert servicio.preventa_de_ambito(f"preventa-{preventa_id}") == preventa_id
+    assert servicio.preventa_de_ambito("preventa-123") is None
+    assert servicio.preventa_de_ambito(GENERAL) is None
+
+
+async def test_sin_preventa_el_ambito_es_general_sin_consultar_la_base() -> None:
+    assert await servicio.ambito_de(None, None) == GENERAL  # type: ignore[arg-type]
+
+
+def test_en_pausa_sale_del_estado_en_redis() -> None:
+    estado = servicio._hash([*ESTADO, b"en_pausa", b"1"])
+    assert servicio.estado_fila("preventa-x", estado, CFG, AHORA)["en_pausa"] is True
+    assert servicio.estado_fila(GENERAL, servicio._hash(ESTADO), CFG, AHORA)["en_pausa"] is False
+
+
+async def test_en_una_preventa_el_ritmo_del_tick_es_obligatorio() -> None:
+    try:
+        await servicio.tick(None, "preventa-x", [], CFG, AHORA)
+    except ValueError:
+        return
+    raise AssertionError("tick sin ritmo en una preventa debia fallar")
 
 
 def test_servicio_no_disponible_es_503_con_retry_after() -> None:

@@ -407,3 +407,13 @@ async def de_funciones(sesion: AsyncSession, funcion_ids: Sequence[UUID]) -> lis
     funcion_id, asiento_etiqueta, estado, tipo_entrada, requiere_documento, fuera``. Sin la cuenta
     ni ningun dato personal."""
     return await repositorio.de_funciones(sesion, funcion_ids)
+
+
+async def vivas_de_cuenta(
+    sesion: AsyncSession, cuenta_id: UUID, funcion_ids: Sequence[UUID]
+) -> int:
+    """Entradas vivas (las de ``entrada_viva_uq``) de la cuenta en esas funciones: E09 §3
+    regla 2, limite por cuenta en preventa."""
+    if not funcion_ids:
+        return 0
+    return await repositorio.vivas_de_cuenta(sesion, cuenta_id, list(funcion_ids))

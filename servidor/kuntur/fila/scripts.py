@@ -8,7 +8,13 @@ Todos reciben las mismas claves y los mismos primeros argumentos:
   (E09 §6.1).
 - ``ARGV[1]`` ``ahora_ms`` (del ``Reloj``, nunca ``TIME`` de Redis), ``ARGV[2]`` ``'1'`` si el
   ambito es ``general``, ``ARGV[3]`` ritmo por minuto, ``ARGV[4]`` ``fila_max_activos``,
-  ``ARGV[5]`` duracion del pase en ms y ``ARGV[6]`` la cuenta (o ``en_pausa`` en ``tick``).
+  ``ARGV[5]`` duracion del pase en ms y ``ARGV[6]`` la cuenta (o ``en_pausa`` en ``tick``, que
+  recibe ademas ``ARGV[7]``: retener).
+
+``en_pausa`` se guarda en ``kc:fila:<ambito>:estado`` (campo que E02 §13 no lista: duda 63 de la
+verificadora, decidido con la persona a cargo y anotado como duda 203). Lo escribe ``tick`` y lo
+miran la via rapida de ``unirse`` y el estado publico: en pausa no entra nadie, ni el primero con la
+cola vacia (CA-RNF-ESP-04-2).
 
 Los numeros vuelven como texto: Redis trunca a entero un numero de Lua devuelto, y ``fichas``
 tiene fraccion.
@@ -89,6 +95,11 @@ local function cupo()
   return math.min(propio, max_global - otros)
 end
 
+-- Una preventa cerrada ya no tiene fila: sus funciones pasan a general (E09 §6.1).
+local function cerrada()
+  return redis.call('HGET', K_ESTADO, 'estado') == 'cerrada'
+end
+
 local function con_estado(r)
   r[#r + 1] = redis.call('HGETALL', K_ESTADO)
   return r
@@ -100,7 +111,7 @@ UNIRSE = (
     _PRELUDIO
     + """
 local cuenta = ARGV[6]
-if not asegurar() then
+if not asegurar() or cerrada() then
   return {'NO_EXISTE'}
 end
 abrir_si_corresponde()
@@ -126,8 +137,10 @@ end
 ord = redis.call('INCR', K_SEQ)
 redis.call('HSET', K_TURNOS, cuenta, ord)
 local fichas = tonumber(redis.call('HGET', K_ESTADO, 'fichas') or '0')
-if redis.call('ZCARD', K_ESPERA) == 0 and cupo() - vivos(K_ACTIVOS) >= 1 and fichas >= 1 then
-  -- Via rapida: nadie espera.
+local en_pausa = redis.call('HGET', K_ESTADO, 'en_pausa') == '1'
+if not en_pausa and redis.call('ZCARD', K_ESPERA) == 0 and cupo() - vivos(K_ACTIVOS) >= 1
+    and fichas >= 1 then
+  -- Via rapida: nadie espera (y la fila no esta en pausa, E09 §6.5).
   local vence = ahora + pase_ms
   redis.call('ZADD', K_ACTIVOS, vence, cuenta)
   redis.call('HSET', K_ESTADO, 'fichas', tostring(fichas - 1), 'admitidos_hasta', ord)
@@ -143,7 +156,7 @@ MIO = (
     _PRELUDIO
     + """
 local cuenta = ARGV[6]
-if not asegurar() then
+if not asegurar() or cerrada() then
   return {'NO_EXISTE'}
 end
 abrir_si_corresponde()
@@ -186,14 +199,18 @@ return con_estado({'OK'})
 """
 )
 
-# E09 §6.4. Respuesta: {resultado, admitidos_en_este_ciclo}.
+# E09 §6.4. Respuesta: {resultado, admitidos_en_este_ciclo}. ``ARGV[7] = '1'`` (retener): no admite
+# en este ciclo sin marcar pausa; lo usa admitir_fila mientras PostgreSQL no confirma la apertura,
+# para que nadie reciba pase antes de que sus funciones esten en_preventa (E09 §6.3).
 TICK = (
     _PRELUDIO
     + """
 local en_pausa = ARGV[6] == '1'
+local retener = ARGV[7] == '1'
 if not asegurar() then
   return {'NO_EXISTE', '0'}
 end
+redis.call('HSET', K_ESTADO, 'en_pausa', en_pausa and '1' or '0')
 abrir_si_corresponde()
 if redis.call('HGET', K_ESTADO, 'estado') ~= 'abierta' then
   return {'CERRADA', '0'}
@@ -209,7 +226,7 @@ local dt = math.min(math.max(ahora - ultimo, 0), 5000)
 fichas = math.min(fichas + ritmo_arg * dt / 60000, rafaga(ritmo_arg))
 local n = math.min(math.floor(fichas), cupo() - redis.call('ZCARD', K_ACTIVOS),
   redis.call('ZCARD', K_ESPERA))
-if en_pausa then
+if en_pausa or retener then
   n = 0
 end
 if n > 0 then
@@ -242,4 +259,33 @@ return {
   tostring(redis.call('SCARD', KEYS[3])),
   redis.call('GET', KEYS[2]) or '0',
 }
+"""
+
+# Copia la configuracion de ``preventa`` (PostgreSQL) al estado de su fila (E06 §6): al crearla, al
+# cambiarla y en cada ciclo de admitir_fila. Si el hash no existe (preventa nueva o Redis
+# reiniciado) lo crea con la cubeta vacia; la cola perdida no se reconstruye (E03 §1: Redis guarda
+# solo lo que se puede perder). El estado solo avanza (E05 §2.6): ``agotada`` y ``cerrada`` se
+# copian; ``abierta`` la pone ``abrir_si_corresponde`` con su sorteo, nunca esta copia.
+# KEYS: estado, seq. ARGV: estado en PostgreSQL, abre_en_ms, ritmo, max_activos, ahora_ms.
+# Respuesta: el estado que queda en Redis.
+SEMBRAR = """
+local K_ESTADO, K_SEQ = KEYS[1], KEYS[2]
+local pg, abre_en, ritmo, max_activos, ahora = ARGV[1], ARGV[2], ARGV[3], ARGV[4], ARGV[5]
+if redis.call('EXISTS', K_ESTADO) == 0 then
+  redis.call('HSET', K_ESTADO, 'estado', pg,
+    'admitidos_hasta', redis.call('GET', K_SEQ) or '0',
+    'ritmo_por_min', ritmo, 'max_activos', max_activos, 'fichas', '0',
+    'ultimo_tick_ms', ahora, 'abre_en_ms', abre_en, 'en_pausa', '0')
+  return pg
+end
+local actual = redis.call('HGET', K_ESTADO, 'estado')
+redis.call('HSET', K_ESTADO, 'ritmo_por_min', ritmo, 'max_activos', max_activos)
+if actual == 'programada' then
+  redis.call('HSET', K_ESTADO, 'abre_en_ms', abre_en)
+end
+if pg == 'cerrada' or (pg == 'agotada' and actual ~= 'cerrada') then
+  redis.call('HSET', K_ESTADO, 'estado', pg)
+  actual = pg
+end
+return actual
 """

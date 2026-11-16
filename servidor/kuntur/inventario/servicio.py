@@ -39,6 +39,16 @@ class Titular:
 
 
 @dataclass(frozen=True)
+class LimitesPreventa:
+    """E09 §3 reglas 1 y 2 en una preventa: el maximo por compra de la preventa y, si hay
+    cuenta, cuantos asientos ya tiene en las funciones de la pelicula con preventa (``ya``)."""
+
+    max_por_compra: int
+    max_por_cuenta: int | None = None
+    ya: int = 0
+
+
+@dataclass(frozen=True)
 class Cambio:
     """Un cambio de estado para ``asientos.cambiados`` (E08 §2)."""
 
@@ -137,20 +147,38 @@ async def apartar(
     titular: Titular,
     ambito_fila: str,
     ahora: datetime,
+    limites: LimitesPreventa | None = None,
 ) -> Resultado:
     """Todo o nada. Quien llama ya verifico la venta del canal y el pase (E09 §4.1).
 
-    Orden de las reglas (E09 §3): cantidad, restringidos, disponibilidad, aislado, uno por
-    funcion. RN-12 se mira tambien **antes** de bloquear (sin bloqueo): repetir el apartado con
-    los mismos asientos es ``APARTADO_ACTIVO_EXISTENTE`` y no ``ASIENTO_NO_DISPONIBLE``
-    (CA-RF-CLI-05-4, CB-11; duda 72). El indice unico sigue siendo la defensa final.
+    Orden de las reglas (E09 §3): cantidad, limite por cuenta en preventa (``limites``),
+    restringidos, disponibilidad, aislado, uno por funcion. RN-12 se mira tambien **antes** de
+    bloquear (sin bloqueo): repetir el apartado con los mismos asientos es
+    ``APARTADO_ACTIVO_EXISTENTE`` y no ``ASIENTO_NO_DISPONIBLE`` (CA-RF-CLI-05-4, CB-11;
+    duda 72). El indice unico sigue siendo la defensa final.
     """
     pedidos = list(dict.fromkeys(asiento_ids))
-    maximo = await parametros.valor(sesion, "max_asientos_por_compra")
+    maximo = (
+        limites.max_por_compra
+        if limites is not None
+        else await parametros.valor(sesion, "max_asientos_por_compra")
+    )
     if not 1 <= len(pedidos) <= maximo or len(pedidos) != len(asiento_ids):
         raise ErrorDeNegocio(
             "LIMITE_ASIENTOS", f"Puede apartar de 1 a {maximo} asientos.", maximo=maximo
         )
+    if limites is not None and limites.max_por_cuenta is not None:
+        disponibles = max(limites.max_por_cuenta - limites.ya, 0)
+        if len(pedidos) > disponibles:
+            # ``disponibles`` es el dato de E09 §3; ``maximo`` y ``ya_tiene`` dan el texto de E12
+            # §6 ("Puedes comprar hasta 6 … Ya tienes 4."), que la web ya arma (duda 205).
+            raise ErrorDeNegocio(
+                "LIMITE_ASIENTOS",
+                f"En esta preventa puede comprar {disponibles} asiento(s) mas.",
+                disponibles=disponibles,
+                maximo=limites.max_por_cuenta,
+                ya_tiene=limites.ya,
+            )
     plano = _plano(await catalogo.plano_de_sala(sesion, funcion.sala_id))
     ajenos = [i for i in pedidos if i not in plano]
     if ajenos:
@@ -249,6 +277,23 @@ async def apartar(
         cambios=[Cambio(m.asiento_id, "apartado", m.version) for m in marcados],
         vence_en=vence_en,
     )
+
+
+async def disponibilidad(sesion: AsyncSession, funcion_ids: Sequence[UUID]) -> tuple[int, int]:
+    """``(libres, apartados)`` entre todas las funciones (E09 §6.5: agotado y pausa)."""
+    if not funcion_ids:
+        return 0, 0
+    fila = await repositorio.libres_y_apartados(sesion, list(funcion_ids))
+    return int(fila.libres), int(fila.apartados)
+
+
+async def asientos_apartados_de_cuenta(
+    sesion: AsyncSession, cuenta_id: UUID, funcion_ids: Sequence[UUID]
+) -> int:
+    """E09 §3 regla 2 (CB-39): lo que la cuenta tiene apartado y aun no es entrada."""
+    if not funcion_ids:
+        return 0
+    return await repositorio.apartados_de_cuenta(sesion, cuenta_id, list(funcion_ids))
 
 
 # --- liberar y expirar (E09 §4.2, §4.3) ---------------------------------------------------

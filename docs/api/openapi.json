@@ -3941,6 +3941,230 @@
         "x-kc-acceso": "publico"
       }
     },
+    "/api/v1/admin/preventas": {
+      "get": {
+        "tags": [
+          "fila"
+        ],
+        "summary": "Listar Preventas",
+        "operationId": "listar_preventas_api_v1_admin_preventas_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "type": "object",
+                  "title": "Response Listar Preventas Api V1 Admin Preventas Get"
+                }
+              }
+            }
+          }
+        },
+        "x-kc-acceso": "permiso:preventa.administrar"
+      },
+      "post": {
+        "tags": [
+          "fila"
+        ],
+        "summary": "Crear Preventa",
+        "operationId": "crear_preventa_api_v1_admin_preventas_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PedidoPreventa"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "type": "object",
+                  "title": "Response Crear Preventa Api V1 Admin Preventas Post"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "x-kc-acceso": "permiso:preventa.administrar"
+      }
+    },
+    "/api/v1/admin/preventas/{preventa_id}": {
+      "patch": {
+        "tags": [
+          "fila"
+        ],
+        "summary": "Modificar Preventa",
+        "operationId": "modificar_preventa_api_v1_admin_preventas__preventa_id__patch",
+        "parameters": [
+          {
+            "name": "preventa_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Preventa Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CambioPreventa"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true,
+                  "title": "Response Modificar Preventa Api V1 Admin Preventas  Preventa Id  Patch"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "x-kc-acceso": "permiso:preventa.administrar"
+      }
+    },
+    "/api/v1/admin/preventas/{preventa_id}/ritmo": {
+      "put": {
+        "tags": [
+          "fila"
+        ],
+        "summary": "Cambiar Ritmo",
+        "operationId": "cambiar_ritmo_api_v1_admin_preventas__preventa_id__ritmo_put",
+        "parameters": [
+          {
+            "name": "preventa_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Preventa Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PedidoRitmo"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true,
+                  "title": "Response Cambiar Ritmo Api V1 Admin Preventas  Preventa Id  Ritmo Put"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "x-kc-acceso": "permiso:preventa.administrar"
+      }
+    },
+    "/api/v1/admin/preventas/{preventa_id}/cierre": {
+      "post": {
+        "tags": [
+          "fila"
+        ],
+        "summary": "Cerrar Preventa",
+        "operationId": "cerrar_preventa_api_v1_admin_preventas__preventa_id__cierre_post",
+        "parameters": [
+          {
+            "name": "preventa_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Preventa Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true,
+                  "title": "Response Cerrar Preventa Api V1 Admin Preventas  Preventa Id  Cierre Post"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "x-kc-acceso": "permiso:preventa.administrar"
+      }
+    },
     "/api/v1/entradas/llaves-publicas": {
       "get": {
         "tags": [
@@ -4868,6 +5092,106 @@
         "additionalProperties": false,
         "type": "object",
         "title": "CambioPelicula"
+      },
+      "CambioPreventa": {
+        "properties": {
+          "pelicula_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pelicula Id"
+          },
+          "nombre": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 120,
+                "minLength": 1
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Nombre"
+          },
+          "inicia_en": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Inicia En"
+          },
+          "ritmo_admision_por_min": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 5000.0,
+                "minimum": 1.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ritmo Admision Por Min"
+          },
+          "max_asientos_por_compra": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 10.0,
+                "minimum": 1.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Max Asientos Por Compra"
+          },
+          "max_asientos_por_cuenta": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 2147483647.0,
+                "minimum": 1.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Max Asientos Por Cuenta"
+          },
+          "funcion_ids": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "type": "array",
+                "maxItems": 1000,
+                "minItems": 1
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Funcion Ids"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "title": "CambioPreventa"
       },
       "CambioSala": {
         "properties": {
@@ -5844,6 +6168,66 @@
         ],
         "title": "PedidoPelicula"
       },
+      "PedidoPreventa": {
+        "properties": {
+          "pelicula_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Pelicula Id"
+          },
+          "nombre": {
+            "type": "string",
+            "maxLength": 120,
+            "minLength": 1,
+            "title": "Nombre"
+          },
+          "inicia_en": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Inicia En"
+          },
+          "ritmo_admision_por_min": {
+            "type": "integer",
+            "maximum": 5000.0,
+            "minimum": 1.0,
+            "title": "Ritmo Admision Por Min"
+          },
+          "max_asientos_por_compra": {
+            "type": "integer",
+            "maximum": 10.0,
+            "minimum": 1.0,
+            "title": "Max Asientos Por Compra"
+          },
+          "max_asientos_por_cuenta": {
+            "type": "integer",
+            "maximum": 2147483647.0,
+            "minimum": 1.0,
+            "title": "Max Asientos Por Cuenta"
+          },
+          "funcion_ids": {
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "type": "array",
+            "maxItems": 1000,
+            "minItems": 1,
+            "title": "Funcion Ids"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "pelicula_id",
+          "nombre",
+          "inicia_en",
+          "ritmo_admision_por_min",
+          "max_asientos_por_compra",
+          "max_asientos_por_cuenta",
+          "funcion_ids"
+        ],
+        "title": "PedidoPreventa"
+      },
       "PedidoPublicacion": {
         "properties": {
           "vigente_desde": {
@@ -5978,6 +6362,22 @@
           "nombre"
         ],
         "title": "PedidoRegistroPasskey"
+      },
+      "PedidoRitmo": {
+        "properties": {
+          "ritmo_admision_por_min": {
+            "type": "integer",
+            "maximum": 5000.0,
+            "minimum": 1.0,
+            "title": "Ritmo Admision Por Min"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "ritmo_admision_por_min"
+        ],
+        "title": "PedidoRitmo"
       },
       "PedidoSala": {
         "properties": {

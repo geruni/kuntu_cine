@@ -17,6 +17,7 @@ from kuntur.entradas.servicio import (
     regularizar,
     una,
     vistas_de_compra,
+    vivas_de_cuenta,
 )
 from kuntur.entradas.trabajos import vencer_entradas
 from kuntur.plataforma.config import Config
@@ -41,6 +42,7 @@ __all__ = [
     "una",
     "vencer_entradas",
     "vistas_de_compra",
+    "vivas_de_cuenta",
 ]
 
 
