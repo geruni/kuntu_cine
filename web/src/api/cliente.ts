@@ -33,14 +33,23 @@ export class ErrorApi extends Error {
   readonly codigo: string
   readonly trazaId: string | null
   readonly datos: Record<string, unknown>
+  /** Segundos de `Retry-After` (`503` sin Redis, E09 §6.6; `429`, E07 §1), si vino. */
+  readonly reintentarSeg: number | null
 
-  constructor(estado: number, codigo: string, trazaId: string | null, datos: Record<string, unknown>) {
+  constructor(
+    estado: number,
+    codigo: string,
+    trazaId: string | null,
+    datos: Record<string, unknown>,
+    reintentarSeg: number | null = null,
+  ) {
     super(codigo)
     this.name = 'ErrorApi'
     this.estado = estado
     this.codigo = codigo
     this.trazaId = trazaId
     this.datos = datos
+    this.reintentarSeg = reintentarSeg
   }
 }
 
@@ -87,7 +96,16 @@ async function leerProblema(r: Response): Promise<ErrorApi> {
   const codigo = typeof cuerpo.codigo === 'string' ? cuerpo.codigo : 'ERROR_INTERNO'
   const traza = typeof cuerpo.traza_id === 'string' ? cuerpo.traza_id : r.headers.get('X-Traza-Id')
   const datos = (cuerpo.datos ?? {}) as Record<string, unknown>
-  return new ErrorApi(r.status, codigo, traza, datos)
+  return new ErrorApi(r.status, codigo, traza, datos, segundosDeReintento(r.headers.get('Retry-After')))
+}
+
+/** `Retry-After` en segundos (RFC 9110: también puede ser una fecha HTTP). */
+export function segundosDeReintento(valor: string | null, ahoraMs = Date.now()): number | null {
+  if (!valor) return null
+  const texto = valor.trim()
+  if (/^\d+$/.test(texto)) return Number(texto)
+  const fecha = Date.parse(texto)
+  return Number.isNaN(fecha) ? null : Math.max(0, Math.ceil((fecha - ahoraMs) / 1000))
 }
 
 async function pedir<T>(metodo: Metodo, plantilla: string, op: Opciones<unknown>): Promise<T> {
