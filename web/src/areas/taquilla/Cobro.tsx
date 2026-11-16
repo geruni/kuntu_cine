@@ -221,7 +221,7 @@ export function Cobro({ compra, preparar, alCompletar, alTerminar, prefijo, ataj
           'El total aparece al apartar los asientos y elegir sus tipos.'
         )}
       </p>
-      <fieldset className="medios">
+      <fieldset className="medios-taquilla">
         <legend>Medio de pago</legend>
         {(
           [

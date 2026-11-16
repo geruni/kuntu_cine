@@ -148,7 +148,7 @@ export function Lector({ dispositivo, guardado, alCambiarFunciones }: Propiedade
 
       <div className="visor" ref={zona} tabIndex={-1} role="region" aria-label={`Cámara del lector, modo ${modo}`}>
         <video ref={video} className="video" muted playsInline aria-hidden="true" />
-        <div className="marco-qr" aria-hidden="true" />
+        <div className="visor-marco" aria-hidden="true" />
         {camara.estado === 'abriendo' && <p className="visor-estado">Abriendo la cámara…</p>}
         {camara.estado === 'error' && (
           <div className="visor-estado" role="alert">

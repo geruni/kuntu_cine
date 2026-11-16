@@ -1,18 +1,18 @@
-/* Tablero de aforo (E12 §3). Va en su propio trozo. */
-.tablero-aforo { gap: 16px; }
-.bloque-aforo { display: flex; flex-direction: column; gap: 10px; background: var(--superficie); border: 1px solid var(--borde); border-radius: var(--radio); padding: 14px; }
+/* Tablero de aforo (E12 §3). Va en su propio trozo. Sistema de diseño (T-020a, ver base.css). */
+.tablero-aforo { gap: 22px; }
+.bloque-aforo { display: flex; flex-direction: column; gap: 10px; background: var(--superficie); border-radius: var(--radio-xl); box-shadow: var(--relieve-lg); padding: 18px; }
 .tabla-desplazable { overflow-x: auto; overscroll-behavior-x: contain; }
 .tabla-desplazable:focus-visible { outline: 2px solid var(--foco); outline-offset: 2px; }
-.tabla { width: 100%; border-collapse: collapse; font-size: 0.95rem; }
-.tabla th, .tabla td { text-align: left; padding: 10px 8px; border-bottom: 1px solid var(--borde); vertical-align: middle; white-space: nowrap; }
-.tabla thead th { font-size: 0.85rem; color: var(--texto-2); font-weight: 600; }
+.tabla { width: 100%; border-collapse: collapse; font-size: var(--t-15); }
+.tabla th, .tabla td { text-align: left; padding: 10px 8px; border-bottom: 1px solid var(--canal); vertical-align: middle; white-space: nowrap; }
+.tabla thead th { font-size: var(--t-13); color: var(--texto-2); font-weight: 600; }
 .tabla tbody th { font-weight: 700; }
 .tabla .cifra { font-variant-numeric: tabular-nums; }
 .tabla tr.en-alerta { background: var(--error-fondo); }
 .tabla tr.en-alerta th:first-child { box-shadow: inset 4px 0 0 var(--error); }
 .marca-alerta { color: var(--error); font-weight: 700; }
-.barra-aforo { display: inline-block; width: 64px; height: 8px; border-radius: 4px; background: var(--seleccion); border: 1px solid var(--borde-fuerte); margin-right: 8px; vertical-align: middle; overflow: hidden; }
-.barra-aforo span { display: block; height: 100%; background: var(--accion); }
+.barra-aforo { display: inline-block; width: 72px; height: 10px; border-radius: 5px; background: var(--canal); box-shadow: var(--hundido-sm); border: 1px solid var(--borde-control); margin-right: 8px; vertical-align: middle; overflow: hidden; }
+.barra-aforo span { display: block; height: 100%; border-radius: inherit; background: var(--accion); }
 .en-alerta .barra-aforo span { background: var(--error); }
 .en-linea { color: var(--exito); font-weight: 600; }
 .fuera-linea { color: var(--error); font-weight: 600; }

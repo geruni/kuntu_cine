@@ -418,6 +418,8 @@ h1:focus { outline: none; }
 
 /* Áreas del personal (taquilla, puerta, gestión): pantalla ancha cuando hay espacio. */
 .contenido.contenido-ancho { max-width: 1440px; }
+/* El logo y la sesión se alinean con el contenido ancho, no con los 960 px del cliente. */
+.encabezado.encabezado-ancho { --lateral: max(var(--margen-pantalla), calc((100% - 1440px) / 2 + var(--margen-pantalla))); }
 .secreto { font-family: ui-monospace, monospace; word-break: break-all; background: var(--seleccion); padding: 2px 6px; border-radius: 4px; }
 kbd { font-family: ui-monospace, monospace; font-size: 0.85em; border: 1px solid var(--borde-fuerte); border-bottom-width: 2px; border-radius: 4px; padding: 0 5px; background: var(--superficie); }
 .lista-gestion { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }

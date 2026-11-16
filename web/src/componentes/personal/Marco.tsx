@@ -27,7 +27,7 @@ export function MarcoPersonal({
       <a className="saltar no-imprimir" href="#principal">
         Saltar al contenido
       </a>
-      <header className="encabezado no-imprimir">
+      <header className={`encabezado no-imprimir${ancho ? ' encabezado-ancho' : ''}`}>
         <Link to="/" className="marca" aria-label="Kuntur Cines, ir a la cartelera">
           <span className="marca-pastilla" aria-hidden="true">
             <img src="/marca/kuntur-simbolo.svg" alt="" width={36} height={12} />

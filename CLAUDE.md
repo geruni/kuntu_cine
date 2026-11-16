@@ -61,6 +61,16 @@ Una sola prueba: `cd servidor && uv run pytest pruebas/unitarias/precios -k tope
 - Datos sensibles (DNI, teléfono, RUC) cifrados con `plataforma.cripto`. Nada de criptografía propia.
 - Sin secretos en el repositorio.
 
+**Interfaz (web): sistema de diseño de Kuntur**
+- Toda pantalla nueva o modificada sigue el sistema de diseño de T-020a. Está definido en `web/src/estilos/base.css` (el comentario inicial explica las reglas); el logo fuente está en `docs/kuntur-logo-svg/` y las capturas de referencia, en `docs/evidencias/t-020a/despues/`.
+- Colores, sombras, radios, espaciado y tipografía salen **solo de los tokens** de `:root` (`--superficie`, `--relieve`, `--hundido`, `--radio-lg`, `--t-16`, `--fuente-titulo`…). Nada de hex sueltos ni de colores del tema viejo (azul marino `#1b2233`, sombras azuladas).
+- Lenguaje visual: neumorfismo cálido. Relieve = "se puede tocar"; hundido = "elegido" o "no disponible"; el oro = "es tuyo". Los bloques son tarjetas en relieve (`box-shadow: var(--relieve)` o `--relieve-lg`, sin borde fino); lo elegido va hundido con contorno carbón y punto dorado (ver `.horario[aria-pressed='true']`). Títulos en Poppins (`--fuente-titulo`). El mapa de butacas y el visor de la puerta son "sala oscura" (`--sala-*`).
+- Cargando = pieza que "respira" (`.esqueleto`, `respirar`); **nada de ruedas giratorias**. Toda animación se apaga con `prefers-reduced-motion`.
+- La sombra nunca es el único límite de un control: siempre hay contorno o texto. Contraste ≥ 4,5:1 en texto y ≥ 3:1 en bordes (el oro puro solo sobre carbón o sala; sobre claro usa `--oro-oscuro`).
+- Reutiliza las clases de `base.css` (`.boton`, `.campo`, `.chip`, `.horario`, `.alerta`, `.vacio`, `.formulario`…) antes de crear otras. El CSS de un trozo cargado bajo demanda queda activo en toda la página: **no redefinas clases globales** en la hoja de un área, y si un nombre puede chocar con otra área, ponle el sufijo del área (`.lista-funciones-puerta`, `.medios-taquilla`).
+- El encabezado de las áreas del personal es `componentes/personal/Marco.tsx` (misma marca que el cliente); no hagas otro.
+- Si tocas la web, revisa la pantalla a 360 px y a 1280 px antes de dar la tarea por terminada.
+
 **Estructura**
 - Un módulo no lee tablas de otro: usa su `fachada.py`. `import-linter` lo verifica.
 - Cambios de esquema solo con migraciones de Alembic, compatibles hacia atrás.
@@ -69,6 +79,7 @@ Una sola prueba: `cd servidor && uv run pytest pruebas/unitarias/precios -k tope
 ## Forma de trabajar
 
 - Una tarea = una rama = una solicitud de integración. Commits en español: `T-018: apartar asientos con SKIP LOCKED`.
+- Antes de empezar una tarea, `git branch --no-merged main` debe salir vacío (salvo tu propia rama). Si una tarea anterior quedó sin fusionar, avisa antes de seguir: así se perdió una vez el sistema de diseño (T-020a).
 - Código y comentarios: nombres del dominio en español sin tildes (`funcion`, `apartado`, `nino`); comenta el **porqué**, no el qué.
 - Antes de dar algo por terminado: `make revisar`, pruebas del nivel que tocaste, `make invariantes`, y `make openapi` si cambió la API.
 - Si una prueba de `pruebas/` falla, arregla el código, no la prueba. Si crees que la prueba está mal, cita la sección del diseño y repórtalo.
@@ -89,6 +100,7 @@ Una sola prueba: `cd servidor && uv run pytest pruebas/unitarias/precios -k tope
 | Permisos, cifrado, cabeceras | `especificacion/E10` |
 | Contenedores, CI, métricas | `especificacion/E11` |
 | Pantallas y accesibilidad | `especificacion/E12` |
+| Colores, logo y estilo visual | `web/src/estilos/base.css` (sistema de diseño T-020a) |
 | Qué pasa en un caso raro | `especificacion/E14` |
 | Cuándo está terminado un requerimiento | `verificacion/V02` |
 | Cómo preparar datos y mover el reloj en una prueba | `verificacion/V03` |

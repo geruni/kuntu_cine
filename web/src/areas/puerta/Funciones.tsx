@@ -76,7 +76,7 @@ export function Funciones({ dispositivo, alEmpezar }: { dispositivo: Dispositivo
               {error}
             </p>
           )}
-          <fieldset className="lista-funciones" aria-describedby={error ? 'error-funciones' : undefined}>
+          <fieldset className="lista-funciones-puerta" aria-describedby={error ? 'error-funciones' : undefined}>
             <legend>Elige qué funciones controla esta puerta</legend>
             {carga.datos.items.map((f) => (
               <label key={f.id} className="casilla funcion-puerta">
