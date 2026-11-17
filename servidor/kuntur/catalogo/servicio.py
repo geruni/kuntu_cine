@@ -5,6 +5,7 @@ crean en la **misma transaccion** (E06 §3). Esos modulos estan por encima de ``
 (E03 §4): se registran con ``registrar_al_crear_funciones`` desde ``principal`` (duda 50).
 """
 
+import uuid
 from collections.abc import Awaitable, Callable, Sequence
 from dataclasses import dataclass, replace
 from datetime import date, datetime, time, timedelta
@@ -805,13 +806,23 @@ class SedeSemilla:
     salas: tuple[tuple[int, str], ...]  # (numero, tipo)
 
 
+# Espacio de nombres fijo para los ids de las sedes de la semilla (duda 301).
+_ESPACIO_SEDES = UUID("6f1c2b0e-4d0a-5c3e-9b7a-6b75756e7475")
+
+
+def id_de_sede_semilla(codigo: str) -> UUID:
+    """El id de una sede de la semilla sale de su codigo: un reinicio de prueba no lo cambia, y la
+    micro-cache del proxy (`GET /sedes`, 300 s) no entrega ids que ya no existen (duda 301)."""
+    return uuid.uuid5(_ESPACIO_SEDES, codigo)
+
+
 async def sembrar_sedes(sesion: AsyncSession, sedes: Sequence[SedeSemilla]) -> dict[str, UUID]:
     """Sedes con sus salas y la distribucion estandar de asientos (V03 §3.1, §3.2)."""
     ids: dict[str, UUID] = {}
     salas: list[dict[str, Any]] = []
     asientos: list[dict[str, Any]] = []
     for s in sedes:
-        ids[s.codigo] = uuid6.uuid7()
+        ids[s.codigo] = id_de_sede_semilla(s.codigo)
         await repositorio.insertar_sede(
             sesion,
             {

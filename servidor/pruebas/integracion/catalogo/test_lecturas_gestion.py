@@ -81,3 +81,18 @@ async def test_gerencia_lee_las_funciones_de_una_sede(sistema: Sistema) -> None:
         n = await sistema.personal(correo)
         r = await n.pedir("GET", "/admin/funciones", params=consulta)
         assert r.status_code == 403 and r.json()["codigo"] == "SIN_PERMISO", (correo, r.text)
+
+
+async def test_un_reinicio_no_cambia_los_ids_de_las_sedes(sistema: Sistema) -> None:
+    """Duda 301: el proxy guarda `GET /sedes` 300 s; tras un reinicio sus ids siguen valiendo."""
+
+    async def ids() -> dict[str, str]:
+        async with sistema.bd.transaccion() as s:
+            filas = await s.execute(text("SELECT codigo, id::text FROM sede"))
+            return {f.codigo: f.id for f in filas}
+
+    await sistema.reinicio("base")
+    antes = await ids()
+    await sistema.reinicio("vacio")
+    assert await ids() == antes
+    assert len(antes) == 6
