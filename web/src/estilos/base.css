@@ -257,6 +257,19 @@ h1:focus { outline: none; }
 .alerta { border-radius: var(--radio); padding: 12px 14px; font-size: var(--t-15); }
 .alerta.error { background: var(--error-fondo); color: var(--error); border-left: 4px solid var(--error); }
 .alerta.info { background: var(--superficie); color: var(--texto); border-left: 4px solid var(--accion); box-shadow: var(--hundido-sm); }
+/* Confirmación de una acción irreversible (componentes/Confirmar.tsx): tarjeta en relieve sobre la
+   página velada. Los botones llevan contorno; la sombra no es su único límite. */
+.dialogo {
+  width: min(28rem, calc(100vw - 2 * var(--e-4))); max-height: calc(100vh - 2 * var(--e-4)); overflow: auto;
+  border: 1.5px solid var(--borde-control); border-radius: var(--radio-xl); padding: var(--e-5);
+  background: var(--superficie); color: var(--texto); box-shadow: var(--relieve-lg);
+}
+.dialogo::backdrop { background: color-mix(in srgb, var(--carbon) 55%, transparent); }
+.dialogo[open] { display: flex; flex-direction: column; gap: var(--e-4); animation: subir var(--dur) var(--curva-salida) both; }
+.dialogo-texto { display: flex; flex-direction: column; gap: var(--e-2); font-size: var(--t-15); }
+.dialogo-texto .precio { color: var(--oro-oscuro); }
+.dialogo-acciones { display: flex; flex-wrap: wrap-reverse; gap: var(--e-3); justify-content: flex-end; }
+.dialogo-acciones .boton { flex: 1 1 10rem; }
 
 /* Chips (días y horarios) */
 /* Selector de días: canal hundido; el día activo es una pieza en relieve con un punto dorado. */

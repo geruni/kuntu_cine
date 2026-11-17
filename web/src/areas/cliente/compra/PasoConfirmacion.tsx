@@ -3,12 +3,12 @@
 // es `GET /compras/{id}`. Nunca muestra el botón de pagar ni da por rechazado un pago sin respuesta.
 import './compra.css'
 
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { Link, useLocation, useParams } from 'react-router'
 
 import { api, ErrorApi } from '../../../api/cliente'
 import { CanalesEnVivo } from '../../../api/sse'
-import type { Compra } from '../../../api/tipos'
+import type { Compra, OpcionCancelacion } from '../../../api/tipos'
 import { mensajeDeError, MENSAJE_PAGO_EN_PROCESO } from '../../../componentes/errores'
 import { ErrorConReintento, Esqueleto } from '../../../componentes/Estados'
 import { ExigeSesion } from '../../../componentes/ExigeSesion'
@@ -16,9 +16,11 @@ import { diaYHora, soles } from '../../../componentes/formatos'
 import { Titulo } from '../../../componentes/Titulo'
 import { agregarEntradas } from '../../../sin_conexion/entradas'
 import { TarjetaEntrada } from '../entradas/TarjetaEntrada'
+import { opcionDe, reembolsoDeCancelacion } from '../reventa/logica'
+import { AvisoCancelada, CancelarCompra, OpcionesFuncionCancelada } from './Cancelaciones'
 import { esFinal, leerEnCurso, nombreTipo, vistaCompra, type VistaCompra } from './logica'
 
-const OPERACIONES = ['GET /api/v1/compras/{compra_id}'] as const
+const OPERACIONES = ['GET /api/v1/compras/{compra_id}', 'GET /api/v1/yo/opciones-cancelacion'] as const
 
 /** Red de seguridad mientras se confirma: el canal en vivo es de mejor esfuerzo (E08 §3). */
 const SONDEO_MS = 5_000
@@ -109,7 +111,49 @@ function Confirmacion({ compraId }: { compraId: string }) {
     )
   }
   if (!compra || !vista) return <Esqueleto filas={3} etiqueta="Cargando tu compra" />
-  return <Detalle compra={compra} vista={vista} />
+  return <Detalle compra={compra} vista={vista} alActualizar={setCompra} />
+}
+
+/** Sondeo mientras el suscriptor de `funcion.cancelada` aún no crea la opción (E09 §8, lotes). */
+const SONDEO_OPCION_MS = 3_000
+
+/**
+ * La opción por función cancelada de esta compra, si hay. Se busca cuando la función de la compra
+ * está cancelada o alguna entrada quedó anulada (tras un cambio, `compra.funcion` sigue siendo la
+ * cancelada: E09 §8).
+ */
+function useOpcion(compra: Compra) {
+  const buscar = compra.estado === 'completada' || compra.estado === 'reembolsada'
+  const cancelada = 'estado' in compra.funcion && compra.funcion.estado === 'cancelada'
+  const [opcion, setOpcion] = useState<OpcionCancelacion | null>(null)
+  const [vuelta, setVuelta] = useState(0)
+  const recargar = useCallback(() => setVuelta((v) => v + 1), [])
+
+  useEffect(() => {
+    if (!buscar || !cancelada) return
+    let vigente = true
+    const control = new AbortController()
+    let t: ReturnType<typeof setTimeout> | undefined
+    const pedir = async (intento: number) => {
+      try {
+        const r = await api.get('/api/v1/yo/opciones-cancelacion', { senal: control.signal })
+        if (!vigente) return
+        const o = opcionDe(r.items, compra.id)
+        setOpcion(o)
+        if (!o && intento < 20) t = setTimeout(() => void pedir(intento + 1), SONDEO_OPCION_MS)
+      } catch {
+        // Sin respuesta: la compra se sigue viendo; se intenta de nuevo al recargar.
+      }
+    }
+    void pedir(0)
+    return () => {
+      vigente = false
+      control.abort()
+      if (t) clearTimeout(t)
+    }
+  }, [buscar, cancelada, compra.id, vuelta])
+
+  return { opcion, cancelada, recargar }
 }
 
 const TITULOS: Record<VistaCompra, string> = {
@@ -122,16 +166,42 @@ const TITULOS: Record<VistaCompra, string> = {
   expirada: 'Tu apartado venció',
 }
 
-function Detalle({ compra, vista }: { compra: Compra; vista: VistaCompra }) {
+function Detalle({ compra, vista, alActualizar }: { compra: Compra; vista: VistaCompra; alActualizar: (c: Compra) => void }) {
   const f = 'pelicula' in compra.funcion ? compra.funcion : null
   const funcionId = compra.funcion.id
   const total = soles(compra.total)
+  const { opcion, cancelada: funcionCancelada, recargar } = useOpcion(compra)
+  const canceladaPorTi = reembolsoDeCancelacion(compra) !== null
+  const titulo =
+    opcion?.estado === 'cambio_elegido'
+      ? 'Cambiaste de función: tus entradas'
+      : funcionCancelada && vista !== 'reembolsada'
+        ? 'La función fue cancelada'
+        : canceladaPorTi && vista === 'completada'
+          ? 'Cancelaste esta compra'
+          : TITULOS[vista]
+  const normal = vista === 'completada' && !funcionCancelada && !canceladaPorTi
+  // Tras un cambio de función la compra se puede cancelar con el plazo de la función nueva (RN-27).
+  const puedeCancelar = vista === 'completada' && !canceladaPorTi && (!funcionCancelada || opcion?.estado === 'cambio_elegido')
+
+  async function trasElegir() {
+    // El servidor ya decidió: se vuelven a pedir la compra (entradas nuevas o reembolso) y la opción.
+    try {
+      const c = await api.get('/api/v1/compras/{compra_id}', { ruta: { compra_id: compra.id } })
+      alActualizar(c)
+      void agregarEntradas(c.entradas).catch(() => undefined)
+    } catch {
+      // Se verá al recargar.
+    }
+    recargar()
+  }
+
   return (
     <>
       <p className="meta">
-        {vista === 'completada' ? 'Paso 5 de 5 · ' : ''}Compra {compra.codigo}
+        {normal ? 'Paso 5 de 5 · ' : ''}Compra {compra.codigo}
       </p>
-      <Titulo texto={TITULOS[vista]}>{TITULOS[vista]}</Titulo>
+      <Titulo texto={titulo}>{titulo}</Titulo>
       {f && (
         <p className="meta">
           {f.pelicula.titulo} · {diaYHora(f.inicia_en)} · {f.sede.nombre} · Sala {f.sala.numero}
@@ -144,7 +214,17 @@ function Detalle({ compra, vista }: { compra: Compra; vista: VistaCompra }) {
           <p>{MENSAJE_PAGO_EN_PROCESO}</p>
         </div>
       )}
-      {vista === 'completada' && (
+      {opcion && <OpcionesFuncionCancelada compra={compra} opcion={opcion} alResolver={() => void trasElegir()} />}
+      {funcionCancelada && !opcion && vista === 'completada' && (
+        <div className="alerta info" role="status">
+          <p>
+            Esta función fue cancelada. Estamos preparando tus opciones (reembolso o cambio de función); aparecerán aquí
+            en unos segundos y también te llegarán por correo.
+          </p>
+        </div>
+      )}
+      {vista === 'completada' && <AvisoCancelada compra={compra} />}
+      {normal && (
         <div className="alerta exito" role="status">
           <p>
             Pagaste {total}. Te enviamos el detalle y tu comprobante al correo. Tus entradas también quedan en{' '}
@@ -191,6 +271,16 @@ function Detalle({ compra, vista }: { compra: Compra; vista: VistaCompra }) {
             <TarjetaEntrada key={e.id} entrada={e} />
           ))}
         </section>
+      )}
+
+      {puedeCancelar && (
+        <CancelarCompra
+          compra={compra}
+          alCancelar={(c) => {
+            alActualizar(c)
+            void agregarEntradas(c.entradas).catch(() => undefined)
+          }}
+        />
       )}
 
       <section className="seccion resumen-compra" aria-labelledby="titulo-resumen">
