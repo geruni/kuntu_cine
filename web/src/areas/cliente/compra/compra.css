@@ -66,6 +66,8 @@
 .datos-entrada { display: flex; flex-direction: column; gap: 4px; }
 .estado-entrada { font-weight: 600; }
 .estado-entrada.vigente { color: var(--exito); }
+/* En reventa sigue siendo tuya hasta que se venda: el oro oscuro de "es tuyo" sobre claro. */
+.estado-entrada.en_reventa { color: var(--oro-oscuro); }
 .marco-qr {
   display: flex; flex-direction: column; align-items: center; gap: 10px;
   border-radius: var(--radio); box-shadow: var(--hundido); padding: 14px;

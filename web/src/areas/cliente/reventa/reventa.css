@@ -1,0 +1,47 @@
+/* Reventa y cancelaciones (E12 §3). Viaja con su trozo, bajo demanda.
+   Sistema de diseño (T-020a, ver base.css): bloques en relieve, lo elegido hundido con contorno
+   carbón y punto dorado; el oro oscuro marca "es tuyo" (lo que recibes o te devolvemos). */
+.acciones-reventa { display: flex; flex-wrap: wrap; gap: var(--e-3); align-items: center; }
+.acciones-reventa .boton { flex: 1 1 12rem; }
+.acciones-reventa .alerta { flex: 1 1 100%; }
+
+.formulario-reventa {
+  display: flex; flex-direction: column; gap: var(--e-4); margin-top: var(--e-2);
+  border-radius: var(--radio-lg); box-shadow: var(--hundido-sm); padding: var(--e-4);
+}
+.formulario-reventa h4 { font-family: var(--fuente-titulo); font-size: var(--t-15); font-weight: 600; margin: 0; }
+
+.montos-reventa { display: grid; grid-template-columns: 1fr 1fr; gap: var(--e-3); margin: 0; }
+.montos-reventa > div {
+  display: flex; flex-direction: column; gap: 2px; padding: var(--e-3);
+  border: 1.5px solid var(--borde-control); border-radius: var(--radio); background: var(--superficie);
+}
+.montos-reventa dt { font-size: var(--t-13); color: var(--texto-2); }
+.montos-reventa dd { margin: 0; font-family: var(--fuente-titulo); font-size: var(--t-18); color: var(--oro-oscuro); }
+
+/* Ofertas de una función y mis ofertas: tarjetas en relieve. */
+.lista-ofertas { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--e-4); }
+.tarjeta-oferta {
+  display: grid; grid-template-columns: 1fr auto; gap: var(--e-2) var(--e-4); align-items: center;
+  background: var(--superficie); border-radius: var(--radio-lg); box-shadow: var(--relieve); padding: var(--e-4);
+}
+.tarjeta-oferta h2, .tarjeta-oferta h3 { font-size: var(--t-16); }
+.tarjeta-oferta .datos-oferta { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.tarjeta-oferta .precio-oferta { font-family: var(--fuente-titulo); font-size: var(--t-20); font-weight: 700; font-variant-numeric: tabular-nums; }
+.tarjeta-oferta .acciones-reventa, .tarjeta-oferta > dl, .tarjeta-oferta > p { grid-column: 1 / -1; }
+.estado-oferta { font-size: var(--t-13); font-weight: 600; color: var(--texto-2); }
+.estado-oferta.publicada { color: var(--oro-oscuro); }
+.estado-oferta.vendida { color: var(--exito); }
+
+/* Función cancelada: el bloque de opciones en relieve, con su contorno de aviso. */
+.opciones-cancelacion {
+  display: flex; flex-direction: column; gap: var(--e-4);
+  background: var(--superficie); border-radius: var(--radio-xl); box-shadow: var(--relieve-lg);
+  border: 1.5px solid var(--aviso); padding: var(--e-5) var(--e-4);
+}
+.opciones-cancelacion .acciones-reventa .boton { flex: 1 1 14rem; }
+.monto-tuyo { color: var(--oro-oscuro); font-weight: 700; font-variant-numeric: tabular-nums; }
+
+@media (min-width: 720px) {
+  .lista-ofertas.rejilla { display: grid; grid-template-columns: repeat(2, 1fr); }
+}

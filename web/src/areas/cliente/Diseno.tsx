@@ -56,7 +56,8 @@ export function Diseno() {
           {(cuenta || sinConexion) && <Link to="/entradas">Mis entradas</Link>}
           {cuenta ? (
             <>
-              <Link to="/cuenta" aria-label={`Mi cuenta, ${cuenta.nombre}`}>
+              {/* El nombre accesible empieza con el texto visible (WCAG 2.5.3). */}
+              <Link to="/cuenta" aria-label={`Hola, ${cuenta.nombre.split(' ')[0]}: mi cuenta`}>
                 Hola, {cuenta.nombre.split(' ')[0]}
               </Link>
               <button

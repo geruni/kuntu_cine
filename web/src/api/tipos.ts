@@ -192,6 +192,38 @@ export interface Compra {
   motivo_fin: string | null
 }
 
+/** E07 §9 `oferta` de reventa. `comision` y `neto` los calcula el servidor (RN-32). */
+export interface OfertaReventa {
+  id: string
+  entrada_id: string
+  funcion: FuncionResumen | { id: string }
+  asiento_etiqueta: string
+  precio: Soles
+  comision: Soles
+  neto: Soles
+  estado: 'publicada' | 'vendida' | 'retirada' | 'expirada'
+  publicada_en: string
+  cerrada_en: string | null
+}
+
+/** `opcion_cancelacion` (E07 §6, E02 §5): reembolso o cambio tras una función cancelada (RN-29). */
+export interface OpcionCancelacion {
+  id: string
+  compra_id: string
+  codigo_compra: string | null
+  funcion_id: string
+  funcion: FuncionResumen | null
+  funcion_sugerida_id: string | null
+  funcion_sugerida: FuncionResumen | null
+  estado: 'pendiente' | 'reembolso_elegido' | 'cambio_elegido' | 'reembolso_automatico'
+  monto: Soles
+  /** Ids de las entradas anuladas por la cancelación. */
+  entradas: string[]
+  funcion_destino_id: string | null
+  vence_en: string
+  resuelta_en: string | null
+}
+
 /** E07 §11 `turno` (caja), con el arqueo parcial mientras está abierto. */
 export interface Turno {
   id: string
@@ -359,6 +391,15 @@ export interface Respuestas {
   'GET /api/v1/yo/compras': Lista<Compra> & { cursor_siguiente: string | null }
   'GET /api/v1/yo/entradas': Lista<Entrada>
   'GET /api/v1/entradas/{entrada_id}': Entrada
+  'POST /api/v1/compras/{compra_id}/cancelacion': Compra
+  'GET /api/v1/yo/opciones-cancelacion': Lista<OpcionCancelacion>
+  'POST /api/v1/opciones-cancelacion/{opcion_id}/eleccion': OpcionCancelacion
+  'POST /api/v1/reventas': OfertaReventa
+  'DELETE /api/v1/reventas/{oferta_id}': OfertaReventa
+  'GET /api/v1/yo/reventas': Lista<OfertaReventa>
+  'GET /api/v1/funciones/{funcion_id}/reventas': Lista<OfertaReventa>
+  // 201 compra de origen `reventa`; se paga como cualquier otra (E07 §6.3).
+  'POST /api/v1/reventas/{oferta_id}/compras': Compra
   'POST /api/v1/autenticacion/personal/sesiones': { mfa: 'verificar' | 'enrolar' }
   'POST /api/v1/autenticacion/personal/totp/enrolamiento': { uri_otpauth: string; secreto: string }
   'POST /api/v1/autenticacion/personal/totp/verificacion': Cuenta

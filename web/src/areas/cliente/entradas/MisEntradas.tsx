@@ -15,6 +15,7 @@ import { diaYHora } from '../../../componentes/formatos'
 import { Titulo } from '../../../componentes/Titulo'
 import { guardarEntradas, leerEntradas } from '../../../sin_conexion/entradas'
 import { ordenarEntradas } from './orden'
+import { AccionesReventa } from '../reventa/Revender'
 import { TarjetaEntrada } from './TarjetaEntrada'
 
 type Origen = 'cargando' | 'servidor' | 'guardadas'
@@ -36,6 +37,9 @@ function Lista({ cuentaId }: { cuentaId: string | null }) {
   const [error, setError] = useState<unknown>(null)
   // Para separar próximas y pasadas basta la hora de cuando se abrió la pantalla.
   const [ahoraMs] = useState(() => Date.now())
+  // Tras publicar o retirar una oferta se vuelve a pedir la lista al servidor (sin pasar por la
+  // copia guardada, que podría tener el QR de antes).
+  const [vuelta, setVuelta] = useState(0)
 
   useEffect(() => {
     let vigente = true
@@ -43,7 +47,7 @@ function Lista({ cuentaId }: { cuentaId: string | null }) {
     void (async () => {
       const guardadas = await leerEntradas()
       if (!vigente) return
-      if (guardadas.entradas.length > 0 || guardadas.actualizadoEn) {
+      if (vuelta === 0 && (guardadas.entradas.length > 0 || guardadas.actualizadoEn)) {
         setEntradas(guardadas.entradas)
         setActualizadoEn(guardadas.actualizadoEn)
       }
@@ -66,7 +70,8 @@ function Lista({ cuentaId }: { cuentaId: string | null }) {
         if (!vigente || (e instanceof DOMException && e.name === 'AbortError')) return
         setOrigen('guardadas')
         if (!(e instanceof SinConexion)) setError(e)
-        if (guardadas.entradas.length === 0) setEntradas([])
+        if (vuelta > 0) setEntradas(guardadas.entradas)
+        else if (guardadas.entradas.length === 0) setEntradas([])
       }
     })()
     const alPerderRed = () => setOrigen((o) => (o === 'servidor' ? 'guardadas' : o))
@@ -76,9 +81,12 @@ function Lista({ cuentaId }: { cuentaId: string | null }) {
       control.abort()
       window.removeEventListener('offline', alPerderRed)
     }
-  }, [cuentaId])
+  }, [cuentaId, vuelta])
 
   const sinRed = origen === 'guardadas' && !error
+  // Solo con datos del servidor: sin conexión no se ofrece revender ni retirar.
+  const acciones = (e: Entrada) =>
+    origen === 'servidor' ? <AccionesReventa entrada={e} alCambiar={() => setVuelta((v) => v + 1)} /> : null
   const { proximas, anteriores } = ordenarEntradas(entradas ?? [], ahoraMs)
 
   return (
@@ -110,7 +118,11 @@ function Lista({ cuentaId }: { cuentaId: string | null }) {
             {proximas.length === 0 ? (
               <p className="meta">No tienes entradas para funciones próximas.</p>
             ) : (
-              proximas.map((e) => <TarjetaEntrada key={e.id} entrada={e} sinConexion={sinRed} conEnlace />)
+              proximas.map((e) => (
+                <TarjetaEntrada key={e.id} entrada={e} sinConexion={sinRed} conEnlace>
+                  {acciones(e)}
+                </TarjetaEntrada>
+              ))
             )}
           </section>
           {anteriores.length > 0 && (
@@ -124,7 +136,7 @@ function Lista({ cuentaId }: { cuentaId: string | null }) {
         </>
       )}
       <p>
-        <Link to="/compras">Historial de compras</Link>
+        <Link to="/compras">Historial de compras</Link> · <Link to="/reventas">Mis ofertas de reventa</Link>
       </p>
     </>
   )

@@ -264,6 +264,9 @@ function PantallaAsientos({ funcionId }: { funcionId: string }) {
           {diaYHora(funcion.inicia_en)} · {funcion.sede} · Sala {funcion.sala}
         </p>
       )}
+      <p className="meta">
+        ¿No encuentras lugar? <Link to={`/funcion/${funcionId}/reventa`}>Ver entradas en reventa</Link>
+      </p>
     </>
   )
 

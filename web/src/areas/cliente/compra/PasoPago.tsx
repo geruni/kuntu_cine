@@ -94,6 +94,11 @@ function Pago({ compra }: { compra: Compra }) {
   const alVencer = useCallback(() => setVencido(true), [])
   const total = soles(compra.total)
   const contexto = { apartadoHasta: compra.vence_en }
+  // Una compra de reventa no pasó por el mapa ni por el paso 3: se vuelve a las ofertas.
+  const deReventa = compra.origen === 'reventa'
+  const volver = deReventa
+    ? { a: `/funcion/${funcionId}/reventa`, texto: 'Ofertas de reventa', otraVez: 'Volver a las ofertas de reventa' }
+    : { a: '/compra/entradas', texto: 'Entradas', otraVez: 'Volver a elegir asientos' }
 
   const cambiar = (cambio: Partial<FormularioPago>) => setForm((f) => ({ ...f, ...cambio }))
 
@@ -225,7 +230,7 @@ function Pago({ compra }: { compra: Compra }) {
   return (
     <>
       <p className="meta">
-        <Link to="/compra/entradas">‹ Entradas</Link> · Paso 4 de 5
+        <Link to={volver.a}>‹ {volver.texto}</Link> · Paso 4 de 5
       </p>
       <Titulo texto="Pago">Paga tu compra</Titulo>
       <p className="meta">
@@ -240,8 +245,8 @@ function Pago({ compra }: { compra: Compra }) {
       )}
 
       {definitivo ? (
-        <Link to={`/funcion/${funcionId}/asientos`} className="boton ancho">
-          Volver a elegir asientos
+        <Link to={deReventa ? volver.a : `/funcion/${funcionId}/asientos`} className="boton ancho">
+          {volver.otraVez}
         </Link>
       ) : (
         <form className="formulario-compra" onSubmit={pagar} noValidate>
