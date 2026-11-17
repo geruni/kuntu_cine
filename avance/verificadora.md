@@ -894,3 +894,223 @@ Hoy toda la fase 6 falla por "aún no implementado", salvo lo indicado.
 - R1 con contraseñas o TOTP del personal (E09 §13) no se probó; solo con códigos de cliente.
 - La cancelación masiva y la falla abierta con Redis caído (`lento`) solo se corrieron hasta su primer `404`.
 - La regresión con la duda 232 llegó a 150 en las fases 3 y 4, pero contando una corrección (CA-RF-CLI-09-1) verificada aparte; la corrida completa de las fases 3 a 5 dio 179.
+
+## Sesión del 2026-11-17 — Fase 7 de G01 (finanzas, legal y analítica, T-046 a T-051)
+
+Rama `pruebas-fase-7` (fusionada en `main` con `--no-ff`). Solo se tocaron `pruebas/` (salvo `pruebas/carga/`) y este archivo. Estado del sistema: `main` en 535ddb3 (fase 6 cerrada; T-046 a T-051 sin empezar). Antes de medir se reconstruyó el entorno con `make levantar`: la imagen era anterior a los commits de T-045.
+
+### 0. Pendientes
+
+#### a. Fase 6 contra el código real
+
+**Aceptación** (`-m fase6`, 63 pruebas, con las `lento`, 2 min): primera corrida **59 pasan, 4 fallan**. Tras corregir las pruebas de las dudas 253, 266 y 287 (vueltas a correr solas, con la de la duda 283: 8 de 8), quedan **62 de 63** (la que falta espera T-046).
+
+| Prueba | Clasificación |
+|---|---|
+| CA-RF-ADM-04-2, desbloqueo a los 30 min (`409 APARTADO_ACTIVO_EXISTENTE`, traza `490cf77e6558d7bc264de2122227a621`) | **la prueba estaba mal** (duda 287): V03 §2 manda forzar el trabajo tras mover el reloj; el apartado vencido seguía `activo` (RN-12). Ahora fuerza `expirar_apartados`. **Pasa** |
+| CA-RF-OPE-02-4 reprogramar (la original seguía `en_venta`) | **la prueba estaba mal** (duda 253): `GET /funciones/{id}` es `[caché 10 s]` (E07 §4). Ahora consulta hasta 15 s. **Pasa** |
+| CA-RF-GER-09-2 `"Prensa 123"` → `201` | **la prueba estaba mal** (duda 266): tiene 10 caracteres y E07 §14/E06 §9 aceptan 10. Ahora prueba el borde: `"Prensa 12"` (9) → `VALIDACION`, `"Prensa 123"` (10) → `201`. **Pasa** |
+| CA-RF-GER-09-1, registro en auditoría (`GET /admin/auditoria` → 404, traza `996fe581f287fe8febfeba1461c763fd`) | aún no implementado: **T-046** |
+
+Revisión de las formas que el diseño no fijaba (mis dudas 77 a 79), ahora contra el código: la oferta va en la raíz (235), el vendedor que compra lo suyo recibe `OFERTA_NO_DISPONIBLE` (233, la prueba ya lo aceptaba), la cortesía es de la cuenta del `destinatario_correo` (234/270), `opcion` y `cortesia` traen las columnas de E06 (257, 267). Todas las pruebas que dependían de esas formas pasan sin cambios.
+
+**E2E de la fase 6** (con las dudas 292 y 293 corregidas):
+
+| Prueba | Chromium | Firefox | WebKit (Docker) |
+|---|---|---|---|
+| T-044 reventa completa entre dos clientes | ✔ | ✔ | ✔ |
+| T-044 cancelar una compra (RN-27) | ✔ | ✔ | ✔ |
+| T-044 función cancelada: reembolso y cambio | ✔ | ✔ | ✔ |
+| T-045 cambio grande de precios aprobado por otro gerente | ✔ | ✔ | ✔ |
+| Lector (`fase4-lector`, 4 pruebas, con la duda 247 corregida) | ✔ ×4 | ✔ ×4 | ✘ ×4 (duda 90) |
+
+**WebKit y el lector (duda 90, nueva):** las 4 pruebas fallan esperando el manifiesto. Una sonda (fuera del repositorio) muestra que en WebKit, tras registrar el lector, marcar "Sala 5 · … El vuelo del Kuntur" y pulsar "Empezar", **no pasa nada**: no hay petición a `/ingreso/manifiesto`, no hay errores en la consola y la pantalla no cambia. Con la misma sonda, Chromium pide el manifiesto y empieza los latidos. Pasa igual con la versión anterior del archivo de pruebas (sin mi cambio de la duda 247), así que no viene de la prueba. En la fase 5 el lector pasaba 12 de 12 en WebKit. Lo clasifico como **posible error del código en WebKit** (pantalla de la puerta); pido a la implementadora revisarlo.
+
+#### b. Dudas de la implementadora sobre mis pruebas
+
+| Duda | Decisión |
+|---|---|
+| 266 | **Prueba mal** (E07 §14, E06 §9: mínimo 10 caracteres). Corregida en el borde (9 y 10) |
+| 253 | **Prueba mal** (E07 §4 `[caché 10 s]`; V03 §1 regla 6). Ahora consulta hasta 15 s |
+| 287 | **Prueba mal** (V03 §2: "tras `POST /reloj` conviene ejecutar el trabajo"). Ahora fuerza `expirar_apartados` también antes de la primera compra |
+| 292 | **Prueba mal**: había varias funciones de `andes` a las 5:00 p. m. en una Sala 2. Ahora pulsa el chip del día de `fn_segunda` (nombre como "jue 19 nov", calculado en hora de Lima) antes del horario, como en el paso 1 de E12 §2. Pasa en los tres motores |
+| 293 | **Prueba frágil**: tras publicar y tras cancelar, la prueba espera ahora el estado en la API con `expect.poll` (oferta `publicada`; entradas `anulada` **y** reembolso `cancelacion_cliente` en la misma lectura, por la lectura no atómica que describe la duda) y después el texto |
+| 247 | **Prueba frágil**: la casilla se elige ahora por la sala **y** la hora de inicio de `fn_ingreso` (12 h o 24 h), leída de `GET /funciones/{id}`. Pasa en Chromium y Firefox |
+| 283 | La prueba (CA-RF-ADM-04-3) leía la bandeja de `admin_ti` una sola vez. El cambio de soporte (despacho en cascada) es coherente con V03 §2 ("espera a que termine"). Aun así, la prueba ahora consulta hasta 30 s forzando `despachar_outbox` (V03 §1 regla 6). Pasa |
+
+#### c. Respuestas a mis dudas de la fase 6
+
+| Mi duda (respuesta) | Estado | ¿Fijar en el diseño? |
+|---|---|---|
+| 77 (233) | Cerrada: `409 OFERTA_NO_DISPONIBLE` | Sí: E07 §9 |
+| 78 (234, 270) | Cerrada: la cortesía es de la cuenta de cliente cuyo correo es `destinatario_correo` | Sí: E09 §16 |
+| 79 (235, 257, 267) | Cerrada: formas de `oferta`, `opcion` y `cortesia` | Sí: E07 §6, §9, §14 |
+| 88 (246) | Cerrada: el reinicio reintenta ante `40P01` (hasta 5 veces). No se repitió en esta sesión | Sí: V03 §2 (el reinicio debe tolerar actividad en curso) |
+| 251 | Leída: mapa sin pase para quien tiene una opción `pendiente` de la misma película. Mis pruebas OPE-02-2 y CB-60 pasan | Sí: E07 §4 |
+| 256 | Leída: se liberan todos los apartados activos de la función cancelada; CB-59 pasa | Sí: E09 §8 (a) |
+| 257, 267 | Ver la 79 | Sí |
+| 263 | Leída: apartado `interno` sin RN-10 ni RN-11 | Sí: E09 §16 |
+| 265 | **Abierta, para el estudiante.** El correo `cortesia_emitida` no lleva el QR como imagen (E08 §2 lo pide). Mi prueba (CA-RF-GER-09-1) solo comprueba el correo con las 2 entradas, no la imagen: si se decide adjuntar el PNG, la prueba debería exigirlo | Sí: E08 §2 o el código |
+| 81 (277) | Cerrada: límites y R1 con reloj real (Redis); R2 a R6 y los bloqueos con reloj de negocio | Sí: E09 §13 y E02 §13 |
+| 82 (280) | Cerrada: cada token rechazado distinto cuenta | Sí: E08 §5.1 / E09 §13 |
+| 75 (285) | Cerrada: el límite de `POST /apartados` es solo web; el de 5 escrituras/s por cuenta sí alcanza al personal. `kc/http.py` ya frena **toda** cuenta (también la del personal) a 4/s con ráfaga 8 en rutas que modifican; las ventanas por minuto, solo a clientes. Coincide con la decisión | Sí: E09 §13 |
+| 74 (284, 285) | Sin cambios: el ritmo de las pruebas respeta los dos límites | — |
+| 298, 299, 301 | Leídas: `GET /admin/funciones` para `preventa.administrar` (con `sede_id`); el mapa para `asiento.bloquear` y `cortesia.emitir`; ids de sede deterministas. Ninguna prueba mía esperaba lo contrario. Las pruebas de pronóstico usan `GET /admin/funciones` con `operaciones` | Sí: E07 §4, §12; E10 §4; V03 §3 |
+| 302 | Leída: no afecta a mis pruebas | — |
+| 85 ("429 desde la 21") | **Abierta**: en esta regresión el primer `429` fue la petición 22 (200 ×21, en 0,02 s), como medí en la fase 5; la implementadora lo vio en la 21. El criterio sigue chocando con `burst=20` de E11 §2.2 | Sí: V02 o E11 §2.2 |
+| 86 (llave con el mismo `kid`) | **Abierta**: no hay respuesta. Las pruebas siguen pidiendo las llaves sin la micro-caché | Sí: V03 §2 |
+
+#### d. Duda 303 (cambio grande con una vigencia anterior a la versión vigente)
+
+E09 §2.6 compara el borrador "con la versión que estará vigente en `vigente_desde`", y nada impide un `vigente_desde` en el pasado (mi duda 19). Si es anterior al inicio de la versión vigente, no hay con qué comparar y la versión queda `aprobada` sin segundo gerente. **El diseño permite ese hueco**: no se escribió una prueba, va como duda 89. Con la regla de E06 §4 (rige la `aprobada` con mayor `vigente_desde ≤ t`), esa versión no llega a regir mientras haya una posterior sin `vigente_hasta`, pero queda aprobada sin control y regiría en cuanto venzan todas las posteriores.
+
+#### e. Pruebas escritas antes que esperaban la fase 7
+
+| Tarea | Prueba | Revisión |
+|---|---|---|
+| T-046 | CA-RF-FIN-01-1 (`test_fase3_avisos.py`): diferencia `pago_sin_compra` `resuelta` y notificación a finanzas | Verifica el criterio. La notificación ya pasa; la diferencia espera `GET /admin/conciliacion/diferencias` |
+| T-046 | Auditoría de CA-RF-TAQ-04-3, CA-RF-GER-08-2, CA-RF-GER-09-1 y CA-RF-GER-16-1 | Verifican el criterio con `GET /admin/auditoria` filtrado por `accion`. La de GER-08-2 mira hasta 200 registros sin filtro, pero reinicia el escenario (la semilla no trae registros): basta. La duda 14 sigue abierta |
+| T-048 | CA-RF-CLI-20-1 y CA-RNF-LEG-01-1 (`test_fase1_cuentas_cliente.py`) | Siguen valiendo; 20-2 a 20-4 están en el archivo nuevo. LEG-01-1 ("el borrado es efectivo") lo cubre CA-RF-CLI-20-3 |
+| T-049 | CA-RF-GER-02-2 con "Baja demanda esperada" | **Escrita ahora** en `test_fase7_pronostico.py` |
+| T-051 | CA-RF-CLI-14-1 completo | La API ya está en las fases 3 (compra) y 6 (reventa vendida, función cancelada). **La pantalla, escrita ahora** en `fase7-notificaciones.spec.ts` |
+
+### 1. Qué se añadió
+
+- `kc/finanzas.py`: conciliación (ruta `ejecuciones` y trabajo `conciliacion_diaria`), diferencias (todas o de un cargo), resolución, cargo desconocido, reembolsos manuales con `Idempotency-Key` (el reintento recibe la **misma** clave), lista de reembolsos y lectura de los CSV (`Reporte`: comprueba el BOM, separa por `;`, busca columnas por nombre y lee el dinero con `Decimal`, también con coma decimal).
+- `kc/auditoria.py`: consulta con filtros y todas las páginas; registro de una acción y entidad (con espera corta); verificación (INV-17); "sin datos personales"; correo del ancla a `admin_ti`, del que se extrae el hash de 64 hexadecimales.
+- `kc/reclamos.py`: hoja de reclamación de E07 §10.1 con datos reconocibles; presentar (público o cliente); seguimiento; atención y respuesta; correos de constancia y respuesta; avisos en la bandeja; plazo en días hábiles (acepta lunes a viernes, con o sin feriados nacionales; duda 96).
+- `kc/privacidad.py`: cliente con registro completo; código reciente; borrado; descarga; registros de `docker compose logs` desde una hora dada y búsqueda de valores; fila de `cuenta` por SQL.
+- `kc/pronostico.py`: semana de cine siguiente (jueves), corridas, funciones, dulcería y las métricas MAPE por pliegue (forma no fijada; duda 98).
+- `kc/panel.py`: `GET /admin/panel` y búsqueda de filas y campos por valor y nombre (duda 99).
+- `kc/sql.py`: SQL en una transacción de solo lectura con `docker compose exec db psql` (como `make invariantes`); `kuntur_lectura` no existe y se usa `kuntur` con `default_transaction_read_only=on` (duda 91).
+- Marcador `fase7` en `pyproject.toml`. Aceptación: `test_fase7_finanzas.py` (10), `test_fase7_auditoria.py` (11 funciones, 22 casos), `test_fase7_reclamos.py` (14 funciones, 32 casos), `test_fase7_privacidad.py` (10), `test_fase7_pronostico.py` (9 funciones, 13 casos, 2 `lento`), `test_fase7_panel.py` (7 funciones, 11 casos). E2E: `fase7-reclamos.spec.ts` (2), `fase7-notificaciones.spec.ts` (1), `fase7-privacidad.spec.ts` (4).
+- Correcciones de la fase 6 (paso 0): `test_fase6_cancelaciones.py`, `test_fase6_cortesias.py`, `test_fase6_antifraude.py`, `fase6-reventa.spec.ts` y `fase4-lector.spec.ts`.
+
+Ritmo: ningún helper nuevo llama sin el `Usuario` de `kc/http.py`, que frena a toda cuenta (cliente o personal) a 4 escrituras/s con ráfaga 8 (duda 285). `POST /autenticacion/codigos` admite 3 por correo cada 10 min con tiempo real: en `test_fase7_privacidad.py` ningún correo pide más de 3.
+
+Reloj en cada archivo (el simulador y Mailpit usan el reloj real, V03 §2):
+- **Finanzas:** sin moverlo, salvo las dos últimas (cada una reinicia el escenario): adelantan hasta el día siguiente a las 03:05 de Lima y fuerzan `conciliacion_diaria`. "El día anterior" del trabajo es entonces el día real en que el simulador fechó los cargos, así que los dos relojes coinciden (duda 25). La resolución manual adelanta 1 h para el reintento del reembolso.
+- **Auditoría:** solo la última (ancla) adelanta hasta las 00:06 del día siguiente.
+- **Reclamos:** las dos últimas: `vigilar_reclamos` adelanta hasta el día hábil anterior al vencimiento a las 08:05; la del sábado reinicia el escenario y adelanta hasta el próximo sábado a las 10:00.
+- **Privacidad:** solo el borrado tras un reembolso pendiente adelanta 2 min (espera creciente de `procesar_reembolsos`). El código del borrado se pide justo antes (E10 §2.3: últimos 10 min de negocio).
+- **Pronóstico y panel:** no lo mueven.
+
+### Criterio → prueba → estado
+
+Hoy toda la fase 7 falla por "aún no implementado", salvo lo indicado.
+
+| Criterio | Archivo | Estado |
+|---|---|---|
+| CA-RF-FIN-01-1 (diferencia resuelta sola; notificación a finanzas) | `test_fase3_avisos.py` (fase 3) | escrita; la diferencia espera T-046 |
+| CB-24 con `conciliacion_diaria` (una diferencia, un reembolso total, resuelta sola; repetir no duplica; bandeja de finanzas) | `test_fase7_finanzas.py` | escrita; T-046 |
+| CA-RF-FIN-01-2 (+ CB-22: aviso repetido) | `test_fase7_finanzas.py` | escrita; T-046 |
+| E07 §14 resolución manual de una diferencia (`resuelta_por`, auditoría `conciliacion.diferencia_resuelta`, otra vez → `ESTADO_INVALIDO`) | `test_fase7_finanzas.py` | ambigua (duda 95); T-046 |
+| CA-RF-FIN-02-1 (entrada `anulada`, asiento `libre`, auditoría con actor, simulador, cuadre) | `test_fase7_finanzas.py` | ambigua (duda 94); T-046 |
+| CA-RF-FIN-02-1 sin motivo, motivo de 9 caracteres, en blanco → `VALIDACION` (borde: 10 se acepta) | `test_fase7_finanzas.py` | escrita; T-046 |
+| CA-RF-FIN-02-1 monto mayor al saldo → `VALIDACION` (antes y después de un parcial); INV-07 | `test_fase7_finanzas.py` | escrita; T-046 |
+| E03 §7.5 / INV-07 el mismo reintento no duplica; misma clave con otro cuerpo → `IDEMPOTENCIA_CONFLICTO` | `test_fase7_finanzas.py` | escrita; T-046 |
+| CA-RF-FIN-03-1 (`ventas.csv`: una fila por compra completada, totales; `reembolsos.csv`; `cortesias.csv`; BOM y `;`; celdas con `=` → `'=`) | `test_fase7_finanzas.py` | ambigua (duda 93); T-046 |
+| E10 §4 permisos de finanzas (5 roles y un cliente → `SIN_PERMISO`; sin TOTP → `MFA_REQUERIDO`) | `test_fase7_finanzas.py` | escrita; T-046 |
+| CA-RF-FIN-04-1 (precio, cortesía y reembolso con actor y fecha; filtros por acción, entidad, actor y fechas; 4 roles → `SIN_PERMISO`) | `test_fase7_auditoria.py` | escrita; T-046 |
+| E02 §15 acciones de las fases 0 a 6 sin datos personales (`parametro.modificado`, `personal.*`, `funcion.creada`, `funcion.cancelada`, `asiento.*`, `caja.turno_*`) | `test_fase7_auditoria.py` | escrita; T-046 |
+| E07 §1 paginación de la auditoría | `test_fase7_auditoria.py` | escrita; T-046 |
+| CA-RF-ADM-03-1 / INV-17 (`integra`, `registros`, `ultimo_hash`, `seq` sin huecos) | `test_fase7_auditoria.py` | escrita; T-046 |
+| CA-RF-ADM-03-2 la aplicación no puede alterar la auditoría (privilegios y disparador, por el catálogo) | `test_fase7_auditoria.py` | escrita (**pasa**) |
+| CA-RF-ADM-03-2 / CB-68 registro alterado o borrado → `integra: false` | `test_fase7_auditoria.py` | **se omite** (duda 92) |
+| E09 §12 ancla diaria por correo con el hash del cierre; no se repite | `test_fase7_auditoria.py` | escrita; T-046 |
+| CA-RF-CLI-22-1 (número, `vence_en` a 15 días hábiles, seguimiento `registrado` sin datos personales) | `test_fase7_reclamos.py` | ambigua (duda 96); T-047 |
+| CA-RF-CLI-22-1 constancia por correo en ≤ 30 s | `test_fase7_reclamos.py` | escrita; T-047 |
+| CA-RF-CLI-22-1 con cuenta (`GET /yo/reclamos`, bandeja, otro cliente no lo ve) | `test_fase7_reclamos.py` | escrita; T-047 |
+| CA-RF-CLI-22-1 plazo desde un sábado | `test_fase7_reclamos.py` | ambigua (duda 96); T-047 |
+| CA-RF-CLI-22-2 (atención, respuesta < 20 → `VALIDACION`, `respondido`, correo, auditoría sin datos personales) | `test_fase7_reclamos.py` | escrita; T-047 |
+| CA-RF-CLI-22-2 código incorrecto o número inexistente → `NO_ENCONTRADO` | `test_fase7_reclamos.py` | escrita; T-047 |
+| Responder dos veces → `ESTADO_INVALIDO` | `test_fase7_reclamos.py` | ambigua (duda 96); T-047 |
+| CA-RNF-LEG-03-1 (API) 10 campos obligatorios y 6 valores inválidos → `VALIDACION`; menor con apoderado → `201` | `test_fase7_reclamos.py` | escrita; T-047 |
+| CA-RNF-LEG-03-1 aviso de `vigilar_reclamos` (solo el pendiente, solo a su sede) | `test_fase7_reclamos.py` | ambigua (duda 96); T-047 |
+| CB-72 supervisor de CUS (no lo ve, `SIN_PERMISO`); finanzas sí; 5 roles y un cliente → `SIN_PERMISO` | `test_fase7_reclamos.py` | escrita; T-047 |
+| CA-RF-CLI-20-2 (todo lo del titular, nada de otro, sin el token de sesión) | `test_fase7_privacidad.py` | escrita; T-048 (y T-047 para el reclamo) |
+| CA-RF-CLI-20-4 / CB-69 entrada vigente futura | `test_fase7_privacidad.py` | escrita; T-048 |
+| CB-69 reembolso sin completar | `test_fase7_privacidad.py` | escrita; T-048 |
+| CA-RF-CLI-20-3 (sesiones, SQL de `cuenta` y `compra`, comprobantes, auditoría, registro nuevo con el mismo correo) | `test_fase7_privacidad.py` | escrita; T-048 |
+| E10 §2.3 código incorrecto o ausente | `test_fase7_privacidad.py` | escrita; T-048 |
+| CA-RNF-LEG-04-1 (API) contenido de la política de cancelación | `test_fase7_privacidad.py` | escrita; T-048 (el documento existe pero no recoge RN-28 ni RN-30) |
+| RNF-SEG-08 / V03 §4 ningún dato personal ni secreto en los registros | `test_fase7_privacidad.py` | ambigua (duda 101); **pasa** hoy casi en vacío |
+| CA-RNF-DAT-01-1 corrida de la semilla (6 pliegues, MAPE del modelo < línea base) | `test_fase7_pronostico.py` | ambigua (duda 98); T-049 |
+| CA-RNF-DAT-01-1 corrida nueva por la ruta (`lento`) | `test_fase7_pronostico.py` | escrita; T-049 |
+| CA-RF-OPE-04-1 una fila por función de la semana (semilla, sin los alias); dulcería por producto y día | `test_fase7_pronostico.py` | escrita; T-049 |
+| CA-RF-OPE-04-1 tras `pronostico_semanal` (LOL y CUS, `lento`) | `test_fase7_pronostico.py` | escrita; T-049 |
+| CA-RF-GER-02-2 "Baja demanda esperada" (−15 % con `ocupacion_esperada` ≤ 0,30; control sin ella) | `test_fase7_pronostico.py` | escrita; T-049 |
+| E10 §4 / CB-72 pronóstico (operaciones de LOL con CUS → `SIN_PERMISO`; 5 roles y un cliente) | `test_fase7_pronostico.py` | escrita; T-049 |
+| CA-RF-GER-12-1 ventas por día, medios de pago y tipos de entrada (cruzados con 3 compras y una sin pagar) | `test_fase7_panel.py` | ambigua (duda 99); T-050 |
+| CA-RF-GER-12-1 ocupación por sede | `test_fase7_panel.py` | ambigua (duda 99); T-050 |
+| CA-RF-GER-12-1 pronóstico frente a lo real | `test_fase7_panel.py` | ambigua (duda 99); T-050 (y T-049) |
+| E10 §4 panel solo gerencia | `test_fase7_panel.py` | escrita; T-050 |
+| T-051 presentar un reclamo y verlo respondido (dos contextos) | `e2e/pruebas/fase7-reclamos.spec.ts` | ambigua (duda 97); T-051 |
+| CA-RNF-LEG-03-1 (E2E) el pie de toda pantalla del cliente; formulario vacío no se envía | `e2e/pruebas/fase7-reclamos.spec.ts` | ambigua (duda 97); T-051 |
+| CA-RF-CLI-14-1 completo en pantalla (3 avisos, uno en vivo, leído) | `e2e/pruebas/fase7-notificaciones.spec.ts` | ambigua (duda 97); T-051 |
+| E12 §11 registro (casillas separadas, sin marcar, marketing opcional) | `e2e/pruebas/fase7-privacidad.spec.ts` | escrita (**pasa** en Chromium) |
+| E12 §11 Mi cuenta → Privacidad (marketing, descargar, explicación del borrado) | `e2e/pruebas/fase7-privacidad.spec.ts` | ambigua (duda 97); T-051 |
+| CB-69 / RF-CLI-20 borrar la cuenta desde la pantalla | `e2e/pruebas/fase7-privacidad.spec.ts` | ambigua (duda 97); T-051 |
+| CA-RNF-LEG-04-1 (E2E) la pantalla de pago enlaza la política | `e2e/pruebas/fase7-privacidad.spec.ts` | escrita (**pasa** en Chromium) |
+
+### Resultado de la ejecución (2026-11-17, con T-001 a T-045 hechas)
+
+- **Aceptación de la fase 7** (`-m fase7`, 98 casos, con las `lento`, 70 s): **2 pasan, 1 se omite, 86 fallan, 9 `ERROR`** (los `ERROR` son la preparación de las fixtures de módulo de reclamos y panel).
+  - **Pasan (2):** CA-RF-ADM-03-2 (`kuntur_app` sin UPDATE, DELETE ni TRUNCATE en `auditoria` y `auditoria_ancla`; disparador `auditoria_inmutable` activo) y RNF-SEG-08 (sin datos personales ni secretos en los registros; casi en vacío, duda 101).
+  - **Se omite (1):** CB-68 alterado o borrado (duda 92).
+  - **Aún no implementado (95):**
+    - **T-046 (30):** `GET /admin/auditoria`, `…/verificacion`, `GET /admin/conciliacion/diferencias`, `POST /admin/reembolsos-manuales` → `404`; el trabajo `conciliacion_diaria` → `404 "Ese trabajo no existe"`. La preparación de auditoría (parámetros, versión de precios, personal, funciones, bloqueos, cortesía, cancelación, turno de caja) sí corrió entera.
+    - **T-047 (32):** `POST /reclamos` → `404` (también `GET /admin/reclamos`; `vigilar_reclamos` no existe).
+    - **T-048 (9):** `DELETE /yo` y `GET /yo/datos` → `404` (CA-RF-CLI-20-2 se corta antes, en `POST /reclamos`, T-047). CA-RNF-LEG-04-1 (API): `GET /documentos-legales/politica_cancelacion` existe (versión 1.0), pero el texto no recoge RN-28 (revender pasado el plazo) ni RN-30 (el reembolso anula las entradas y libera los asientos), ni dice "100 %". La prueba ya acepta "120 minutos" como las 2 horas de RN-27 (la primera versión exigía "2 horas": era un error mío y se corrigió).
+    - **T-049 (13):** `/admin/pronosticos/*` → `404`; `pronostico_semanal` no existe.
+    - **T-050 (11):** `GET /admin/panel` → `404`; la fixture también llama a `/admin/pronosticos/funciones` (T-049).
+  - **El código está mal: 0.**
+- **E2E de la fase 7** (7 pruebas; Chromium, Firefox y WebKit en Docker, el mismo resultado en los tres): **2 pasan, 5 fallan.**
+  - **Pasan:** E12 §11 en el registro (dos casillas obligatorias y separadas, sin marcar; marketing opcional; sin privacidad no hay cuenta) y CA-RNF-LEG-04-1 (la pantalla de pago enlaza la política, que dice "120 minutos" y "48 horas").
+  - **Aún no implementado, T-051 (5):** no hay enlace al Libro de Reclamaciones en el pie (la navegación "Documentos legales" tiene solo términos, privacidad y cancelación), ni `/notificaciones` ("Esta página no existe"), ni la sección "Privacidad" en `/cuenta`. La E2E de notificaciones llega hasta la pantalla: la compra, la reventa vendida y la API de la bandeja ya funcionan.
+  - Dos errores míos salieron en la primera corrida y se corrigieron: publicaba la reventa a 18,00 cuando ese día la entrada costaba menos (`NO_REVENDIBLE`, RN-31; ahora usa su precio), y esperaba una pestaña nueva para la política (ahora acepta la misma pestaña).
+- **Regresión** (`-m "(fase3 or fase4 or fase5 or fase6) and not lento"`, 14 min 46 s): **244 pasan, 11 fallan, 1 se omite, 0 `ERROR`.**
+  - Duda 46 (6): SIS-02-1 ×3, SIS-02-2, F09, F13.
+  - Aún no implementado, T-046 (3): FIN-01-1 (diferencia), TAQ-04-3 (auditoría), GER-09-1 (auditoría).
+  - Duda 85 (1): "429 desde la 21" (fue la 22).
+  - Intermitente (1): F03 (duda 57, la misma firma: `D-14` y `D-15` `vendido` donde se esperaba `libre`). Sigue sin clasificarse como error del código.
+  - El código está mal: 0.
+- **`make invariantes`:** pasa; 17 de 17 sin filas (ya no se omite ninguna).
+- **WebKit, fase 6 y lector:** ver 0.a (lector ✘ ×4, duda 90).
+
+### Cómo se corre cada parte
+
+| Qué | Comando |
+|---|---|
+| Aceptación de la fase 7 | `cd pruebas && uv run pytest aceptacion -m fase7` (sin las corridas de pronóstico: `-m "fase7 and not lento"`) |
+| Un archivo | `cd pruebas && uv run pytest aceptacion/test_fase7_reclamos.py` (cada archivo reinicia el escenario; las pruebas que mueven el reloj van al final o reinician) |
+| SQL de solo lectura | Lo usan `kc/sql.py` y `make invariantes`: necesita `docker compose` en la raíz del repositorio |
+| Registros (RNF-SEG-08) | La última prueba de `test_fase7_privacidad.py` lee `docker compose logs --since <inicio del archivo>` de `api-1`, `api-2`, `worker`, `proxy` y `db` |
+| E2E de la fase 7 | `cd pruebas/e2e && pnpm exec playwright test fase7`; tres motores con `KC_E2E_TODOS=1` (WebKit en Docker, nota de entorno de `avance/implementadora.md`; para el simulador hace falta pasar también `-e KC_PASARELA_CLAVE_PUBLICA=…`) |
+| Regresión | `cd pruebas && uv run pytest aceptacion -m "(fase3 or fase4 or fase5 or fase6) and not lento"` |
+| Invariantes | `make invariantes` |
+
+### Dudas nuevas
+
+89. **Duda 303: publicar un cambio grande con una vigencia anterior a la versión vigente.** E09 §2.6 compara solo con "la versión que estará vigente en `vigente_desde`", y ni E07 §13 ni E09 impiden un `vigente_desde` pasado (mi duda 19). Si es anterior al inicio de la vigente, no hay con qué comparar y la versión queda `aprobada` sin segundo gerente (RN-21). Por E06 §4 no rige mientras exista una versión posterior sin `vigente_hasta`, pero queda aprobada sin control y regiría si todas las posteriores tuvieran `vigente_hasta` ya vencido. **El diseño lo permite**; no escribí prueba. Propongo exigir `vigente_desde ≥ ahora` al publicar, o comparar también con la vigente en el momento de publicar.
+90. **WebKit: el lector de la puerta no empieza** (ver 0.a). En WebKit 1.49.1 (Docker), "Empezar" no pide el manifiesto ni muestra error; en Chromium y Firefox sí. En la fase 5 pasaba 12 de 12. Lo clasifico como posible error del código en WebKit; pido a la implementadora reproducirlo (la sonda está descrita en 0.a: registrar, marcar la casilla de `fn_ingreso`, "Empezar", esperar 20 s y listar las peticiones).
+91. **`kuntur_lectura` no existe** (V03 §1). Las pruebas que dicen "por SQL" (CA-RF-CLI-20-3) y la lectura de privilegios de CA-RF-ADM-03-2 entran como `kuntur` con `default_transaction_read_only=on`: no pueden escribir. Amplía la duda 6. Pido crear el rol de solo lectura.
+92. **CB-68 / CA-RF-ADM-03-2 ("un administrador de la base altera o borra un registro").** La verificadora solo tiene SQL de lectura y V03 §2 no da una ruta para alterar un registro. Esa mitad del criterio se **omite** (no se inventó ninguna vía). Propongo una ruta de apoyo, solo en `local` y `prueba`, como `POST /api/prueba/auditoria/alteracion {seq, modo: "datos" | "borrar"}` que actúe con el rol de migraciones, o marcar esa mitad como `Manual` con evidencia. La otra mitad (privilegios de `kuntur_app` y el disparador `auditoria_inmutable`) sí se prueba, leyendo el catálogo.
+93. **Reportes CSV (E07 §14).** No se fijan: (a) las columnas (las pruebas buscan `total`/`monto`/`importe` y el código o id de la compra en cualquier celda, y aceptan la coma decimal); (b) si `desde`/`hasta` filtran por la fecha de la venta o de la función (las pruebas usan desde hoy hasta hoy + 40 días, que cubre las dos); (c) qué columna de `ventas.csv` lleva texto libre para probar "una celda que empieza con `=`" (CA-RF-FIN-03-1). Las pruebas siembran `=` en la razón social de una factura, el motivo de un reembolso manual y el de una cortesía, y exigen que aparezca en algún reporte y siempre como `'=`; (d) si `ventas.csv` cuenta las compras luego reembolsadas (las pruebas no las mezclan).
+94. **Reembolso manual (E07 §14).** No se dice: (a) el monto cuando hay `entrada_ids` y no `monto` (se supone la suma de sus precios); (b) qué hace un `monto` sin `entrada_ids` (se supone un reembolso parcial que no anula entradas); (c) qué acción de auditoría lo registra (se usa `reembolso.creado` con el actor de finanzas, E09 §5.8); (d) la forma de `201 reembolso` (se suponen los campos de `compra.reembolsos`, E07 §6.2).
+95. **Diferencias (E07 §14).** No hay ejemplo de `diferencia`: se suponen las columnas de E06 §7 (`referencia_pasarela`, `estado`, `resuelta_por`, `resolucion`). Resolver una diferencia ya `resuelta` → se supone `ESTADO_INVALIDO`. Tampoco se dice si `POST …/ejecuciones` acepta "hoy".
+96. **Reclamos.** (a) "Días hábiles" no está definido en la especificación (A06, que no es normativo, dice "sin feriados nacionales" y que la lista es configuración); las pruebas aceptan lunes a viernes con o sin los feriados nacionales de 2026 y 2027, y no miran la hora de `vence_en`. (b) "Próximo a vencer" (`vigilar_reclamos`, CA-RNF-LEG-03-1) no tiene umbral: la prueba usa el día hábil anterior al vencimiento a las 08:05 y exige que no se avise de uno ya respondido ni a otra sede. (c) E05 no define las transiciones del reclamo: se supone que `respondido` es final (responder otra vez → `ESTADO_INVALIDO`) y no se prueba responder sin atender. (d) E07 §10 pone `codigo_seguimiento` en la consulta: el registro de accesos del `proxy` podría guardarlo (RNF-SEG-08); la prueba de registros lo buscará cuando exista T-047. (e) Los `tipo` de las notificaciones de reclamo no están fijados (duda 30): se buscan por el número o el id del reclamo.
+97. **Pantallas de T-051 (E12 §3, §11).** Tomado del árbol accesible actual: pie `contentinfo` con la navegación "Documentos legales"; enlace "Hola, <nombre>: mi cuenta" a `/cuenta` (hoy con "Tus datos" y "Llaves de acceso"); en gestión, una lista "Pantallas" con un enlace por pantalla. Supuestos: el enlace "Libro de Reclamaciones" en el pie; el formulario con radios "Reclamo"/"Queja" y "Producto"/"Servicio", combo "Sede" y campos por etiqueta; la constancia con el número y el "código de seguimiento" en pantalla; el seguimiento con "Número" y "Código"; en gestión, "Reclamos" con botones /atender/ y /responder/ y el campo "Respuesta"; "Notificaciones" en el encabezado y `/notificaciones` con un `listitem` o `article` por aviso; en "Mi cuenta", "Privacidad" con un interruptor de marketing, "Descargar mis datos" (una descarga) y "Borrar mi cuenta" (pide un código enviado al correo). Si la implementadora elige otros nombres, se ajustan los selectores, no los criterios.
+98. **`metricas` de la corrida (E06 §12, E07 §14).** La forma JSON no está fijada: las pruebas toman la primera lista de objetos como los pliegues y, en cada uno, la clave con `mape` y `modelo` y la de `mape` con `linea_base` (o un sub-objeto `modelo`/`linea_base` con `mape`). Pido fijarla, por ejemplo `{pliegues: [{semana, mape_modelo, mape_linea_base, wape_modelo, wape_linea_base}], mape_modelo, mape_linea_base}`.
+99. **Panel (E07 §14).** Solo están los nombres de las cinco partes. No se fijan: la forma de cada una; si el rango filtra por fecha de venta (ventas, medios, tipos) o de función (ocupación, pronóstico); qué es la "ocupación por sede" (las pruebas aceptan vendidas / capacidad de las funciones del rango, con o sin los apartados, como fracción o porcentaje); ni si `pronostico_vs_real` compara entradas u ocupación (se aceptan las dos).
+100. **Pronóstico y alias.** V03 §3.6 dice que las funciones con alias no tienen pronóstico, pero `pronostico_semanal` predice "cada función programada o en venta de la semana siguiente" (E09 §15.3), así que tras correrlo `fn_lunes` y `fn_sabado_noche` (en esa semana si se reinicia un martes o miércoles) tendrían `ocupacion_esperada` y sus precios exactos de V03 §3.4 podrían cambiar. Las pruebas `lento` que lo corren van al final de su archivo. Tampoco se fija qué semana cubre la corrida de la semilla: se supone la siguiente.
+101. **RNF-SEG-08 en las pruebas.** "Los registros" se toman como los de `api-1`, `api-2`, `worker`, `proxy` y `db` (no `simulador` ni `correo`, que hacen de terceros). Se excluyen las líneas de `/api/prueba/*`, porque `GET /codigos-acceso?correo=` (V03 §2) lleva el correo en la consulta y el `proxy` la anota. Hoy la prueba pasa, pero casi en vacío: los flujos se cortan en los `404` de la fase 7.
+
+**Lo que quedó sin escribir o sin probar:**
+- Ninguna prueba de la fase 7 se pudo ver pasar contra el código real (T-046 a T-051 no existen), salvo las 2 de aceptación y las 2 E2E indicadas. Pueden aparecer errores de las propias pruebas cuando lleguen esas tareas, sobre todo en las formas no fijadas (dudas 93 a 99) y en los nombres de las pantallas (duda 97).
+- CB-68 con un registro alterado o borrado: omitida (duda 92).
+- Las diferencias `compra_sin_pago`, `monto_distinto`, `reembolso_sin_registro` y `reembolso_no_ejecutado` de la conciliación diaria: el simulador (E08 §5.4) no permite provocarlas desde fuera. Solo se prueban `pago_sin_compra` y "un día sin fallas no crea diferencias".
+- CB-71 (evento entregado dos veces) solo indirectamente: repetir `conciliacion_diaria`, `conciliar_pagos` y `ancla_auditoria` no duplica nada. No hay vía para entregar dos veces un mismo evento del outbox desde fuera.
+- La revisión de registros (RNF-SEG-08) pasa hoy casi en vacío: hay que repetirla cuando existan T-047 y T-048 (reclamos y borrado con datos reales).
+- Las corridas de pronóstico `lento` solo llegaron hasta su primer `404`; no se sabe cuánto tardará un entrenamiento real.
+- El lector en WebKit (duda 90) no se investigó más allá de la sonda: no se puede abrir `web/src`.

@@ -72,12 +72,23 @@ async function pagarConYapeEnPantalla(page: Page) {
 
 let fid = '';
 let segunda = '';
+let inicioSegunda = '';
+
+/** Nombre del chip de un dia en hora de Lima, como "jue 19 nov" (duda 292). */
+function diaCorto(iso: string): RegExp {
+  const partes = new Intl.DateTimeFormat('es-PE', { timeZone: 'America/Lima', weekday: 'short', day: 'numeric', month: 'short' })
+    .formatToParts(new Date(iso));
+  const de = (t: string) => (partes.find((p) => p.type === t)?.value ?? '').replace('.', '').toLowerCase();
+  return new RegExp(`^${de('weekday').slice(0, 3)}\\.?\\s+${de('day')}\\s+${de('month').slice(0, 3)}`, 'i');
+}
 
 test.beforeAll(async ({ request }) => {
   await reinicio(request, 'base');
   const s = await semilla(request);
   fid = s.funcion('fn_normal');
   segunda = s.funcion('fn_segunda');
+  const det = await request.get(`/api/v1/funciones/${segunda}`);
+  inicioSegunda = (await det.json()).inicia_en;
 });
 
 test('T-044 reventa completa entre dos clientes', async ({ browser, request }) => {
@@ -97,10 +108,13 @@ test('T-044 reventa completa entre dos clientes', async ({ browser, request }) =
   await precio.fill('18.00');
   await expect(pv.getByText(/1\.80/).first()).toBeVisible(); // comision de E02 §10 antes de publicar
   await pv.getByRole('button', { name: /publicar/i }).click();
+  // Duda 293: un texto como "publicada" puede estar en pantalla antes de la respuesta;
+  // se espera el estado en la API.
+  await expect.poll(async () => {
+    const mias = await como(request, vendedor, 'GET', '/yo/reventas');
+    return (mias.cuerpo?.items as any[] ?? []).find((o) => String(o.entrada_id) === String(original.id))?.estado;
+  }, { timeout: 15_000 }).toBe('publicada');
   await expect(pv.getByText(/publicada|en reventa/i).first()).toBeVisible({ timeout: 15_000 });
-  const mias = await como(request, vendedor, 'GET', '/yo/reventas');
-  const oferta = (mias.cuerpo.items as any[]).find((o) => String(o.entrada_id) === String(original.id));
-  expect(oferta?.estado, mias.texto).toBe('publicada');
 
   // El comprador la ve en las ofertas de la funcion, la compra y recibe su QR.
   const comprador = await clienteConPase(request, fid, 'e2e-compra');
@@ -141,12 +155,19 @@ test('T-044 cancelar una compra desde "Mis compras" (RN-27)', async ({ browser, 
   // Confirmacion (E12 §3 "Cancelar compra"): dice cuanto se devuelve antes de confirmar.
   await expect(page.getByText(new RegExp(compra.total.replace('.', '\\.'))).first()).toBeVisible({ timeout: 10_000 });
   await page.getByRole('button', { name: /confirmar|s[ií], cancelar|cancelar compra/i }).last().click();
+  // Duda 293: el estado se espera en la API (la entrada anulada y el reembolso), no por un
+  // texto que podria estar antes de la respuesta. `GET /compras/{id}` no es atomico durante
+  // el COMMIT: se consulta hasta ver las dos partes.
+  let texto = '';
+  await expect.poll(async () => {
+    const despues = await como(request, cliente, 'GET', `/compras/${compra.id}`);
+    texto = despues.texto;
+    const c = despues.cuerpo?.compra ?? despues.cuerpo;
+    const anuladas = (c?.entradas ?? []).every((e: any) => e.estado === 'anulada');
+    const motivos = (c?.reembolsos ?? []).map((r: any) => r.motivo);
+    return anuladas && motivos.includes('cancelacion_cliente');
+  }, { timeout: 15_000, message: texto }).toBe(true);
   await expect(page.getByText(/reembolso|devolveremos|cancelada/i).first()).toBeVisible({ timeout: 15_000 });
-
-  const despues = await como(request, cliente, 'GET', `/compras/${compra.id}`);
-  const c = despues.cuerpo.compra ?? despues.cuerpo;
-  expect(c.entradas.map((e: any) => e.estado), despues.texto).toEqual(['anulada']);
-  expect(c.reembolsos.map((r: any) => r.motivo)).toContain('cancelacion_cliente');
   await ctx.close();
 });
 
@@ -184,6 +205,12 @@ test('T-044 funcion cancelada: un comprador elige reembolso y otro cambio', asyn
   const p2 = await abrir(ctx2, dos);
   await irACompra(p2, c2.codigo);
   await p2.getByRole('button', { name: /cambio|cambiar/i }).first().click();
+  // Duda 292: hay varias funciones de `andes` a las 5:00 p. m. en una Sala 2. Se elige como
+  // en el paso 1 de E12 §2: la sede (por omision, la de la funcion cancelada: LOL, la de
+  // fn_segunda), el dia de fn_segunda y luego el horario.
+  const dia = await p2.getByRole('group', { name: /^d[ií]a$/i }).getByRole('button', { name: diaCorto(inicioSegunda) })
+    .or(p2.getByRole('group', { name: /^d[ií]a$/i }).getByRole('radio', { name: diaCorto(inicioSegunda) })).first();
+  await dia.click({ timeout: 15_000 });
   await p2.getByRole('radio', { name: /5:00 p\. m\..*Sala 2\b/ }).or(p2.getByRole('button', { name: /5:00 p\. m\..*Sala 2\b/ })).first().click();
   const asiento = p2.getByRole('grid').getByRole('button', { name: /^Fila H, asiento 1,/ });
   await asiento.click({ timeout: 15_000 });

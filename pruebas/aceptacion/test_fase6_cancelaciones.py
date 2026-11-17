@@ -186,8 +186,12 @@ def test_CA_RF_OPE_02_4_reprogramar_crea_una_funcion_enlazada_y_la_sugiere(base:
     assert nueva_id and nueva_id != fid, nueva
     if "reprogramada_desde_id" in nueva:
         assert str(nueva["reprogramada_desde_id"]) == fid, nueva
-    original = esperar_estado(Usuario().get(f"/funciones/{fid}"), 200)
-    assert original["estado"] == "cancelada", original
+    # E07 §4: `GET /funciones/{id}` es [cache 10 s] (Redis y micro-cache del proxy); la
+    # lectura de antes de reprogramar puede seguir servida hasta 10 s (duda 253).
+    hasta(
+        lambda: esperar_estado(Usuario().get(f"/funciones/{fid}"), 200)["estado"] == "cancelada",
+        15, cada_s=1, mensaje="la funcion original queda cancelada (cache de 10 s)",
+    )
     o = cx.esperar_opcion(base, u, c["id"])
     assert str(o.get("funcion_sugerida_id")) == nueva_id, o
 

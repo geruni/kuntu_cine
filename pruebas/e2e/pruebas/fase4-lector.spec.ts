@@ -27,6 +27,19 @@ import {
 } from './apoyo-fase4';
 
 let fnIngreso = '';
+let horaIngreso = /./;
+
+/** Hora de inicio en Lima, en 12 h o 24 h ("3:58" o "15:58"), para elegir la casilla de
+ *  fn_ingreso: la sala 5 de LOL tiene otra funcion de la semilla que tambien puede entrar
+ *  en la lista de la puerta segun la hora del dia (duda 247 de la implementadora). */
+function horaDe(iso: string): RegExp {
+  const p = new Intl.DateTimeFormat('en-GB', { timeZone: 'America/Lima', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' })
+    .formatToParts(new Date(iso));
+  const h = Number(p.find((x) => x.type === 'hour')!.value);
+  const m = p.find((x) => x.type === 'minute')!.value;
+  const h12 = h % 12 === 0 ? 12 : h % 12;
+  return new RegExp(`(^|\\D)(0?${h12}|${String(h).padStart(2, '0')}):${m}(\\D|$)`);
+}
 let pintor: Pintor;
 const qr: Record<string, Buffer> = {};
 const datos: Record<string, any> = {};
@@ -39,6 +52,7 @@ test.beforeAll(async ({ browser, request }) => {
   await reinicio(request);
   const s = await semilla(request);
   fnIngreso = s.funcion('fn_ingreso');
+  horaIngreso = horaDe((await (await request.get(`/api/v1/funciones/${fnIngreso}`)).json()).inicia_en);
   // Todo lo de fn_ingreso se compra ya (la venta web cierra al iniciar, en 10 min).
   // Asientos en el borde de cada segmento: ninguno deja otro aislado (RN-11).
   datos.vigente = await comprar(request, fnIngreso, ['A-1']);
@@ -71,7 +85,8 @@ async function abrirLector(
   // prueba se saltaba el registro y la casilla "Sala 5" no aparecia nunca (es la
   // falla de Firefox de la duda 192). Se espera a que aparezca una de las dos pantallas.
   const registrar = page.getByRole('button', { name: /registrar/i });
-  const casilla = page.getByRole('checkbox', { name: /sala 5/i });
+  const casilla = page.getByRole('checkbox', { name: /sala 5/i }).filter({ hasText: horaIngreso })
+    .or(page.getByRole('checkbox', { name: /sala 5/i }).and(page.getByRole('checkbox', { name: horaIngreso }))).first();
   await expect(registrar.or(casilla).first()).toBeVisible({ timeout: 20_000 });
   if (await registrar.isVisible()) {
     await page.getByRole('textbox', { name: /nombre/i }).fill(nombre);
