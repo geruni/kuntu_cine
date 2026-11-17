@@ -171,6 +171,28 @@ async def sumar_rechazo(sesion: AsyncSession, compra_id: UUID) -> int:
     )
 
 
+async def con_rechazos_de_cuenta(
+    sesion: AsyncSession, cuenta_id: UUID, creadas_desde: datetime
+) -> list[UUID]:
+    filas = await sesion.execute(
+        text("SELECT id FROM compra WHERE cuenta_id = :c AND rechazos > 0 AND creado_en > :desde"),
+        {"c": cuenta_id, "desde": creadas_desde},
+    )
+    return list(filas.scalars())
+
+
+async def completadas_desde(sesion: AsyncSession, cuenta_id: UUID, desde: datetime) -> int:
+    """Compras que pasaron a ``completada`` despues de ``desde`` (aunque luego se reembolsaran)."""
+    return int(
+        (
+            await sesion.execute(
+                text("SELECT count(*) FROM compra WHERE cuenta_id = :c AND completada_en > :desde"),
+                {"c": cuenta_id, "desde": desde},
+            )
+        ).scalar_one()
+    )
+
+
 async def de_cuenta(
     sesion: AsyncSession, cuenta_id: UUID, limite: int, antes_de: tuple[datetime, UUID] | None
 ) -> list[Row[Any]]:

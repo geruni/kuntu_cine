@@ -29,6 +29,7 @@ from kuntur.auditoria.fachada import Actor
 from kuntur.cuentas import permisos, servicio
 from kuntur.cuentas.dominio import Usuario, csrf_de, csrf_valido
 from kuntur.cuentas.servicio import Entorno, SesionNueva
+from kuntur.cuentas.vigilancia import vigilancia
 from kuntur.plataforma.bd import SesionBD
 from kuntur.plataforma.errores import ErrorDeNegocio
 from kuntur.plataforma.vivo import IdentidadVivo
@@ -67,6 +68,16 @@ def borrar_cookies(respuesta: Response) -> None:
         respuesta.delete_cookie(nombre, path="/", secure=True, httponly=nombre == COOKIE_SESION)
 
 
+CABECERA_ORIGEN = "x-kc-origen"
+
+
+def origen_de(request: Request) -> str:
+    """El origen del cliente para los limites por origen de E09 §13: lo pone el ``proxy``
+    (``X-KC-Origen``, el mismo origen de su limite, E11 §2.2) y pisa el que mande el cliente. Sin
+    proxy delante (caja blanca), la direccion de la conexion."""
+    return request.headers.get(CABECERA_ORIGEN) or (request.client.host if request.client else "")
+
+
 def _origen_valido(request: Request, entorno: Entorno) -> bool:
     return request.headers.get("origin", "").rstrip("/") == entorno.url_publica.rstrip("/")
 
@@ -97,6 +108,13 @@ async def _cargar(request: Request, respuesta: Response, sesion: Any) -> Usuario
         and _origen_valido(request, entorno)
     ):
         raise ErrorDeNegocio("SIN_PERMISO", "Falta X-KC-CSRF u Origin, o no coinciden.")
+    if request.method in METODOS_QUE_MODIFICAN and not getattr(
+        request.state, "limite_cuenta_contado", False
+    ):
+        # E09 §13: limite por cuenta en las rutas que modifican (lo cuenta antifraude, E03 §7.3).
+        # Una vez por peticion aunque la sesion se cargue por dos dependencias.
+        request.state.limite_cuenta_contado = True
+        await vigilancia().limitar(sesion, "cuenta", str(usuario.cuenta_id))
     if renovada is not None:
         # La sesion de cliente se extendio: la cookie tambien (si no, venceria antes que la sesion).
         poner_cookies(

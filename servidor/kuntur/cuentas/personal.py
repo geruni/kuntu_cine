@@ -16,6 +16,7 @@ from kuntur.auditoria.fachada import Actor, registrar
 from kuntur.cuentas import contrasenas, permisos, repositorio, servicio, totp
 from kuntur.cuentas.dominio import Usuario
 from kuntur.cuentas.servicio import Entorno, SesionNueva
+from kuntur.cuentas.vigilancia import vigilancia
 from kuntur.plataforma.errores import ErrorDeNegocio
 from kuntur.plataforma.reloj import en_lima
 
@@ -52,12 +53,18 @@ async def _revocar_todas(
 async def ingresar(
     entorno: Entorno, sesion: AsyncSession, correo: str, contrasena: str, dispositivo: str
 ) -> tuple[SesionNueva, str]:
-    """Contrasena correcta → sesion **sin** segundo factor y ``"verificar"`` o ``"enrolar"``."""
+    """Contrasena correcta → sesion **sin** segundo factor y ``"verificar"`` o ``"enrolar"``.
+
+    R1 (E09 §13): con el correo bloqueado no se verifica la contrasena; una incorrecta (o un correo
+    sin personal) cuenta como fallo del correo."""
+    if await vigilancia().acceso_bloqueado(sesion, correo, entorno.reloj.ahora()):
+        raise ErrorDeNegocio("CUENTA_BLOQUEADA")
     fila = await repositorio.personal_por_correo(sesion, correo)
     guardado = contrasenas.HASH_DE_RELLENO if fila is None else fila.contrasena_hash
     # Se verifica aunque la cuenta no exista: el tiempo no revela si existe.
     correcta = await asyncio.to_thread(contrasenas.coincide, contrasena, guardado)
     if fila is None or not correcta or not fila.activo:
+        await vigilancia().acceso_fallido(correo)
         raise ErrorDeNegocio("CODIGO_INVALIDO", "Correo o contrasena incorrectos.")
     if _bloqueada(fila, entorno):
         raise ErrorDeNegocio("CUENTA_BLOQUEADA")
@@ -103,7 +110,9 @@ async def verificar_totp(
     fila = await repositorio.personal_bloqueado(sesion, usuario.cuenta_id)
     if fila is None:
         raise ErrorDeNegocio("NO_AUTENTICADO")
-    if _bloqueada(fila, entorno):
+    if _bloqueada(fila, entorno) or await vigilancia().acceso_bloqueado(
+        sesion, fila.correo, entorno.reloj.ahora()
+    ):
         raise ErrorDeNegocio("CUENTA_BLOQUEADA")
     if fila.totp_secreto_cifrado is None:
         raise ErrorDeNegocio("CODIGO_INVALIDO", "Primero debe enrolar el segundo factor.")
@@ -111,6 +120,7 @@ async def verificar_totp(
     # Reloj real (E03 §7.4): el TOTP no se mueve con el reloj de prueba.
     paso = totp.paso_valido(secreto, codigo, time.time(), fila.totp_ultimo_paso)
     if paso is None:
+        await vigilancia().acceso_fallido(fila.correo)  # R1
         raise ErrorDeNegocio("CODIGO_INVALIDO")
     ahora = entorno.reloj.ahora()
     await repositorio.usar_paso_totp(sesion, usuario.cuenta_id, paso, ahora)
@@ -136,6 +146,8 @@ async def cambiar_contrasena(
     if fila is None:
         raise ErrorDeNegocio("NO_AUTENTICADO")
     if not await asyncio.to_thread(contrasenas.coincide, actual, fila.contrasena_hash):
+        # Tambien es una contrasena incorrecta para R1 (duda 282).
+        await vigilancia().acceso_fallido(fila.correo)
         raise ErrorDeNegocio("CODIGO_INVALIDO", "La contrasena actual no es correcta.")
     motivo = contrasenas.motivo_invalida(nueva)
     if motivo is None and nueva == actual:

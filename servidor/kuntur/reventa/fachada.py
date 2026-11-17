@@ -11,6 +11,7 @@ from kuntur.reventa.servicio import (
     expirar_ofertas_reventa,
     finalizar,
     ofertas_de_entradas,
+    ofertas_publicadas_desde,
     registrar_resumen_funciones,
     retirar_de_funcion,
 )
@@ -24,6 +25,7 @@ __all__ = [
     "expirar_ofertas_reventa",
     "finalizar",
     "ofertas_de_entradas",
+    "ofertas_publicadas_desde",
     "registrar_resumen_funciones",
     "retirar_de_funcion",
 ]

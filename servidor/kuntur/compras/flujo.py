@@ -23,6 +23,7 @@ import structlog
 import uuid6
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from kuntur.antifraude import fachada as antifraude
 from kuntur.auditoria import fachada as auditoria
 from kuntur.caja import fachada as caja
 from kuntur.catalogo import fachada as catalogo
@@ -738,7 +739,8 @@ async def pagar(
                 total_centimos=compra.total_centimos,
                 yape_max_centimos=await parametros.valor(sesion, "yape_max_cargo_centimos"),
             )
-            # PAGOS_BLOQUEADOS llega con antifraude (T-043).
+            if compra.cuenta_id is not None:
+                await antifraude.exigir_pagos_libres(sesion, compra.cuenta_id, ahora)  # R2
             if servicio is None:
                 raise ErrorDeNegocio(
                     "PASARELA_NO_DISPONIBLE",
@@ -919,7 +921,10 @@ async def _registrar_rechazo(
     avisos: Avisos,
 ) -> None:
     rechazos = await repositorio.sumar_rechazo(sesion, compra.id)
-    # antifraude.registrar_fallo('pago', cuenta) llega con T-043.
+    if compra.cuenta_id is not None:
+        # R2 y R5 en esta transaccion (E09 §5.2): el intento ya esta 'rechazado' y se cuenta con
+        # los demas guardados, asi que el mismo resultado procesado dos veces no suma dos.
+        await antifraude.registrar_fallo("pago", compra.cuenta_id, sesion=sesion, ahora=ahora)
     ap = (
         None
         if compra.apartado_id is None

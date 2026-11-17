@@ -19,6 +19,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from kuntur.cuentas import dominio, repositorio
 from kuntur.cuentas.dominio import Tipo, Usuario
+from kuntur.cuentas.vigilancia import vigilancia
 from kuntur.plataforma.bd import BaseDatos, al_confirmar
 from kuntur.plataforma.cripto import Cifrador, Firmador, huella, iguales, token_aleatorio
 from kuntur.plataforma.errores import ErrorDeNegocio, ErrorDeProveedor
@@ -261,6 +262,10 @@ async def ingresar_con_codigo(
     resultado = Ingreso()
     async with entorno.bd.transaccion() as sesion:
         ahora = entorno.reloj.ahora()
+        # R1 (E09 §13): con el correo bloqueado no se mira el codigo, ni correcto ni no: el
+        # bloqueo es del correo, exista o no la cuenta (no revela nada).
+        if await vigilancia().acceso_bloqueado(sesion, correo, ahora):
+            raise ErrorDeNegocio("CUENTA_BLOQUEADA")
         guardado = await repositorio.ultimo_codigo(sesion, correo)
         if guardado is None or not dominio.codigo_vigente(guardado[1], ahora):
             error = "CODIGO_INVALIDO"
@@ -294,6 +299,8 @@ async def ingresar_con_codigo(
             # El codigo no se gasta en una cuenta bloqueada: se revierte todo.
             raise ErrorDeNegocio("CUENTA_BLOQUEADA")
     if error is not None:
+        # Despues del COMMIT del intento: antifraude abre su propia transaccion.
+        await vigilancia().acceso_fallido(correo)
         raise ErrorDeNegocio(error)
     return resultado
 

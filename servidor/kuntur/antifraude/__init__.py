@@ -1,1 +1,1 @@
-"""Modulo antifraude (E02 §2). Se implementa en su tarea de G01."""
+"""Modulo antifraude (E02 §2): limites de peticiones, bloqueos temporales y alertas (T-043)."""

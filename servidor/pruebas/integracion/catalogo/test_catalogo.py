@@ -235,6 +235,7 @@ async def test_sede_ajena_y_otros_roles(sistema: Sistema) -> None:
     assert r.status_code == 201  # las peliculas son globales (S-42)
 
 
+@pytest.mark.usefixtures("sin_limites_de_peticiones")
 async def test_veinte_creaciones_simultaneas_un_solo_201(sistema: Sistema) -> None:
     ope = await sistema.personal(OPE_LOL)
     sala = (await sistema.semilla())["salas"]["LOL-6"]

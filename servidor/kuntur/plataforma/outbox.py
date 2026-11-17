@@ -184,6 +184,7 @@ class Despachador:
         self._lote = tamano_lote
         self._semaforo = asyncio.Semaphore(en_paralelo)
         self._max_intentos = max_intentos
+        self.ultimo_lote = 0  # cuantos eventos tomo el ultimo ciclo (lo mira soporte_pruebas)
 
     async def ciclo(self) -> bool:
         """Procesa un lote. Devuelve ``True`` si vino lleno: hay que leer otro sin esperar."""
@@ -205,6 +206,7 @@ class Despachador:
                     )
                 ).scalars()
             )
+        self.ultimo_lote = len(ids)
         if ids:
             await asyncio.gather(*(self._con_turno(i) for i in ids))
         return len(ids) == self._lote

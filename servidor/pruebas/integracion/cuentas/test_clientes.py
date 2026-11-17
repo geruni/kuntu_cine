@@ -97,11 +97,14 @@ async def test_codigo_incorrecto_suma_intentos_y_al_quinto_el_codigo_muere(
             )
         ).scalar_one()
     assert intentos == 5
+    # Desde T-043, los 5 fallos tambien bloquean el correo (R1, CA-RF-ADM-04-1): el correcto ya
+    # no se mira. Que el codigo murio lo dice ``intentos``.
     r = await n.post("/autenticacion/sesiones", json={"correo": correo, "codigo": correcto})
-    assert _codigo(r) == "CODIGO_INVALIDO"
+    assert _codigo(r) == "CUENTA_BLOQUEADA"
     assert "kc_sesion" not in n.cookies
 
 
+@pytest.mark.usefixtures("sin_limites_de_peticiones")
 async def test_codigo_vencido_usado_y_reemplazado(sistema: Sistema) -> None:
     correo = _correo()
     await sistema.registrar(correo)
@@ -433,6 +436,7 @@ async def test_asegurar_clientes_es_idempotente(sistema: Sistema) -> None:
 # --- GET /api/prueba/codigos-acceso solo da codigos que sirven (duda 64) -------------------
 
 
+@pytest.mark.usefixtures("sin_limites_de_peticiones")
 async def test_codigo_de_acceso_vigente_sigue_al_ultimo_codigo_sin_usar(sistema: Sistema) -> None:
     correo = _correo("vig")
     await sistema.registrar(correo)

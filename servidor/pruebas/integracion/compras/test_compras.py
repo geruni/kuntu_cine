@@ -6,6 +6,7 @@ import uuid
 from typing import Any
 from uuid import UUID
 
+import pytest
 from sqlalchemy import text
 from sqlalchemy.engine import make_url
 from sqlalchemy.ext.asyncio import create_async_engine
@@ -113,6 +114,7 @@ async def test_compra_completa_vende_los_asientos_y_emite_las_entradas(
     await _sin_violaciones(sistema)
 
 
+@pytest.mark.usefixtures("sin_limites_de_peticiones")
 async def test_diez_pagos_con_la_misma_clave_cobran_una_vez(
     sistema: Sistema, simulador: Simulador
 ) -> None:

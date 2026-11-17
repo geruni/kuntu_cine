@@ -13,6 +13,7 @@ from uuid import UUID
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from kuntur.antifraude import fachada as antifraude
 from kuntur.caja import fachada as caja
 from kuntur.catalogo import fachada as catalogo
 from kuntur.compras import dominio, flujo, repositorio
@@ -82,6 +83,7 @@ async def apartar(
         raise ErrorDeNegocio("VENTA_CERRADA")
     ambito = await fila.ambito_de(sesion, funcion.preventa_id)
     await fila.exigir_pase(redis, ambito, usuario.cuenta_id, ahora)
+    await antifraude.verificar_limite("apartar", usuario.cuenta_id)
     resultado = await inventario.apartar(
         sesion,
         funcion,
@@ -196,3 +198,26 @@ async def cancelar(
             compra.id, "expirada", None, dominio.MOTIVO_APARTADO_CANCELADO
         )
     return posterior
+
+
+# --- fuentes de antifraude (E03 §7.3; T-043) ------------------------------------------------
+
+# Una compra recibe sus intentos mientras esta 'iniciada' (minutos), pero la conciliacion puede
+# resolver un intento horas despues: se miran las compras de un dia antes de la ventana.
+MARGEN_RECHAZOS = timedelta(days=1)
+
+
+async def rechazos_de_cuenta(
+    sesion: AsyncSession, cuenta_id: UUID, desde: datetime
+) -> list[antifraude.Rechazo]:
+    """R2 y R5: intentos rechazados de las compras de la cuenta resueltos despues de ``desde``."""
+    ids = await repositorio.con_rechazos_de_cuenta(sesion, cuenta_id, desde - MARGEN_RECHAZOS)
+    return [
+        antifraude.Rechazo(huella, resuelto_en)
+        for huella, resuelto_en in await pagos.rechazados_de_compras(sesion, ids, desde)
+    ]
+
+
+async def completadas_desde(sesion: AsyncSession, cuenta_id: UUID, desde: datetime) -> int:
+    """R3."""
+    return await repositorio.completadas_desde(sesion, cuenta_id, desde)

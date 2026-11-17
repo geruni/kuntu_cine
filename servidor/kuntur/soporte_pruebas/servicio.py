@@ -438,9 +438,27 @@ async def ejecutar_trabajo(nombre: str, ctx: worker.ContextoTrabajo) -> dict[str
         # Como el worker: si el trabajo dice que quedo pendiente (un lote lleno), sigue.
         while await trabajo.funcion(ctx):
             pass
+        if nombre == "despachar_outbox":
+            await _despachar_en_cascada(ctx)
     else:
         await trabajo.funcion(ctx)
     return {"duracion_ms": round((time.perf_counter() - inicio) * 1000, 1)}
+
+
+CASCADA_MAXIMA = 10
+
+
+async def _despachar_en_cascada(ctx: worker.ContextoTrabajo) -> None:
+    """Un suscriptor puede publicar otro evento (``compra.completada`` → alerta antifraude →
+    ``antifraude.alerta_creada``, T-043; duda 283). "Espera a que termine" (V03 §2) incluye
+    entregarlos: se repite mientras un ciclo encuentre eventos, con tope por si alguno falla y se
+    reprograma."""
+    despachador: outbox.Despachador = ctx.extras["despachador"]
+    for _ in range(CASCADA_MAXIMA):
+        if despachador.ultimo_lote == 0:
+            return
+        while await despachador.ciclo():
+            pass
 
 
 def contexto_trabajos(

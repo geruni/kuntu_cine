@@ -7,6 +7,7 @@ from datetime import datetime
 from typing import Any
 from uuid import UUID
 
+import pytest
 from sqlalchemy import text
 
 from pruebas.integracion.cuentas.conftest import Navegador, Sistema
@@ -95,6 +96,7 @@ async def test_dos_puertas_con_la_misma_entrada_a_la_vez_solo_una_la_acepta(
     await _invariantes(sistema)
 
 
+@pytest.mark.usefixtures("sin_limites_de_peticiones")
 async def test_el_mismo_id_a_la_vez_mueve_el_aforo_una_sola_vez(sistema: Sistema) -> None:
     fn = await _fn(sistema)
     (token,) = await _tokens(sistema, fn, ["A-2"])

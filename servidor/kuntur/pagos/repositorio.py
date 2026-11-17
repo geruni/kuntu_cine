@@ -123,6 +123,21 @@ async def de_compra(sesion: AsyncSession, compra_id: UUID) -> list[IntentoPago]:
     return [_intento(f) for f in filas]
 
 
+async def rechazados_de_compras(
+    sesion: AsyncSession, compra_ids: list[UUID], desde: datetime
+) -> list[Row[Any]]:
+    """Huella y hora de los intentos rechazados de esas compras resueltos despues de ``desde``."""
+    filas = await sesion.execute(
+        text(
+            "SELECT huella_peticion, resuelto_en FROM intento_pago "
+            "WHERE compra_id = ANY(CAST(:ids AS uuid[])) AND estado = 'rechazado' "
+            "AND resuelto_en > :desde ORDER BY resuelto_en"
+        ),
+        {"ids": compra_ids, "desde": desde},
+    )
+    return list(filas.all())
+
+
 async def resolver(
     sesion: AsyncSession,
     intento_id: UUID,

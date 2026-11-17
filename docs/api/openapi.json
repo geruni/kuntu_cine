@@ -5398,6 +5398,139 @@
         "x-kc-acceso": "permiso:cortesia.emitir"
       }
     },
+    "/api/v1/admin/alertas-antifraude": {
+      "get": {
+        "tags": [
+          "antifraude"
+        ],
+        "summary": "Listar",
+        "description": "La mas nueva primero.",
+        "operationId": "listar_api_v1_admin_alertas_antifraude_get",
+        "parameters": [
+          {
+            "name": "estado",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "abierta",
+                    "revisada"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Estado"
+            }
+          },
+          {
+            "name": "limite",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 200,
+              "minimum": 1,
+              "default": 50,
+              "title": "Limite"
+            }
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 200
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Cursor"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true,
+                  "title": "Response Listar Api V1 Admin Alertas Antifraude Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "x-kc-acceso": "permiso:antifraude.ver"
+      }
+    },
+    "/api/v1/admin/alertas-antifraude/{alerta_id}/revision": {
+      "post": {
+        "tags": [
+          "antifraude"
+        ],
+        "summary": "Revisar",
+        "description": "``abierta → revisada``; idempotente. Sin cuerpo (E07 §14 no lo define).",
+        "operationId": "revisar_api_v1_admin_alertas_antifraude__alerta_id__revision_post",
+        "parameters": [
+          {
+            "name": "alerta_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Alerta Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true,
+                  "title": "Response Revisar Api V1 Admin Alertas Antifraude  Alerta Id  Revision Post"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "x-kc-acceso": "permiso:antifraude.ver"
+      }
+    },
     "/api/v1/admin/parametros": {
       "get": {
         "tags": [
