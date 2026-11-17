@@ -115,8 +115,9 @@ def test_CA_RF_GER_09_2_sin_motivo_o_corto_da_VALIDACION(base: Apoyo) -> None:
     asiento = _ids(base, fid, ["A-1"])
     sin_motivo = sup.post("/admin/cortesias", json={"items": [{"funcion_id": fid, "asiento_ids": asiento}]})
     esperar_error(sin_motivo, "VALIDACION")
-    esperar_error(co.pedir(sup, "Prensa 123", [(fid, asiento)]), "VALIDACION")  # 9 caracteres
-    co.emitir_ok(sup, "Prensa 1234", [(fid, asiento)])  # control: 10 caracteres
+    # E07 §14 "motivo < 10 caracteres"; E06 §9 `length(trim(motivo)) >= 10` (duda 266).
+    esperar_error(co.pedir(sup, "Prensa 12", [(fid, asiento)]), "VALIDACION")  # 9 caracteres
+    co.emitir_ok(sup, "Prensa 123", [(fid, asiento)])  # control: 10 caracteres, el borde
 
 
 def test_CA_RF_GER_09_2_la_octava_cortesia_supera_el_cupo_sumando_operaciones(base: Apoyo) -> None:

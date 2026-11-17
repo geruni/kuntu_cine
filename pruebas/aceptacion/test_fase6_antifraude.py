@@ -29,7 +29,7 @@ from kc import compras, config, reventa
 from kc.apoyo import Apoyo
 from kc.asientos import apartar, con_pase, estados, ids
 from kc.compras import completada
-from kc.http import Usuario, codigo, describir, esperar_error, esperar_estado, items
+from kc.http import Usuario, codigo, describir, esperar_error, esperar_estado, hasta, items
 from kc.simulador import TARJETA_APROBADA, TARJETA_FONDOS, TARJETA_FRAUDE, YAPE_INVALIDO, Simulador
 
 pytestmark = pytest.mark.fase6
@@ -108,8 +108,14 @@ def test_CA_RF_ADM_04_3_seis_compras_en_1_h_crean_alerta_y_avisan_a_admin_ti(bas
     completada(base, u, fid, [asientos[5]])
     alerta = af.esperar_alerta(base, admin, cuenta, "velocidad_compras")
 
-    notifs = items(esperar_estado(admin.get("/yo/notificaciones", params={"limite": 200}), 200))
-    assert {n.get("tipo") for n in notifs} & af.TIPOS_NOTIF_ALERTA, {n.get("tipo") for n in notifs}
+    # El aviso nace de `antifraude.alerta_creada`, otro evento del outbox: se espera (V03 §1
+    # regla 6) en lugar de leer la bandeja una sola vez (duda 283).
+    def avisada() -> set[str] | None:
+        base.trabajo("despachar_outbox")
+        notifs = items(esperar_estado(admin.get("/yo/notificaciones", params={"limite": 200}), 200))
+        return {str(n.get("tipo")) for n in notifs} & af.TIPOS_NOTIF_ALERTA or None
+
+    hasta(avisada, 30, cada_s=1, mensaje="aviso de la alerta en la bandeja de admin_ti")
 
     # E07 §14: `admin_ti` la revisa.
     esperar_estado(admin.post(f"/admin/alertas-antifraude/{alerta['id']}/revision"), 200)
@@ -270,6 +276,9 @@ def test_CA_RF_ADM_04_2_los_pagos_se_desbloquean_a_los_30_min(
     # La prueba anterior adelanto 15 min; si se corre sola, el bloqueo lleva solo segundos.
     # Se adelanta hasta 29 min desde el bloqueo como mucho: debe seguir bloqueado.
     base.avanzar(14 * 60)
+    # V03 §2 (notas): tras mover el reloj se fuerza el trabajo. El apartado de B-1 y B-2 ya
+    # vencio, pero sigue `activo` hasta `expirar_apartados` (RN-12; duda 287).
+    base.trabajo("expirar_apartados")
     base.pases("general", [str(b.u.datos["cuenta_id"])])
     c = af.compra_iniciada(base, b.u, b.fn, ["C-1", "C-2"])
     esperar_error(af.pagar_con(b.u, c["id"], "tarjeta", TARJETA_APROBADA, sim), "PAGOS_BLOQUEADOS")
