@@ -4,6 +4,9 @@
   ``SET ROLE kuntur_migraciones``, asi todo objeto nuevo queda a su nombre.
 - ``kuntur_app`` es el usuario de ``api`` y ``worker`` (su URL es ``KC_BD_URL``). No es dueno de
   nada: tiene ``SELECT, INSERT, UPDATE, DELETE`` (solo ``SELECT, INSERT`` en la auditoria).
+- ``kuntur_lectura`` (V03 §1) es el de los invariantes y las pruebas "por SQL": solo ``SELECT``
+  (migracion 0021) y toda transaccion de solo lectura. Sin contrasena: solo entra por el socket
+  local del contenedor ``db`` (``docker compose exec db psql -U kuntur_lectura``).
 
 Antes de migrar se preparan los roles con el superusuario de la imagen de PostgreSQL
 (``POSTGRES_USER``, ``POSTGRES_PASSWORD``): se crean si faltan, la contrasena de ``kuntur_app`` se
@@ -25,6 +28,7 @@ from sqlalchemy.ext.asyncio import create_async_engine
 
 DUENO = "kuntur_migraciones"
 APP = "kuntur_app"
+LECTURA = "kuntur_lectura"
 TIEMPO_LIMITE_APP = "5s"  # E11 §2.3: statement_timeout del rol kuntur_app
 
 
@@ -57,13 +61,21 @@ async def _preparar_roles(admin: URL, app: URL) -> None:
             await c.execute(text(f"CREATE ROLE {DUENO} NOLOGIN"))
         if APP not in roles:
             await c.execute(text(f"CREATE ROLE {APP} LOGIN"))
-        await c.execute(text(f"ALTER ROLE {APP} WITH LOGIN PASSWORD {_literal(app.password or '')}"))
+        await c.execute(
+            text(f"ALTER ROLE {APP} WITH LOGIN PASSWORD {_literal(app.password or '')}")
+        )
         await c.execute(text(f"ALTER ROLE {APP} SET statement_timeout = '{TIEMPO_LIMITE_APP}'"))
+        if LECTURA not in roles:
+            await c.execute(text(f"CREATE ROLE {LECTURA} LOGIN"))
+        # Aunque alguien le diera un permiso de escritura por error, no podria usarlo.
+        await c.execute(text(f"ALTER ROLE {LECTURA} SET default_transaction_read_only = on"))
         base = app.database or "kuntur"
         await c.execute(text(f'GRANT CREATE, CONNECT ON DATABASE "{base}" TO {DUENO}'))
         await c.execute(text(f'GRANT CONNECT ON DATABASE "{base}" TO {APP}'))
+        await c.execute(text(f'GRANT CONNECT ON DATABASE "{base}" TO {LECTURA}'))
         await c.execute(text(f"GRANT USAGE, CREATE ON SCHEMA public TO {DUENO}"))
         await c.execute(text(f"GRANT USAGE ON SCHEMA public TO {APP}"))
+        await c.execute(text(f"GRANT USAGE ON SCHEMA public TO {LECTURA}"))
         # Tablas creadas antes de que existieran los roles (T-003 migraba como superusuario).
         ajenas = (
             await c.execute(
