@@ -46,6 +46,9 @@ async def test_kuntur_lectura_solo_lee(url_bd: str) -> None:
                         "JOIN pg_namespace n ON n.oid = c.relnamespace "
                         "WHERE n.nspname = 'public' AND c.relkind = 'r' "
                         "AND c.relname <> 'alembic_version' "
+                        # Solo las de las migraciones: otras pruebas crean tablas de paso como
+                        # superusuario (t002), a las que no alcanzan los privilegios por omision.
+                        "AND pg_get_userbyid(c.relowner) = 'kuntur_migraciones' "
                         "AND NOT has_table_privilege('kuntur_lectura', c.oid, 'SELECT')"
                     )
                 )
