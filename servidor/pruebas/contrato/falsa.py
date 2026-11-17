@@ -129,6 +129,12 @@ class PasarelaFalsa:
     async def consultar_reembolso(self, *, clave_idempotencia: str) -> ResultadoReembolso | None:
         return self.reembolsos.get(clave_idempotencia)
 
+    async def listar_reembolsos(
+        self, *, desde: datetime, hasta: datetime
+    ) -> list[ResultadoReembolso]:
+        # La falsa no fecha sus reembolsos: devuelve todos (basta para las unitarias).
+        return list(self.reembolsos.values())
+
     def verificar_aviso(self, *, cabeceras: Mapping[str, str], cuerpo: bytes) -> AvisoPasarela:
         firma = {k.lower(): v for k, v in cabeceras.items()}.get("x-falsa-firma", "")
         t, _, v1 = firma.partition(":")

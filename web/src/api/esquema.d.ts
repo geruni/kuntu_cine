@@ -1112,6 +1112,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/admin/reembolsos-manuales": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Reembolso Manual
+         * @description Crea el reembolso ``pendiente`` (lo envia ``procesar_reembolsos``; sin pasarela aqui).
+         */
+        post: operations["reembolso_manual_api_v1_admin_reembolsos_manuales_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/taquilla/turnos": {
         parameters: {
             query?: never;
@@ -1631,6 +1651,79 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/admin/conciliacion/diferencias": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Diferencias */
+        get: operations["diferencias_api_v1_admin_conciliacion_diferencias_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/conciliacion/ejecuciones": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Ejecutar Conciliacion
+         * @description Concilia ese dia ya (la misma ``conciliar_dia`` del trabajo de las 03:00). Sin
+         *     ``SesionBD``: la pasarela se consulta sin ninguna transaccion abierta (E03 §7.1). Un dia
+         *     futuro no tiene nada que conciliar → ``VALIDACION``; hoy se acepta (lo ocurrido hasta ahora).
+         */
+        post: operations["ejecutar_conciliacion_api_v1_admin_conciliacion_ejecuciones_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/conciliacion/diferencias/{diferencia_id}/resolucion": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Resolver Diferencia */
+        post: operations["resolver_diferencia_api_v1_admin_conciliacion_diferencias__diferencia_id__resolucion_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/reembolsos": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Reembolsos */
+        get: operations["reembolsos_api_v1_admin_reembolsos_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/reventas": {
         parameters: {
             query?: never;
@@ -1801,6 +1894,63 @@ export interface paths {
          * @description ``abierta → revisada``; idempotente. Sin cuerpo (E07 §14 no lo define).
          */
         post: operations["revisar_api_v1_admin_alertas_antifraude__alerta_id__revision_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/reportes/{tipo}.csv": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Reporte Csv */
+        get: operations["reporte_csv_api_v1_admin_reportes__tipo__csv_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/auditoria": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Consultar Auditoria
+         * @description Del registro mas reciente al mas antiguo; ``desde``/``hasta`` son dias de Lima incluidos.
+         */
+        get: operations["consultar_auditoria_api_v1_admin_auditoria_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/auditoria/verificacion": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Verificar Auditoria
+         * @description INV-17. Recorre la cadena entera y la compara con las anclas (E09 §12).
+         */
+        get: operations["verificar_auditoria_api_v1_admin_auditoria_verificacion_get"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -2141,6 +2291,14 @@ export interface components {
             /** Nombre */
             nombre: string;
         };
+        /** PedidoEjecucion */
+        PedidoEjecucion: {
+            /**
+             * Fecha
+             * Format: date
+             */
+            fecha: string;
+        };
         /**
          * PedidoEleccion
          * @description E07 §6: ``{eleccion: "reembolso"}`` o ``{eleccion: "cambio", funcion_destino_id,
@@ -2325,6 +2483,20 @@ export interface components {
             /** Comentario */
             comentario: string;
         };
+        /** PedidoReembolsoManual */
+        PedidoReembolsoManual: {
+            /**
+             * Compra Id
+             * Format: uuid
+             */
+            compra_id: string;
+            /** Entrada Ids */
+            entrada_ids?: string[] | null;
+            /** Monto */
+            monto?: string | null;
+            /** Motivo Texto */
+            motivo_texto?: string | null;
+        };
         /** PedidoRegistro */
         PedidoRegistro: {
             /** Token Registro */
@@ -2373,6 +2545,11 @@ export interface components {
             sala_id?: string | null;
             /** Motivo */
             motivo: string;
+        };
+        /** PedidoResolucion */
+        PedidoResolucion: {
+            /** Resolucion */
+            resolucion: string;
         };
         /** PedidoRitmo */
         PedidoRitmo: {
@@ -5035,6 +5212,43 @@ export interface operations {
             };
         };
     };
+    reembolso_manual_api_v1_admin_reembolsos_manuales_post: {
+        parameters: {
+            query?: never;
+            header: {
+                "idempotency-key": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PedidoReembolsoManual"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     abrir_api_v1_taquilla_turnos_post: {
         parameters: {
             query?: never;
@@ -6075,6 +6289,146 @@ export interface operations {
             };
         };
     };
+    diferencias_api_v1_admin_conciliacion_diferencias_get: {
+        parameters: {
+            query?: {
+                estado?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    ejecutar_conciliacion_api_v1_admin_conciliacion_ejecuciones_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PedidoEjecucion"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    resolver_diferencia_api_v1_admin_conciliacion_diferencias__diferencia_id__resolucion_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                diferencia_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PedidoResolucion"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    reembolsos_api_v1_admin_reembolsos_get: {
+        parameters: {
+            query?: {
+                estado?: string | null;
+                desde?: string | null;
+                hasta?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     publicar_api_v1_reventas_post: {
         parameters: {
             query?: never;
@@ -6448,6 +6802,102 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    reporte_csv_api_v1_admin_reportes__tipo__csv_get: {
+        parameters: {
+            query?: {
+                desde?: string | null;
+                hasta?: string | null;
+                sede_id?: string | null;
+            };
+            header?: never;
+            path: {
+                tipo: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/csv": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    consultar_auditoria_api_v1_admin_auditoria_get: {
+        parameters: {
+            query?: {
+                entidad?: string | null;
+                accion?: string | null;
+                actor_id?: string | null;
+                desde?: string | null;
+                hasta?: string | null;
+                limite?: number;
+                cursor?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    verificar_auditoria_api_v1_admin_auditoria_verificacion_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
                 };
             };
         };

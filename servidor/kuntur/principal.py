@@ -55,6 +55,7 @@ from kuntur.plataforma.fallas import PuntosDeFalla
 from kuntur.plataforma.reloj import Reloj
 from kuntur.precios import fachada as precios
 from kuntur.precios.router import router as router_precios
+from kuntur.reportes.router import router as router_reportes
 from kuntur.reventa import fachada as reventa
 from kuntur.reventa.router import router as router_reventa
 
@@ -268,6 +269,7 @@ def crear_app(config: Config | None = None) -> FastAPI:
     app.include_router(router_inventario, prefix=PREFIJO_API)
     app.include_router(router_cortesias, prefix=PREFIJO_API)
     app.include_router(router_antifraude, prefix=PREFIJO_API)
+    app.include_router(router_reportes, prefix=PREFIJO_API)
     # parametros esta por debajo de cuentas (E03 §4): el permiso se lo pone principal (duda 17).
     app.include_router(
         router_parametros,

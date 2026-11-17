@@ -10,7 +10,7 @@ Asi una prueba que mueve el reloj ve el cambio en la siguiente peticion, sin imp
 """
 
 from collections.abc import Awaitable
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, date, datetime, time, timedelta
 from typing import Protocol
 from zoneinfo import ZoneInfo
 
@@ -60,3 +60,19 @@ ZONA_LIMA = ZoneInfo("America/Lima")
 def en_lima(momento: datetime) -> str:
     """E07 §1: las fechas se responden en ISO 8601 con la zona de Lima (``-05:00``)."""
     return momento.astimezone(ZONA_LIMA).isoformat()
+
+
+def rango_de_dias(
+    desde: date | None, hasta: date | None
+) -> tuple[datetime | None, datetime | None]:
+    """``?desde&hasta`` como dias de Lima, los dos incluidos: ``[desde 00:00, hasta+1 00:00)``.
+    Un rango al reves es un error del cliente (``ValueError``)."""
+    if desde is not None and hasta is not None and desde > hasta:
+        raise ValueError("desde posterior a hasta")
+    inicio = None if desde is None else datetime.combine(desde, time(0, 0), ZONA_LIMA)
+    fin = (
+        None
+        if hasta is None
+        else datetime.combine(hasta + timedelta(days=1), time(0, 0), ZONA_LIMA)
+    )
+    return inicio, fin

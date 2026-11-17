@@ -336,9 +336,15 @@ async def solicitar_reembolso(
     *,
     solicitado_por: UUID | None = None,
     oferta_reventa_id: UUID | None = None,
+    motivo_texto: str | None = None,
+    actor: auditoria.Actor = auditoria.SISTEMA,
 ) -> UUID:
     """Crea el reembolso ``pendiente`` en la transaccion de quien llama (que la envia
     ``procesar_reembolsos``). Idempotente por ``clave``: la segunda vez devuelve el mismo ``id``.
+
+    ``actor``: quien lo pide en la auditoria (``reembolso.creado``); el sistema, salvo el
+    reembolso manual de finanzas (E09 §5.8, CA-RF-FIN-02-1). ``motivo_texto`` no va a la
+    auditoria: es texto libre.
 
     Bloquea el intento (despues de ``compra``, ``apartado``, ``asiento_funcion`` y ``entrada``,
     que quien llama ya tomo) y verifica INV-07 antes de insertar.
@@ -364,9 +370,9 @@ async def solicitar_reembolso(
             text(
                 "INSERT INTO reembolso (id, compra_id, intento_pago_id, pasarela, "
                 "cargo_referencia, motivo, monto_centimos, medio, estado, clave_idempotencia, "
-                "solicitado_por, oferta_reventa_id, proximo_intento_en, creado_en) VALUES (:id, "
-                ":compra, :intento, :pasarela, :ref, :motivo, :monto, :medio, 'pendiente', "
-                ":clave, :por, :oferta, :ahora, :ahora) "
+                "solicitado_por, oferta_reventa_id, motivo_texto, proximo_intento_en, creado_en) "
+                "VALUES (:id, :compra, :intento, :pasarela, :ref, :motivo, :monto, :medio, "
+                "'pendiente', :clave, :por, :oferta, :texto, :ahora, :ahora) "
                 "ON CONFLICT (clave_idempotencia) DO NOTHING RETURNING id"
             ),
             {
@@ -381,6 +387,7 @@ async def solicitar_reembolso(
                 "clave": clave,
                 "por": solicitado_por,
                 "oferta": oferta_reventa_id,
+                "texto": motivo_texto,
                 "ahora": ahora,
             },
         )
@@ -400,7 +407,7 @@ async def solicitar_reembolso(
         )
     await auditoria.registrar(
         sesion,
-        auditoria.SISTEMA,
+        actor,
         "reembolso.creado",
         "reembolso",
         str(nuevo),
@@ -541,3 +548,44 @@ async def a_revision(sesion: AsyncSession, reembolso_id: UUID, error: str, ahora
             ahora,
         )
     return paso
+
+
+async def entradas_de(sesion: AsyncSession, reembolso_id: UUID) -> set[UUID]:
+    filas = await sesion.execute(
+        text("SELECT entrada_id FROM reembolso_entrada WHERE reembolso_id = :r"),
+        {"r": reembolso_id},
+    )
+    return {f.entrada_id for f in filas}
+
+
+LISTA_MAX = 500
+ESTADOS = ("pendiente", "en_proceso", "completado", "pendiente_en_taquilla", "requiere_revision")
+
+
+async def listar(
+    sesion: AsyncSession, estado: str | None, desde: datetime | None, hasta: datetime | None
+) -> list[Reembolso]:
+    """``GET /admin/reembolsos`` (E07 §14): por ``creado_en`` en ``[desde, hasta)``, del mas
+    reciente al mas antiguo."""
+    filas = await sesion.execute(
+        text(
+            f"SELECT {_COLUMNAS} FROM reembolso "  # noqa: S608
+            "WHERE (CAST(:estado AS text) IS NULL OR estado = :estado) "
+            "AND (CAST(:desde AS timestamptz) IS NULL OR creado_en >= :desde) "
+            "AND (CAST(:hasta AS timestamptz) IS NULL OR creado_en < :hasta) "
+            "ORDER BY creado_en DESC, id DESC LIMIT :n"
+        ),
+        {"estado": estado, "desde": desde, "hasta": hasta, "n": LISTA_MAX},
+    )
+    return [_reembolso(f) for f in filas]
+
+
+def vista_finanzas(r: Reembolso) -> dict[str, Any]:
+    """La de ``compra.reembolsos`` (E07 §6.2) y lo que finanzas necesita para seguirlo."""
+    return {
+        **vista(r),
+        "compra_id": None if r.compra_id is None else str(r.compra_id),
+        "motivo_texto": r.motivo_texto,
+        "solicitado_por": None if r.solicitado_por is None else str(r.solicitado_por),
+        "intentos": r.intentos,
+    }

@@ -40,6 +40,13 @@ CONTEXTO: dict[str, tuple[str, str] | None] = {
     "reventa_expirada": ("oferta", "oferta_id"),
     "funcion_cancelada": ("opcion", "opcion_id"),
     "cortesia_emitida": ("cortesia", "cortesia_id"),
+    "ancla_auditoria": None,
+}
+
+# Plantillas que muestran tal cual campos de ``datos`` (no hay entidad de la que leerlos): el ancla
+# lleva su fecha, su ``seq`` y su hash, que son justamente lo que debe salir de la base.
+CAMPOS_DIRECTOS: dict[str, tuple[str, ...]] = {
+    "ancla_auditoria": ("fecha", "seq_hasta", "hash"),
 }
 
 _registro = structlog.get_logger("kuntur.notificaciones")
@@ -67,6 +74,8 @@ async def _armar(sesion: Any, fila: Any) -> _Correo:
         valores["monto"] = a_texto(int(datos["monto_centimos"]))
     if datos.get("tipo") is not None:
         valores["tipo"] = str(datos["tipo"])
+    for campo in CAMPOS_DIRECTOS.get(fila.plantilla, ()):
+        valores[campo] = str(datos[campo])
     adjuntos: list[Adjunto] = []
     origen = CONTEXTO[fila.plantilla]
     if origen is not None:

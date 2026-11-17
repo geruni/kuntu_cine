@@ -10,6 +10,7 @@ from typing import Any
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from kuntur.cuentas import fachada as cuentas
 from kuntur.notificaciones import plantillas, servicio
 from kuntur.notificaciones.adaptadores.smtp import CorreoSmtp
 from kuntur.notificaciones.puertos import Adjunto, ServicioCorreo
@@ -30,6 +31,7 @@ __all__ = [
     "crear_servicio_correo",
     "enviador_de_codigos",
     "enviar_correo",
+    "enviar_correo_a_rol",
     "enviar_correos",
 ]
 
@@ -88,3 +90,22 @@ async def avisar_finanzas(
     await servicio.notificar_rol(
         sesion, "finanzas", tipo, titulo, cuerpo.format(**valores), datos, clave, ahora
     )
+
+
+async def enviar_correo_a_rol(
+    sesion: AsyncSession,
+    rol: str,
+    plantilla: str,
+    datos: Mapping[str, Any],
+    clave_base: str,
+    ahora: datetime,
+) -> int:
+    """Encola ``plantilla`` a todo el personal activo con ``rol``, en la transaccion de quien
+    llama (el ancla diaria de la auditoria a ``admin_ti``, E09 §12). Idempotente por
+    ``clave_base`` y cuenta. Devuelve cuantos correos encolo."""
+    enviados = 0
+    for cuenta_id in await cuentas.cuentas_con_rol(sesion, rol, None):
+        enviados += await servicio.encolar_correo(
+            sesion, cuenta_id, plantilla, datos, f"{clave_base}:{cuenta_id}", ahora
+        )
+    return enviados

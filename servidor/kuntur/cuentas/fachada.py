@@ -24,6 +24,7 @@ from kuntur.cuentas.acceso import (
     exigir_sede,
     identificar_vivo,
     requiere,
+    requiere_aparte,
 )
 from kuntur.cuentas.dominio import Usuario, normalizar_correo
 from kuntur.cuentas.servicio import Entorno, EnviadorCodigo
@@ -60,6 +61,7 @@ __all__ = [
     "normalizar_correo",
     "registrar_vigilancia",
     "requiere",
+    "requiere_aparte",
     "sesion_de_personal",
     "sesiones_de_clientes",
 ]

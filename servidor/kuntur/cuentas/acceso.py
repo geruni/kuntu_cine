@@ -184,6 +184,31 @@ def requiere(permiso: str) -> Dependencia:
     return dependencia
 
 
+_POR_PERMISO_APARTE: dict[str, Dependencia] = {}
+
+
+def requiere_aparte(permiso: str) -> Dependencia:
+    """Como ``requiere``, pero la sesion se valida en una transaccion propia (``ConSesionAparte``):
+    para las rutas con permiso que llaman a un sistema externo (``POST
+    /admin/conciliacion/ejecuciones`` consulta la pasarela)."""
+    if permiso not in permisos.PERMISOS:
+        raise KeyError(f"permiso fuera de E02 §5: {permiso}")
+    if permiso in _POR_PERMISO_APARTE:
+        return _POR_PERMISO_APARTE[permiso]
+
+    async def dependencia(
+        request: Request, usuario: Annotated[Usuario, Depends(_con_sesion_aparte)]
+    ) -> Usuario:
+        if permisos.alcance(permiso, usuario.rol) is None:
+            raise ErrorDeNegocio("SIN_PERMISO")
+        request.state.actor = Actor(id=usuario.cuenta_id, rol=usuario.rol, sede_id=usuario.sede_id)
+        return usuario
+
+    dependencia.permiso = permiso  # type: ignore[attr-defined]  # lo lee anotar_rutas
+    _POR_PERMISO_APARTE[permiso] = dependencia
+    return dependencia
+
+
 def exigir_sede(usuario: Usuario, permiso: str, sede_id: UUID | None) -> None:
     """Paso 2 de E10 §3: con alcance ``sede``, la sede del recurso debe ser la del usuario.
 

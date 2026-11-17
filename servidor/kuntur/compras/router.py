@@ -8,14 +8,16 @@ from uuid import UUID
 
 from fastapi import APIRouter, Depends, Header, Query, Request, Response
 from fastapi.responses import JSONResponse
+from pydantic import Field
 
-from kuntur.compras import cancelacion, flujo, servicio
+from kuntur.compras import cancelacion, flujo, manual, servicio
 from kuntur.compras.esquemas import PedidoApartado, PedidoCompra, PedidoEleccion, PedidoPago
 from kuntur.cuentas.fachada import Cliente, ConSesion, ConSesionAparte, Usuario, requiere
 from kuntur.fila import fachada as fila
 from kuntur.plataforma import bd
 from kuntur.plataforma.bd import SesionBD
 from kuntur.plataforma.errores import ErrorDeNegocio
+from kuntur.plataforma.esquemas import EsquemaEntrada
 
 router = APIRouter(tags=["compras"])
 
@@ -273,3 +275,46 @@ async def regularizar(
         sesion, _entorno(request), usuario, entrada_id, request.app.state.reloj.ahora()
     )
     return JSONResponse(resultado.cuerpo, status_code=resultado.estado)
+
+
+# --- reembolso manual de finanzas (E07 §14, RF-FIN-02) ---------------------------------------
+
+ConReembolsoManual = Annotated[Usuario, Depends(requiere("reembolso.manual"))]
+
+
+class PedidoReembolsoManual(EsquemaEntrada):
+    compra_id: UUID
+    entrada_ids: list[UUID] | None = Field(default=None, max_length=100)
+    monto: str | None = Field(default=None, max_length=20)
+    # Opcional en el esquema: la falta y el texto corto dan el mismo VALIDACION de manual.py.
+    motivo_texto: str | None = Field(default=None, max_length=manual.MOTIVO_MAX)
+
+
+@router.post("/admin/reembolsos-manuales", status_code=201)
+async def reembolso_manual(
+    pedido: PedidoReembolsoManual,
+    usuario: ConReembolsoManual,
+    request: Request,
+    sesion: SesionBD,
+    idempotency_key: Annotated[UUID, Header()],
+) -> dict[str, Any]:
+    """Crea el reembolso ``pendiente`` (lo envia ``procesar_reembolsos``; sin pasarela aqui)."""
+    reembolso, avisos = await manual.reembolsar(
+        sesion,
+        usuario,
+        manual.PedidoManual(
+            compra_id=pedido.compra_id,
+            entrada_ids=pedido.entrada_ids,
+            monto=pedido.monto,
+            motivo_texto=pedido.motivo_texto,
+        ),
+        idempotency_key,
+        request.app.state.reloj.ahora(),
+    )
+    entorno = _entorno(request)
+
+    async def avisar() -> None:
+        await flujo.publicar(entorno, avisos)
+
+    bd.al_confirmar(sesion, avisar)
+    return reembolso

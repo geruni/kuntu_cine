@@ -3500,6 +3500,63 @@
         "x-kc-acceso": "permiso:taquilla.vender"
       }
     },
+    "/api/v1/admin/reembolsos-manuales": {
+      "post": {
+        "tags": [
+          "compras"
+        ],
+        "summary": "Reembolso Manual",
+        "description": "Crea el reembolso ``pendiente`` (lo envia ``procesar_reembolsos``; sin pasarela aqui).",
+        "operationId": "reembolso_manual_api_v1_admin_reembolsos_manuales_post",
+        "parameters": [
+          {
+            "name": "idempotency-key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Idempotency-Key"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PedidoReembolsoManual"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true,
+                  "title": "Response Reembolso Manual Api V1 Admin Reembolsos Manuales Post"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "x-kc-acceso": "permiso:reembolso.manual"
+      }
+    },
     "/api/v1/taquilla/turnos": {
       "post": {
         "tags": [
@@ -4940,6 +4997,247 @@
         "x-kc-acceso": "publico"
       }
     },
+    "/api/v1/admin/conciliacion/diferencias": {
+      "get": {
+        "tags": [
+          "pagos"
+        ],
+        "summary": "Diferencias",
+        "operationId": "diferencias_api_v1_admin_conciliacion_diferencias_get",
+        "parameters": [
+          {
+            "name": "estado",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 20
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Estado"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true,
+                  "title": "Response Diferencias Api V1 Admin Conciliacion Diferencias Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "x-kc-acceso": "permiso:conciliacion.gestionar"
+      }
+    },
+    "/api/v1/admin/conciliacion/ejecuciones": {
+      "post": {
+        "tags": [
+          "pagos"
+        ],
+        "summary": "Ejecutar Conciliacion",
+        "description": "Concilia ese dia ya (la misma ``conciliar_dia`` del trabajo de las 03:00). Sin\n``SesionBD``: la pasarela se consulta sin ninguna transaccion abierta (E03 §7.1). Un dia\nfuturo no tiene nada que conciliar → ``VALIDACION``; hoy se acepta (lo ocurrido hasta ahora).",
+        "operationId": "ejecutar_conciliacion_api_v1_admin_conciliacion_ejecuciones_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PedidoEjecucion"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "type": "object",
+                  "title": "Response Ejecutar Conciliacion Api V1 Admin Conciliacion Ejecuciones Post"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "x-kc-acceso": "permiso:conciliacion.gestionar"
+      }
+    },
+    "/api/v1/admin/conciliacion/diferencias/{diferencia_id}/resolucion": {
+      "post": {
+        "tags": [
+          "pagos"
+        ],
+        "summary": "Resolver Diferencia",
+        "operationId": "resolver_diferencia_api_v1_admin_conciliacion_diferencias__diferencia_id__resolucion_post",
+        "parameters": [
+          {
+            "name": "diferencia_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Diferencia Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PedidoResolucion"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true,
+                  "title": "Response Resolver Diferencia Api V1 Admin Conciliacion Diferencias  Diferencia Id  Resolucion Post"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "x-kc-acceso": "permiso:conciliacion.gestionar"
+      }
+    },
+    "/api/v1/admin/reembolsos": {
+      "get": {
+        "tags": [
+          "pagos"
+        ],
+        "summary": "Reembolsos",
+        "operationId": "reembolsos_api_v1_admin_reembolsos_get",
+        "parameters": [
+          {
+            "name": "estado",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 30
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Estado"
+            }
+          },
+          {
+            "name": "desde",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Desde"
+            }
+          },
+          {
+            "name": "hasta",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Hasta"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true,
+                  "title": "Response Reembolsos Api V1 Admin Reembolsos Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "x-kc-acceso": "permiso:reembolso.manual"
+      }
+    },
     "/api/v1/reventas": {
       "post": {
         "tags": [
@@ -5529,6 +5827,272 @@
           }
         },
         "x-kc-acceso": "permiso:antifraude.ver"
+      }
+    },
+    "/api/v1/admin/reportes/{tipo}.csv": {
+      "get": {
+        "tags": [
+          "reportes"
+        ],
+        "summary": "Reporte Csv",
+        "operationId": "reporte_csv_api_v1_admin_reportes__tipo__csv_get",
+        "parameters": [
+          {
+            "name": "tipo",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Tipo"
+            }
+          },
+          {
+            "name": "desde",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Desde"
+            }
+          },
+          {
+            "name": "hasta",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Hasta"
+            }
+          },
+          {
+            "name": "sede_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Sede Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "text/csv": {}
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "x-kc-acceso": "permiso:reporte.exportar"
+      }
+    },
+    "/api/v1/admin/auditoria": {
+      "get": {
+        "tags": [
+          "reportes"
+        ],
+        "summary": "Consultar Auditoria",
+        "description": "Del registro mas reciente al mas antiguo; ``desde``/``hasta`` son dias de Lima incluidos.",
+        "operationId": "consultar_auditoria_api_v1_admin_auditoria_get",
+        "parameters": [
+          {
+            "name": "entidad",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 100
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Entidad"
+            }
+          },
+          {
+            "name": "accion",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 100
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Accion"
+            }
+          },
+          {
+            "name": "actor_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Actor Id"
+            }
+          },
+          {
+            "name": "desde",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Desde"
+            }
+          },
+          {
+            "name": "hasta",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Hasta"
+            }
+          },
+          {
+            "name": "limite",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 200,
+              "minimum": 1,
+              "default": 50,
+              "title": "Limite"
+            }
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 200
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Cursor"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true,
+                  "title": "Response Consultar Auditoria Api V1 Admin Auditoria Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "x-kc-acceso": "permiso:auditoria.ver"
+      }
+    },
+    "/api/v1/admin/auditoria/verificacion": {
+      "get": {
+        "tags": [
+          "reportes"
+        ],
+        "summary": "Verificar Auditoria",
+        "description": "INV-17. Recorre la cadena entera y la compara con las anclas (E09 §12).",
+        "operationId": "verificar_auditoria_api_v1_admin_auditoria_verificacion_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "type": "object",
+                  "title": "Response Verificar Auditoria Api V1 Admin Auditoria Verificacion Get"
+                }
+              }
+            }
+          }
+        },
+        "x-kc-acceso": "permiso:auditoria.ver"
       }
     },
     "/api/v1/admin/parametros": {
@@ -6727,6 +7291,21 @@
         ],
         "title": "PedidoDispositivo"
       },
+      "PedidoEjecucion": {
+        "properties": {
+          "fecha": {
+            "type": "string",
+            "format": "date",
+            "title": "Fecha"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "fecha"
+        ],
+        "title": "PedidoEjecucion"
+      },
       "PedidoEleccion": {
         "properties": {
           "eleccion": {
@@ -7213,6 +7792,61 @@
         ],
         "title": "PedidoRechazo"
       },
+      "PedidoReembolsoManual": {
+        "properties": {
+          "compra_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Compra Id"
+          },
+          "entrada_ids": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "type": "array",
+                "maxItems": 100
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Entrada Ids"
+          },
+          "monto": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 20
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Monto"
+          },
+          "motivo_texto": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 500
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Motivo Texto"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "compra_id"
+        ],
+        "title": "PedidoReembolsoManual"
+      },
       "PedidoRegistro": {
         "properties": {
           "token_registro": {
@@ -7338,6 +7972,21 @@
           "motivo"
         ],
         "title": "PedidoReprogramacion"
+      },
+      "PedidoResolucion": {
+        "properties": {
+          "resolucion": {
+            "type": "string",
+            "maxLength": 1000,
+            "title": "Resolucion"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "resolucion"
+        ],
+        "title": "PedidoResolucion"
       },
       "PedidoRitmo": {
         "properties": {

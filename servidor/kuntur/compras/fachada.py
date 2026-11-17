@@ -63,6 +63,7 @@ __all__ = [
     "autorizador_compra",
     "cancelacion",
     "codigos_de",
+    "codigos_y_funciones",
     "completadas_desde",
     "completar_compra",
     "compras_para_cuadre",
@@ -86,6 +87,7 @@ __all__ = [
     "registrar_resumen_funciones",
     "registrar_retiro_reventa",
     "resolver_opciones_cancelacion",
+    "ventas_entre",
     "vista_de",
 ]
 
@@ -146,3 +148,14 @@ async def completar_compra(
 async def compras_para_cuadre(sesion: AsyncSession, intento_ids: Sequence[UUID]) -> dict[UUID, Any]:
     """Para ``GET /api/prueba/cuadre-dinero``: por intento, su compra y sus entradas vivas."""
     return await repositorio.para_cuadre(sesion, intento_ids)
+
+
+async def ventas_entre(sesion: AsyncSession, desde: Any, hasta: Any) -> list[Any]:
+    """Para ``ventas.csv`` (``reportes``, RF-FIN-03): ``id, codigo, canal, origen, estado,
+    funcion_id, total_centimos, comprobante_tipo, receptor_nombre, completada_en, items``."""
+    return await repositorio.ventas_entre(sesion, desde, hasta)
+
+
+async def codigos_y_funciones(sesion: AsyncSession, compra_ids: Sequence[UUID]) -> dict[UUID, Any]:
+    """Por ``id``: ``codigo, funcion_id`` (``reembolsos.csv``)."""
+    return await repositorio.codigos_y_funciones(sesion, compra_ids)
