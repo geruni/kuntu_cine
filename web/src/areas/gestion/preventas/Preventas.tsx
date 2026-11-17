@@ -321,7 +321,7 @@ function FormularioPreventa({
         ? api.patch('/api/v1/admin/preventas/{preventa_id}', { ruta: { preventa_id: actual.id }, cuerpo: pedido.cuerpo })
         : api.post('/api/v1/admin/preventas', { cuerpo: pedido.cuerpo }),
     )
-    if (r.ok) alTerminar(actual ? `Guardamos los cambios de «${r.valor.nombre}».` : `Creamos la preventa «${r.valor.nombre}»: abre el ${diaYHora(r.valor.inicia_en)}.`)
+    if (r.ok) alTerminar(actual ? `Guardamos los cambios de «${r.valor.nombre}».` : `Creamos la preventa «${r.valor.nombre}»: abre el ${diaYHora(r.valor.inicia_en)}`)
   }
 
   return (

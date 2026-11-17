@@ -129,54 +129,16 @@ export default function Aprobaciones() {
                   </tr>
                 </thead>
                 <tbody>
-                  {carga.datos.solicitudes.map((s) => {
-                    const d = describir(s, nombreSede)
-                    const propia = esPropia(s, cuenta?.id)
-                    return (
-                      <tr key={s.id}>
-                        <th scope="row">
-                          {d.titulo}
-                          {d.detalle.length > 0 && (
-                            <ul className="meta">
-                              {d.detalle.map((linea, i) => (
-                                <li key={i}>{linea}</li>
-                              ))}
-                            </ul>
-                          )}
-                        </th>
-                        <td className="cifra-gestion">
-                          {diaYHora(s.creado_en)}
-                          <br />
-                          <span className="meta">{propia ? 'por ti' : 'por otra persona'}</span>
-                        </td>
-                        <td>
-                          <span className="estado-gestion">{textoEstado(ESTADO_SOLICITUD, s.estado)}</span>
-                          {s.comentario && <p className="meta">“{s.comentario}”</p>}
-                        </td>
-                        <td className="acciones-celda-gestion">
-                          {puedeResolver(s, cuenta?.id) ? (
-                            <div className="acciones-gestion">
-                              <button type="button" className="boton" disabled={accion.ocupado} onClick={() => abrir(s, 'aprobar')}>
-                                Aprobar
-                              </button>
-                              <button
-                                type="button"
-                                className="boton peligro"
-                                disabled={accion.ocupado}
-                                onClick={() => abrir(s, 'rechazar')}
-                              >
-                                Rechazar
-                              </button>
-                            </div>
-                          ) : s.estado === 'pendiente' && propia ? (
-                            <span className="meta">La pediste tú: debe resolverla otra persona.</span>
-                          ) : (
-                            <span className="meta">{s.resuelta_en ? `Resuelta ${diaYHora(s.resuelta_en)}` : '—'}</span>
-                          )}
-                        </td>
-                      </tr>
-                    )
-                  })}
+                  {carga.datos.solicitudes.map((s) => (
+                    <FilaSolicitud
+                      key={s.id}
+                      solicitud={s}
+                      cuentaId={cuenta?.id}
+                      nombreSede={nombreSede}
+                      ocupado={accion.ocupado}
+                      alResolver={abrir}
+                    />
+                  ))}
                 </tbody>
               </table>
             </div>
@@ -214,5 +176,62 @@ export default function Aprobaciones() {
         )}
       </Confirmar>
     </>
+  )
+}
+
+/** Una solicitud. Sin botones para quien la pidió (E10 §5): ni ocultos ni desactivados. */
+export function FilaSolicitud({
+  solicitud: s,
+  cuentaId,
+  nombreSede,
+  ocupado,
+  alResolver,
+}: {
+  solicitud: SolicitudAprobacion
+  cuentaId: string | undefined
+  nombreSede: (id: string) => string | undefined
+  ocupado: boolean
+  alResolver: (s: SolicitudAprobacion, decision: 'aprobar' | 'rechazar') => void
+}) {
+  const d = describir(s, nombreSede)
+  const propia = esPropia(s, cuentaId)
+  return (
+    <tr>
+      <th scope="row">
+        {d.titulo}
+        {d.detalle.length > 0 && (
+          <ul className="meta">
+            {d.detalle.map((linea, i) => (
+              <li key={i}>{linea}</li>
+            ))}
+          </ul>
+        )}
+      </th>
+      <td className="cifra-gestion">
+        {diaYHora(s.creado_en)}
+        <br />
+        <span className="meta">{propia ? 'por ti' : 'por otra persona'}</span>
+      </td>
+      <td>
+        <span className="estado-gestion">{textoEstado(ESTADO_SOLICITUD, s.estado)}</span>
+        {s.comentario && <p className="meta">“{s.comentario}”</p>}
+      </td>
+      <td className="acciones-celda-gestion">
+        {puedeResolver(s, cuentaId) ? (
+          <div className="acciones-gestion">
+            <button type="button" className="boton" disabled={ocupado} onClick={() => alResolver(s, 'aprobar')}>
+              Aprobar
+            </button>
+            <button type="button" className="boton peligro" disabled={ocupado} onClick={() => alResolver(s, 'rechazar')}>
+              Rechazar
+            </button>
+          </div>
+        ) : s.estado === 'pendiente' && propia ? (
+          <span className="meta">La pediste tú: debe resolverla otra persona.</span>
+        ) : (
+          <span className="meta">{s.resuelta_en ? `Resuelta ${diaYHora(s.resuelta_en)}` : '—'}</span>
+        )}
+      </td>
+    </tr>
   )
 }

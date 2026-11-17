@@ -1,6 +1,7 @@
 // Catálogo, funciones y bloqueos (E07 §12; RF-OPE-01 a 03), sin React ni red. Solo se revisa la
 // forma de lo que se escribe; RN-01 a 03 (horario, cruces, 3D) las valida el servidor.
 import type { AsientoMapa, MapaFuncion, PeliculaAdmin } from '../../../api/tipos'
+import { hora } from '../../../componentes/formatos'
 import { desdeLocalLima, normalizarEntero, normalizarOcupacion } from '../comun/logica'
 
 export const CLASIFICACIONES = ['APT', 'M14', 'M18'] as const
@@ -116,4 +117,13 @@ export const motivoBloqueoValido = (texto: string) => texto.trim().length >= 3 &
 /** Asientos `bloqueado` del mapa (los que se pueden desbloquear), en orden de fila y número. */
 export function bloqueadosDe(mapa: Pick<MapaFuncion, 'asientos'>): AsientoMapa[] {
   return mapa.asientos.filter((a) => a.estado === 'bloqueado')
+}
+
+/** Tras cancelar, con `compras_afectadas` de la respuesta (E07 §12): los avisos van en segundo plano. */
+export function textoCancelada(titulo: string, iniciaEn: string, afectadas: number): string {
+  // "p. m." ya termina en punto: no se duplica.
+  const base = `Cancelamos «${titulo}» de las ${hora(iniciaEn)}`.replace(/\.?$/, '.')
+  if (afectadas === 0) return `${base} No tenía compras.`
+  const quien = afectadas === 1 ? '1 compra afectada: su comprador recibirá' : `${afectadas} compras afectadas: sus compradores recibirán`
+  return `${base} ${quien} el aviso con la opción de reembolso o cambio en unos minutos.`
 }

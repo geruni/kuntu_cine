@@ -157,7 +157,7 @@ function Editor({ inicial, sedes }: { inicial: VersionPrecios; sedes: Sede[] }) 
       setVersion(r.valor)
       setAviso({
         tipo: 'publicada',
-        texto: `La versión ${r.valor.numero} quedó publicada: rige desde ${diaYHora(r.valor.vigente_desde ?? vigenteDesde)}.`,
+        texto: `La versión ${r.valor.numero} quedó publicada: rige desde el ${diaYHora(r.valor.vigente_desde ?? vigenteDesde)}`,
       })
     }
   }

@@ -17,7 +17,7 @@ import { diaDeFecha, diaYHora, fechaLima, hora, idioma } from '../../../componen
 import { Titulo } from '../../../componentes/Titulo'
 import { AreaTexto, Campo } from '../comun/Campo'
 import { accionesDeFuncion, desdeLocalLima, ESTADO_FUNCION, textoEstado } from '../comun/logica'
-import { armarFuncion, IDIOMAS_FUNCION, motivoValido, TIPOS_SALA, type FormFuncion } from './logica'
+import { armarFuncion, IDIOMAS_FUNCION, motivoValido, textoCancelada, TIPOS_SALA, type FormFuncion } from './logica'
 
 type Dialogo = { tipo: 'cancelar' | 'reprogramar'; f: FuncionAdmin } | null
 
@@ -124,12 +124,7 @@ function DeLaSede({ sedeId, fecha }: { sedeId: string; fecha: string }) {
         }),
       )
       if (r.ok) {
-        const n = r.valor.compras_afectadas
-        setHecho(
-          `Cancelamos «${f.titulo}» de las ${hora(f.inicia_en)}. ${
-            n === 0 ? 'No tenía compras.' : n === 1 ? '1 compra afectada: su comprador' : `${n} compras afectadas: sus compradores`
-          }${n === 0 ? '' : ' recibirán el aviso con la opción de reembolso o cambio en unos minutos.'}`,
-        )
+        setHecho(textoCancelada(f.titulo, f.inicia_en, r.valor.compras_afectadas))
         setVuelta((v) => v + 1)
       }
     } else {
