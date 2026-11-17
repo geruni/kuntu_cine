@@ -467,3 +467,33 @@ async def funciones_con_opcion_pendiente(
         {"c": cuenta_id, "ahora": ahora},
     )
     return list(filas.scalars())
+
+
+async def ventas_entre(
+    sesion: AsyncSession, desde: datetime | None, hasta: datetime | None
+) -> list[Row[Any]]:
+    """Compras que llegaron a ``completada`` con ``completada_en`` en ``[desde, hasta)`` (aunque
+    despues se reembolsaran: el reembolso va en su propio reporte), con su cantidad de items."""
+    filas = await sesion.execute(
+        text(
+            "SELECT c.id, c.codigo, c.canal, c.origen, c.estado, c.funcion_id, c.total_centimos, "
+            "c.comprobante_tipo, c.receptor_nombre, c.completada_en, "
+            "(SELECT count(*) FROM compra_item i WHERE i.compra_id = c.id) AS items "
+            "FROM compra c WHERE c.completada_en IS NOT NULL "
+            "AND (CAST(:desde AS timestamptz) IS NULL OR c.completada_en >= :desde) "
+            "AND (CAST(:hasta AS timestamptz) IS NULL OR c.completada_en < :hasta) "
+            "ORDER BY c.completada_en, c.id"
+        ),
+        {"desde": desde, "hasta": hasta},
+    )
+    return list(filas)
+
+
+async def codigos_y_funciones(
+    sesion: AsyncSession, compra_ids: Sequence[UUID]
+) -> dict[UUID, Row[Any]]:
+    filas = await sesion.execute(
+        text("SELECT id, codigo, funcion_id FROM compra WHERE id = ANY(CAST(:ids AS uuid[]))"),
+        {"ids": list(compra_ids)},
+    )
+    return {f.id: f for f in filas}

@@ -213,11 +213,40 @@ HORA_ANCLA = Diaria(time(0, 5))  # E02 §9
 
 
 async def ancla_auditoria(ctx: ContextoTrabajo) -> None:
-    """Ancla el dia que cerro (hora de Lima). El envio por correo a ``admin_ti`` llega con
-    ``notificaciones``; hasta entonces ``publicada_en`` queda nulo."""
-    programada = HORA_ANCLA.ultima_hasta(ctx.reloj.ahora()).astimezone(ZONA)
+    """Ancla el dia que cerro (hora de Lima) con su ultimo registro y lo envia por correo a los
+    ``admin_ti`` (E09 §12), todo en una transaccion: el correo sale de ``correo_saliente`` y una
+    segunda ejecucion del mismo dia no crea otra ancla ni otro correo."""
+    ahora = ctx.reloj.ahora()
+    programada = HORA_ANCLA.ultima_hasta(ahora).astimezone(ZONA)
+    fecha = programada.date() - timedelta(days=1)
+    cierre = datetime.combine(programada.date(), time(0, 0), ZONA)
     async with ctx.bd.transaccion() as sesion:
-        await auditoria.anclar_dia(sesion, programada.date() - timedelta(days=1))
+        ancla = await auditoria.anclar(sesion, fecha, cierre, ahora)
+        if ancla is None:
+            return
+        await notificaciones.enviar_correo_a_rol(
+            sesion,
+            "admin_ti",
+            "ancla_auditoria",
+            {"fecha": ancla.fecha.isoformat(), "seq_hasta": ancla.seq_hasta,
+             "hash": ancla.hash.hex()},
+            f"ancla_auditoria:{ancla.fecha.isoformat()}",
+            ahora,
+        )  # fmt: skip
+
+
+HORA_CONCILIACION = Diaria(time(3, 0))  # E02 §9
+
+
+async def conciliacion_diaria(ctx: ContextoTrabajo) -> None:
+    """El dia anterior a la ultima hora programada (E09 §5.7). Si la pasarela no responde, el
+    error sale y ``ejecutar_hora_fija`` no avanza la hora: se reintenta en la siguiente revision."""
+    servicio: pagos.ServicioPagos | None = ctx.extras.get("pagos")
+    if servicio is None:
+        _registro.warning("conciliacion_diaria_sin_pasarela")
+        return
+    programada = HORA_CONCILIACION.ultima_hasta(ctx.reloj.ahora()).astimezone(ZONA)
+    await pagos.conciliar_dia(ctx.bd, ctx.reloj, servicio, programada.date() - timedelta(days=1))
 
 
 def trabajos_del_sistema() -> list[Trabajo]:
@@ -225,6 +254,7 @@ def trabajos_del_sistema() -> list[Trabajo]:
     return [
         Trabajo("despachar_outbox", despachar_outbox, cada_seg=1.0),
         Trabajo("ancla_auditoria", ancla_auditoria, programacion=HORA_ANCLA),
+        Trabajo("conciliacion_diaria", conciliacion_diaria, programacion=HORA_CONCILIACION),
         Trabajo("actualizar_estados_funcion", catalogo.actualizar_estados_funcion, cada_seg=60.0),
         Trabajo("expirar_apartados", compras.expirar_apartados, cada_seg=5.0),
         Trabajo("conciliar_pagos", compras.conciliar_pagos, cada_seg=60.0),

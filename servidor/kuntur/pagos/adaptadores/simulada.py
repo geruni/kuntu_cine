@@ -219,6 +219,16 @@ class PasarelaSimulada:
         items = self._cuerpo(r).get("items") or []
         return _reembolso(items[0]) if items else None
 
+    async def listar_reembolsos(
+        self, *, desde: datetime, hasta: datetime
+    ) -> list[ResultadoReembolso]:
+        r = await self._pedir(
+            "GET", "/reembolsos", params={"desde": desde.isoformat(), "hasta": hasta.isoformat()}
+        )
+        if r.status_code != 200:
+            raise ErrorDeProveedor(reintentable=False)
+        return [_reembolso(x) for x in self._cuerpo(r).get("items") or []]
+
     # --- avisos ---------------------------------------------------------------------------
 
     def verificar_aviso(self, *, cabeceras: Mapping[str, str], cuerpo: bytes) -> AvisoPasarela:

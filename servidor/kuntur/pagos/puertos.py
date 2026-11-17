@@ -92,6 +92,13 @@ class PasarelaPagos(Protocol):
         self, *, clave_idempotencia: str
     ) -> ResultadoReembolso | None: ...
 
+    async def listar_reembolsos(
+        self, *, desde: datetime, hasta: datetime
+    ) -> list[ResultadoReembolso]:
+        """E08 §5.2 ``GET /reembolsos?desde=&hasta=``: la conciliacion diaria compara los
+        reembolsos en los dos sentidos (E09 §5.7). E03 §6 no lo nombra (duda 304)."""
+        ...
+
     def verificar_aviso(self, *, cabeceras: Mapping[str, str], cuerpo: bytes) -> AvisoPasarela:
         """Lanza ``FirmaInvalida`` si la firma o la marca de tiempo no son validas."""
         ...

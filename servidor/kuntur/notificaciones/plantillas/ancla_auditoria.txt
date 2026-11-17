@@ -1,0 +1,11 @@
+Hola:
+
+Este es el ancla diaria de la auditoría de Kuntur Cines (E09 §12).
+
+Día (hora de Lima): $fecha
+Último registro del día (seq): $seq_hasta
+Hash de cierre (SHA-256): $hash
+
+Guarda este correo fuera del sistema. Si alguien borrara o reescribiera la cadena, la verificación de la auditoría ya no coincidiría con este hash.
+
+Kuntur Cines

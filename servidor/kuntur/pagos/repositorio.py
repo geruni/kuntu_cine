@@ -193,3 +193,14 @@ async def en_proceso_antes_de(
         {"t": limite_en, "n": n},
     )
     return [_intento(f) for f in filas]
+
+
+async def medios_aprobados(sesion: AsyncSession, compra_ids: list[UUID]) -> dict[UUID, str]:
+    filas = await sesion.execute(
+        text(
+            "SELECT compra_id, medio FROM intento_pago WHERE estado = 'aprobado' "
+            "AND compra_id = ANY(CAST(:ids AS uuid[]))"
+        ),
+        {"ids": compra_ids},
+    )
+    return {f.compra_id: f.medio for f in filas}

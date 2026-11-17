@@ -24,6 +24,20 @@ async def ultimo(sesion: AsyncSession) -> tuple[int, bytes] | None:
     return None if fila is None else (int(fila.seq), bytes(fila.hash))
 
 
+async def ultimo_antes(sesion: AsyncSession, limite: datetime) -> tuple[int, bytes] | None:
+    """El registro de mayor ``seq`` ocurrido antes de ``limite`` (el cierre de un dia)."""
+    fila = (
+        await sesion.execute(
+            text(
+                "SELECT seq, hash FROM auditoria WHERE ocurrido_en < :limite "
+                "ORDER BY seq DESC LIMIT 1"
+            ),
+            {"limite": limite},
+        )
+    ).one_or_none()
+    return None if fila is None else (int(fila.seq), bytes(fila.hash))
+
+
 async def insertar(
     sesion: AsyncSession,
     *,
@@ -100,13 +114,65 @@ async def hash_de(sesion: AsyncSession, seq: int) -> bytes | None:
     return None if valor is None else bytes(valor)
 
 
-async def guardar_ancla(sesion: AsyncSession, fecha: date, seq_hasta: int, hash_: bytes) -> bool:
+async def guardar_ancla(
+    sesion: AsyncSession,
+    fecha: date,
+    seq_hasta: int,
+    hash_: bytes,
+    publicada_en: datetime | None = None,
+) -> bool:
     """Idempotente: si ya hay ancla para esa fecha no se toca (la tabla no admite UPDATE)."""
     resultado = await sesion.execute(
         text(
-            "INSERT INTO auditoria_ancla (fecha, seq_hasta, hash) VALUES (:f, :s, :h) "
-            "ON CONFLICT (fecha) DO NOTHING RETURNING fecha"
+            "INSERT INTO auditoria_ancla (fecha, seq_hasta, hash, publicada_en) "
+            "VALUES (:f, :s, :h, :p) ON CONFLICT (fecha) DO NOTHING RETURNING fecha"
         ),
-        {"f": fecha, "s": seq_hasta, "h": hash_},
+        {"f": fecha, "s": seq_hasta, "h": hash_, "p": publicada_en},
     )
     return resultado.scalar_one_or_none() is not None
+
+
+async def contar(sesion: AsyncSession) -> int:
+    return int((await sesion.execute(text("SELECT count(*) FROM auditoria"))).scalar_one())
+
+
+async def consultar(
+    sesion: AsyncSession,
+    *,
+    entidad: str | None,
+    accion: str | None,
+    actor_id: UUID | None,
+    desde: datetime | None,
+    hasta: datetime | None,
+    antes_de_seq: int | None,
+    limite: int,
+) -> list[Row[Any]]:
+    """Del mas reciente al mas antiguo; ``antes_de_seq`` es el cursor (``seq`` es unico y no
+    cambia, asi que paginar por el no repite ni pierde registros)."""
+    condiciones = ["TRUE"]
+    valores: dict[str, Any] = {"n": limite}
+    for campo, valor in (("entidad", entidad), ("accion", accion), ("actor_id", actor_id)):
+        if valor is not None:
+            condiciones.append(f"{campo} = :{campo}")
+            valores[campo] = valor
+    if desde is not None:
+        condiciones.append("ocurrido_en >= :desde")
+        valores["desde"] = desde
+    if hasta is not None:
+        condiciones.append("ocurrido_en < :hasta")
+        valores["hasta"] = hasta
+    if antes_de_seq is not None:
+        condiciones.append("seq < :antes")
+        valores["antes"] = antes_de_seq
+    return list(
+        (
+            await sesion.execute(
+                text(
+                    "SELECT seq, ocurrido_en, actor_id, actor_rol, sede_id, accion, entidad, "  # noqa: S608
+                    f"entidad_id, datos, hash FROM auditoria WHERE {' AND '.join(condiciones)} "
+                    "ORDER BY seq DESC LIMIT :n"
+                ),
+                valores,
+            )
+        ).all()
+    )

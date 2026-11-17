@@ -178,6 +178,14 @@ class ServicioPagos:
 
         return await self._con_reintentos("listar_cargos", llamada)
 
+    async def listar_reembolsos(self, desde: datetime, hasta: datetime) -> list[ResultadoReembolso]:
+        await self.cortacircuitos.permitir()
+
+        async def llamada() -> list[ResultadoReembolso]:
+            return await self.pasarela.listar_reembolsos(desde=desde, hasta=hasta)
+
+        return await self._con_reintentos("listar_reembolsos", llamada)
+
     async def reembolsar(
         self, *, clave_idempotencia: str, referencia_pasarela: str, monto_centimos: int
     ) -> ResultadoReembolso:

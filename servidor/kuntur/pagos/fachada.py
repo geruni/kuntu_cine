@@ -13,9 +13,10 @@ from uuid import UUID
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from kuntur.pagos import reembolsos, repositorio
+from kuntur.pagos import conciliacion, reembolsos, repositorio
 from kuntur.pagos.adaptadores.simulada import PasarelaSimulada
 from kuntur.pagos.avisos import Receptor, aplicar_cargo, registrar_receptor
+from kuntur.pagos.conciliacion import conciliar_dia, conciliar_dia_o_503
 from kuntur.pagos.puertos import (
     AvisoPasarela,
     FirmaInvalida,
@@ -61,26 +62,34 @@ __all__ = [
     "Tiempos",
     "aplicar_cargo",
     "aplicar_resultado",
+    "conciliacion",
+    "conciliar_dia",
+    "conciliar_dia_o_503",
     "crear_pasarela",
     "crear_servicio_pagos",
+    "entradas_de_reembolso",
     "huella_peticion",
     "intento",
     "intento_por_clave",
     "intentos_de_compra",
     "intentos_en_proceso_antes_de",
+    "medios_aprobados",
     "misma_peticion",
     "pagar_en_taquilla",
     "procesar_reembolsos",
     "rechazados_de_compras",
     "reembolso",
+    "reembolso_por_clave",
     "reembolsos",
     "reembolsos_de_compra",
+    "reembolsos_entre",
     "registrar_efectivo",
     "registrar_intento",
     "registrar_pago_sin_compra",
     "registrar_receptor",
     "solicitar_reembolso",
     "vista_reembolso",
+    "vista_reembolso_finanzas",
 ]
 
 NOMBRE_CORTACIRCUITOS = "pasarela"  # E02 §13: kc:cortacircuitos:pasarela
@@ -153,3 +162,27 @@ def vista_reembolso(r: Reembolso) -> dict[str, Any]:
 
 async def reembolso(sesion: AsyncSession, reembolso_id: UUID) -> Reembolso | None:
     return await reembolsos.obtener(sesion, reembolso_id)
+
+
+async def reembolso_por_clave(sesion: AsyncSession, clave: str) -> Reembolso | None:
+    return await reembolsos.por_clave(sesion, clave)
+
+
+async def entradas_de_reembolso(sesion: AsyncSession, reembolso_id: UUID) -> set[UUID]:
+    return await reembolsos.entradas_de(sesion, reembolso_id)
+
+
+def vista_reembolso_finanzas(r: Reembolso) -> dict[str, Any]:
+    return reembolsos.vista_finanzas(r)
+
+
+async def reembolsos_entre(
+    sesion: AsyncSession, estado: str | None, desde: datetime | None, hasta: datetime | None
+) -> list[Reembolso]:
+    """Para ``GET /admin/reembolsos`` y ``reembolsos.csv``."""
+    return await reembolsos.listar(sesion, estado, desde, hasta)
+
+
+async def medios_aprobados(sesion: AsyncSession, compra_ids: list[UUID]) -> dict[UUID, str]:
+    """El medio del intento aprobado de cada compra (``ventas.csv``)."""
+    return await repositorio.medios_aprobados(sesion, compra_ids)

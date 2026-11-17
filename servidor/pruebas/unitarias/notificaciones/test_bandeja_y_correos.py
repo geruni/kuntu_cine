@@ -18,6 +18,7 @@ VALORES = {
     "asiento": "A-15", "precio": "18.00", "comision": "1.80", "neto": "16.20",
     "limite": "21/11/2026 12:00", "sugerida": "",
     "cantidad": "2", "entradas": "Los Andes en llamas - sala 3 - asiento J-5",
+    "fecha": "2026-11-18", "seq_hasta": "42", "hash": "ab" * 32,
 }  # fmt: skip
 
 
