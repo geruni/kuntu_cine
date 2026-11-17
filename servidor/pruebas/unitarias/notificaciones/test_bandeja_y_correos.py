@@ -17,6 +17,7 @@ VALORES = {
     "comprobante": "B001-1", "tipo_nombre": "boleta", "tipo": "cambio_precio", "enlace": "https://x",
     "asiento": "A-15", "precio": "18.00", "comision": "1.80", "neto": "16.20",
     "limite": "21/11/2026 12:00", "sugerida": "",
+    "cantidad": "2", "entradas": "Los Andes en llamas - sala 3 - asiento J-5",
 }  # fmt: skip
 
 

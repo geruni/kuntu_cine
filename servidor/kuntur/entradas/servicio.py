@@ -397,6 +397,20 @@ async def vistas_de_compra(
     return await _vistas(sesion, cifrador, await repositorio.de_compra(sesion, compra_id), ahora)
 
 
+async def vistas_de_cortesias(
+    sesion: AsyncSession, cifrador: Cifrador, cortesia_ids: Sequence[UUID], ahora: datetime
+) -> dict[UUID, list[dict[str, Any]]]:
+    """Las entradas de cada cortesia, con su ``token_qr`` si siguen ``vigente`` (E07 §14: para
+    imprimirlas si no se envio correo)."""
+    por_cortesia: dict[UUID, list[dict[str, Any]]] = {c: [] for c in cortesia_ids}
+    if not cortesia_ids:
+        return por_cortesia
+    filas = await repositorio.de_cortesias(sesion, list(cortesia_ids))
+    for fila, vista in zip(filas, await _vistas(sesion, cifrador, filas, ahora), strict=True):
+        por_cortesia[fila.cortesia_id].append(vista)
+    return por_cortesia
+
+
 async def obtener(sesion: AsyncSession, entrada_id: UUID, *, bloquear: bool = False) -> Any:
     """La fila de la entrada (o ``None``). Con ``bloquear``, ``FOR UPDATE``: la entrada va al final
     del orden de bloqueo (``compra`` → … → ``entrada``)."""

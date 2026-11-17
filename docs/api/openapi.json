@@ -5156,6 +5156,248 @@
         "x-kc-acceso": "cliente"
       }
     },
+    "/api/v1/admin/funciones/{funcion_id}/bloqueos": {
+      "post": {
+        "tags": [
+          "inventario"
+        ],
+        "summary": "Bloquear",
+        "description": "``200 {funcion_id, asientos: [{asiento_id, estado, version}]}``; ``ASIENTO_NO_DISPONIBLE``\nsi alguno no esta ``libre`` (todo o nada).",
+        "operationId": "bloquear_api_v1_admin_funciones__funcion_id__bloqueos_post",
+        "parameters": [
+          {
+            "name": "funcion_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Funcion Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PedidoBloqueo"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true,
+                  "title": "Response Bloquear Api V1 Admin Funciones  Funcion Id  Bloqueos Post"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "x-kc-acceso": "permiso:asiento.bloquear"
+      },
+      "delete": {
+        "tags": [
+          "inventario"
+        ],
+        "summary": "Desbloquear",
+        "description": "``bloqueado → libre``. ``ESTADO_INVALIDO`` si alguno no esta bloqueado por operaciones (los\nde una cortesia pendiente se sueltan al resolverla).",
+        "operationId": "desbloquear_api_v1_admin_funciones__funcion_id__bloqueos_delete",
+        "parameters": [
+          {
+            "name": "funcion_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Funcion Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PedidoDesbloqueo"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true,
+                  "title": "Response Desbloquear Api V1 Admin Funciones  Funcion Id  Bloqueos Delete"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "x-kc-acceso": "permiso:asiento.bloquear"
+      }
+    },
+    "/api/v1/admin/cortesias": {
+      "post": {
+        "tags": [
+          "cortesias"
+        ],
+        "summary": "Emitir",
+        "description": "``201 cortesia`` (``emitida``, con ``entradas``) o ``202 {codigo: \"REQUIERE_APROBACION\",\nsolicitud_aprobacion_id, cortesia_id}``.",
+        "operationId": "emitir_api_v1_admin_cortesias_post",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PedidoCortesia"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "202": {
+            "description": "REQUIERE_APROBACION: la operacion supera el umbral"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "x-kc-acceso": "permiso:cortesia.emitir"
+      },
+      "get": {
+        "tags": [
+          "cortesias"
+        ],
+        "summary": "Listar",
+        "description": "``{items: [cortesia]}``; cada cortesia ``emitida`` trae sus ``entradas`` con ``token_qr``.",
+        "operationId": "listar_api_v1_admin_cortesias_get",
+        "parameters": [
+          {
+            "name": "funcion_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Funcion Id"
+            }
+          },
+          {
+            "name": "desde",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Desde"
+            }
+          },
+          {
+            "name": "hasta",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Hasta"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true,
+                  "title": "Response Listar Api V1 Admin Cortesias Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "x-kc-acceso": "permiso:cortesia.emitir"
+      }
+    },
     "/api/v1/admin/parametros": {
       "get": {
         "tags": [
@@ -5870,6 +6112,32 @@
         "type": "object",
         "title": "HTTPValidationError"
       },
+      "ItemCortesia": {
+        "properties": {
+          "funcion_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Funcion Id"
+          },
+          "asiento_ids": {
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "type": "array",
+            "maxItems": 500,
+            "minItems": 1,
+            "title": "Asiento Ids"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "funcion_id",
+          "asiento_ids"
+        ],
+        "title": "ItemCortesia"
+      },
       "PedidoAccesoPasskey": {
         "properties": {
           "id": {
@@ -5984,6 +6252,33 @@
           "asientos"
         ],
         "title": "PedidoAsientos"
+      },
+      "PedidoBloqueo": {
+        "properties": {
+          "asiento_ids": {
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "type": "array",
+            "maxItems": 500,
+            "minItems": 1,
+            "title": "Asiento Ids"
+          },
+          "motivo": {
+            "type": "string",
+            "maxLength": 200,
+            "minLength": 3,
+            "title": "Motivo"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "asiento_ids",
+          "motivo"
+        ],
+        "title": "PedidoBloqueo"
       },
       "PedidoBorrador": {
         "properties": {
@@ -6219,6 +6514,63 @@
           "nueva"
         ],
         "title": "PedidoContrasena"
+      },
+      "PedidoCortesia": {
+        "properties": {
+          "motivo": {
+            "type": "string",
+            "maxLength": 500,
+            "title": "Motivo"
+          },
+          "destinatario_correo": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 254
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Destinatario Correo"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/ItemCortesia"
+            },
+            "type": "array",
+            "maxItems": 50,
+            "minItems": 1,
+            "title": "Items"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "motivo",
+          "items"
+        ],
+        "title": "PedidoCortesia"
+      },
+      "PedidoDesbloqueo": {
+        "properties": {
+          "asiento_ids": {
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "type": "array",
+            "maxItems": 500,
+            "minItems": 1,
+            "title": "Asiento Ids"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "asiento_ids"
+        ],
+        "title": "PedidoDesbloqueo"
       },
       "PedidoDispositivo": {
         "properties": {

@@ -27,6 +27,7 @@ from zoneinfo import ZoneInfo
 import structlog
 from sqlalchemy import text
 
+from kuntur.aprobaciones import fachada as aprobaciones
 from kuntur.auditoria import fachada as auditoria
 from kuntur.cartelera import fachada as cartelera
 from kuntur.catalogo import fachada as catalogo
@@ -34,6 +35,7 @@ from kuntur.compras import eventos as eventos_compras
 from kuntur.compras import fachada as compras
 from kuntur.comprobantes import eventos as eventos_comprobantes
 from kuntur.comprobantes import fachada as comprobantes
+from kuntur.cortesias import fachada as cortesias
 from kuntur.entradas import eventos as eventos_entradas
 from kuntur.entradas import fachada as entradas
 from kuntur.fila import fachada as fila
@@ -270,10 +272,15 @@ def crear_contexto(config: Config) -> ContextoTrabajo:
             "comprobante": comprobantes.contexto_correo,
             "oferta": reventa.contexto_correo,
             "opcion": compras.contexto_correo_opcion,
+            "cortesia": cortesias.contexto_correo(reloj),
         },
         correo_de_compra=compras.correo_de_compra,
     )
     eventos_notificaciones.registrar()
+    # T-042 (E03 §7.3): el resolutor de cortesia_masiva tambien aqui, como el de precios; el
+    # correo cortesia_emitida lo arma este proceso (enviar_correos) con la llave de entradas.
+    cortesias.configurar(ctx.extras["cifrador_entradas"], ctx.extras["vivo"])
+    aprobaciones.registrar_resolutor(cortesias.TIPO_SOLICITUD, cortesias.resolver_masiva)
     # Registros de E03 §7.3 que la vista de la compra y de la entrada necesitan tambien aqui.
     entradas.registrar_resumen_funciones(cartelera.resumenes)
     entradas.registrar_codigos_compra(compras.codigos_de)

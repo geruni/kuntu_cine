@@ -22,6 +22,8 @@ from kuntur.compras.router import router as router_compras
 from kuntur.comprobantes import eventos as eventos_comprobantes
 from kuntur.comprobantes import fachada as comprobantes
 from kuntur.comprobantes.router import router as router_comprobantes
+from kuntur.cortesias import fachada as cortesias
+from kuntur.cortesias.router import router as router_cortesias
 from kuntur.cuentas import fachada as cuentas
 from kuntur.cuentas.router import router as router_cuentas
 from kuntur.entradas import eventos as eventos_entradas
@@ -31,6 +33,7 @@ from kuntur.fila.router import router as router_fila
 from kuntur.ingreso import fachada as ingreso
 from kuntur.ingreso.router import router as router_ingreso
 from kuntur.inventario import fachada as inventario
+from kuntur.inventario.router import router as router_inventario
 from kuntur.notificaciones import eventos as eventos_notificaciones
 from kuntur.notificaciones import fachada as notificaciones
 from kuntur.notificaciones.router import router as router_notificaciones
@@ -170,10 +173,15 @@ def crear_app(config: Config | None = None) -> FastAPI:
             "comprobante": comprobantes.contexto_correo,
             "oferta": reventa.contexto_correo,
             "opcion": compras.contexto_correo_opcion,
+            "cortesia": cortesias.contexto_correo(reloj),
         },
         correo_de_compra=compras.correo_de_compra,
     )
     eventos_notificaciones.registrar()
+    # T-042 (E03 §7.3): el efecto de aprobar o rechazar una cortesia masiva, en la transaccion de
+    # la resolucion; firma entradas y avisa en vivo como la API.
+    cortesias.configurar(cifrador_entradas, canal_vivo)
+    aprobaciones.registrar_resolutor(cortesias.TIPO_SOLICITUD, cortesias.resolver_masiva)
 
     @asynccontextmanager
     async def ciclo_de_vida(_: FastAPI) -> AsyncIterator[None]:
@@ -232,6 +240,8 @@ def crear_app(config: Config | None = None) -> FastAPI:
     app.include_router(router_aprobaciones, prefix=PREFIJO_API)
     app.include_router(router_pagos, prefix=PREFIJO_API)
     app.include_router(router_reventa, prefix=PREFIJO_API)
+    app.include_router(router_inventario, prefix=PREFIJO_API)
+    app.include_router(router_cortesias, prefix=PREFIJO_API)
     # parametros esta por debajo de cuentas (E03 §4): el permiso se lo pone principal (duda 17).
     app.include_router(
         router_parametros,

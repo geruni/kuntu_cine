@@ -20,15 +20,20 @@ _COLUMNAS = (
 
 async def insertar(sesion: AsyncSession, fila: dict[str, Any]) -> UUID | None:
     """``ON CONFLICT DO NOTHING`` por ``clave_idempotencia``: devuelve ``None`` si ya existia."""
-    datos = {**fila, "detalle": json.dumps(fila["detalle"], ensure_ascii=False)}
+    datos = {
+        "cortesia_id": None,
+        **fila,
+        "detalle": json.dumps(fila["detalle"], ensure_ascii=False),
+    }
     return (
         await sesion.execute(
             text(
-                "INSERT INTO comprobante (id, tipo, compra_id, reembolso_id, "
+                "INSERT INTO comprobante (id, tipo, compra_id, cortesia_id, reembolso_id, "
                 "comprobante_afectado_id, receptor_doc_tipo, receptor_doc_cifrado, "
                 "receptor_nombre, total_centimos, base_imponible_centimos, igv_centimos, "
                 "es_gratuita, detalle, clave_idempotencia, proximo_intento_en, creado_en) "
-                "VALUES (:id, :tipo, :compra_id, :reembolso_id, :comprobante_afectado_id, "
+                "VALUES (:id, :tipo, :compra_id, :cortesia_id, :reembolso_id, "
+                ":comprobante_afectado_id, "
                 ":receptor_doc_tipo, :receptor_doc_cifrado, :receptor_nombre, :total_centimos, "
                 ":base_imponible_centimos, :igv_centimos, :es_gratuita, CAST(:detalle AS jsonb), "
                 ":clave_idempotencia, :proximo_intento_en, :creado_en) "

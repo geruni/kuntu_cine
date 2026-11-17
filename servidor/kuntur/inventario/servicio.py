@@ -148,8 +148,14 @@ async def apartar(
     ambito_fila: str,
     ahora: datetime,
     limites: LimitesPreventa | None = None,
+    *,
+    reglas_de_venta: bool = True,
 ) -> Resultado:
     """Todo o nada. Quien llama ya verifico la venta del canal y el pase (E09 §4.1).
+
+    ``reglas_de_venta=False`` (cortesias, E09 §16): sin el maximo por compra ni el asiento aislado,
+    que son reglas comerciales de quien compra; el cupo de la cortesia lo pone su modulo. Siguen
+    los restringidos (S-14, la pareja de la silla de ruedas) y la disponibilidad (duda 263).
 
     Orden de las reglas (E09 §3): cantidad, limite por cuenta en preventa (``limites``),
     restringidos, disponibilidad, aislado, uno por funcion. RN-12 se mira tambien **antes** de
@@ -163,7 +169,9 @@ async def apartar(
         if limites is not None
         else await parametros.valor(sesion, "max_asientos_por_compra")
     )
-    if not 1 <= len(pedidos) <= maximo or len(pedidos) != len(asiento_ids):
+    if not 1 <= len(pedidos) <= (maximo if reglas_de_venta else len(pedidos)) or len(
+        pedidos
+    ) != len(asiento_ids):
         raise ErrorDeNegocio(
             "LIMITE_ASIENTOS", f"Puede apartar de 1 a {maximo} asientos.", maximo=maximo
         )
@@ -203,7 +211,7 @@ async def apartar(
         raise _no_disponibles(faltan)
     estados = await repositorio.estados(sesion, funcion.id)
     no_libres = {e.asiento_id for e in estados if e.estado != "libre"}
-    solos = dominio.aislados(list(plano.values()), no_libres, pedidos)
+    solos = dominio.aislados(list(plano.values()), no_libres, pedidos) if reglas_de_venta else []
     if solos:
         raise ErrorDeNegocio(
             "ASIENTO_AISLADO",
@@ -294,6 +302,58 @@ async def asientos_apartados_de_cuenta(
     if not funcion_ids:
         return 0
     return await repositorio.apartados_de_cuenta(sesion, cuenta_id, list(funcion_ids))
+
+
+# --- bloqueos (E05 §2.1; RF-OPE-03; S-25) ------------------------------------------------
+
+MOTIVO_CORTESIA_PENDIENTE = "cortesia_pendiente"  # E09 §16: los de una cortesia masiva
+
+
+async def bloquear(
+    sesion: AsyncSession,
+    funcion_id: UUID,
+    asiento_ids: Sequence[UUID],
+    motivo: str,
+    ahora: datetime,
+) -> list[Cambio]:
+    """``libre → bloqueado`` todo o nada: si alguno no esta ``libre`` (o lo esta tomando otra
+    transaccion), ``ASIENTO_NO_DISPONIBLE`` con esos asientos. Quien llama publica los cambios
+    en vivo despues del ``COMMIT``."""
+    pedidos = list(dict.fromkeys(asiento_ids))
+    if not pedidos:
+        raise ErrorDeNegocio("VALIDACION", "Elige al menos un asiento.", campo="asiento_ids")
+    tomados = set(await repositorio.bloquear_libres(sesion, funcion_id, pedidos))
+    faltan = [i for i in pedidos if i not in tomados]
+    if faltan:
+        raise _no_disponibles(faltan)
+    filas = await repositorio.bloquear_asientos(sesion, funcion_id, pedidos, motivo, ahora)
+    if len(filas) != len(pedidos):
+        raise RuntimeError("asiento_funcion cambio con el bloqueo tomado")
+    return [Cambio(f.asiento_id, "bloqueado", f.version) for f in filas]
+
+
+async def desbloquear(
+    sesion: AsyncSession,
+    funcion_id: UUID,
+    asiento_ids: Sequence[UUID],
+    ahora: datetime,
+    *,
+    de_cortesia: bool,
+) -> list[Cambio] | None:
+    """``bloqueado → libre`` todo o nada. Con ``de_cortesia``, solo los bloqueados por una
+    cortesia pendiente; sin el, solo los de un bloqueo de operaciones (los de una cortesia se
+    sueltan al resolverla). ``None`` si alguno no cumple: quien llama decide el error."""
+    pedidos = list(dict.fromkeys(asiento_ids))
+    if not pedidos:
+        return None
+    tomados = await repositorio.tomar_bloqueados(sesion, funcion_id, pedidos)
+    validos = [f for f in tomados if (f.motivo_bloqueo == MOTIVO_CORTESIA_PENDIENTE) == de_cortesia]
+    if len(validos) != len(pedidos):
+        return None
+    filas = await repositorio.desbloquear_asientos(sesion, funcion_id, pedidos, ahora)
+    if len(filas) != len(pedidos):
+        raise RuntimeError("asiento_funcion cambio con el bloqueo tomado")
+    return [Cambio(f.asiento_id, "libre", f.version) for f in filas]
 
 
 # --- liberar y expirar (E09 §4.2, §4.3) ---------------------------------------------------

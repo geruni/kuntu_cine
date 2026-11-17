@@ -630,6 +630,19 @@ async def borrar_credencial(sesion: AsyncSession, cuenta_id: UUID, credencial: U
     return bool(getattr(r, "rowcount", 0))
 
 
+async def cliente_por_correo(sesion: AsyncSession, correo: str) -> UUID | None:
+    valor = (
+        await sesion.execute(
+            text(
+                "SELECT id FROM cuenta WHERE tipo = 'cliente' AND estado <> 'eliminada' "
+                "AND correo = CAST(:c AS citext)"
+            ),
+            {"c": correo},
+        )
+    ).scalar_one_or_none()
+    return None if valor is None else UUID(str(valor))
+
+
 async def correo_activo(sesion: AsyncSession, cuenta_id: UUID) -> str | None:
     valor = (
         await sesion.execute(

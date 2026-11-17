@@ -388,3 +388,59 @@ async def liberar_vendidos_de(
         },
     )
     return len(list(filas))
+
+
+# --- bloqueos (E05 §2.1, RF-OPE-03, S-25) ------------------------------------------------------
+
+
+async def bloquear_asientos(
+    sesion: AsyncSession,
+    funcion_id: UUID,
+    asiento_ids: Sequence[UUID],
+    motivo: str,
+    ahora: datetime,
+) -> list[Row[Any]]:
+    """``libre → bloqueado`` con su ``motivo_bloqueo``. Quien llama ya los tomo con
+    ``bloquear_libres``: el ``WHERE estado = 'libre'`` es la defensa final."""
+    filas = await sesion.execute(
+        text(
+            "UPDATE asiento_funcion SET estado = 'bloqueado', motivo_bloqueo = :m, "
+            "version = version + 1, actualizado_en = :ahora "
+            "WHERE funcion_id = :f AND asiento_id = ANY(CAST(:ids AS uuid[])) AND estado = 'libre' "
+            "RETURNING asiento_id, version"
+        ),
+        {"f": funcion_id, "ids": list(asiento_ids), "m": motivo, "ahora": ahora},
+    )
+    return list(filas)
+
+
+async def tomar_bloqueados(
+    sesion: AsyncSession, funcion_id: UUID, asiento_ids: Sequence[UUID]
+) -> list[Row[Any]]:
+    """Los ``bloqueado`` de esa lista, con ``FOR UPDATE`` en orden de ``asiento_id`` (orden de
+    bloqueo). Espera (no salta): desbloquear a la vez que otro termina debe ver su resultado."""
+    filas = await sesion.execute(
+        text(
+            "SELECT asiento_id, motivo_bloqueo FROM asiento_funcion "
+            "WHERE funcion_id = :f AND asiento_id = ANY(CAST(:ids AS uuid[])) "
+            "AND estado = 'bloqueado' ORDER BY asiento_id FOR UPDATE"
+        ),
+        {"f": funcion_id, "ids": list(asiento_ids)},
+    )
+    return list(filas)
+
+
+async def desbloquear_asientos(
+    sesion: AsyncSession, funcion_id: UUID, asiento_ids: Sequence[UUID], ahora: datetime
+) -> list[Row[Any]]:
+    """``bloqueado → libre``. Quien llama ya los tomo con ``tomar_bloqueados``."""
+    filas = await sesion.execute(
+        text(
+            "UPDATE asiento_funcion SET estado = 'libre', motivo_bloqueo = NULL, "
+            "version = version + 1, actualizado_en = :ahora "
+            "WHERE funcion_id = :f AND asiento_id = ANY(CAST(:ids AS uuid[])) "
+            "AND estado = 'bloqueado' RETURNING asiento_id, version"
+        ),
+        {"f": funcion_id, "ids": list(asiento_ids), "ahora": ahora},
+    )
+    return list(filas)

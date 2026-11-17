@@ -15,6 +15,7 @@ from kuntur.comprobantes.servicio import (
     contexto_correo,
     resumenes_de_compra,
     solicitar_comprobante,
+    solicitar_comprobante_cortesia,
     solicitar_nota_credito,
 )
 from kuntur.comprobantes.trabajos import emitir_comprobantes
@@ -31,6 +32,7 @@ __all__ = [
     "emitir_comprobantes",
     "resumenes_de_compra",
     "solicitar_comprobante",
+    "solicitar_comprobante_cortesia",
     "solicitar_nota_credito",
 ]
 
