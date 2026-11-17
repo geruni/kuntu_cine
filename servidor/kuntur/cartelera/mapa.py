@@ -4,6 +4,8 @@ Quien puede verlo: un cliente con pase vigente para el ambito de la funcion, o e
 ``taquilla.vender`` de la sede de la funcion (la sede se lee de la base, E10 §3). Sin pase, tambien
 el cliente con una opcion de cancelacion pendiente de una funcion de la misma pelicula: el cambio
 de funcion se elige "sin exigir pase" (E09 §8) y sin mapa no puede elegir asientos (duda 251).
+Solo el mapa (no las sugerencias ni el canal) lo ve tambien quien bloquea asientos o emite
+cortesias en la sede de la funcion: sin el mapa no tiene los ``asiento_ids`` (duda 299).
 """
 
 from datetime import datetime
@@ -14,13 +16,16 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from kuntur.catalogo import fachada as catalogo
 from kuntur.compras import fachada as compras
-from kuntur.cuentas.fachada import Usuario, exigir_permiso
+from kuntur.cuentas.fachada import Usuario, alcance_de, exigir_permiso
 from kuntur.fila import fachada as fila
 from kuntur.inventario import fachada as inventario
 from kuntur.plataforma.bd import BaseDatos
 from kuntur.plataforma.errores import ErrorDeNegocio
 from kuntur.plataforma.reloj import Reloj
 from kuntur.plataforma.vivo import Autorizador, IdentidadVivo
+
+# Permisos del personal que, ademas de taquilla.vender, leen el mapa (duda 299).
+PERMISOS_MAPA_GESTION = ("asiento.bloquear", "cortesia.emitir")
 
 
 async def _exigir_acceso(
@@ -51,7 +56,14 @@ async def mapa(
     funcion = await catalogo.obtener_funcion(sesion, funcion_id)
     if funcion is None:
         raise ErrorDeNegocio("NO_ENCONTRADO", "No existe esa funcion.")
-    await _exigir_acceso(sesion, redis, usuario, funcion, ahora)
+    administra = next(
+        (p for p in PERMISOS_MAPA_GESTION if not usuario.es_cliente and alcance_de(usuario, p)),
+        None,
+    )
+    if administra is not None:
+        exigir_permiso(usuario, administra, funcion.sede_id)
+    else:
+        await _exigir_acceso(sesion, redis, usuario, funcion, ahora)
     cuenta = usuario.cuenta_id if usuario.es_cliente else None
     return await inventario.mapa(sesion, funcion, cuenta, ahora)
 

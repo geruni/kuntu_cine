@@ -17,13 +17,14 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from kuntur.auditoria.fachada import Actor, registrar
 from kuntur.catalogo import dominio, repositorio
-from kuntur.cuentas.fachada import Usuario, exigir_sede
+from kuntur.cuentas.fachada import Usuario, alcance_de, exigir_permiso, exigir_sede
 from kuntur.parametros import fachada as parametros
 from kuntur.plataforma import outbox
 from kuntur.plataforma.errores import ErrorDeNegocio
 from kuntur.plataforma.reloj import en_lima
 
 PERMISO_CATALOGO = "catalogo.administrar"
+PERMISO_PREVENTAS = "preventa.administrar"
 
 
 @dataclass(frozen=True)
@@ -404,8 +405,15 @@ async def listar_funciones(
 ) -> list[dict[str, Any]]:
     if sede_id is None:
         sede_id = usuario.sede_id
-    exigir_sede(usuario, PERMISO_CATALOGO, sede_id)
-    assert sede_id is not None  # noqa: S101  (exigir_sede no deja pasar None con alcance sede)
+    # Quien no administra el catalogo puede leer con preventa.administrar (duda 298).
+    permiso = (
+        PERMISO_CATALOGO
+        if usuario.es_cliente or alcance_de(usuario, PERMISO_CATALOGO) is not None
+        else PERMISO_PREVENTAS
+    )
+    exigir_permiso(usuario, permiso, sede_id)
+    if sede_id is None:
+        raise _validacion("sede_id", "Indica la sede.")
     desde, hasta = _dia_lima(fecha)
     return [
         vista_funcion(f) for f in await repositorio.funciones_de_sede(sesion, sede_id, desde, hasta)

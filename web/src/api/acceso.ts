@@ -7,7 +7,7 @@ export const ACCESO = {
   'POST /api/v1/admin/aprobaciones/{solicitud_id}/rechazo': 'permiso:aprobacion.resolver',
   'GET /api/v1/admin/cortesias': 'permiso:cortesia.emitir',
   'POST /api/v1/admin/cortesias': 'permiso:cortesia.emitir',
-  'GET /api/v1/admin/funciones': 'permiso:catalogo.administrar',
+  'GET /api/v1/admin/funciones': 'sesion',
   'POST /api/v1/admin/funciones': 'permiso:catalogo.administrar',
   'PATCH /api/v1/admin/funciones/{funcion_id}': 'permiso:catalogo.administrar',
   'POST /api/v1/admin/funciones/{funcion_id}/bloqueos': 'permiso:asiento.bloquear',

@@ -1701,7 +1701,7 @@
             }
           }
         },
-        "x-kc-acceso": "permiso:catalogo.administrar"
+        "x-kc-acceso": "sesion"
       },
       "post": {
         "tags": [

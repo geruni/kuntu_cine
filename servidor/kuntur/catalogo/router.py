@@ -22,7 +22,7 @@ from kuntur.catalogo.esquemas import (
     PedidoSala,
     PedidoSede,
 )
-from kuntur.cuentas.fachada import Usuario, requiere
+from kuntur.cuentas.fachada import ConSesion, Usuario, requiere
 from kuntur.plataforma.bd import SesionBD
 from kuntur.plataforma.errores import ErrorDeNegocio
 
@@ -136,7 +136,10 @@ async def reemplazar_asientos(
 
 @router.get("/funciones")
 async def listar_funciones(
-    usuario: AdminCatalogo,
+    # catalogo.administrar (sede) o, solo para leer, preventa.administrar: gerencia arma una
+    # preventa con funciones `programada`, que la cartelera publica no muestra (duda 298). El
+    # permiso lo revisa el servicio, con la sede de la peticion o la del usuario.
+    usuario: ConSesion,
     request: Request,
     sesion: SesionBD,
     sede_id: UUID | None = None,
