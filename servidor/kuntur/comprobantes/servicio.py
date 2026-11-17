@@ -108,6 +108,43 @@ async def solicitar_comprobante(sesion: AsyncSession, venta: DatosVenta, ahora: 
     return UUID(str(existente.id))
 
 
+async def solicitar_comprobante_cortesia(
+    sesion: AsyncSession, cortesia_id: UUID, lineas: list[dict[str, Any]], ahora: datetime
+) -> UUID:
+    """Boleta ``B001`` gratuita de una cortesia (E09 §17.1, AV-04): total 0 y, en ``detalle``, el
+    precio de lista de cada entrada como valor referencial. Sin receptor (no hay comprador).
+    Idempotente por ``cortesia:<id>``."""
+    clave = dominio.clave_cortesia(cortesia_id)
+    dominio.validar_lineas(lineas)
+    nuevo = await repositorio.insertar(
+        sesion,
+        {
+            "id": uuid6.uuid7(),
+            "tipo": "boleta",
+            "compra_id": None,
+            "cortesia_id": cortesia_id,
+            "reembolso_id": None,
+            "comprobante_afectado_id": None,
+            "receptor_doc_tipo": None,
+            "receptor_doc_cifrado": None,
+            "receptor_nombre": None,
+            "total_centimos": 0,
+            "base_imponible_centimos": 0,
+            "igv_centimos": 0,
+            "es_gratuita": True,
+            "detalle": {"lineas": lineas},
+            "clave_idempotencia": clave,
+            "proximo_intento_en": ahora,
+            "creado_en": ahora,
+        },
+    )
+    if nuevo is not None:
+        return nuevo
+    existente = await repositorio.por_clave(sesion, clave)
+    assert existente is not None  # noqa: S101 (el conflicto fue por esa clave)
+    return UUID(str(existente.id))
+
+
 async def solicitar_nota_credito(
     sesion: AsyncSession,
     reembolso_id: UUID,

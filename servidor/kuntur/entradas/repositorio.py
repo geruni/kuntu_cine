@@ -288,6 +288,17 @@ async def ids_de_funcion(sesion: AsyncSession, funcion_id: UUID) -> list[UUID]:
     return list(filas.scalars())
 
 
+async def de_cortesias(sesion: AsyncSession, cortesia_ids: Sequence[UUID]) -> list[Row[Any]]:
+    filas = await sesion.execute(
+        text(
+            f"SELECT {_COLUMNAS} FROM entrada "  # noqa: S608
+            "WHERE cortesia_id = ANY(CAST(:c AS uuid[])) ORDER BY funcion_id, asiento_etiqueta, id"
+        ),
+        {"c": list(cortesia_ids)},
+    )
+    return list(filas)
+
+
 async def cortesias_vigentes(sesion: AsyncSession, funcion_id: UUID) -> list[UUID]:
     filas = await sesion.execute(
         text(

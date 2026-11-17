@@ -1,0 +1,11 @@
+Hola:
+
+Kuntur Cines te invita. Tienes $cantidad entrada(s) de cortesía:
+
+$entradas
+
+En la puerta, cada entrada se muestra como código QR. Si no puedes mostrarlo, pide tus entradas impresas al cine.
+
+Las entradas de cortesía no se revenden ni se reembolsan.
+
+Kuntur Cines

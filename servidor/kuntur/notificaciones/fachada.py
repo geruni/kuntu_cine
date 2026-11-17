@@ -29,6 +29,7 @@ __all__ = [
     "configurar",
     "crear_servicio_correo",
     "enviador_de_codigos",
+    "enviar_correo",
     "enviar_correos",
 ]
 
@@ -59,6 +60,21 @@ def enviador_de_codigos(servicio: ServicioCorreo) -> EnviadorCodigo:
         )
 
     return enviar
+
+
+async def enviar_correo(
+    sesion: AsyncSession,
+    destino: str,
+    plantilla: str,
+    datos: Mapping[str, Any],
+    clave: str,
+    ahora: datetime,
+) -> bool:
+    """E03 §5: encola el correo en ``correo_saliente`` (no envia; lo hace ``enviar_correos``), en
+    la transaccion de quien llama. ``destino`` se guarda cifrado; ``datos`` solo lleva ids (lo
+    demas lo aporta el contexto registrado de la plantilla al enviarlo). Idempotente por
+    ``clave``."""
+    return await servicio.encolar_correo_a(sesion, destino, plantilla, datos, clave, ahora)
 
 
 async def avisar_finanzas(

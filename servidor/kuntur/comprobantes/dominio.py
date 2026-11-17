@@ -26,6 +26,10 @@ def clave_compra(compra_id: Any) -> str:
     return f"compra:{compra_id}"
 
 
+def clave_cortesia(cortesia_id: Any) -> str:
+    return f"cortesia:{cortesia_id}"
+
+
 def clave_reembolso(reembolso_id: Any) -> str:
     return f"reembolso:{reembolso_id}"
 

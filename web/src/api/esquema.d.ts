@@ -1716,6 +1716,57 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/admin/funciones/{funcion_id}/bloqueos": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Bloquear
+         * @description ``200 {funcion_id, asientos: [{asiento_id, estado, version}]}``; ``ASIENTO_NO_DISPONIBLE``
+         *     si alguno no esta ``libre`` (todo o nada).
+         */
+        post: operations["bloquear_api_v1_admin_funciones__funcion_id__bloqueos_post"];
+        /**
+         * Desbloquear
+         * @description ``bloqueado → libre``. ``ESTADO_INVALIDO`` si alguno no esta bloqueado por operaciones (los
+         *     de una cortesia pendiente se sueltan al resolverla).
+         */
+        delete: operations["desbloquear_api_v1_admin_funciones__funcion_id__bloqueos_delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/cortesias": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Listar
+         * @description ``{items: [cortesia]}``; cada cortesia ``emitida`` trae sus ``entradas`` con ``token_qr``.
+         */
+        get: operations["listar_api_v1_admin_cortesias_get"];
+        put?: never;
+        /**
+         * Emitir
+         * @description ``201 cortesia`` (``emitida``, con ``entradas``) o ``202 {codigo: "REQUIERE_APROBACION",
+         *     solicitud_aprobacion_id, cortesia_id}``.
+         */
+        post: operations["emitir_api_v1_admin_cortesias_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/admin/parametros": {
         parameters: {
             query?: never;
@@ -1897,6 +1948,16 @@ export interface components {
             /** Detail */
             detail?: components["schemas"]["ValidationError"][];
         };
+        /** ItemCortesia */
+        ItemCortesia: {
+            /**
+             * Funcion Id
+             * Format: uuid
+             */
+            funcion_id: string;
+            /** Asiento Ids */
+            asiento_ids: string[];
+        };
         /** PedidoAccesoPasskey */
         PedidoAccesoPasskey: {
             /** Id */
@@ -1938,6 +1999,13 @@ export interface components {
         PedidoAsientos: {
             /** Asientos */
             asientos: components["schemas"]["AsientoPedido"][];
+        };
+        /** PedidoBloqueo */
+        PedidoBloqueo: {
+            /** Asiento Ids */
+            asiento_ids: string[];
+            /** Motivo */
+            motivo: string;
         };
         /** PedidoBorrador */
         PedidoBorrador: {
@@ -2008,6 +2076,20 @@ export interface components {
             actual: string;
             /** Nueva */
             nueva: string;
+        };
+        /** PedidoCortesia */
+        PedidoCortesia: {
+            /** Motivo */
+            motivo: string;
+            /** Destinatario Correo */
+            destinatario_correo?: string | null;
+            /** Items */
+            items: components["schemas"]["ItemCortesia"][];
+        };
+        /** PedidoDesbloqueo */
+        PedidoDesbloqueo: {
+            /** Asiento Ids */
+            asiento_ids: string[];
         };
         /** PedidoDispositivo */
         PedidoDispositivo: {
@@ -6101,6 +6183,155 @@ export interface operations {
                         [key: string]: unknown;
                     };
                 };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    bloquear_api_v1_admin_funciones__funcion_id__bloqueos_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                funcion_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PedidoBloqueo"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    desbloquear_api_v1_admin_funciones__funcion_id__bloqueos_delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                funcion_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PedidoDesbloqueo"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    listar_api_v1_admin_cortesias_get: {
+        parameters: {
+            query?: {
+                funcion_id?: string | null;
+                desde?: string | null;
+                hasta?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    emitir_api_v1_admin_cortesias_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PedidoCortesia"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description REQUIERE_APROBACION: la operacion supera el umbral */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Validation Error */
             422: {

@@ -19,6 +19,7 @@ ASUNTOS = {
     "reventa_vendida": "Vendiste tu entrada de $pelicula",
     "reventa_expirada": "Tu oferta de reventa de $pelicula terminó",
     "funcion_cancelada": "Se canceló tu función de $pelicula (compra $codigo)",
+    "cortesia_emitida": "Tus entradas de cortesía de Kuntur Cines",
 }
 
 

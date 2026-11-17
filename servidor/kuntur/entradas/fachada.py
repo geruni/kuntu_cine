@@ -25,6 +25,7 @@ from kuntur.entradas.servicio import (
     tipo_revendible,
     una,
     vistas_de_compra,
+    vistas_de_cortesias,
     vivas_de_cuenta,
 )
 from kuntur.entradas.trabajos import vencer_entradas
@@ -58,6 +59,7 @@ __all__ = [
     "una",
     "vencer_entradas",
     "vistas_de_compra",
+    "vistas_de_cortesias",
     "vivas_de_cuenta",
 ]
 

@@ -11,7 +11,7 @@ from uuid import UUID
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from kuntur.cuentas import dominio, personal, repositorio, servicio
+from kuntur.cuentas import dominio, permisos, personal, repositorio, servicio
 from kuntur.cuentas.acceso import (
     PUBLICA,
     Cliente,
@@ -41,10 +41,12 @@ __all__ = [
     "EnviadorCodigo",
     "SesionCualquiera",
     "Usuario",
+    "alcance_de",
     "anotar_rutas",
     "asegurar_clientes",
     "asegurar_personal",
     "autorizar_canal_cuenta",
+    "cliente_por_correo",
     "codigo_de_acceso_vigente",
     "correo_de",
     "crear_entorno",
@@ -144,6 +146,18 @@ async def codigo_de_acceso_vigente(
     return iguales(dominio.hash_codigo(entorno.firmador, correo, codigo), datos.codigo_hash) and (
         dominio.codigo_vigente(datos, ahora)
     )
+
+
+def alcance_de(usuario: Usuario, permiso: str) -> str | None:
+    """``"sede"``, ``"todas"`` o ``None``, segun la matriz de E10 §4 (que vive solo en
+    ``permisos.py``). Para filtrar una lista por la sede del usuario sin comparar roles a mano."""
+    return permisos.alcance(permiso, usuario.rol)
+
+
+async def cliente_por_correo(sesion: AsyncSession, correo: str) -> UUID | None:
+    """La cuenta de cliente (no eliminada) con ese correo, o ``None``. Para ``cortesias``: la
+    entrada de una cortesia es de la cuenta de su ``destinatario_correo`` (duda 234)."""
+    return await repositorio.cliente_por_correo(sesion, correo)
 
 
 async def correo_de(sesion: AsyncSession, cuenta_id: UUID) -> str | None:
