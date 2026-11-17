@@ -18,10 +18,44 @@ export interface Contexto {
   /** `LIMITE_ASIENTOS` por compra (`max_asientos_por_compra`), no por cuenta en preventa. */
   porCompra?: boolean
   /** Qué intentaba la persona, para los códigos que dependen de eso (`ESTADO_INVALIDO`, `OFERTA_NO_DISPONIBLE`). */
-  accion?: 'cancelar' | 'publicar' | 'retirar' | 'comprar_oferta' | 'elegir'
+  accion?: AccionCliente | AccionGestion
   /** Lo que pagó por la entrada (texto de la API), para `NO_REVENDIBLE` por precio. */
   precioPagado?: string
 }
+
+type AccionCliente = 'cancelar' | 'publicar' | 'retirar' | 'comprar_oferta' | 'elegir'
+
+/** Acciones del personal en gestión (T-045). */
+export type AccionGestion =
+  | 'guardar_version'
+  | 'publicar_version'
+  | 'simular'
+  | 'resolver'
+  | 'cancelar_funcion'
+  | 'reprogramar'
+  | 'editar_funcion'
+  | 'crear_funcion'
+  | 'bloquear'
+  | 'desbloquear'
+  | 'preventa'
+  | 'cortesia'
+  | 'gestion'
+
+const DE_GESTION = new Set<string>([
+  'guardar_version',
+  'publicar_version',
+  'simular',
+  'resolver',
+  'cancelar_funcion',
+  'reprogramar',
+  'editar_funcion',
+  'crear_funcion',
+  'bloquear',
+  'desbloquear',
+  'preventa',
+  'cortesia',
+  'gestion',
+])
 
 export const MENSAJE_PAGO_EN_PROCESO =
   'Estamos confirmando tu pago. No cierres esta pantalla ni vuelvas a pagar. Si el pago se aprobó, recibirás tus entradas; si no podemos emitirlas, te devolveremos el dinero automáticamente.'
@@ -65,11 +99,31 @@ const ESTADO_INVALIDO: Record<NonNullable<Contexto['accion']>, string> = {
   retirar: 'Esta oferta ya no está publicada (se vendió, venció o ya la retiraste). Revisa Mis ofertas.',
   comprar_oferta: 'Esta oferta cambió mientras la mirabas. No se hizo ningún cobro. Elige otra oferta.',
   elegir: 'Ya elegiste qué hacer con esta compra (o venció el plazo y te devolvimos el dinero). No se hizo ningún cobro. Actualiza la pantalla para verlo.',
+  // Gestión (T-045): qué pasó · qué ocurre con lo que se intentaba · qué puede hacer.
+  guardar_version:
+    'Esta versión ya no es un borrador (se publicó o espera aprobación). No se guardó nada. Crea una versión nueva a partir de ella.',
+  publicar_version: 'Esta versión ya no es un borrador. No se publicó nada. Actualiza la pantalla para ver en qué estado quedó.',
+  simular: 'Esta versión cambió mientras la mirabas. No se cambió nada. Actualiza la pantalla.',
+  resolver: 'Esta solicitud ya se resolvió (otra persona la aprobó o la rechazó). No se cambió nada. Actualiza la lista.',
+  cancelar_funcion: 'Esta función ya empezó, terminó o ya estaba cancelada. No se canceló nada. Actualiza la lista.',
+  reprogramar: 'Esta función ya empezó, terminó o ya estaba cancelada. No se reprogramó nada. Actualiza la lista.',
+  editar_funcion: 'Solo se cambia una función programada y sin ventas. No se cambió nada. Para moverla, reprográmala.',
+  crear_funcion: 'Esto cambió mientras lo mirabas. No se creó nada. Actualiza la pantalla.',
+  bloquear: 'Esto cambió mientras lo mirabas. No se bloqueó ningún asiento. Actualiza el mapa.',
+  desbloquear: 'Alguno de esos asientos ya no está bloqueado. No se desbloqueó ninguno. Actualiza el mapa y vuelve a elegir.',
+  preventa:
+    'La preventa no se puede cambiar así: solo se edita mientras está programada, y sus funciones deben estar programadas y sin otra preventa. No se cambió nada.',
+  cortesia: 'Esto cambió mientras lo mirabas. No se emitió ninguna cortesía. Actualiza el mapa.',
+  gestion: 'Esto cambió mientras lo mirabas. No se cambió nada. Actualiza la pantalla para ver cómo quedó.',
 }
 
 const MENSAJES: Record<string, Plantilla> = {
   ASIENTO_NO_DISPONIBLE: (c) =>
-    `Alguien tomó ${asientos(c, 'el asiento', 'los asientos', 'los asientos que elegiste')} un instante antes. No se apartó ninguno. Elige otros.`,
+    c.accion === 'bloquear'
+      ? 'Alguno de esos asientos ya no está libre (lo apartaron o lo vendieron). No se bloqueó ninguno. Actualiza el mapa y elige otros.'
+      : c.accion === 'cortesia' || c.accion === 'resolver'
+        ? 'Alguno de esos asientos ya no está libre. No se emitió ninguna cortesía. Actualiza el mapa y elige otros.'
+        : `Alguien tomó ${asientos(c, 'el asiento', 'los asientos', 'los asientos que elegiste')} un instante antes. No se apartó ninguno. Elige otros.`,
   ASIENTO_AISLADO: (c) =>
     `Tu selección deja un asiento solo${c.asientos?.[0] ? ` (${c.asientos[0]})` : ''}. Mueve tu selección un lugar o incluye ese asiento.`,
   APARTADO_VENCIDO: () =>
@@ -104,7 +158,10 @@ const MENSAJES: Record<string, Plantilla> = {
   CODIGO_INVALIDO: () => 'El código no es correcto o ya venció. Revisa el último correo que te enviamos o pide otro código.',
   VALIDACION: () => 'Revisa los datos marcados e inténtalo de nuevo.',
   NO_AUTENTICADO: () => 'Tu sesión terminó. Ingresa de nuevo para continuar.',
-  SIN_PERMISO: () => 'No tienes permiso para hacer esto con tu cuenta.',
+  SIN_PERMISO: (c) =>
+    c.accion && DE_GESTION.has(c.accion)
+      ? 'Tu rol o tu sede no permiten esto. No se cambió nada. Si crees que deberías poder, pide a TI que revise tu cuenta.'
+      : 'No tienes permiso para hacer esto con tu cuenta.',
   ASIENTO_RESTRINGIDO: () =>
     'Un asiento para acompañante solo se aparta junto con su espacio para silla de ruedas. No se apartó ninguno. Elige los dos o cambia tu selección.',
   APARTADO_ACTIVO_EXISTENTE: () =>
@@ -128,7 +185,24 @@ const MENSAJES: Record<string, Plantilla> = {
     'Por seguridad pausamos los pagos de tu cuenta tras varios rechazos seguidos. No se hizo ningún cobro. Vuelve a intentarlo en 30 minutos.',
   DOCUMENTO_REQUERIDO: () =>
     'Para una boleta de este monto necesitamos tu DNI. No se hizo ningún cobro. Agrégalo e inténtalo de nuevo.',
-  NO_ENCONTRADO: () => 'No encontramos lo que buscas. Puede que ya no esté disponible; vuelve a la cartelera.',
+  NO_ENCONTRADO: (c) =>
+    c.accion && DE_GESTION.has(c.accion)
+      ? 'No encontramos ese registro: puede que ya no exista. No se cambió nada. Vuelve a la lista.'
+      : 'No encontramos lo que buscas. Puede que ya no esté disponible; vuelve a la cartelera.',
+  // Gestión (T-045). E12 §6 no los redacta: siguen su plantilla (duda 300).
+  PRECIO_INVALIDO: (c) =>
+    c.accion === 'resolver'
+      ? 'La versión ya no cumple las reglas de precios (cambiaron los tipos de entrada o las salas desde que se pidió). No se aprobó: recházala y pide una versión corregida.'
+      : `Hay precios que no cumplen las reglas (múltiplos de S/ 0.50, piso ≤ monto ≤ techo, ajustes válidos). ${
+      c.accion === 'publicar_version' ? 'No se publicó nada.' : c.accion === 'simular' ? 'No se simuló.' : 'No se guardó nada.'
+    } Corrige los campos marcados.`,
+  AUTOAPROBACION_PROHIBIDA: () =>
+    'Tú pediste este cambio, así que no puedes aprobarlo ni rechazarlo: debe resolverlo otro gerente. La solicitud sigue pendiente.',
+  FUNCION_SE_CRUZA: () =>
+    'Esa sala ya tiene otra función a esa hora (contando la limpieza). No se creó ni se cambió nada. Elige otra hora u otra sala.',
+  SALA_SIN_3D: () => 'Esa sala no tiene equipo 3D. No se creó ni se cambió nada. Elige una sala 3D o el formato 2D.',
+  CUPO_CORTESIA_EXCEDIDO: () =>
+    'Esta función ya llegó a su cupo de cortesías (contando las que esperan aprobación). No se emitió ninguna. Elige menos asientos u otra función.',
 }
 
 const GENERICO = 'No pudimos completar lo que pediste. No se hizo ningún cobro nuevo. Inténtalo otra vez.'

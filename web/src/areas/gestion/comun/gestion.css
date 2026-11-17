@@ -1,0 +1,81 @@
+/* Pantallas de gestión (T-045). Van en el trozo del área: todo lleva el sufijo `-gestion` para no
+   chocar con otras áreas ni redefinir clases globales. Solo tokens de base.css (sistema T-020a):
+   bloques en relieve, lo elegido hundido con contorno carbón, y la sombra nunca es el único límite. */
+
+.pantalla-gestion { gap: var(--e-5); }
+
+/* Navegación entre pantallas: enlaces con contorno; la actual, hundida con contorno carbón. */
+.nav-gestion { display: flex; flex-wrap: wrap; gap: var(--e-2); }
+.nav-gestion a {
+  min-height: 44px; display: inline-flex; align-items: center; padding: 8px 14px;
+  border-radius: var(--radio-sm); border: 1.5px solid var(--borde-control); background: var(--superficie);
+  color: var(--texto); font-size: var(--t-15); font-weight: 600; text-decoration: none; box-shadow: var(--relieve-sm);
+}
+.nav-gestion a[aria-current='page'] { box-shadow: var(--hundido-sm); border-color: var(--accion); font-weight: 700; }
+
+.bloque-gestion {
+  display: flex; flex-direction: column; gap: var(--e-3); background: var(--superficie);
+  border-radius: var(--radio-xl); box-shadow: var(--relieve-lg); padding: 18px;
+  min-width: 0;
+}
+.bloque-gestion > h2, .bloque-gestion > h3 { margin: 0; font-family: var(--fuente-titulo); }
+.bloque-gestion > h2 { font-size: var(--t-20); }
+.bloque-gestion > h3 { font-size: var(--t-18); }
+
+.desplazable-gestion { position: relative; overflow-x: auto; overscroll-behavior-x: contain; max-width: 100%; }
+.desplazable-gestion:focus-visible { outline: 2px solid var(--foco); outline-offset: 2px; }
+.tabla-gestion { width: 100%; border-collapse: collapse; font-size: var(--t-15); }
+.tabla-gestion caption { text-align: left; font-weight: 600; padding-bottom: var(--e-2); }
+.tabla-gestion th, .tabla-gestion td { text-align: left; padding: 8px; border-bottom: 1px solid var(--canal); vertical-align: middle; }
+.tabla-gestion thead th { font-size: var(--t-13); color: var(--texto-2); font-weight: 600; white-space: nowrap; }
+.tabla-gestion tbody th { font-weight: 700; }
+.tabla-gestion .cifra-gestion { font-variant-numeric: tabular-nums; white-space: nowrap; }
+.tabla-gestion td.acciones-celda-gestion { white-space: nowrap; }
+
+/* Campos dentro de una tabla: los de .campo, más estrechos. */
+.campo.campo-tabla-gestion { gap: 2px; min-width: 6.5rem; }
+.campo.campo-tabla-gestion input { min-height: 44px; padding: 8px 10px; font-variant-numeric: tabular-nums; }
+.campo textarea {
+  min-height: 88px; padding: 10px 14px; font: inherit; color: var(--texto); width: 100%;
+  border: 1.5px solid var(--borde-control); border-radius: var(--radio); background: var(--fondo); resize: vertical;
+}
+.campo textarea:focus { outline: 2px solid var(--foco); outline-offset: 2px; }
+
+.rejilla-gestion { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 14rem), 1fr)); gap: var(--e-4); }
+.acciones-gestion { display: flex; flex-wrap: wrap; gap: var(--e-3); align-items: center; }
+.acciones-gestion .boton { flex: 0 1 auto; }
+
+/* Casillas en línea (días de la semana, sedes, formatos). */
+.casillas-gestion { border: 1.5px solid var(--borde-control); border-radius: var(--radio); padding: 8px 12px; margin: 0; min-width: 0; }
+.casillas-gestion legend { font-weight: 600; font-size: var(--t-15); padding: 0 4px; }
+.casillas-gestion .opciones-gestion { display: flex; flex-wrap: wrap; gap: 0 var(--e-4); }
+.casillas-gestion label { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; }
+.casillas-gestion input { width: 22px; height: 22px; accent-color: var(--accion); }
+
+/* Estado de algo (versión, solicitud, preventa): texto con contorno, nunca solo color. */
+.estado-gestion {
+  display: inline-flex; align-items: center; min-height: 28px; padding: 2px 10px; border-radius: var(--radio-sm);
+  border: 1.5px solid var(--borde-control); font-size: var(--t-13); font-weight: 700; white-space: nowrap; color: var(--texto);
+}
+.estado-gestion.vigente-gestion { border-color: var(--accion); box-shadow: var(--hundido-sm); }
+.estado-gestion.vigente-gestion::before { content: ''; width: 8px; height: 8px; border-radius: 50%; background: var(--oro-oscuro); margin-right: 6px; }
+.estado-gestion.atencion-gestion { border-color: var(--aviso); color: var(--aviso); background: var(--aviso-fondo); }
+
+/* Regla de precio: tarjeta hundida dentro del bloque. */
+.regla-gestion { min-width: 0; border: 1.5px solid var(--borde-control); border-radius: var(--radio-lg); padding: 14px; display: flex; flex-direction: column; gap: var(--e-3); box-shadow: var(--hundido-sm); }
+.regla-gestion > legend { font-weight: 700; font-family: var(--fuente-titulo); padding: 0 6px; }
+
+.resumen-gestion { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 13rem), 1fr)); gap: var(--e-3); margin: 0; }
+.resumen-gestion div { border-radius: var(--radio); box-shadow: var(--hundido-sm); padding: 10px 12px; border: 1px solid var(--canal); }
+.resumen-gestion dt { font-size: var(--t-13); color: var(--texto-2); }
+.resumen-gestion dd { margin: 2px 0 0; font-weight: 700; font-variant-numeric: tabular-nums; }
+
+.aviso-gestion { background: var(--aviso-fondo); color: var(--aviso); border-left: 4px solid var(--aviso); }
+
+/* Lista de asientos bloqueados para desbloquear. */
+.bloqueados-gestion { display: flex; flex-wrap: wrap; gap: 0 var(--e-4); }
+
+@media (min-width: 900px) {
+  .dos-columnas-gestion { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); gap: var(--e-5); align-items: start; }
+}
+.tabla-gestion tbody th ul { font-weight: 400; margin: 6px 0 0; padding-left: 18px; }

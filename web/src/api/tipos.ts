@@ -355,6 +355,206 @@ export interface ResultadoSincronizacion {
 }
 
 /** Respuesta de cada operacion, por "METODO /ruta" (las mismas claves que acceso.ts). */
+// --- Gestión (T-045; E07 §5, §12 a §14). Las formas que E07 no fija son las de las vistas del
+// servidor (dudas 70 y 79 de la verificadora): las columnas de E06 con sus nombres. ---------------
+
+/** `GET /admin/tipos-entrada` (E07 §13; E06 §4). */
+export interface TipoEntradaAdmin {
+  codigo: string
+  abreviatura: string
+  nombre: string
+  descuento_pct: string
+  requiere_documento: boolean
+  documento_texto: string | null
+  revendible: boolean
+  activo: boolean
+}
+
+export interface VersionResumen {
+  id: string
+  numero: number
+  estado: 'borrador' | 'pendiente_aprobacion' | 'aprobada' | 'rechazada'
+  nota: string
+  tope_descuento_pct: string
+  vigente_desde: string | null
+  vigente_hasta: string | null
+  basada_en_id: string | null
+  creado_en: string
+}
+
+export interface PrecioBase {
+  sede_id: string
+  formato: '2D' | '3D'
+  clase_precio: 'regular' | 'prime'
+  monto: Soles
+  piso: Soles
+  techo: Soles
+}
+
+/** E09 §2.2. Las ocupaciones llegan como número (`0.4`); se envían como texto. */
+export interface CondicionesRegla {
+  dias_semana: number[] | null
+  hora_desde: string | null
+  hora_hasta: string | null
+  ocupacion_actual_min: number | string | null
+  ocupacion_actual_max: number | string | null
+  ocupacion_esperada_min: number | string | null
+  ocupacion_esperada_max: number | string | null
+  sede_ids: string[] | null
+  formatos: string[] | null
+  clases_precio: string[] | null
+}
+
+export interface ReglaPrecio {
+  /** Sin id: regla nueva (el servidor le da uno). */
+  id?: string
+  nombre: string
+  prioridad: number
+  ajuste_pct: string
+  activa: boolean
+  condiciones: Partial<CondicionesRegla>
+}
+
+/** E07 §13.1 */
+export interface VersionPrecios extends VersionResumen {
+  precios_base: PrecioBase[]
+  reglas: ReglaPrecio[]
+}
+
+/** E07 §13.2 */
+export interface SimulacionPrecios {
+  semana_inicio: string
+  funciones_evaluadas: number
+  resumen: {
+    precio_adulto_promedio_actual: Soles | null
+    precio_adulto_promedio_nuevo: Soles | null
+    ingreso_esperado_actual: Soles
+    ingreso_esperado_nuevo: Soles
+  }
+  errores: { funcion_id: string; clase_precio: string; tipo_entrada: string | null; motivo: string }[]
+  requiere_aprobacion: boolean
+  cambios_grandes: { tipo: string; nombre?: string; cambio_pct: string; [clave: string]: unknown }[]
+  detalle: {
+    funcion_id: string
+    clase_precio: string
+    precio_adulto_actual: Soles | null
+    precio_adulto_nuevo: Soles | null
+    reglas_aplicadas: string[]
+    tope_aplicado: boolean
+    limite_aplicado: 'piso' | 'techo' | null
+  }[]
+}
+
+/** `202 REQUIERE_APROBACION` (E07 §13, §14): no es un error. */
+export interface RequiereAprobacion {
+  codigo: 'REQUIERE_APROBACION'
+  solicitud_aprobacion_id: string
+  cortesia_id?: string
+}
+
+/** `GET /admin/parametros` (E06 §2). */
+export interface ParametroAdmin {
+  clave: string
+  valor: unknown
+  minimo: number | null
+  maximo: number | null
+  descripcion: string
+}
+
+/** `GET /admin/aprobaciones` (E07 §13). `resumen` lo arma el módulo que pidió la aprobación. */
+export interface SolicitudAprobacion {
+  id: string
+  tipo: 'cambio_precio' | 'cortesia_masiva' | string
+  referencia_id: string
+  solicitante: { id: string }
+  resumen: Record<string, unknown>
+  estado: 'pendiente' | 'aprobada' | 'rechazada' | 'cancelada'
+  aprobador: { id: string } | null
+  comentario: string | null
+  creado_en: string
+  resuelta_en: string | null
+}
+
+/** E07 §5 (columnas de E06 §6). */
+export interface PreventaAdmin {
+  id: string
+  pelicula_id: string
+  nombre: string
+  inicia_en: string
+  ritmo_admision_por_min: number
+  max_activos: number | null
+  max_asientos_por_compra: number
+  max_asientos_por_cuenta: number
+  estado: 'programada' | 'abierta' | 'agotada' | 'cerrada'
+  ambito: string
+  funcion_ids: string[]
+  creado_en: string
+  cerrada_en: string | null
+}
+
+export interface SedeAdmin extends Sede {
+  zona_precio: string
+  activa: boolean
+}
+
+export interface SalaAdmin {
+  id: string
+  sede_id: string
+  numero: number
+  tipo: 'regular' | '3d' | 'prime'
+  capacidad: number
+  activa: boolean
+}
+
+export interface PeliculaAdmin extends Pelicula {
+  popularidad_estimada: string
+  activa: boolean
+}
+
+/** `GET /admin/funciones` (E07 §12). */
+export interface FuncionAdmin {
+  id: string
+  pelicula_id: string
+  titulo: string
+  sede_id: string
+  sala_id: string
+  sala_numero: number
+  formato: '2D' | '3D'
+  idioma: string
+  inicia_en: string
+  termina_en: string
+  ocupa_sala_hasta: string
+  venta_desde: string
+  estado: string
+  capacidad: number
+  reprogramada_desde_id: string | null
+}
+
+export interface CancelacionFuncion {
+  funcion_id: string
+  estado: 'cancelada'
+  compras_afectadas: number
+}
+
+export interface CambioBloqueo {
+  funcion_id: string
+  asientos: { asiento_id: string; estado: string; version: number }[]
+}
+
+/** E07 §14 (columnas de E06 §9, con `items` y `entradas`). */
+export interface Cortesia {
+  id: string
+  estado: 'pendiente_aprobacion' | 'emitida' | 'rechazada'
+  motivo: string
+  cantidad: number
+  destinatario_correo: string | null
+  solicitante_id: string
+  creado_en: string
+  emitida_en: string | null
+  items: { funcion_id: string; asiento_ids: string[] }[]
+  entradas: Entrada[]
+}
+
 export interface Respuestas {
   'GET /api/v1/yo': Cuenta
   'POST /api/v1/autenticacion/codigos': Record<string, never>
@@ -419,4 +619,42 @@ export interface Respuestas {
   'POST /api/v1/ingreso/validaciones': ResultadoValidacion
   'POST /api/v1/ingreso/sincronizaciones': ResultadoSincronizacion
   'POST /api/v1/ingreso/latidos': undefined
+  // Gestión (T-045)
+  'GET /api/v1/admin/tipos-entrada': Lista<TipoEntradaAdmin>
+  'POST /api/v1/admin/tipos-entrada': TipoEntradaAdmin
+  'PUT /api/v1/admin/tipos-entrada/{codigo}': TipoEntradaAdmin
+  'GET /api/v1/admin/versiones-precios': Lista<VersionResumen> & { vigente_id: string | null }
+  'POST /api/v1/admin/versiones-precios': VersionPrecios
+  'GET /api/v1/admin/versiones-precios/{version_id}': VersionPrecios
+  'PUT /api/v1/admin/versiones-precios/{version_id}': VersionPrecios
+  'POST /api/v1/admin/versiones-precios/{version_id}/simulacion': SimulacionPrecios
+  // 200 versión `aprobada` o 202 REQUIERE_APROBACION (E09 §2.6).
+  'POST /api/v1/admin/versiones-precios/{version_id}/publicacion': VersionPrecios | RequiereAprobacion
+  'GET /api/v1/admin/parametros': Lista<ParametroAdmin>
+  'PUT /api/v1/admin/parametros/{clave}': ParametroAdmin
+  'GET /api/v1/admin/aprobaciones': Lista<SolicitudAprobacion>
+  'POST /api/v1/admin/aprobaciones/{solicitud_id}/aprobacion': SolicitudAprobacion
+  'POST /api/v1/admin/aprobaciones/{solicitud_id}/rechazo': SolicitudAprobacion
+  'GET /api/v1/admin/preventas': Lista<PreventaAdmin>
+  'POST /api/v1/admin/preventas': PreventaAdmin
+  'PATCH /api/v1/admin/preventas/{preventa_id}': PreventaAdmin
+  'PUT /api/v1/admin/preventas/{preventa_id}/ritmo': PreventaAdmin
+  'POST /api/v1/admin/preventas/{preventa_id}/cierre': PreventaAdmin
+  'GET /api/v1/admin/sedes': Lista<SedeAdmin>
+  'GET /api/v1/admin/peliculas': Lista<PeliculaAdmin>
+  'POST /api/v1/admin/peliculas': PeliculaAdmin
+  'PATCH /api/v1/admin/peliculas/{pelicula_id}': PeliculaAdmin
+  'GET /api/v1/admin/salas': Lista<SalaAdmin>
+  'POST /api/v1/admin/salas': SalaAdmin
+  'PATCH /api/v1/admin/salas/{sala_id}': SalaAdmin
+  'GET /api/v1/admin/funciones': Lista<FuncionAdmin>
+  'POST /api/v1/admin/funciones': FuncionAdmin
+  'PATCH /api/v1/admin/funciones/{funcion_id}': FuncionAdmin
+  'POST /api/v1/admin/funciones/{funcion_id}/cancelacion': CancelacionFuncion
+  'POST /api/v1/admin/funciones/{funcion_id}/reprogramacion': FuncionAdmin
+  'POST /api/v1/admin/funciones/{funcion_id}/bloqueos': CambioBloqueo
+  'DELETE /api/v1/admin/funciones/{funcion_id}/bloqueos': CambioBloqueo
+  // 201 cortesía `emitida` o 202 REQUIERE_APROBACION con `cortesia_id` (E07 §14).
+  'POST /api/v1/admin/cortesias': Cortesia | RequiereAprobacion
+  'GET /api/v1/admin/cortesias': Lista<Cortesia>
 }

@@ -5,6 +5,7 @@ import { Link } from 'react-router'
 
 import { MarcoPersonal } from '../../componentes/personal/Marco'
 import { Titulo } from '../../componentes/Titulo'
+import { PANTALLAS_GESTION } from './comun/pantallas'
 
 export function PortadaGestion() {
   return (
@@ -14,13 +15,18 @@ export function PortadaGestion() {
         <nav aria-labelledby="titulo-pantallas">
           <h2 id="titulo-pantallas">Pantallas</h2>
           <ul className="lista-gestion">
-            <li>
-              <Link to="/gestion/aforo">Aforo</Link>
-              <span className="meta"> · personas dentro de cada sala en vivo, alertas y estado de los lectores de la puerta</span>
-            </li>
+            {PANTALLAS_GESTION.map((p) => (
+              <li key={p.ruta}>
+                <Link to={`/gestion/${p.ruta}`}>{p.nombre}</Link>
+                <span className="meta"> · {p.descripcion}</span>
+              </li>
+            ))}
           </ul>
         </nav>
-        <p className="meta">Las demás pantallas de gestión (catálogo, precios, finanzas, reportes…) todavía no están disponibles.</p>
+        <p className="meta">
+          Cada pantalla muestra solo lo que tu rol puede hacer. El panel, la conciliación, los reportes, la auditoría, el
+          personal, las alertas antifraude y los reclamos todavía no están disponibles.
+        </p>
       </div>
     </MarcoPersonal>
   )

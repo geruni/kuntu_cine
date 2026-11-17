@@ -173,8 +173,9 @@ async def test_pase_venta_y_taquilla(sistema: Sistema) -> None:
     )
     r = await _apartar(cajero, f["fn_normal"], [m.json()["asientos"][0]["id"]])
     assert r.json()["codigo"] == "TURNO_CAJA_REQUERIDO"
-    gerente = await sistema.personal("gerente1@prueba.kuntur")
-    assert (await gerente.get(f"/funciones/{f['fn_normal']}/mapa")).json()["codigo"] == (
+    # Gerencia ve el mapa desde T-045 (cortesia.emitir, duda 299); finanzas no vende ni bloquea.
+    finanzas = await sistema.personal("finanzas@prueba.kuntur")
+    assert (await finanzas.get(f"/funciones/{f['fn_normal']}/mapa")).json()["codigo"] == (
         "SIN_PERMISO"
     )
 

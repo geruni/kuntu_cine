@@ -5,6 +5,7 @@ crean en la **misma transaccion** (E06 §3). Esos modulos estan por encima de ``
 (E03 §4): se registran con ``registrar_al_crear_funciones`` desde ``principal`` (duda 50).
 """
 
+import uuid
 from collections.abc import Awaitable, Callable, Sequence
 from dataclasses import dataclass, replace
 from datetime import date, datetime, time, timedelta
@@ -17,13 +18,14 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from kuntur.auditoria.fachada import Actor, registrar
 from kuntur.catalogo import dominio, repositorio
-from kuntur.cuentas.fachada import Usuario, exigir_sede
+from kuntur.cuentas.fachada import Usuario, alcance_de, exigir_permiso, exigir_sede
 from kuntur.parametros import fachada as parametros
 from kuntur.plataforma import outbox
 from kuntur.plataforma.errores import ErrorDeNegocio
 from kuntur.plataforma.reloj import en_lima
 
 PERMISO_CATALOGO = "catalogo.administrar"
+PERMISO_PREVENTAS = "preventa.administrar"
 
 
 @dataclass(frozen=True)
@@ -404,8 +406,15 @@ async def listar_funciones(
 ) -> list[dict[str, Any]]:
     if sede_id is None:
         sede_id = usuario.sede_id
-    exigir_sede(usuario, PERMISO_CATALOGO, sede_id)
-    assert sede_id is not None  # noqa: S101  (exigir_sede no deja pasar None con alcance sede)
+    # Quien no administra el catalogo puede leer con preventa.administrar (duda 298).
+    permiso = (
+        PERMISO_CATALOGO
+        if usuario.es_cliente or alcance_de(usuario, PERMISO_CATALOGO) is not None
+        else PERMISO_PREVENTAS
+    )
+    exigir_permiso(usuario, permiso, sede_id)
+    if sede_id is None:
+        raise _validacion("sede_id", "Indica la sede.")
     desde, hasta = _dia_lima(fecha)
     return [
         vista_funcion(f) for f in await repositorio.funciones_de_sede(sesion, sede_id, desde, hasta)
@@ -797,13 +806,23 @@ class SedeSemilla:
     salas: tuple[tuple[int, str], ...]  # (numero, tipo)
 
 
+# Espacio de nombres fijo para los ids de las sedes de la semilla (duda 301).
+_ESPACIO_SEDES = UUID("6f1c2b0e-4d0a-5c3e-9b7a-6b75756e7475")
+
+
+def id_de_sede_semilla(codigo: str) -> UUID:
+    """El id de una sede de la semilla sale de su codigo: un reinicio de prueba no lo cambia, y la
+    micro-cache del proxy (`GET /sedes`, 300 s) no entrega ids que ya no existen (duda 301)."""
+    return uuid.uuid5(_ESPACIO_SEDES, codigo)
+
+
 async def sembrar_sedes(sesion: AsyncSession, sedes: Sequence[SedeSemilla]) -> dict[str, UUID]:
     """Sedes con sus salas y la distribucion estandar de asientos (V03 §3.1, §3.2)."""
     ids: dict[str, UUID] = {}
     salas: list[dict[str, Any]] = []
     asientos: list[dict[str, Any]] = []
     for s in sedes:
-        ids[s.codigo] = uuid6.uuid7()
+        ids[s.codigo] = id_de_sede_semilla(s.codigo)
         await repositorio.insertar_sede(
             sesion,
             {
