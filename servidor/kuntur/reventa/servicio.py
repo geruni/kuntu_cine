@@ -116,6 +116,11 @@ async def de_funcion(sesion: AsyncSession, funcion_id: UUID, ahora: datetime) ->
     return {"items": await _vistas(sesion, ofertas, ahora)}
 
 
+async def ofertas_publicadas_desde(sesion: AsyncSession, cuenta_id: UUID, desde: datetime) -> int:
+    """Fuente de R6 para antifraude (E03 §7.3; T-043)."""
+    return await repositorio.publicadas_desde(sesion, cuenta_id, desde)
+
+
 async def ofertas_de_entradas(
     sesion: AsyncSession, entrada_ids: Sequence[UUID]
 ) -> dict[UUID, UUID]:

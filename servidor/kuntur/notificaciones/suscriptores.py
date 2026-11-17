@@ -6,8 +6,8 @@ reloj). El ``tipo`` de cada notificacion es el nombre del evento que la origino 
 
 ``funcion.cancelada`` no tiene suscriptor aqui: el aviso a cada comprador lo pide ``compras`` con
 ``avisar_funcion_cancelada``, en la misma transaccion en que crea su opcion (T-041, duda 250). Lo
-que todavia no se publica tampoco tiene suscriptor: ``reclamo.registrado`` (T-047),
-``cuenta.eliminada`` y ``antifraude.alerta_creada`` (T-043).
+que todavia no se publica tampoco tiene suscriptor: ``reclamo.registrado`` (T-047) y
+``cuenta.eliminada``.
 """
 
 from datetime import datetime
@@ -116,6 +116,12 @@ MENSAJES: dict[str, tuple[str, str, str | None]] = {
     "reembolso.requiere_revision": (
         "Reembolso para revisar",
         "Un reembolso no se pudo completar en la pasarela y requiere revisión manual.",
+        None,
+    ),
+    # E08 §2: bandeja de admin_ti, sin correo. Sin la cuenta: la ve en la lista de alertas.
+    "antifraude.alerta_creada": (
+        "Alerta antifraude",
+        "Se creó una alerta antifraude ({regla}). Revísala en Alertas antifraude.",
         None,
     ),
     "comprobante.rechazado": (
@@ -326,6 +332,16 @@ async def diferencia_de_caja(sesion: AsyncSession, evento: Evento) -> None:
     )  # fmt: skip
 
 
+async def alerta_antifraude(sesion: AsyncSession, evento: Evento) -> None:
+    """E08 §1.2: bandeja a todos los ``admin_ti`` (E08 §2: sin correo). Idempotente por
+    ``evento.id``, como las demas de rol."""
+    titulo, cuerpo, _ = _texto(evento.tipo, regla=str(evento.datos.get("regla")))
+    await servicio.notificar_rol(
+        sesion, "admin_ti", evento.tipo, titulo, cuerpo,
+        _ids(evento.datos, "alerta_id", "regla"), str(evento.id), evento.creado_en,
+    )  # fmt: skip
+
+
 def porcentaje(dentro: int, capacidad: int) -> int:
     """Entero hacia abajo: 54 de 60 es 90 (E08 §3.2 ``aforo.alerta``)."""
     return 0 if capacidad <= 0 else (dentro * 100) // capacidad
@@ -388,6 +404,7 @@ SUSCRIPTORES = {
     "oferta.expirada": oferta,
     "oferta.retirada": oferta,
     "reembolso.completado": reembolso_completado,
+    "antifraude.alerta_creada": alerta_antifraude,
 }
 
 

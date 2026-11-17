@@ -1,5 +1,7 @@
 // Generado por guiones/generar_api.mjs desde docs/api/openapi.json. No se edita a mano.
 export const ACCESO = {
+  'GET /api/v1/admin/alertas-antifraude': 'permiso:antifraude.ver',
+  'POST /api/v1/admin/alertas-antifraude/{alerta_id}/revision': 'permiso:antifraude.ver',
   'GET /api/v1/admin/aprobaciones': 'permiso:aprobacion.resolver',
   'POST /api/v1/admin/aprobaciones/{solicitud_id}/aprobacion': 'permiso:aprobacion.resolver',
   'POST /api/v1/admin/aprobaciones/{solicitud_id}/rechazo': 'permiso:aprobacion.resolver',

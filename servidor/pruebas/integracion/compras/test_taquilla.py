@@ -5,6 +5,8 @@ import asyncio
 import uuid
 from typing import Any
 
+import pytest
+
 from pruebas.integracion.compras.test_compras import _sin_violaciones, _uno
 from pruebas.integracion.cuentas.conftest import Navegador, Sistema
 from pruebas.integracion.pagos.conftest import Simulador
@@ -62,6 +64,7 @@ async def _efectivo(
     )
 
 
+@pytest.mark.usefixtures("sin_limites_de_peticiones")
 async def test_turno_completo_con_venta_regularizacion_reembolso_y_cierre(
     sistema: Sistema, simulador: Simulador
 ) -> None:

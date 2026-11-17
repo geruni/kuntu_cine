@@ -37,6 +37,7 @@ from webauthn.helpers.structs import (
 
 from kuntur.cuentas import repositorio
 from kuntur.cuentas.servicio import Entorno, SesionNueva, crear_sesion
+from kuntur.cuentas.vigilancia import vigilancia
 from kuntur.plataforma.errores import ErrorDeNegocio
 from kuntur.plataforma.reloj import en_lima
 
@@ -242,9 +243,15 @@ async def acceder(
             "CODIGO_INVALIDO", "No se pudo verificar la llave de acceso."
         ) from None
     ahora = entorno.reloj.ahora()
-    if fila.estado != "activa" or (
-        fila.bloqueada_hasta is not None and fila.bloqueada_hasta > ahora
+    if (
+        fila.estado != "activa"
+        or (fila.bloqueada_hasta is not None and fila.bloqueada_hasta > ahora)
+        or (
+            fila.correo is not None
+            and await vigilancia().acceso_bloqueado(sesion, fila.correo, ahora)
+        )
     ):
+        # R1 bloquea el correo: tambien la llave de esa cuenta (sus fallos no cuentan, duda 282).
         raise ErrorDeNegocio("CUENTA_BLOQUEADA")
     # Contador de firmas: si otra peticion lo movio entre la lectura y aqui, no se acepta.
     actualizado = await repositorio.actualizar_contador(

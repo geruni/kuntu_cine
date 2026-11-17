@@ -43,6 +43,7 @@ from kuntur.compras.flujo import (
     registrar_resumen_funciones,
     vista_de,
 )
+from kuntur.compras.servicio import completadas_desde, rechazos_de_cuenta
 from kuntur.compras.trabajos import (
     conciliar_pagos,
     expirar_apartados,
@@ -62,6 +63,7 @@ __all__ = [
     "autorizador_compra",
     "cancelacion",
     "codigos_de",
+    "completadas_desde",
     "completar_compra",
     "compras_para_cuadre",
     "conciliar_pagos",
@@ -79,6 +81,7 @@ __all__ = [
     "procesar_resultado_pago",
     "puede_cambiarse_a",
     "receptor_de_pagos",
+    "rechazos_de_cuenta",
     "registrar_finalizador",
     "registrar_resumen_funciones",
     "registrar_retiro_reventa",

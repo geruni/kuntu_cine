@@ -22,11 +22,15 @@ from collections.abc import Awaitable, Callable, Sequence
 from dataclasses import dataclass, field
 from datetime import datetime, time, timedelta
 from typing import Any
+from uuid import UUID
 from zoneinfo import ZoneInfo
 
 import structlog
 from sqlalchemy import text
+from sqlalchemy.ext.asyncio import AsyncSession
 
+from kuntur.antifraude import eventos as eventos_antifraude
+from kuntur.antifraude import fachada as antifraude
 from kuntur.aprobaciones import fachada as aprobaciones
 from kuntur.auditoria import fachada as auditoria
 from kuntur.cartelera import fachada as cartelera
@@ -236,6 +240,10 @@ def trabajos_del_sistema() -> list[Trabajo]:
     ]
 
 
+async def _entradas_vivas(sesion: AsyncSession, cuenta_id: UUID, funcion_id: UUID) -> int:
+    return await entradas.vivas_de_cuenta(sesion, cuenta_id, [funcion_id])
+
+
 def crear_contexto(config: Config) -> ContextoTrabajo:
     bd = BaseDatos(
         config.bd_url.get_secret_value(), tamano=CONEXIONES, desborde=CONEXIONES_DESBORDE
@@ -291,6 +299,15 @@ def crear_contexto(config: Config) -> ContextoTrabajo:
     reventa.registrar_resumen_funciones(cartelera.resumenes)
     # T-041: la cancelacion (suscriptor de funcion.cancelada) tambien corre aqui.
     compras.registrar_retiro_reventa(reventa.retirar_de_funcion)
+    # T-043: los suscriptores de antifraude (R2 a R6) corren aqui; leen con las mismas fuentes.
+    antifraude.configurar(antifraude.crear_entorno(bd, cliente_redis, reloj, config.llave_indice()))
+    antifraude.registrar_fuentes(
+        rechazos_pago=compras.rechazos_de_cuenta,
+        compras_completadas=compras.completadas_desde,
+        entradas_vivas=_entradas_vivas,
+        ofertas_publicadas=reventa.ofertas_publicadas_desde,
+    )
+    eventos_antifraude.registrar()
     compras.configurar_cancelacion(
         compras.Entorno(
             bd=bd,

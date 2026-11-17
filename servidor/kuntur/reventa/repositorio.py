@@ -141,6 +141,21 @@ async def cerrar(
     return bool(getattr(r, "rowcount", 0))
 
 
+async def publicadas_desde(sesion: AsyncSession, cuenta_id: UUID, desde: datetime) -> int:
+    """Ofertas publicadas por la cuenta despues de ``desde``, sigan publicadas o no (R6)."""
+    return int(
+        (
+            await sesion.execute(
+                text(
+                    "SELECT count(*) FROM oferta_reventa "
+                    "WHERE vendedor_cuenta_id = :c AND publicada_en > :desde"
+                ),
+                {"c": cuenta_id, "desde": desde},
+            )
+        ).scalar_one()
+    )
+
+
 async def de_vendedor(sesion: AsyncSession, cuenta_id: UUID) -> list[Row[Any]]:
     filas = await sesion.execute(
         text(

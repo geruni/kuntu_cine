@@ -14,6 +14,7 @@ from kuntur.cuentas.acceso import (
     SesionCualquiera,
     borrar_cookies,
     entorno_de,
+    origen_de,
     poner_sesion,
     requiere,
 )
@@ -33,6 +34,7 @@ from kuntur.cuentas.esquemas import (
     PedidoTotp,
     PedidoVacio,
 )
+from kuntur.cuentas.vigilancia import vigilancia
 from kuntur.plataforma.bd import SesionBD
 from kuntur.plataforma.errores import ErrorDeNegocio
 
@@ -45,6 +47,10 @@ Administrador = Annotated[Usuario, Depends(requiere("personal.administrar"))]
 
 @router.post("/autenticacion/codigos", status_code=202, openapi_extra=PUBLICA)
 async def pedir_codigo(pedido: PedidoCodigo, request: Request, sesion: SesionBD) -> dict[str, Any]:
+    # E09 §13: 3 por correo cada 10 min y 10 por origen cada hora (antifraude, E03 §7.3). El
+    # correo primero: un correo ya agotado no gasta el cupo del origen.
+    await vigilancia().limitar(sesion, "codigo_correo", pedido.correo)
+    await vigilancia().limitar(sesion, "codigo_origen", origen_de(request))
     await servicio.pedir_codigo(entorno_de(request), sesion, pedido.correo)
     return {}
 

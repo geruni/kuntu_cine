@@ -58,3 +58,19 @@ def url_bd_app(_postgres: tuple[str, str]) -> str:
 def url_redis() -> Iterator[str]:
     with RedisContainer("redis:7") as r:
         yield f"redis://{r.get_container_host_ip()}:{r.get_exposed_port(6379)}/0"
+
+
+@pytest.fixture
+def sin_limites_de_peticiones(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Quita los limites de peticiones de E09 §13 (por cuenta, por correo, por ruta) para las
+    pruebas que disparan rafagas de una cuenta midiendo otra cosa: carreras de 10 o 20 peticiones
+    a la vez, la secuencia de un cajero, varios codigos para un correo. R1 a R6 siguen activos.
+    Los limites se prueban en ``compras/test_antifraude.py`` y en la aceptacion (T-043)."""
+    from kuntur.antifraude.dominio import Decision
+    from kuntur.antifraude.limites import Limitador
+
+    async def permitir(*_: object, **__: object) -> Decision:
+        return Decision(True)
+
+    monkeypatch.setattr(Limitador, "ventana", permitir)
+    monkeypatch.setattr(Limitador, "cubeta", permitir)

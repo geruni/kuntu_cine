@@ -71,6 +71,7 @@ __all__ = [
     "misma_peticion",
     "pagar_en_taquilla",
     "procesar_reembolsos",
+    "rechazados_de_compras",
     "reembolso",
     "reembolsos",
     "reembolsos_de_compra",
@@ -129,6 +130,17 @@ async def intentos_en_proceso_antes_de(
 
 async def intentos_de_compra(sesion: AsyncSession, compra_id: UUID) -> list[IntentoPago]:
     return await repositorio.de_compra(sesion, compra_id)
+
+
+async def rechazados_de_compras(
+    sesion: AsyncSession, compra_ids: list[UUID], desde: datetime
+) -> list[tuple[bytes, datetime]]:
+    """(huella_peticion, resuelto_en) de los intentos rechazados despues de ``desde`` (R2 y R5 de
+    antifraude, por medio de compras)."""
+    if not compra_ids:
+        return []
+    filas = await repositorio.rechazados_de_compras(sesion, compra_ids, desde)
+    return [(bytes(f.huella_peticion), f.resuelto_en) for f in filas]
 
 
 async def reembolsos_de_compra(sesion: AsyncSession, compra_id: UUID) -> list[Reembolso]:

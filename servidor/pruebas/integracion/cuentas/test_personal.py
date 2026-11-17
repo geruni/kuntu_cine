@@ -4,6 +4,7 @@ import time
 import uuid
 from typing import Any
 
+import pytest
 from sqlalchemy import text
 
 from kuntur.cuentas import totp
@@ -128,6 +129,7 @@ async def test_restablecer_mfa_revoca_y_obliga_a_enrolar(sistema: Sistema) -> No
 # --- CA-RF-ADM-01-2, 3 -------------------------------------------------------------------
 
 
+@pytest.mark.usefixtures("sin_limites_de_peticiones")
 async def test_crear_personal_valida_rol_sede_y_contrasena(sistema: Sistema) -> None:
     admin = await _con_mfa(sistema, ADMIN)
     for rol in ("cajero", "personal_ingreso", "supervisor_sede", "operaciones"):

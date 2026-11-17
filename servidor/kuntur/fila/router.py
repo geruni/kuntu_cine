@@ -6,6 +6,7 @@ from uuid import UUID
 from fastapi import APIRouter, Depends, Request, Response
 from pydantic import AwareDatetime, Field
 
+from kuntur.antifraude import fachada as antifraude
 from kuntur.cuentas.fachada import PUBLICA, Cliente, Usuario, requiere
 from kuntur.fila import preventas, servicio
 from kuntur.plataforma.bd import SesionBD
@@ -26,6 +27,8 @@ def _contexto(request: Request) -> tuple[Any, Any]:
 async def pedir_turno(
     ambito: str, usuario: Cliente, request: Request, sesion: SesionBD
 ) -> dict[str, Any]:
+    # E09 §13: 6 por cuenta por minuto (antes de tocar la fila).
+    await antifraude.verificar_limite("turno", usuario.cuenta_id)
     redis, ahora = _contexto(request)
     return await servicio.unirse(sesion, redis, ambito, usuario.cuenta_id, ahora)
 

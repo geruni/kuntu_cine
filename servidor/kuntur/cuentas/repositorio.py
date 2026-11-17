@@ -589,7 +589,8 @@ async def credencial_para_acceso(sesion: AsyncSession, credencial_id: bytes) -> 
         await sesion.execute(
             text(
                 "SELECT p.id, p.cuenta_id, p.clave_publica, p.contador, c.estado, "
-                "c.bloqueada_hasta FROM credencial_passkey p JOIN cuenta c ON c.id = p.cuenta_id "
+                "c.bloqueada_hasta, c.correo::text AS correo "
+                "FROM credencial_passkey p JOIN cuenta c ON c.id = p.cuenta_id "
                 "WHERE p.credencial_id = :cred AND c.tipo = 'cliente' AND c.estado <> 'eliminada'"
             ),
             {"cred": credencial_id},

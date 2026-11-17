@@ -27,6 +27,7 @@ from kuntur.cuentas.acceso import (
 )
 from kuntur.cuentas.dominio import Usuario, normalizar_correo
 from kuntur.cuentas.servicio import Entorno, EnviadorCodigo
+from kuntur.cuentas.vigilancia import Vigilancia, registrar_vigilancia
 from kuntur.plataforma.bd import BaseDatos
 from kuntur.plataforma.config import Config
 from kuntur.plataforma.cripto import Cifrador, Firmador, iguales
@@ -41,6 +42,7 @@ __all__ = [
     "EnviadorCodigo",
     "SesionCualquiera",
     "Usuario",
+    "Vigilancia",
     "alcance_de",
     "anotar_rutas",
     "asegurar_clientes",
@@ -56,6 +58,7 @@ __all__ = [
     "identificar_vivo",
     "ids_de_cuentas",
     "normalizar_correo",
+    "registrar_vigilancia",
     "requiere",
     "sesion_de_personal",
     "sesiones_de_clientes",

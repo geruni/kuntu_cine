@@ -2,11 +2,17 @@
 
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
+from typing import Any
+from uuid import UUID
 
 import structlog
 from fastapi import Depends, FastAPI
+from sqlalchemy.ext.asyncio import AsyncSession
 from starlette.types import ASGIApp, Receive, Scope, Send
 
+from kuntur.antifraude import eventos as eventos_antifraude
+from kuntur.antifraude import fachada as antifraude
+from kuntur.antifraude.router import router as router_antifraude
 from kuntur.aprobaciones import fachada as aprobaciones
 from kuntur.aprobaciones.router import router as router_aprobaciones
 from kuntur.caja import fachada as caja
@@ -86,6 +92,24 @@ def _registrar_reventa() -> None:
     compras.registrar_retiro_reventa(reventa.retirar_de_funcion)
 
 
+def _registrar_antifraude(config: Config, bd: BaseDatos, redis: Any, reloj: Reloj) -> None:
+    """T-043 (E03 §7.3): antifraude (N2) lee los hechos de R2 a R6 de los modulos de encima, y
+    cuentas (N1) le pide R1 y los limites por cuenta y por correo sin importarlo."""
+    antifraude.configurar(antifraude.crear_entorno(bd, redis, reloj, config.llave_indice()))
+    antifraude.registrar_fuentes(
+        rechazos_pago=compras.rechazos_de_cuenta,
+        compras_completadas=compras.completadas_desde,
+        entradas_vivas=_entradas_vivas,
+        ofertas_publicadas=reventa.ofertas_publicadas_desde,
+    )
+    eventos_antifraude.registrar()
+    cuentas.registrar_vigilancia(antifraude.VigilanciaAntifraude())
+
+
+async def _entradas_vivas(sesion: AsyncSession, cuenta_id: UUID, funcion_id: UUID) -> int:
+    return await entradas.vivas_de_cuenta(sesion, cuenta_id, [funcion_id])
+
+
 def crear_app(config: Config | None = None) -> FastAPI:
     config = config or obtener_config()
     registros.configurar(proceso=config.proceso, entorno=config.entorno)
@@ -127,6 +151,7 @@ def crear_app(config: Config | None = None) -> FastAPI:
     entradas.registrar_codigos_compra(compras.codigos_de)
     compras.registrar_resumen_funciones(cartelera.resumenes)
     _registrar_reventa()
+    _registrar_antifraude(config, bd, cliente_redis, reloj)
     canal_vivo.configurar_acceso(
         cuentas.identificar_vivo,
         {
@@ -242,6 +267,7 @@ def crear_app(config: Config | None = None) -> FastAPI:
     app.include_router(router_reventa, prefix=PREFIJO_API)
     app.include_router(router_inventario, prefix=PREFIJO_API)
     app.include_router(router_cortesias, prefix=PREFIJO_API)
+    app.include_router(router_antifraude, prefix=PREFIJO_API)
     # parametros esta por debajo de cuentas (E03 §4): el permiso se lo pone principal (duda 17).
     app.include_router(
         router_parametros,
