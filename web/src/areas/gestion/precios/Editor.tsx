@@ -249,7 +249,7 @@ function Editor({ inicial, sedes }: { inicial: VersionPrecios; sedes: Sede[] }) 
           Precio adulto por sede, formato y clase de asiento, con el piso y el techo que ninguna regla puede pasar. Montos
           en soles, múltiplos de 0.50.
         </p>
-        <div className="desplazable-gestion" tabIndex={0} role="region" aria-labelledby="titulo-base">
+        <div className="desplazable-gestion" tabIndex={0} role="region" aria-label="Tabla de precios base">
           <table className="tabla-gestion">
             <thead>
               <tr>

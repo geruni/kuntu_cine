@@ -85,7 +85,7 @@ function Contenido({ versiones, vigenteId }: { versiones: VersionResumen[]; vige
             <p>Crea la primera con "Nueva versión": sin una versión publicada no se vende ninguna función.</p>
           </Vacio>
         ) : (
-          <div className="desplazable-gestion" tabIndex={0} role="region" aria-labelledby="titulo-versiones">
+          <div className="desplazable-gestion" tabIndex={0} role="region" aria-label="Tabla de versiones">
             <table className="tabla-gestion">
               <thead>
                 <tr>

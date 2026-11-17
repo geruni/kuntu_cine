@@ -118,7 +118,7 @@ export default function Aprobaciones() {
         ) : (
           <section className="bloque-gestion" aria-labelledby="titulo-solicitudes">
             <h2 id="titulo-solicitudes">{filtro === 'pendiente' ? 'Por resolver' : 'Solicitudes'}</h2>
-            <div className="desplazable-gestion" tabIndex={0} role="region" aria-labelledby="titulo-solicitudes">
+            <div className="desplazable-gestion" tabIndex={0} role="region" aria-label="Tabla de solicitudes">
               <table className="tabla-gestion">
                 <thead>
                   <tr>

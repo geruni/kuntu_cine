@@ -41,7 +41,7 @@ export default function TiposEntrada() {
               <p>Crea el primero con "Nuevo tipo".</p>
             </Vacio>
           ) : (
-            <div className="desplazable-gestion" tabIndex={0} role="region" aria-labelledby="titulo-tipos">
+            <div className="desplazable-gestion" tabIndex={0} role="region" aria-label="Tabla de tipos de entrada">
               <table className="tabla-gestion">
                 <thead>
                   <tr>

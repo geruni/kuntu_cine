@@ -22,7 +22,7 @@
 .bloque-gestion > h2 { font-size: var(--t-20); }
 .bloque-gestion > h3 { font-size: var(--t-18); }
 
-.desplazable-gestion { overflow-x: auto; overscroll-behavior-x: contain; max-width: 100%; }
+.desplazable-gestion { position: relative; overflow-x: auto; overscroll-behavior-x: contain; max-width: 100%; }
 .desplazable-gestion:focus-visible { outline: 2px solid var(--foco); outline-offset: 2px; }
 .tabla-gestion { width: 100%; border-collapse: collapse; font-size: var(--t-15); }
 .tabla-gestion caption { text-align: left; font-weight: 600; padding-bottom: var(--e-2); }
@@ -62,7 +62,7 @@
 .estado-gestion.atencion-gestion { border-color: var(--aviso); color: var(--aviso); background: var(--aviso-fondo); }
 
 /* Regla de precio: tarjeta hundida dentro del bloque. */
-.regla-gestion { border: 1.5px solid var(--borde-control); border-radius: var(--radio-lg); padding: 14px; display: flex; flex-direction: column; gap: var(--e-3); box-shadow: var(--hundido-sm); }
+.regla-gestion { min-width: 0; border: 1.5px solid var(--borde-control); border-radius: var(--radio-lg); padding: 14px; display: flex; flex-direction: column; gap: var(--e-3); box-shadow: var(--hundido-sm); }
 .regla-gestion > legend { font-weight: 700; font-family: var(--fuente-titulo); padding: 0 6px; }
 
 .resumen-gestion { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 13rem), 1fr)); gap: var(--e-3); margin: 0; }
@@ -78,3 +78,4 @@
 @media (min-width: 900px) {
   .dos-columnas-gestion { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); gap: var(--e-5); align-items: start; }
 }
+.tabla-gestion tbody th ul { font-weight: 400; margin: 6px 0 0; padding-left: 18px; }

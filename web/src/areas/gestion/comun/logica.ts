@@ -49,6 +49,14 @@ export function normalizarEntero(texto: string, minimo?: number | null, maximo?:
   return n
 }
 
+/** Rango de un parámetro, en palabras (E02 §10). */
+export function rangoDe(p: { minimo: number | null; maximo: number | null }): string {
+  if (p.minimo !== null && p.maximo !== null) return `de ${p.minimo} a ${p.maximo}`
+  if (p.minimo !== null) return `desde ${p.minimo}`
+  if (p.maximo !== null) return `hasta ${p.maximo}`
+  return 'sin límites'
+}
+
 // --- Fechas: campos `datetime-local` en hora de Lima -----------------------------------------
 
 const partesLima = new Intl.DateTimeFormat('en-CA', {
