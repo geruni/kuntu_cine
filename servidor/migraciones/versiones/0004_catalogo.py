@@ -181,9 +181,7 @@ def upgrade() -> None:
         """
     )
     # E11 §2.3: tabla con muchas actualizaciones.
-    op.execute(
-        "ALTER TABLE asiento_funcion SET (autovacuum_vacuum_scale_factor = 0.05)"
-    )
+    op.execute("ALTER TABLE asiento_funcion SET (autovacuum_vacuum_scale_factor = 0.05)")
     op.execute(
         "ALTER TABLE personal ADD CONSTRAINT personal_sede_fk "
         "FOREIGN KEY (sede_id) REFERENCES sede(id)"
