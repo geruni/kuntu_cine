@@ -76,28 +76,34 @@ export function Funciones({ dispositivo, alEmpezar }: { dispositivo: Dispositivo
               {error}
             </p>
           )}
-          <fieldset className="lista-funciones-puerta" aria-describedby={error ? 'error-funciones' : undefined}>
-            <legend>Elige qué funciones controla esta puerta</legend>
-            {carga.datos.items.map((f) => (
-              <label key={f.id} className="casilla funcion-puerta">
-                <input
-                  type="checkbox"
-                  checked={elegidas.includes(f.id)}
-                  onChange={(e) =>
-                    setElegidas((antes) => (e.target.checked ? [...antes, f.id] : antes.filter((x) => x !== f.id)))
-                  }
-                />
-                <span>
-                  <strong>{nombreFuncion(f)}</strong>
-                  <span className="meta">
-                    {' '}
-                    Ingreso de {hora(f.ingreso_abre_en)} a {hora(f.ingreso_cierra_en)}
-                    {f.clasificacion === 'M18' ? ' · Solo mayores de 18' : ''}
+          {/* El fieldset va dentro de un div y no como hijo directo del formulario (flex): WebKit
+              contaba la leyenda dos veces en el alto del formulario hasta el siguiente cambio de
+              estilo, que llegaba al presionar "Empezar"; la página se acortaba bajo el dedo y el
+              toque caía en otra fila (duda 90 de la verificadora; duda 314). */}
+          <div>
+            <fieldset className="lista-funciones-puerta" aria-describedby={error ? 'error-funciones' : undefined}>
+              <legend>Elige qué funciones controla esta puerta</legend>
+              {carga.datos.items.map((f) => (
+                <label key={f.id} className="casilla funcion-puerta">
+                  <input
+                    type="checkbox"
+                    checked={elegidas.includes(f.id)}
+                    onChange={(e) =>
+                      setElegidas((antes) => (e.target.checked ? [...antes, f.id] : antes.filter((x) => x !== f.id)))
+                    }
+                  />
+                  <span>
+                    <strong>{nombreFuncion(f)}</strong>
+                    <span className="meta">
+                      {' '}
+                      Ingreso de {hora(f.ingreso_abre_en)} a {hora(f.ingreso_cierra_en)}
+                      {f.clasificacion === 'M18' ? ' · Solo mayores de 18' : ''}
+                    </span>
                   </span>
-                </span>
-              </label>
-            ))}
-          </fieldset>
+                </label>
+              ))}
+            </fieldset>
+          </div>
           <button type="submit" className="boton ancho" disabled={ocupado}>
             {ocupado ? 'Descargando las entradas…' : 'Empezar'}
           </button>
