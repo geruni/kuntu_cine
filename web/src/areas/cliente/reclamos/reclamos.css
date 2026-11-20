@@ -47,7 +47,7 @@
 .constancia-reclamos dd { margin: 2px 0 0; font-weight: 600; }
 .constancia-reclamos .numero-reclamos { font-size: var(--t-20); font-variant-numeric: tabular-nums; }
 .constancia-reclamos .codigo-reclamos {
-  font-family: ui-monospace, monospace; font-size: var(--t-30); font-weight: 700; letter-spacing: 0.08em;
+  font-family: ui-monospace, monospace; font-size: clamp(var(--t-20), 6.5vw, var(--t-30)); font-weight: 700; letter-spacing: 0.04em; white-space: nowrap;
   color: var(--oro); overflow-wrap: anywhere;
 }
 .constancia-reclamos .boton.secundario { background: var(--sala); color: var(--sala-texto); border-color: var(--sala-borde); box-shadow: var(--sala-relieve-sm); }

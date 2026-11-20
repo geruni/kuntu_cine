@@ -246,6 +246,7 @@ function Ocupacion({ sedes }: { sedes: DatosPanel['ocupacion_por_sede'] }) {
             Asientos vendidos sobre la capacidad de las funciones no canceladas (sin contar apartados). En total:{' '}
             <strong>{porcentaje(total.fraccion)}</strong> ({total.vendidas} de {total.capacidad}).
           </p>
+          <div className="desplazable-gestion" tabIndex={0} role="region" aria-label="Tabla de ocupación por sede">
           <table className="tabla-gestion tabla-barras-gestion">
             <thead>
               <tr>
@@ -269,6 +270,7 @@ function Ocupacion({ sedes }: { sedes: DatosPanel['ocupacion_por_sede'] }) {
               ))}
             </tbody>
           </table>
+          </div>
         </>
       )}
     </section>
@@ -293,6 +295,7 @@ function Reparto({
       {filas.length === 0 ? (
         <p>Sin ventas en estas fechas.</p>
       ) : (
+        <div className="desplazable-gestion" tabIndex={0} role="region" aria-label={`Tabla de ${titulo.toLowerCase()}`}>
         <table className="tabla-gestion tabla-barras-gestion">
           <thead>
             <tr>
@@ -313,6 +316,7 @@ function Reparto({
             ))}
           </tbody>
         </table>
+        </div>
       )}
     </section>
   )

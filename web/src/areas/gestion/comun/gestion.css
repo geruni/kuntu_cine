@@ -132,7 +132,7 @@ details > summary:focus-visible { outline: 2px solid var(--foco); outline-offset
 }
 .dia-columna-panel-gestion { font-size: var(--t-12); color: var(--texto-2); font-variant-numeric: tabular-nums; line-height: 1.6; }
 
-.tabla-barras-gestion td { min-width: 9rem; }
+.tabla-barras-gestion td { min-width: 7rem; }
 .barra-panel-gestion { display: grid; grid-template-columns: minmax(3rem, 1fr) auto; align-items: center; gap: 8px; }
 .riel-panel-gestion {
   display: block; height: 14px; border-radius: 7px; background: var(--canal); box-shadow: var(--hundido-sm);
