@@ -17,3 +17,8 @@
 .en-linea { color: var(--exito); font-weight: 600; }
 .fuera-linea { color: var(--error); font-weight: 600; }
 .aviso-conteo { background: var(--aviso-fondo); color: var(--aviso); border-left: 4px solid var(--aviso); }
+/* Con el estilo de tablas de gestión, la fila en alerta conserva su fondo y su filete rojos. */
+.tabla-gestion tbody tr.en-alerta > * { background: var(--error-fondo); }
+.resumen-gestion .cifra-alerta-aforo { border-color: var(--error); }
+.resumen-gestion .cifra-alerta-aforo::before { background: var(--error); }
+.resumen-gestion .cifra-alerta-aforo dd { color: var(--error); }

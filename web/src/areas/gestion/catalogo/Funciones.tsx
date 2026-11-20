@@ -17,6 +17,7 @@ import { diaDeFecha, diaYHora, fechaLima, hora, idioma } from '../../../componen
 import { Titulo } from '../../../componentes/Titulo'
 import { AreaTexto, Campo } from '../comun/Campo'
 import { accionesDeFuncion, desdeLocalLima, ESTADO_FUNCION, textoEstado } from '../comun/logica'
+import { Cronograma } from './Cronograma'
 import { armarFuncion, IDIOMAS_FUNCION, motivoValido, textoCancelada, TIPOS_SALA, type FormFuncion } from './logica'
 
 type Dialogo = { tipo: 'cancelar' | 'reprogramar'; f: FuncionAdmin } | null
@@ -51,14 +52,28 @@ export default function Funciones() {
             </select>
           </div>
         )}
-        <Campo
-          id="funciones-fecha"
-          etiqueta="Día"
-          tipo="date"
-          valor={fecha}
-          ayuda={fecha ? diaDeFecha(fecha) : undefined}
-          alCambiar={setFecha}
-        />
+        <div className="dia-funciones-gestion">
+          <Campo
+            id="funciones-fecha"
+            etiqueta="Día"
+            tipo="date"
+            valor={fecha}
+            ayuda={fecha ? diaDeFecha(fecha) : undefined}
+            alCambiar={setFecha}
+          />
+          {/* Pasar de un día al otro sin abrir el calendario. */}
+          <div className="acciones-gestion saltos-dia-gestion" role="group" aria-label="Cambiar de día">
+            <button type="button" className="boton secundario boton-chico-gestion" disabled={!fecha} onClick={() => setFecha(moverDia(fecha, -1))}>
+              ‹ Anterior
+            </button>
+            <button type="button" className="boton secundario boton-chico-gestion" onClick={() => setFecha(fechaLima(new Date()))}>
+              Hoy
+            </button>
+            <button type="button" className="boton secundario boton-chico-gestion" disabled={!fecha} onClick={() => setFecha(moverDia(fecha, 1))}>
+              Siguiente ›
+            </button>
+          </div>
+        </div>
       </div>
       {sedeId ? (
         <DeLaSede key={`${sedeId}-${fecha}`} sedeId={sedeId} fecha={fecha} />
@@ -66,6 +81,38 @@ export default function Funciones() {
         <p className="alerta info">Elige una sede para ver sus funciones.</p>
       )}
     </>
+  )
+}
+
+/** "2026-11-20" ± n días, en el calendario de Lima (mediodía, para no cruzar de día). */
+function moverDia(fecha: string, n: number): string {
+  return fechaLima(new Date(new Date(`${fecha}T12:00:00-05:00`).getTime() + n * 86_400_000))
+}
+
+/** Cuántas funciones hay en cada estado, en el orden de ESTADO_FUNCION. */
+function ResumenEstados({ funciones }: { funciones: FuncionAdmin[] }) {
+  const cuenta = new Map<string, number>()
+  for (const f of funciones) cuenta.set(f.estado, (cuenta.get(f.estado) ?? 0) + 1)
+  const salas = new Set(funciones.map((f) => f.sala_numero)).size
+  return (
+    <dl className="resumen-gestion">
+      <div>
+        <dt>Funciones</dt>
+        <dd>{funciones.length}</dd>
+      </div>
+      <div>
+        <dt>Salas en uso</dt>
+        <dd>{salas}</dd>
+      </div>
+      {Object.keys(ESTADO_FUNCION)
+        .filter((e) => cuenta.has(e))
+        .map((e) => (
+          <div key={e}>
+            <dt>{textoEstado(ESTADO_FUNCION, e)}</dt>
+            <dd>{cuenta.get(e)}</dd>
+          </div>
+        ))}
+    </dl>
   )
 }
 
@@ -165,6 +212,9 @@ function DeLaSede({ sedeId, fecha }: { sedeId: string; fecha: string }) {
                 <p>Elige otro día o programa una con "Nueva función".</p>
               </Vacio>
             ) : (
+              <>
+              <ResumenEstados funciones={carga.datos.funciones} />
+              <Cronograma funciones={carga.datos.funciones} />
               <div className="desplazable-gestion" tabIndex={0} role="region" aria-label="Tabla de funciones del día">
                 <table className="tabla-gestion">
                   <thead>
@@ -230,6 +280,7 @@ function DeLaSede({ sedeId, fecha }: { sedeId: string; fecha: string }) {
                   </tbody>
                 </table>
               </div>
+              </>
             )}
             <div className="acciones-gestion">
               <button type="button" className="boton secundario" onClick={() => setCreando(true)} disabled={creando}>
