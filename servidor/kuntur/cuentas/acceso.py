@@ -2,7 +2,8 @@
 
 - ``SesionCualquiera``: toda sesion vigente, incluso la de personal que aun no paso el TOTP.
 - ``ConSesion``: ademas, el personal debe tener el segundo factor verificado (``MFA_REQUERIDO``).
-- ``Cliente``: solo cuentas de cliente (``SIN_PERMISO`` para personal).
+- ``Cliente``: solo cuentas de cliente (``SIN_PERMISO`` para personal). ``ClienteAparte``: lo mismo,
+  validado en una transaccion propia que se confirma antes del manejador.
 - ``Annotated[Usuario, Depends(requiere("<permiso>"))]``: personal con ese permiso (E10 §3). Si el
   permiso es de alcance ``sede``, el servicio llama ``exigir_sede`` con la sede **del recurso**.
 
@@ -156,6 +157,14 @@ async def _cliente(usuario: Annotated[Usuario, Depends(_con_sesion)]) -> Usuario
     return usuario
 
 
+async def _cliente_aparte(usuario: Annotated[Usuario, Depends(_con_sesion_aparte)]) -> Usuario:
+    """``Cliente`` validado en su propia transaccion (``DELETE /yo``: el borrado abre la suya y
+    borra la fila de la sesion, que la renovacion dejaria bloqueada en la de la peticion)."""
+    if not usuario.es_cliente:
+        raise ErrorDeNegocio("SIN_PERMISO", "Solo para clientes.")
+    return usuario
+
+
 async def _cliente_opcional(
     request: Request, respuesta: Response, sesion: SesionBD
 ) -> Usuario | None:
@@ -256,6 +265,7 @@ SesionCualquiera = Annotated[Usuario, Depends(_usuario)]
 ConSesion = Annotated[Usuario, Depends(_con_sesion)]
 ConSesionAparte = Annotated[Usuario, Depends(_con_sesion_aparte)]
 Cliente = Annotated[Usuario, Depends(_cliente)]
+ClienteAparte = Annotated[Usuario, Depends(_cliente_aparte)]
 # Publica: la ruta se declara con ``openapi_extra=PUBLICA``; ``None`` sin sesion de cliente.
 ClienteOpcional = Annotated[Usuario | None, Depends(_cliente_opcional)]
 
@@ -288,6 +298,7 @@ CAMPO_ACCESO = "x-kc-acceso"
 PUBLICA: dict[str, Any] = {CAMPO_ACCESO: "publico"}
 _ETIQUETAS: dict[Any, str] = {
     _cliente: "cliente",
+    _cliente_aparte: "cliente",
     _con_sesion: "sesion",
     _con_sesion_aparte: "sesion",
     _usuario: "sesion_sin_mfa",

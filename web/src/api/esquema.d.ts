@@ -232,7 +232,8 @@ export interface paths {
         get: operations["yo_api_v1_yo_get"];
         put?: never;
         post?: never;
-        delete?: never;
+        /** Borrar Cuenta */
+        delete: operations["borrar_cuenta_api_v1_yo_delete"];
         options?: never;
         head?: never;
         /** Cambiar Yo */
@@ -300,6 +301,27 @@ export interface paths {
         get?: never;
         /** Cambiar Marketing */
         put: operations["cambiar_marketing_api_v1_yo_consentimientos_marketing_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/yo/datos": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Mis Datos
+         * @description E07 §3, E10 §7.2: un archivo JSON con todo lo del titular. Lleva datos personales
+         *     descifrados: nadie en el camino debe guardarlo (``private, no-store``).
+         */
+        get: operations["mis_datos_api_v1_yo_datos_get"];
+        put?: never;
         post?: never;
         delete?: never;
         options?: never;
@@ -2321,6 +2343,14 @@ export interface components {
             /** Motivo */
             motivo: string;
         };
+        /**
+         * PedidoBorrado
+         * @description ``DELETE /yo``: el codigo de acceso pedido en los ultimos 10 min (E10 §2.3).
+         */
+        PedidoBorrado: {
+            /** Codigo */
+            codigo: string;
+        };
         /** PedidoBorrador */
         PedidoBorrador: {
             /** Basada En Id */
@@ -3446,6 +3476,37 @@ export interface operations {
             };
         };
     };
+    borrar_cuenta_api_v1_yo_delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PedidoBorrado"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     cambiar_yo_api_v1_yo_patch: {
         parameters: {
             query?: never;
@@ -3585,6 +3646,26 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    mis_datos_api_v1_yo_datos_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
                 };
             };
         };

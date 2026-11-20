@@ -7,6 +7,7 @@
 - Aqui no se llama a la pasarela: eso lo hace ``procesar_reembolsos``, sin transaccion abierta.
 """
 
+from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import datetime
 from typing import Any
@@ -447,6 +448,24 @@ async def de_compra(sesion: AsyncSession, compra_id: UUID) -> list[Reembolso]:
         {"c": compra_id},
     )
     return [_reembolso(f) for f in filas]
+
+
+async def hay_sin_completar(sesion: AsyncSession, compra_ids: Sequence[UUID]) -> bool:
+    """Algun reembolso de esas compras que aun no esta ``completado`` (S-37): ``pendiente``,
+    ``en_proceso``, ``pendiente_en_taquilla`` o ``requiere_revision``."""
+    if not compra_ids:
+        return False
+    return bool(
+        (
+            await sesion.execute(
+                text(
+                    "SELECT EXISTS (SELECT 1 FROM reembolso "
+                    "WHERE compra_id = ANY(CAST(:c AS uuid[])) AND estado <> 'completado')"
+                ),
+                {"c": list(compra_ids)},
+            )
+        ).scalar_one()
+    )
 
 
 def vista(r: Reembolso) -> dict[str, Any]:

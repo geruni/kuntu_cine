@@ -113,6 +113,20 @@ async def _entradas_vivas(sesion: AsyncSession, cuenta_id: UUID, funcion_id: UUI
     return await entradas.vivas_de_cuenta(sesion, cuenta_id, [funcion_id])
 
 
+def _registrar_titular(
+    entorno_compras: compras.Entorno, cifrador_entradas: Cifrador, entorno_reclamos: Any
+) -> None:
+    """T-048 (E03 §7.3, E10 §7.2): ``GET /yo/datos`` y ``DELETE /yo`` viven en cuentas (N1), pero
+    las compras, las entradas, los reembolsos, los reclamos y la bandeja estan encima."""
+    cuentas.registrar_parte_datos("compras", compras.parte_datos_titular(entorno_compras))
+    cuentas.registrar_parte_datos("entradas", entradas.parte_datos(cifrador_entradas))
+    cuentas.registrar_parte_datos("reclamos", reclamos.parte_datos(entorno_reclamos))
+    cuentas.registrar_impedimento_borrado("entradas", entradas.impide_borrar)
+    cuentas.registrar_impedimento_borrado("compras", compras.impide_borrar_cuenta)
+    cuentas.registrar_limpieza_borrado("compras", compras.limpiar_cuenta_borrada)
+    cuentas.registrar_limpieza_borrado("notificaciones", notificaciones.borrar_de_cuenta)
+
+
 def crear_app(config: Config | None = None) -> FastAPI:
     config = config or obtener_config()
     registros.configurar(proceso=config.proceso, entorno=config.entorno)
@@ -250,6 +264,7 @@ def crear_app(config: Config | None = None) -> FastAPI:
     app.state.reclamos = reclamos.Entorno(
         cifrador=cifrador_datos, firmador=entorno_cuentas.firmador
     )
+    _registrar_titular(entorno_compras, cifrador_entradas, app.state.reclamos)
 
     errores.instalar(app)
     # El ultimo agregado es el mas externo: la traza envuelve todo, incluso al reloj.

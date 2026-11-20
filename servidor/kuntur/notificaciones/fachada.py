@@ -12,7 +12,7 @@ from uuid import UUID
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from kuntur.cuentas import fachada as cuentas
-from kuntur.notificaciones import plantillas, servicio
+from kuntur.notificaciones import plantillas, repositorio, servicio
 from kuntur.notificaciones.adaptadores.smtp import CorreoSmtp
 from kuntur.notificaciones.puertos import Adjunto, ServicioCorreo
 from kuntur.notificaciones.servicio import (
@@ -38,6 +38,7 @@ __all__ = [
     "avisar_finanzas",
     "avisar_funcion_cancelada",
     "avisar_rol",
+    "borrar_de_cuenta",
     "configurar",
     "crear_servicio_correo",
     "enviador_de_codigos",
@@ -88,6 +89,12 @@ async def enviar_correo(
     demas lo aporta el contexto registrado de la plantilla al enviarlo). Idempotente por
     ``clave``."""
     return await servicio.encolar_correo_a(sesion, destino, plantilla, datos, clave, ahora)
+
+
+async def borrar_de_cuenta(sesion: AsyncSession, cuenta_id: UUID, ahora: datetime) -> None:
+    """Para el borrado de cuenta (E10 §7.2), en su transaccion: la bandeja y los correos aun
+    pendientes de la cuenta. El suscriptor de ``cuenta.eliminada`` hace lo mismo despues."""
+    await repositorio.borrar_de_cuenta(sesion, cuenta_id)
 
 
 async def avisar_finanzas(

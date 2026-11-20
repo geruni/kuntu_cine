@@ -44,6 +44,9 @@ from kuntur.compras.flujo import (
     vista_de,
 )
 from kuntur.compras.servicio import completadas_desde, rechazos_de_cuenta
+from kuntur.compras.titular import impide_borrar as impide_borrar_cuenta
+from kuntur.compras.titular import limpiar as limpiar_cuenta_borrada
+from kuntur.compras.titular import parte_datos as parte_datos_titular
 from kuntur.compras.trabajos import (
     conciliar_pagos,
     expirar_apartados,
@@ -80,6 +83,9 @@ __all__ = [
     "dominio",
     "emitir",
     "expirar_apartados",
+    "impide_borrar_cuenta",
+    "limpiar_cuenta_borrada",
+    "parte_datos_titular",
     "procesar_resultado_pago",
     "puede_cambiarse_a",
     "receptor_de_pagos",

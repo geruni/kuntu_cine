@@ -144,3 +144,18 @@ async def por_vencer(sesion: AsyncSession, antes_de: datetime) -> list[Row[Any]]
             )
         ).all()
     )
+
+
+async def todos_de_cuenta(sesion: AsyncSession, cuenta_id: UUID) -> list[Row[Any]]:
+    """Todos los reclamos ligados a la cuenta, sin tope (``GET /yo/datos``, T-048)."""
+    return list(
+        (
+            await sesion.execute(
+                text(
+                    f"SELECT {_COLUMNAS} FROM reclamo WHERE cuenta_id = :c "  # noqa: S608
+                    "ORDER BY registrado_en, id"
+                ),
+                {"c": cuenta_id},
+            )
+        ).all()
+    )

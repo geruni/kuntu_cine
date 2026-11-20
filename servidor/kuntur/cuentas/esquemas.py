@@ -68,6 +68,12 @@ class PedidoTotp(EsquemaEntrada):
     codigo: str = Field(pattern=r"^\d{6}$")
 
 
+class PedidoBorrado(EsquemaEntrada):
+    """``DELETE /yo``: el codigo de acceso pedido en los ultimos 10 min (E10 §2.3)."""
+
+    codigo: str = Field(pattern=r"^\d{6}$")
+
+
 class PedidoContrasena(EsquemaEntrada):
     actual: str = Field(min_length=1, max_length=200)
     nueva: str = Field(min_length=1, max_length=200)

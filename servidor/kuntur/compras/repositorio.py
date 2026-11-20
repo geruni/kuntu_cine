@@ -497,3 +497,72 @@ async def codigos_y_funciones(
         {"ids": list(compra_ids)},
     )
     return {f.id: f for f in filas}
+
+
+# --- derechos del titular (T-048, E10 §7.2) ----------------------------------------------
+
+
+async def todas_de_cuenta(sesion: AsyncSession, cuenta_id: UUID) -> list[Row[Any]]:
+    """Todas las compras de la cuenta, con sus datos personales (``GET /yo/datos``)."""
+    filas = await sesion.execute(
+        text(
+            f"SELECT {_COLUMNAS}, receptor_doc_cifrado, receptor_nombre, "  # noqa: S608
+            "correo_entrega::text AS correo_entrega FROM compra WHERE cuenta_id = :c "
+            "ORDER BY creado_en, id"
+        ),
+        {"c": cuenta_id},
+    )
+    return list(filas)
+
+
+async def ids_de_cuenta(sesion: AsyncSession, cuenta_id: UUID) -> list[UUID]:
+    filas = await sesion.execute(
+        text("SELECT id FROM compra WHERE cuenta_id = :c ORDER BY id"), {"c": cuenta_id}
+    )
+    return list(filas.scalars())
+
+
+async def en_curso_de_cuenta(sesion: AsyncSession, cuenta_id: UUID) -> bool:
+    """Una compra que todavia puede cobrarse, emitir entradas o devolver dinero."""
+    return bool(
+        (
+            await sesion.execute(
+                text(
+                    "SELECT EXISTS (SELECT 1 FROM compra WHERE cuenta_id = :c "
+                    "AND estado IN ('iniciada','cobrada','reembolsando'))"
+                ),
+                {"c": cuenta_id},
+            )
+        ).scalar_one()
+    )
+
+
+async def opcion_pendiente_de_cuenta(sesion: AsyncSession, cuenta_id: UUID) -> bool:
+    return bool(
+        (
+            await sesion.execute(
+                text(
+                    "SELECT EXISTS (SELECT 1 FROM opcion_cancelacion o "
+                    "JOIN compra c ON c.id = o.compra_id "
+                    "WHERE c.cuenta_id = :c AND o.estado = 'pendiente')"
+                ),
+                {"c": cuenta_id},
+            )
+        ).scalar_one()
+    )
+
+
+async def limpiar_personales_de_cuenta(sesion: AsyncSession, cuenta_id: UUID) -> int:
+    """E10 §7.2: la compra se conserva sin el documento, el nombre del receptor ni el correo.
+    Bloquea las compras en orden de ``id`` (primero del orden de CLAUDE.md)."""
+    r = await sesion.execute(
+        text(
+            "WITH objetivo AS (SELECT id FROM compra WHERE cuenta_id = :c "
+            "  AND (receptor_doc_cifrado IS NOT NULL OR receptor_nombre IS NOT NULL "
+            "       OR correo_entrega IS NOT NULL) ORDER BY id FOR UPDATE) "
+            "UPDATE compra SET receptor_doc_cifrado = NULL, receptor_nombre = NULL, "
+            "correo_entrega = NULL FROM objetivo WHERE compra.id = objetivo.id"
+        ),
+        {"c": cuenta_id},
+    )
+    return int(getattr(r, "rowcount", 0) or 0)

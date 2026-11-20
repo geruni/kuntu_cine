@@ -5,8 +5,8 @@ aguantar dos entregas del mismo evento (F19). La hora es la del evento (el suscr
 reloj). El ``tipo`` de cada notificacion es el nombre del evento que la origino (E06 §11).
 
 ``funcion.cancelada`` no tiene suscriptor aqui: el aviso a cada comprador lo pide ``compras`` con
-``avisar_funcion_cancelada``, en la misma transaccion en que crea su opcion (T-041, duda 250). Lo
-que todavia no se publica tampoco tiene suscriptor: ``cuenta.eliminada``.
+``avisar_funcion_cancelada``, en la misma transaccion en que crea su opcion (T-041, duda 250).
+``cuenta.eliminada`` es el unico que borra en vez de insertar (T-048).
 """
 
 from datetime import datetime
@@ -16,7 +16,7 @@ from uuid import UUID
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from kuntur.cuentas import fachada as cuentas
-from kuntur.notificaciones import servicio
+from kuntur.notificaciones import repositorio, servicio
 from kuntur.plataforma import bd
 from kuntur.plataforma.dinero import a_texto
 from kuntur.plataforma.outbox import Evento
@@ -441,6 +441,15 @@ async def reclamo_registrado(sesion: AsyncSession, evento: Evento) -> None:
     )  # fmt: skip
 
 
+async def cuenta_eliminada(sesion: AsyncSession, evento: Evento) -> None:
+    """E08 §1.2: borra la bandeja de la cuenta y sus correos pendientes. ``DELETE`` es idempotente:
+    la segunda entrega no encuentra nada. Tambien alcanza a lo que otro suscriptor haya insertado
+    para la cuenta despues del borrado (los eventos no llegan en orden)."""
+    cuenta_id = _cuenta(evento.datos)
+    if cuenta_id is not None:
+        await repositorio.borrar_de_cuenta(sesion, cuenta_id)
+
+
 SUSCRIPTORES = {
     "compra.completada": compra,
     "compra.fallida": compra,
@@ -460,6 +469,7 @@ SUSCRIPTORES = {
     "reembolso.completado": reembolso_completado,
     "antifraude.alerta_creada": alerta_antifraude,
     "reclamo.registrado": reclamo_registrado,
+    "cuenta.eliminada": cuenta_eliminada,
 }
 
 

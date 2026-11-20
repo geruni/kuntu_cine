@@ -141,3 +141,18 @@ async def correos_intentos(sesion: AsyncSession, correo_id: UUID) -> int | None:
         )
     ).scalar_one_or_none()
     return None if valor is None else int(valor)
+
+
+# --- cuenta eliminada (T-048, E10 §7.2, E08 §1.2) --------------------------------------------
+
+
+async def borrar_de_cuenta(sesion: AsyncSession, cuenta_id: UUID) -> tuple[int, int]:
+    """Borra la bandeja de la cuenta y sus correos aun ``pendiente``. Repetirlo no hace nada."""
+    avisos = await sesion.execute(
+        text("DELETE FROM notificacion WHERE cuenta_id = :c"), {"c": cuenta_id}
+    )
+    correos = await sesion.execute(
+        text("DELETE FROM correo_saliente WHERE cuenta_id = :c AND estado = 'pendiente'"),
+        {"c": cuenta_id},
+    )
+    return int(getattr(avisos, "rowcount", 0) or 0), int(getattr(correos, "rowcount", 0) or 0)

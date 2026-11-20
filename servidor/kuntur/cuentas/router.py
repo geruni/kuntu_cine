@@ -1,15 +1,18 @@
-"""Rutas de E07 §3: clientes (T-009), personal (T-010) y llaves de acceso (T-015).
-``GET /yo/datos`` y ``DELETE /yo`` llegan con T-048."""
+"""Rutas de E07 §3: clientes (T-009), personal (T-010), llaves de acceso (T-015) y derechos del
+titular (T-048: ``GET /yo/datos`` y ``DELETE /yo``)."""
 
 from typing import Annotated, Any
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, Header, Path, Query, Request, Response
+from fastapi.encoders import jsonable_encoder
+from fastapi.responses import JSONResponse
 
-from kuntur.cuentas import passkeys, personal, servicio
+from kuntur.cuentas import passkeys, personal, servicio, titular
 from kuntur.cuentas.acceso import (
     PUBLICA,
     Cliente,
+    ClienteAparte,
     ConSesion,
     SesionCualquiera,
     borrar_cookies,
@@ -21,6 +24,7 @@ from kuntur.cuentas.acceso import (
 from kuntur.cuentas.dominio import Usuario, dispositivo_de
 from kuntur.cuentas.esquemas import (
     PedidoAccesoPasskey,
+    PedidoBorrado,
     PedidoCambioCuenta,
     PedidoCambioPersonal,
     PedidoCodigo,
@@ -192,6 +196,30 @@ async def cambiar_marketing(
     pedido: PedidoMarketing, usuario: Cliente, request: Request, sesion: SesionBD
 ) -> dict[str, Any]:
     return await servicio.cambiar_marketing(entorno_de(request), sesion, usuario, pedido.otorgado)
+
+
+@router.get("/yo/datos")
+async def mis_datos(usuario: Cliente, request: Request, sesion: SesionBD) -> JSONResponse:
+    """E07 §3, E10 §7.2: un archivo JSON con todo lo del titular. Lleva datos personales
+    descifrados: nadie en el camino debe guardarlo (``private, no-store``)."""
+    datos = await titular.datos_del_titular(entorno_de(request), sesion, usuario)
+    fecha = datos["generado_en"][:10]
+    return JSONResponse(
+        jsonable_encoder(datos),
+        headers={
+            "Content-Disposition": f'attachment; filename="kuntur-mis-datos-{fecha}.json"',
+            "Cache-Control": "private, no-store",
+        },
+    )
+
+
+@router.delete("/yo", status_code=204)
+async def borrar_cuenta(
+    pedido: PedidoBorrado, usuario: ClienteAparte, request: Request, respuesta: Response
+) -> None:
+    await titular.borrar_cuenta(entorno_de(request), usuario, pedido.codigo)
+    # Las sesiones ya no existen: el navegador tampoco debe guardar sus cookies.
+    borrar_cookies(respuesta)
 
 
 @router.get("/documentos-legales/{tipo}", openapi_extra=PUBLICA)

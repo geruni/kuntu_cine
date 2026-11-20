@@ -578,6 +578,39 @@
         },
         "x-kc-acceso": "sesion"
       },
+      "delete": {
+        "tags": [
+          "cuentas"
+        ],
+        "summary": "Borrar Cuenta",
+        "operationId": "borrar_cuenta_api_v1_yo_delete",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PedidoBorrado"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "x-kc-acceso": "cliente"
+      },
       "patch": {
         "tags": [
           "cuentas"
@@ -743,6 +776,27 @@
                 "schema": {
                   "$ref": "#/components/schemas/HTTPValidationError"
                 }
+              }
+            }
+          }
+        },
+        "x-kc-acceso": "cliente"
+      }
+    },
+    "/api/v1/yo/datos": {
+      "get": {
+        "tags": [
+          "cuentas"
+        ],
+        "summary": "Mis Datos",
+        "description": "E07 §3, E10 §7.2: un archivo JSON con todo lo del titular. Lleva datos personales\ndescifrados: nadie en el camino debe guardarlo (``private, no-store``).",
+        "operationId": "mis_datos_api_v1_yo_datos_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
               }
             }
           }
@@ -7270,6 +7324,22 @@
           "motivo"
         ],
         "title": "PedidoBloqueo"
+      },
+      "PedidoBorrado": {
+        "properties": {
+          "codigo": {
+            "type": "string",
+            "pattern": "^\\d{6}$",
+            "title": "Codigo"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "codigo"
+        ],
+        "title": "PedidoBorrado",
+        "description": "``DELETE /yo``: el codigo de acceso pedido en los ultimos 10 min (E10 §2.3)."
       },
       "PedidoBorrador": {
         "properties": {
