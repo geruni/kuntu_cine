@@ -1,7 +1,9 @@
 // Área `gestion` (E03 §10, E12 §3). Sus pantallas se cargan bajo demanda (rutas.tsx); la portada
-// (`/gestion`) va aparte, en Portada.tsx. Aforo (T-035) y, desde T-045, catálogo, funciones y
-// bloqueos, cortesías, precios, tipos de entrada, parámetros, preventas y aprobaciones. Cada pantalla
-// es su propio trozo: las de mapa (bloqueos, cortesías) traen el mapa de T-020 y el QR.
+// (`/gestion`) va aparte, en Portada.tsx. Aforo (T-035); desde T-045, catálogo, funciones y
+// bloqueos, cortesías, precios, tipos de entrada, parámetros, preventas y aprobaciones; desde T-051,
+// panel, pronóstico, conciliación, reembolsos, reportes, reclamos, auditoría, alertas antifraude y
+// personal. Cada pantalla es su propio trozo: las de mapa (bloqueos, cortesías) traen el mapa de
+// T-020 y el QR.
 import { lazy, Suspense, type ReactNode } from 'react'
 import { Navigate, Route, Routes } from 'react-router'
 
@@ -22,6 +24,15 @@ const Bloqueos = lazy(() => import('./catalogo/Bloqueos'))
 const Peliculas = lazy(() => import('./catalogo/Peliculas'))
 const Salas = lazy(() => import('./catalogo/Salas'))
 const Cortesias = lazy(() => import('./cortesias/Cortesias'))
+const Panel = lazy(() => import('./panel/Panel'))
+const Pronostico = lazy(() => import('./pronostico/Pronostico'))
+const Conciliacion = lazy(() => import('./finanzas/Conciliacion'))
+const Reembolsos = lazy(() => import('./finanzas/Reembolsos'))
+const Reportes = lazy(() => import('./finanzas/Reportes'))
+const Reclamos = lazy(() => import('./reclamos/Reclamos'))
+const Auditoria = lazy(() => import('./auditoria/Auditoria'))
+const Alertas = lazy(() => import('./antifraude/Alertas'))
+const Personal = lazy(() => import('./personal/Personal'))
 
 function Con({ children }: { children: ReactNode }) {
   return (
@@ -55,6 +66,15 @@ export function Area() {
       <Route path="peliculas" element={<Con><Peliculas /></Con>} />
       <Route path="salas" element={<Con><Salas /></Con>} />
       <Route path="cortesias" element={<Con><Cortesias /></Con>} />
+      <Route path="panel" element={<Con><Panel /></Con>} />
+      <Route path="pronostico" element={<Con><Pronostico /></Con>} />
+      <Route path="conciliacion" element={<Con><Conciliacion /></Con>} />
+      <Route path="reembolsos" element={<Con><Reembolsos /></Con>} />
+      <Route path="reportes" element={<Con><Reportes /></Con>} />
+      <Route path="reclamos" element={<Con><Reclamos /></Con>} />
+      <Route path="auditoria" element={<Con><Auditoria /></Con>} />
+      <Route path="antifraude" element={<Con><Alertas /></Con>} />
+      <Route path="personal" element={<Con><Personal /></Con>} />
       <Route path="*" element={<Navigate to="/gestion" replace />} />
     </Routes>
   )

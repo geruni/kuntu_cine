@@ -1,11 +1,15 @@
-// Marco del área cliente: encabezado con la sesión, aviso sin conexión y de versión nueva, pie
-// con los documentos legales.
+// Marco del área cliente: encabezado con la sesión y las notificaciones, aviso sin conexión y de
+// versión nueva, pie con los documentos legales y el Libro de Reclamaciones (E12 §11).
+import './avisos/avisos.css'
+
 import { useEffect, useState } from 'react'
 import { Link, Outlet, useLocation, useNavigate } from 'react-router'
 
 import { useSesion } from '../../componentes/contextoSesion'
 import { MENSAJE_SIN_CONEXION } from '../../componentes/errores'
 import { registrarServiceWorker } from '../../sin_conexion/registro'
+import { contadorVisible, nombreEnlaceAvisos, useAvisos } from './avisos/contexto'
+import { ProveedorAvisos } from './avisos/Proveedor'
 
 function useEnLinea(): boolean {
   const [enLinea, setEnLinea] = useState(() => navigator.onLine)
@@ -29,6 +33,44 @@ function useVersionNueva(): (() => void) | null {
 }
 
 export function Diseno() {
+  return (
+    <ProveedorAvisos>
+      <Marco />
+    </ProveedorAvisos>
+  )
+}
+
+/** Icono de libro abierto que acompaña al enlace (E12 §11; el texto da el nombre). */
+function IconoLibro() {
+  return (
+    <svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+      <path
+        d="M3 5.5C5.5 4.5 8.5 4.5 12 6.5c3.5-2 6.5-2 9-1v13c-2.5-1-5.5-1-9 1-3.5-2-6.5-2-9-1z M12 6.5v13"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="1.8"
+        strokeLinejoin="round"
+      />
+    </svg>
+  )
+}
+
+function EnlaceAvisos() {
+  const { noLeidas } = useAvisos()
+  const marca = contadorVisible(noLeidas)
+  return (
+    <Link to="/notificaciones" className="enlace-avisos" aria-label={nombreEnlaceAvisos(noLeidas)}>
+      Notificaciones
+      {marca && (
+        <span className="contador-avisos" aria-hidden="true">
+          {marca}
+        </span>
+      )}
+    </Link>
+  )
+}
+
+function Marco() {
   const { cuenta, sinConexion, salir } = useSesion()
   const enLinea = useEnLinea()
   const actualizar = useVersionNueva()
@@ -54,6 +96,7 @@ export function Diseno() {
         <div className="cuenta">
           {/* Sin conexión la sesión no se confirma, pero las entradas guardadas sí se ven (E12 §7). */}
           {(cuenta || sinConexion) && <Link to="/entradas">Mis entradas</Link>}
+          {cuenta && <EnlaceAvisos />}
           {cuenta ? (
             <>
               {/* El nombre accesible empieza con el texto visible (WCAG 2.5.3). */}
@@ -97,6 +140,10 @@ export function Diseno() {
           <Link to="/legal/terminos">Términos y condiciones</Link>
           <Link to="/legal/privacidad">Política de privacidad</Link>
           <Link to="/legal/politica_cancelacion">Política de cancelación</Link>
+          <Link to="/libro-reclamaciones" className="enlace-libro-avisos">
+            <IconoLibro />
+            Libro de Reclamaciones
+          </Link>
         </nav>
       </footer>
     </div>

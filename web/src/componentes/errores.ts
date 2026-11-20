@@ -40,6 +40,8 @@ export type AccionGestion =
   | 'preventa'
   | 'cortesia'
   | 'gestion'
+  | 'conciliar'
+  | 'reembolso_manual'
 
 const DE_GESTION = new Set<string>([
   'guardar_version',
@@ -55,6 +57,8 @@ const DE_GESTION = new Set<string>([
   'preventa',
   'cortesia',
   'gestion',
+  'conciliar',
+  'reembolso_manual',
 ])
 
 export const MENSAJE_PAGO_EN_PROCESO =
@@ -114,6 +118,9 @@ const ESTADO_INVALIDO: Record<NonNullable<Contexto['accion']>, string> = {
   preventa:
     'La preventa no se puede cambiar así: solo se edita mientras está programada, y sus funciones deben estar programadas y sin otra preventa. No se cambió nada.',
   cortesia: 'Esto cambió mientras lo mirabas. No se emitió ninguna cortesía. Actualiza el mapa.',
+  conciliar: 'Esta diferencia ya se resolvió (quizá otra persona de finanzas). No se cambió nada. Actualiza la lista.',
+  reembolso_manual:
+    'Solo se reembolsa una compra completada y sus entradas vigentes. No se devolvió nada. Vuelve a buscar la compra para ver cómo quedó.',
   gestion: 'Esto cambió mientras lo mirabas. No se cambió nada. Actualiza la pantalla para ver cómo quedó.',
 }
 
@@ -137,7 +144,9 @@ const MENSAJES: Record<string, Plantilla> = {
             : ' Puedes intentarlo otra vez.'
         }`,
   PASARELA_NO_DISPONIBLE: (c) =>
-    `El sistema de pagos no responde. ${frase(`Tus asientos siguen apartados ${hasta(c)}`)} Vuelve a intentar en unos segundos.`,
+    c.accion === 'conciliar' || c.accion === 'reembolso_manual'
+      ? 'La pasarela de pagos no responde. No se cambió nada. Vuelve a intentarlo en unos minutos.'
+      : `El sistema de pagos no responde. ${frase(`Tus asientos siguen apartados ${hasta(c)}`)} Vuelve a intentar en unos segundos.`,
   PASE_REQUERIDO: () => 'Tu turno para comprar venció. Vuelve a la fila para recibir uno nuevo.',
   FILA_AGOTADA: () => 'Las entradas de esta preventa se agotaron. Gracias por esperar.',
   LIMITE_ASIENTOS: (c) =>
@@ -201,6 +210,12 @@ const MENSAJES: Record<string, Plantilla> = {
   FUNCION_SE_CRUZA: () =>
     'Esa sala ya tiene otra función a esa hora (contando la limpieza). No se creó ni se cambió nada. Elige otra hora u otra sala.',
   SALA_SIN_3D: () => 'Esa sala no tiene equipo 3D. No se creó ni se cambió nada. Elige una sala 3D o el formato 2D.',
+  // T-051. E12 §6 no los redacta: siguen su plantilla.
+  CUENTA_CON_ENTRADAS_VIGENTES: () =>
+    'Todavía tienes entradas para funciones que no han pasado (o una compra o reembolso en curso). No se borró nada. Puedes borrar tu cuenta cuando terminen esas funciones, o cancelar o revender esas entradas antes.',
+  IDEMPOTENCIA_CONFLICTO: () =>
+    'Ya enviaste una solicitud con otros datos desde este formulario. No se devolvió nada nuevo. Revisa los datos y vuelve a enviarla.',
+  IDEMPOTENCIA_EN_CURSO: () => 'Tu solicitud anterior todavía se está procesando. Espera unos segundos y revisa la lista.',
   CUPO_CORTESIA_EXCEDIDO: () =>
     'Esta función ya llegó a su cupo de cortesías (contando las que esperan aprobación). No se emitió ninguna. Elige menos asientos u otra función.',
 }

@@ -1,5 +1,5 @@
-// Mi cuenta: datos y llaves de acceso (E12 §3, RF-CLI-17). Sesiones y privacidad llegan con sus
-// tareas (T-048).
+// Mi cuenta: datos y llaves de acceso (E12 §3, RF-CLI-17). Sesiones y privacidad son sus propias
+// pantallas (cuenta/Sesiones.tsx y cuenta/Privacidad.tsx, T-051), enlazadas desde NavCuenta.
 import { useState } from 'react'
 
 import { api } from '../../api/cliente'
@@ -12,6 +12,7 @@ import { ExigeSesion } from '../../componentes/ExigeSesion'
 import { diaYHora } from '../../componentes/formatos'
 import { admiteLlaves, crearLlave, nombreSugerido } from '../../componentes/llaves'
 import { Titulo } from '../../componentes/Titulo'
+import { NavCuenta } from './cuenta/NavCuenta'
 
 const OPERACIONES = [
   'GET /api/v1/yo',
@@ -71,6 +72,7 @@ function MiCuenta() {
   return (
     <>
       <Titulo texto="Mi cuenta">Mi cuenta</Titulo>
+      <NavCuenta />
       {cuenta && (
         <section className="resumen-funcion" aria-labelledby="titulo-datos">
           <h2 id="titulo-datos">Tus datos</h2>

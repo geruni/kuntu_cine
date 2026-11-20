@@ -1,0 +1,81 @@
+/* Libro de Reclamaciones (T-051). Sufijo `-reclamos`. Solo tokens de base.css: la hoja es una
+   tarjeta en relieve; cada grupo de datos, un canal hundido con contorno; el código de seguimiento
+   va grande sobre carbón (el oro puro solo sobre carbón). */
+
+.hoja-reclamos {
+  display: flex; flex-direction: column; gap: var(--e-5); background: var(--superficie);
+  border-radius: var(--radio-xl); box-shadow: var(--relieve-lg); padding: 22px 18px; min-width: 0;
+}
+.hoja-reclamos .alerta ul { margin: 6px 0 0; padding-left: 20px; }
+.hoja-reclamos .alerta a { color: var(--error); font-weight: 600; }
+.hoja-reclamos .alerta p { margin: 0; }
+.hoja-reclamos > .boton { align-self: flex-start; }
+
+.grupo-reclamos {
+  border: 1.5px solid var(--borde-control); border-radius: var(--radio-lg); margin: 0; padding: 14px;
+  display: flex; flex-direction: column; gap: var(--e-4); min-width: 0;
+}
+.grupo-reclamos > legend { font-family: var(--fuente-titulo); font-weight: 700; font-size: var(--t-18); padding: 0 6px; }
+.grupo-reclamos .campo textarea {
+  min-height: 112px; padding: 10px 14px; font: inherit; color: var(--texto); width: 100%;
+  border: 1.5px solid var(--borde-control); border-radius: var(--radio); background: var(--fondo); resize: vertical;
+}
+.grupo-reclamos .campo textarea:focus { outline: 2px solid var(--foco); outline-offset: 2px; }
+.grupo-reclamos .campo textarea[aria-invalid='true'] { border-color: var(--error); }
+
+.par-reclamos { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr)); gap: var(--e-4); }
+
+.opciones-reclamos { border: 0; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--e-2); min-width: 0; }
+.opciones-reclamos > legend { font-weight: 600; font-size: var(--t-15); padding: 0 0 6px; }
+.opciones-reclamos:focus-visible { outline: 2px solid var(--foco); outline-offset: 4px; border-radius: var(--radio-sm); }
+.opcion-reclamos { display: grid; grid-template-columns: 24px auto 1fr; align-items: center; gap: 4px 10px; min-height: 44px; }
+.opcion-reclamos input { width: 22px; height: 22px; margin: 0; accent-color: var(--accion); }
+.opcion-reclamos label { font-weight: 600; }
+.opcion-reclamos .meta { font-size: var(--t-13); }
+@media (max-width: 420px) {
+  .opcion-reclamos { grid-template-columns: 24px 1fr; }
+  .opcion-reclamos .meta { grid-column: 2; }
+}
+
+/* Constancia: número y código grandes. */
+.constancia-reclamos {
+  background: var(--carbon); color: var(--hueso); border-radius: var(--radio-xl); padding: 20px 18px;
+  display: flex; flex-direction: column; gap: var(--e-4); box-shadow: var(--relieve-lg);
+}
+.constancia-reclamos dl { margin: 0; display: flex; flex-direction: column; gap: var(--e-3); }
+.constancia-reclamos dt { font-size: var(--t-13); color: var(--sala-texto-2); }
+.constancia-reclamos dd { margin: 2px 0 0; font-weight: 600; }
+.constancia-reclamos .numero-reclamos { font-size: var(--t-20); font-variant-numeric: tabular-nums; }
+.constancia-reclamos .codigo-reclamos {
+  font-family: ui-monospace, monospace; font-size: var(--t-30); font-weight: 700; letter-spacing: 0.08em;
+  color: var(--oro); overflow-wrap: anywhere;
+}
+.constancia-reclamos .boton.secundario { background: var(--sala); color: var(--sala-texto); border-color: var(--sala-borde); box-shadow: var(--sala-relieve-sm); }
+.constancia-reclamos .meta { color: var(--sala-texto-2); }
+
+.bloque-reclamos {
+  background: var(--superficie); border-radius: var(--radio-lg); box-shadow: var(--relieve-lg);
+  padding: 18px; display: flex; flex-direction: column; gap: var(--e-3); max-width: 70ch;
+}
+.bloque-reclamos h2, .bloque-reclamos h3 { margin: 0; font-family: var(--fuente-titulo); }
+.bloque-reclamos h2 { font-size: var(--t-20); }
+.bloque-reclamos h3 { font-size: var(--t-16); }
+.bloque-reclamos p { margin: 0; overflow-wrap: anywhere; white-space: pre-line; }
+.datos-reclamos { margin: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 11rem), 1fr)); gap: var(--e-3); }
+.datos-reclamos div { border: 1px solid var(--canal); border-radius: var(--radio); box-shadow: var(--hundido-sm); padding: 10px 12px; }
+.datos-reclamos dt { font-size: var(--t-13); color: var(--texto-2); }
+.datos-reclamos dd { margin: 2px 0 0; font-weight: 700; }
+.estado-reclamos {
+  display: inline-flex; align-items: center; min-height: 28px; padding: 2px 10px; border-radius: var(--radio-sm);
+  border: 1.5px solid var(--accion); font-size: var(--t-13); font-weight: 700;
+}
+.respuesta-reclamos { border-left: 4px solid var(--accion); padding-left: 12px; display: flex; flex-direction: column; gap: 4px; }
+
+.nav-reclamos { display: flex; flex-wrap: wrap; gap: var(--e-2); }
+.nav-reclamos a {
+  min-height: 44px; display: inline-flex; align-items: center; padding: 8px 14px;
+  border-radius: var(--radio-sm); border: 1.5px solid var(--borde-control); background: var(--superficie);
+  color: var(--texto); font-size: var(--t-15); font-weight: 600; text-decoration: none; box-shadow: var(--relieve-sm);
+}
+.nav-reclamos a[aria-current='page'] { box-shadow: var(--hundido-sm); border-color: var(--accion); font-weight: 700; }
+.acciones-reclamos { display: flex; flex-wrap: wrap; gap: var(--e-3); align-items: center; }
