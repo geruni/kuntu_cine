@@ -1,0 +1,111 @@
+/* Ficha de la película (Ficha.tsx). Clases con prefijo `ficha-`: esta hoja se carga bajo demanda y
+   queda activa en toda la página, así que no redefine clases globales de base.css. Solo tokens.
+
+   Celular: un telón de sala oscura a todo el ancho con el póster pequeño y el título; debajo, todo
+   lo demás. Ancho (≥ 860 px): el póster pasa a una columna lateral y se queda a la vista
+   (sticky) mientras se eligen sede, día y horario; el telón queda como franja tras el título. */
+
+.ficha {
+  display: grid; grid-template-columns: 104px minmax(0, 1fr);
+  grid-template-areas: 'poster titulos' 'cuerpo cuerpo';
+  column-gap: var(--e-4); row-gap: var(--e-5);
+}
+
+/* Telón: la sala con el póster desenfocado detrás. Ocupa la primera fila y sangra hasta los bordes. */
+.ficha-telon {
+  grid-row: 1; grid-column: 1 / -1; position: relative; overflow: hidden; z-index: 0;
+  margin-inline: calc(-1 * var(--margen-pantalla)); background: var(--sala);
+}
+.ficha-telon img {
+  position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover;
+  transform: scale(1.25); filter: blur(24px) saturate(1.2);
+  animation: ficha-deriva 26s ease-in-out infinite alternate;
+}
+/* Velo: detrás del póster deja ver la luz; desde donde empieza el texto (≈ 38 % del ancho) la sala
+   cubre ≥ 88 %, así el texto se lee sea cual sea el póster. */
+.ficha-telon::after {
+  content: ''; position: absolute; inset: 0;
+  background: linear-gradient(90deg, color-mix(in srgb, var(--sala) 55%, transparent), color-mix(in srgb, var(--sala) 88%, transparent) 36%, var(--sala) 75%);
+}
+@keyframes ficha-deriva { to { transform: scale(1.4) translate(-3%, 2%); } }
+
+.ficha-poster { grid-area: poster; z-index: 1; align-self: start; margin-block: var(--e-5); }
+.ficha-poster .poster { box-shadow: var(--sala-relieve); }
+.ficha-titulos {
+  grid-area: titulos; z-index: 1; align-self: center; padding-block: var(--e-5);
+  display: flex; flex-direction: column; gap: var(--e-2); min-width: 0; color: var(--sala-texto);
+}
+.ficha-titulos h1 { font-size: var(--t-26); color: var(--sala-texto); overflow-wrap: anywhere; }
+.ficha-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; font-size: var(--t-13); color: var(--sala-texto-2); }
+.ficha-sello {
+  display: inline-flex; align-items: center; min-height: 20px; padding: 0 6px; border-radius: 6px;
+  border: 1.5px solid var(--oro); color: var(--oro); font-size: var(--t-12); font-weight: 700; letter-spacing: 0.04em;
+}
+.ficha-precio { color: var(--oro); font-weight: 700; font-variant-numeric: tabular-nums; }
+
+.ficha-cuerpo { grid-area: cuerpo; display: flex; flex-direction: column; gap: var(--e-5); min-width: 0; }
+
+.ficha-sinopsis { display: flex; flex-direction: column; gap: var(--e-2); }
+.ficha-sinopsis p { max-width: 65ch; line-height: 1.65; }
+
+/* Ficha técnica: un canal hundido con los datos en columnas que se reacomodan. */
+.ficha-tecnica {
+  margin: 0; padding: var(--e-4); display: grid; grid-template-columns: repeat(auto-fit, minmax(128px, 1fr)); gap: var(--e-3) var(--e-4);
+  background: var(--superficie); border-radius: var(--radio-lg); box-shadow: var(--hundido);
+}
+.ficha-tecnica dt { font-size: var(--t-12); font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: var(--texto-2); }
+.ficha-tecnica dd { margin: 0; font-weight: 600; }
+
+.ficha-eleccion h2 { font-size: var(--t-20); }
+
+/* Horario: además del formato y el precio, cuánto se ha llenado la sala. */
+.horario.ficha-horario { padding-bottom: 12px; }
+.horario .ficha-aviso { color: var(--aviso); font-weight: 700; }
+.horario.ficha-horario[data-nivel='agotada'] { box-shadow: var(--hundido-sm); }
+.ficha-cupo {
+  display: block; height: 4px; margin-top: 6px; border-radius: 4px; max-width: 160px;
+  background: linear-gradient(90deg, var(--oro-oscuro) calc(var(--ocupado, 0) * 100%), var(--canal) 0);
+}
+.ficha-resumen .ficha-cupo { margin-top: 4px; }
+
+/* Otras películas de la sede: carril de pósteres. */
+.ficha-otras { margin-top: var(--e-3); }
+.ficha-carril {
+  display: flex; gap: var(--e-4); overflow-x: auto; scrollbar-width: none;
+  padding: 6px 6px 14px; margin: -6px -6px -8px; scroll-snap-type: x proximity; scroll-padding-inline: 6px;
+}
+.ficha-carril::-webkit-scrollbar { display: none; }
+.ficha-otra { flex: 0 0 128px; scroll-snap-align: start; }
+.ficha-otra-enlace { display: flex; flex-direction: column; gap: 6px; color: var(--texto); text-decoration: none; }
+.ficha-otra-enlace .poster { transition: transform var(--dur) var(--curva-salida), box-shadow var(--dur) ease; }
+.ficha-otra-enlace:hover .poster { transform: translateY(-3px); box-shadow: var(--relieve), inset 3px 3px 8px var(--carbon); }
+.ficha-otra-enlace:hover .ficha-otra-titulo { text-decoration: underline; }
+.ficha-otra-titulo {
+  font-weight: 600; font-size: var(--t-15); line-height: 1.3;
+  display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
+}
+.ficha-otra-meta { font-size: var(--t-12); color: var(--texto-2); }
+
+@media (min-width: 720px) {
+  .ficha { grid-template-columns: 160px minmax(0, 1fr); column-gap: var(--e-6); }
+  .ficha-telon { margin-inline: 0; border-radius: var(--radio-xl); box-shadow: var(--relieve-lg); }
+  .ficha-poster { margin: var(--e-6) 0 var(--e-6) var(--e-6); }
+  .ficha-titulos { padding: var(--e-6) var(--e-6) var(--e-6) 0; }
+  .ficha-titulos h1 { font-size: var(--t-30); }
+  .ficha-otra { flex-basis: 150px; }
+  .ficha-eleccion .horarios { grid-template-columns: repeat(auto-fill, minmax(168px, 1fr)); }
+}
+
+@media (min-width: 860px) {
+  .ficha {
+    grid-template-columns: 280px minmax(0, 1fr); grid-template-rows: auto 1fr;
+    grid-template-areas: 'poster titulos' 'poster cuerpo';
+  }
+  /* El póster sale del telón y se queda a la vista mientras se elige. */
+  .ficha-poster { position: sticky; top: var(--e-4); margin: var(--e-6) 0 0 var(--e-6); }
+  .ficha-poster .poster { box-shadow: var(--relieve-lg); }
+  /* En ancho el velo se abre hacia el póster: la luz entra por la izquierda. */
+  .ficha-telon::after {
+    background: linear-gradient(90deg, color-mix(in srgb, var(--sala) 30%, transparent), color-mix(in srgb, var(--sala) 88%, transparent) 32%, var(--sala) 70%);
+  }
+}
