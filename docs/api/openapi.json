@@ -6095,6 +6095,300 @@
         "x-kc-acceso": "permiso:auditoria.ver"
       }
     },
+    "/api/v1/reclamos": {
+      "post": {
+        "tags": [
+          "reclamos"
+        ],
+        "summary": "Presentar",
+        "description": "Publico o con sesion de cliente (el reclamo queda ligado a la cuenta). ``201 {numero,\ncodigo_seguimiento, vence_en}``; la constancia llega por correo (y a la bandeja, con cuenta).",
+        "operationId": "presentar_api_v1_reclamos_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PedidoReclamo"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "type": "object",
+                  "title": "Response Presentar Api V1 Reclamos Post"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "x-kc-acceso": "publico"
+      }
+    },
+    "/api/v1/reclamos/{numero}": {
+      "get": {
+        "tags": [
+          "reclamos"
+        ],
+        "summary": "Seguir",
+        "description": "Sin el codigo correcto (o con un numero que no existe), ``NO_ENCONTRADO``. Sin datos del\nreclamante.",
+        "operationId": "seguir_api_v1_reclamos__numero__get",
+        "parameters": [
+          {
+            "name": "numero",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Numero"
+            }
+          },
+          {
+            "name": "codigo_seguimiento",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Codigo Seguimiento"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true,
+                  "title": "Response Seguir Api V1 Reclamos  Numero  Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "x-kc-acceso": "publico"
+      }
+    },
+    "/api/v1/yo/reclamos": {
+      "get": {
+        "tags": [
+          "reclamos"
+        ],
+        "summary": "Mios",
+        "description": "Los reclamos presentados con esta cuenta, del mas nuevo al mas antiguo.",
+        "operationId": "mios_api_v1_yo_reclamos_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "type": "object",
+                  "title": "Response Mios Api V1 Yo Reclamos Get"
+                }
+              }
+            }
+          }
+        },
+        "x-kc-acceso": "cliente"
+      }
+    },
+    "/api/v1/admin/reclamos": {
+      "get": {
+        "tags": [
+          "reclamos"
+        ],
+        "summary": "Listar",
+        "description": "``{items: [reclamo_completo]}`` de su sede (supervisor) o de todas (finanzas), del mas nuevo\nal mas antiguo, hasta 500.",
+        "operationId": "listar_api_v1_admin_reclamos_get",
+        "parameters": [
+          {
+            "name": "estado",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "registrado",
+                    "en_atencion",
+                    "respondido"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Estado"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true,
+                  "title": "Response Listar Api V1 Admin Reclamos Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "x-kc-acceso": "permiso:reclamo.gestionar"
+      }
+    },
+    "/api/v1/admin/reclamos/{reclamo_id}/atencion": {
+      "post": {
+        "tags": [
+          "reclamos"
+        ],
+        "summary": "Atender",
+        "description": "``registrado → en_atencion``; ``200 reclamo_completo``.",
+        "operationId": "atender_api_v1_admin_reclamos__reclamo_id__atencion_post",
+        "parameters": [
+          {
+            "name": "reclamo_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Reclamo Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true,
+                  "title": "Response Atender Api V1 Admin Reclamos  Reclamo Id  Atencion Post"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "x-kc-acceso": "permiso:reclamo.gestionar"
+      }
+    },
+    "/api/v1/admin/reclamos/{reclamo_id}/respuesta": {
+      "post": {
+        "tags": [
+          "reclamos"
+        ],
+        "summary": "Responder",
+        "description": "``en_atencion → respondido``; ``200 reclamo_completo``. Envia el correo\n``reclamo_respuesta``.",
+        "operationId": "responder_api_v1_admin_reclamos__reclamo_id__respuesta_post",
+        "parameters": [
+          {
+            "name": "reclamo_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Reclamo Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PedidoRespuesta"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true,
+                  "title": "Response Responder Api V1 Admin Reclamos  Reclamo Id  Respuesta Post"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "x-kc-acceso": "permiso:reclamo.gestionar"
+      }
+    },
     "/api/v1/admin/parametros": {
       "get": {
         "tags": [
@@ -7792,6 +8086,139 @@
         ],
         "title": "PedidoRechazo"
       },
+      "PedidoReclamo": {
+        "properties": {
+          "tipo": {
+            "type": "string",
+            "enum": [
+              "reclamo",
+              "queja"
+            ],
+            "title": "Tipo"
+          },
+          "sede_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Sede Id"
+          },
+          "nombre": {
+            "type": "string",
+            "maxLength": 200,
+            "title": "Nombre"
+          },
+          "doc_tipo": {
+            "type": "string",
+            "enum": [
+              "dni",
+              "ce",
+              "pasaporte",
+              "ruc"
+            ],
+            "title": "Doc Tipo"
+          },
+          "doc_numero": {
+            "type": "string",
+            "maxLength": 20,
+            "title": "Doc Numero"
+          },
+          "domicilio": {
+            "type": "string",
+            "maxLength": 300,
+            "title": "Domicilio"
+          },
+          "telefono": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 20
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Telefono"
+          },
+          "correo": {
+            "type": "string",
+            "maxLength": 254,
+            "title": "Correo"
+          },
+          "es_menor": {
+            "type": "boolean",
+            "title": "Es Menor",
+            "default": false
+          },
+          "apoderado_nombre": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 200
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Apoderado Nombre"
+          },
+          "bien_tipo": {
+            "type": "string",
+            "enum": [
+              "producto",
+              "servicio"
+            ],
+            "title": "Bien Tipo"
+          },
+          "monto_reclamado": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 20
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Monto Reclamado"
+          },
+          "descripcion": {
+            "type": "string",
+            "maxLength": 4000,
+            "title": "Descripcion"
+          },
+          "pedido": {
+            "type": "string",
+            "maxLength": 4000,
+            "title": "Pedido"
+          },
+          "codigo_compra": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 20
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Codigo Compra"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "tipo",
+          "sede_id",
+          "nombre",
+          "doc_tipo",
+          "doc_numero",
+          "domicilio",
+          "correo",
+          "bien_tipo",
+          "descripcion",
+          "pedido"
+        ],
+        "title": "PedidoReclamo"
+      },
       "PedidoReembolsoManual": {
         "properties": {
           "compra_id": {
@@ -7987,6 +8414,21 @@
           "resolucion"
         ],
         "title": "PedidoResolucion"
+      },
+      "PedidoRespuesta": {
+        "properties": {
+          "respuesta": {
+            "type": "string",
+            "maxLength": 4000,
+            "title": "Respuesta"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "respuesta"
+        ],
+        "title": "PedidoRespuesta"
       },
       "PedidoRitmo": {
         "properties": {

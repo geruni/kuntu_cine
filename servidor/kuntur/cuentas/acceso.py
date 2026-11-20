@@ -156,6 +156,28 @@ async def _cliente(usuario: Annotated[Usuario, Depends(_con_sesion)]) -> Usuario
     return usuario
 
 
+async def _cliente_opcional(
+    request: Request, respuesta: Response, sesion: SesionBD
+) -> Usuario | None:
+    """Para las rutas publicas que, con sesion de cliente, ligan el recurso a la cuenta
+    (``POST /reclamos``, E07 §10: "publico o cliente").
+
+    Sin cookie, o con una sesion vencida o cerrada, es una peticion publica: un reclamo no se
+    rechaza por una cookie vieja. El personal tambien cuenta como publico (el recurso no queda
+    ligado a su cuenta). Una sesion valida sin ``X-KC-CSRF`` u ``Origin`` sigue siendo
+    ``SIN_PERMISO`` (E07 §1): si no, otro sitio podria presentar algo a nombre del cliente.
+    """
+    if not request.cookies.get(COOKIE_SESION):
+        return None
+    try:
+        usuario = await _cargar(request, respuesta, sesion)
+    except ErrorDeNegocio as exc:
+        if exc.codigo == "NO_AUTENTICADO":
+            return None
+        raise
+    return usuario if usuario.es_cliente else None
+
+
 Dependencia = Callable[..., Awaitable[Usuario]]
 _POR_PERMISO: dict[str, Dependencia] = {}
 
@@ -234,6 +256,8 @@ SesionCualquiera = Annotated[Usuario, Depends(_usuario)]
 ConSesion = Annotated[Usuario, Depends(_con_sesion)]
 ConSesionAparte = Annotated[Usuario, Depends(_con_sesion_aparte)]
 Cliente = Annotated[Usuario, Depends(_cliente)]
+# Publica: la ruta se declara con ``openapi_extra=PUBLICA``; ``None`` sin sesion de cliente.
+ClienteOpcional = Annotated[Usuario | None, Depends(_cliente_opcional)]
 
 
 # --- eventos en vivo (GET /eventos) ------------------------------------------------------

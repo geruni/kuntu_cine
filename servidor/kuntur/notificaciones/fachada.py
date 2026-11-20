@@ -7,6 +7,7 @@ bandeja (``notificacion``) y por ``correo_saliente``, que envia el trabajo ``env
 from collections.abc import Awaitable, Callable, Mapping
 from datetime import datetime
 from typing import Any
+from uuid import UUID
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -14,7 +15,13 @@ from kuntur.cuentas import fachada as cuentas
 from kuntur.notificaciones import plantillas, servicio
 from kuntur.notificaciones.adaptadores.smtp import CorreoSmtp
 from kuntur.notificaciones.puertos import Adjunto, ServicioCorreo
-from kuntur.notificaciones.servicio import Contexto, CuentaDeCompra, configurar
+from kuntur.notificaciones.servicio import (
+    Contexto,
+    CuentaDeCompra,
+    Reclamante,
+    ReclamanteDe,
+    configurar,
+)
 from kuntur.notificaciones.suscriptores import MENSAJES, avisar_funcion_cancelada
 from kuntur.notificaciones.trabajos import enviar_correos
 from kuntur.plataforma.config import Config
@@ -24,9 +31,13 @@ __all__ = [
     "Contexto",
     "CuentaDeCompra",
     "EnviadorCodigo",
+    "Reclamante",
+    "ReclamanteDe",
     "ServicioCorreo",
+    "avisar_cuenta",
     "avisar_finanzas",
     "avisar_funcion_cancelada",
+    "avisar_rol",
     "configurar",
     "crear_servicio_correo",
     "enviador_de_codigos",
@@ -90,6 +101,46 @@ async def avisar_finanzas(
     await servicio.notificar_rol(
         sesion, "finanzas", tipo, titulo, cuerpo.format(**valores), datos, clave, ahora
     )
+
+
+async def avisar_cuenta(
+    sesion: AsyncSession,
+    cuenta_id: UUID,
+    tipo: str,
+    datos: Mapping[str, Any],
+    clave: str,
+    ahora: datetime,
+    **valores: str,
+) -> bool:
+    """Bandeja de una cuenta, en la transaccion de quien llama (la respuesta a un reclamo).
+    ``tipo`` es uno de ``MENSAJES`` y ``valores`` completa su texto; ``datos`` solo lleva ids.
+    Idempotente por ``clave``."""
+    titulo, cuerpo, _ = MENSAJES[tipo]
+    return await servicio.notificar(
+        sesion, cuenta_id, tipo, titulo.format(**valores), cuerpo.format(**valores), datos, clave,
+        ahora,
+    )  # fmt: skip
+
+
+async def avisar_rol(
+    sesion: AsyncSession,
+    rol: str,
+    tipo: str,
+    datos: Mapping[str, Any],
+    clave_base: str,
+    ahora: datetime,
+    *,
+    sede_id: UUID | None = None,
+    **valores: str,
+) -> list[UUID]:
+    """Bandeja de todo el personal activo con ``rol`` (con ``sede_id``, solo el de esa sede), en
+    la transaccion de quien llama (``vigilar_reclamos``). Idempotente por ``clave_base`` y
+    cuenta. Devuelve a quienes."""
+    titulo, cuerpo, _ = MENSAJES[tipo]
+    return await servicio.notificar_rol(
+        sesion, rol, tipo, titulo.format(**valores), cuerpo.format(**valores), datos, clave_base,
+        ahora, sede_id=sede_id,
+    )  # fmt: skip
 
 
 async def enviar_correo_a_rol(

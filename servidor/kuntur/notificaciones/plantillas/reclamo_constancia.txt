@@ -1,0 +1,17 @@
+Hola:
+
+Registramos tu $clase en el Libro de Reclamaciones de Kuntur Cines.
+
+Número: $numero
+Registrado el: $registrado
+Te responderemos a más tardar el: $vence
+
+Lo que nos contaste:
+$descripcion
+
+Lo que pides:
+$pedido
+
+Para ver en qué va, entra a $enlace, abre «Libro de Reclamaciones» al pie de la página y escribe el número y el código de seguimiento que te mostramos al registrarlo. Si lo presentaste con tu cuenta, también lo ves en Mi cuenta.
+
+Kuntur Cines

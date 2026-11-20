@@ -1957,6 +1957,130 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/reclamos": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Presentar
+         * @description Publico o con sesion de cliente (el reclamo queda ligado a la cuenta). ``201 {numero,
+         *     codigo_seguimiento, vence_en}``; la constancia llega por correo (y a la bandeja, con cuenta).
+         */
+        post: operations["presentar_api_v1_reclamos_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/reclamos/{numero}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Seguir
+         * @description Sin el codigo correcto (o con un numero que no existe), ``NO_ENCONTRADO``. Sin datos del
+         *     reclamante.
+         */
+        get: operations["seguir_api_v1_reclamos__numero__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/yo/reclamos": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Mios
+         * @description Los reclamos presentados con esta cuenta, del mas nuevo al mas antiguo.
+         */
+        get: operations["mios_api_v1_yo_reclamos_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/reclamos": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Listar
+         * @description ``{items: [reclamo_completo]}`` de su sede (supervisor) o de todas (finanzas), del mas nuevo
+         *     al mas antiguo, hasta 500.
+         */
+        get: operations["listar_api_v1_admin_reclamos_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/reclamos/{reclamo_id}/atencion": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Atender
+         * @description ``registrado → en_atencion``; ``200 reclamo_completo``.
+         */
+        post: operations["atender_api_v1_admin_reclamos__reclamo_id__atencion_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/reclamos/{reclamo_id}/respuesta": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Responder
+         * @description ``en_atencion → respondido``; ``200 reclamo_completo``. Envia el correo
+         *     ``reclamo_respuesta``.
+         */
+        post: operations["responder_api_v1_admin_reclamos__reclamo_id__respuesta_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/admin/parametros": {
         parameters: {
             query?: never;
@@ -2483,6 +2607,54 @@ export interface components {
             /** Comentario */
             comentario: string;
         };
+        /** PedidoReclamo */
+        PedidoReclamo: {
+            /**
+             * Tipo
+             * @enum {string}
+             */
+            tipo: "reclamo" | "queja";
+            /**
+             * Sede Id
+             * Format: uuid
+             */
+            sede_id: string;
+            /** Nombre */
+            nombre: string;
+            /**
+             * Doc Tipo
+             * @enum {string}
+             */
+            doc_tipo: "dni" | "ce" | "pasaporte" | "ruc";
+            /** Doc Numero */
+            doc_numero: string;
+            /** Domicilio */
+            domicilio: string;
+            /** Telefono */
+            telefono?: string | null;
+            /** Correo */
+            correo: string;
+            /**
+             * Es Menor
+             * @default false
+             */
+            es_menor: boolean;
+            /** Apoderado Nombre */
+            apoderado_nombre?: string | null;
+            /**
+             * Bien Tipo
+             * @enum {string}
+             */
+            bien_tipo: "producto" | "servicio";
+            /** Monto Reclamado */
+            monto_reclamado?: string | null;
+            /** Descripcion */
+            descripcion: string;
+            /** Pedido */
+            pedido: string;
+            /** Codigo Compra */
+            codigo_compra?: string | null;
+        };
         /** PedidoReembolsoManual */
         PedidoReembolsoManual: {
             /**
@@ -2550,6 +2722,11 @@ export interface components {
         PedidoResolucion: {
             /** Resolucion */
             resolucion: string;
+        };
+        /** PedidoRespuesta */
+        PedidoRespuesta: {
+            /** Respuesta */
+            respuesta: string;
         };
         /** PedidoRitmo */
         PedidoRitmo: {
@@ -6898,6 +7075,201 @@ export interface operations {
                     "application/json": {
                         [key: string]: unknown;
                     };
+                };
+            };
+        };
+    };
+    presentar_api_v1_reclamos_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PedidoReclamo"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    seguir_api_v1_reclamos__numero__get: {
+        parameters: {
+            query?: {
+                codigo_seguimiento?: string | null;
+            };
+            header?: never;
+            path: {
+                numero: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    mios_api_v1_yo_reclamos_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+        };
+    };
+    listar_api_v1_admin_reclamos_get: {
+        parameters: {
+            query?: {
+                estado?: ("registrado" | "en_atencion" | "respondido") | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    atender_api_v1_admin_reclamos__reclamo_id__atencion_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                reclamo_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    responder_api_v1_admin_reclamos__reclamo_id__respuesta_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                reclamo_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PedidoRespuesta"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };

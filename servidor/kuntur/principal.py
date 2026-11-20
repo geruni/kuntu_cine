@@ -55,6 +55,8 @@ from kuntur.plataforma.fallas import PuntosDeFalla
 from kuntur.plataforma.reloj import Reloj
 from kuntur.precios import fachada as precios
 from kuntur.precios.router import router as router_precios
+from kuntur.reclamos import fachada as reclamos
+from kuntur.reclamos.router import router as router_reclamos
 from kuntur.reportes.router import router as router_reportes
 from kuntur.reventa import fachada as reventa
 from kuntur.reventa.router import router as router_reventa
@@ -200,8 +202,10 @@ def crear_app(config: Config | None = None) -> FastAPI:
             "oferta": reventa.contexto_correo,
             "opcion": compras.contexto_correo_opcion,
             "cortesia": cortesias.contexto_correo(reloj),
+            "reclamo": reclamos.contexto_correo,
         },
         correo_de_compra=compras.correo_de_compra,
+        reclamante=reclamos.reclamante_de,
     )
     eventos_notificaciones.registrar()
     # T-042 (E03 §7.3): el efecto de aprobar o rechazar una cortesia masiva, en la transaccion de
@@ -243,6 +247,9 @@ def crear_app(config: Config | None = None) -> FastAPI:
     app.state.ingreso = ingreso.Entorno(bd=bd, reloj=reloj, vivo=canal_vivo)
     app.state.comprobantes = proveedor_comprobantes
     app.state.correo = servicio_correo
+    app.state.reclamos = reclamos.Entorno(
+        cifrador=cifrador_datos, firmador=entorno_cuentas.firmador
+    )
 
     errores.instalar(app)
     # El ultimo agregado es el mas externo: la traza envuelve todo, incluso al reloj.
@@ -270,6 +277,7 @@ def crear_app(config: Config | None = None) -> FastAPI:
     app.include_router(router_cortesias, prefix=PREFIJO_API)
     app.include_router(router_antifraude, prefix=PREFIJO_API)
     app.include_router(router_reportes, prefix=PREFIJO_API)
+    app.include_router(router_reclamos, prefix=PREFIJO_API)
     # parametros esta por debajo de cuentas (E03 §4): el permiso se lo pone principal (duda 17).
     app.include_router(
         router_parametros,

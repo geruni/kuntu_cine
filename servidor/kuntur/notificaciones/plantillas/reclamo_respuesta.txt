@@ -1,0 +1,8 @@
+Hola:
+
+Respondimos tu $clase $numero del Libro de Reclamaciones de Kuntur Cines.
+
+Respuesta ($respondido):
+$respuesta
+
+Kuntur Cines

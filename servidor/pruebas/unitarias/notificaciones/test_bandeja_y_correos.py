@@ -19,6 +19,9 @@ VALORES = {
     "limite": "21/11/2026 12:00", "sugerida": "",
     "cantidad": "2", "entradas": "Los Andes en llamas - sala 3 - asiento J-5",
     "fecha": "2026-11-18", "seq_hasta": "42", "hash": "ab" * 32,
+    "numero": "LR-2026-000017", "clase": "reclamo", "registrado": "19/11/2026 10:00",
+    "vence": "10/12/2026", "descripcion": "La funcion empezo tarde.", "pedido": "Devolucion.",
+    "respuesta": "Se devolvio el importe de la entrada.", "respondido": "20/11/2026 09:00",
 }  # fmt: skip
 
 
@@ -70,8 +73,9 @@ class Registro:
         return True
 
     async def notificar_rol(self, s: Any, rol: str, tipo: str, titulo: str, cuerpo: str,
-                            datos: Any, clave: str, ahora: Any, *, excepto: Any = None
-                            ) -> list[UUID]:  # fmt: skip
+                            datos: Any, clave: str, ahora: Any, *, excepto: Any = None,
+                            sede_id: Any = None) -> list[UUID]:  # fmt: skip
+        self.sede_de_rol = sede_id
         quienes = [c for c in self.rol if c != excepto]
         for c in quienes:
             await self.notificar(s, c, tipo, titulo, cuerpo, datos, f"{clave}:{c}", ahora)
@@ -270,3 +274,44 @@ def test_el_correo_funcion_cancelada_lleva_el_enlace_la_fecha_y_la_sugerida() ->
     assert "cancel" in armado.asunto.lower()
     assert "https://x/compras" in armado.texto and 'href="https://x/compras"' in armado.html
     assert "21/11/2026 12:00" in armado.texto and "reprogramó" in armado.texto
+
+
+# --- reclamo.registrado (T-047) ------------------------------------------------------------
+
+
+@pytest.mark.parametrize("con_cuenta", [True, False])
+async def test_reclamo_registrado_constancia_y_aviso_a_la_sede(
+    reg: Registro, monkeypatch: pytest.MonkeyPatch, con_cuenta: bool
+) -> None:
+    """E08 §1.2: correo de constancia al reclamante (bandeja solo si tiene cuenta) y bandeja a los
+    supervisores de la sede. Ni el correo ni el nombre van en ``datos``."""
+    cliente, sup = uuid4(), uuid4()
+    reg.rol = [sup]
+    sede = uuid4()
+
+    async def reclamante(_s: Any, _id: UUID) -> servicio.Reclamante:
+        return servicio.Reclamante(
+            cuenta_id=cliente if con_cuenta else None, correo="zoraida@ejemplo.pe",
+            numero="LR-2026-000017", clase="queja", vence="10/12/2026",
+        )  # fmt: skip
+
+    monkeypatch.setattr(servicio, "reclamante", reclamante)
+    rid = uuid4()
+    ev = _ev("reclamo.registrado", reclamo_id=str(rid), sede_id=str(sede))
+    await suscriptores.SUSCRIPTORES[ev.tipo](SESION, ev)
+    destinos = [(d, p) for d, p, _, _ in reg.a_destino]
+    assert destinos == [("zoraida@ejemplo.pe", "reclamo_constancia")]
+    assert reg.a_destino[0][3] == {"reclamo_id": str(rid), "numero": "LR-2026-000017"}
+    a_cliente = [n for n in reg.notificadas if n[0] == cliente]
+    esperado = [(cliente, "reclamo.registrado", f"{ev.id}:{cliente}")] if con_cuenta else []
+    assert a_cliente == esperado
+    assert (sup, "reclamo.registrado", f"{ev.id}:sede:{sup}") in reg.notificadas
+    assert reg.sede_de_rol == sede
+
+
+def test_el_aviso_de_la_sede_no_habla_de_vencimiento() -> None:
+    """La prueba de ``vigilar_reclamos`` distingue el aviso de "por vencer" por "venc"."""
+    titulo, cuerpo, _ = suscriptores.MENSAJES["reclamo.registrado.sede"]
+    assert "venc" not in (titulo + cuerpo).lower()
+    titulo, cuerpo, _ = suscriptores.MENSAJES["reclamo.por_vencer"]
+    assert "venc" in (titulo + cuerpo).lower()

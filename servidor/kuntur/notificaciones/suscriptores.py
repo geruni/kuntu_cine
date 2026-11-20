@@ -6,8 +6,7 @@ reloj). El ``tipo`` de cada notificacion es el nombre del evento que la origino 
 
 ``funcion.cancelada`` no tiene suscriptor aqui: el aviso a cada comprador lo pide ``compras`` con
 ``avisar_funcion_cancelada``, en la misma transaccion en que crea su opcion (T-041, duda 250). Lo
-que todavia no se publica tampoco tiene suscriptor: ``reclamo.registrado`` (T-047) y
-``cuenta.eliminada``.
+que todavia no se publica tampoco tiene suscriptor: ``cuenta.eliminada``.
 """
 
 from datetime import datetime
@@ -129,12 +128,38 @@ MENSAJES: dict[str, tuple[str, str, str | None]] = {
         "El proveedor rechazó un comprobante ({tipo}); requiere revisión.",
         None,
     ),
+    # E08 §1.2 y §2: constancia al reclamante (bandeja si tiene cuenta, correo siempre).
+    "reclamo.registrado": (
+        "Registramos tu {clase} {numero}",
+        "Te responderemos a más tardar el {vence}. Te enviamos la constancia por correo.",
+        "reclamo_constancia",
+    ),
+    # E08 §1.2: el mismo evento, en la bandeja de los supervisores de la sede. Sin la fecha de
+    # vencimiento: el aviso de "por vencer" es otro (``vigilar_reclamos``).
+    "reclamo.registrado.sede": (
+        "Nuevo {clase} en el Libro de Reclamaciones",
+        "Se registró el {clase} {numero} en tu sede. Atiéndelo desde Reclamos.",
+        None,
+    ),
+    # Sin evento en E02 §8 (como reembolso.requiere_revision): los avisa ``reclamos`` en la
+    # transaccion de la respuesta y en ``vigilar_reclamos`` (dudas 318 y 319).
+    "reclamo.respondido": (
+        "Respondimos tu {clase} {numero}",
+        "Ya está la respuesta a tu {clase} {numero}. Te la enviamos también por correo.",
+        "reclamo_respuesta",
+    ),
+    "reclamo.por_vencer": (
+        "{clase_titulo} {numero} por vencer",
+        "El {clase} {numero} vence el {vence} y todavía no tiene respuesta.",
+        None,
+    ),
 }
 
 
 def _texto(evento_tipo: str, /, **valores: str) -> tuple[str, str, str | None]:
     titulo, cuerpo, plantilla = MENSAJES[evento_tipo]
-    return titulo, cuerpo.format(**valores), plantilla
+    # El titulo tambien: el de aforo ("Aforo al {porcentaje} %") salia sin completar (T-047).
+    return titulo.format(**valores), cuerpo.format(**valores), plantilla
 
 
 def _ids(datos: Any, *campos: str) -> dict[str, Any]:
@@ -387,6 +412,35 @@ async def aforo_umbral(sesion: AsyncSession, evento: Evento) -> None:
     bd.al_confirmar(sesion, avisar)
 
 
+async def reclamo_registrado(sesion: AsyncSession, evento: Evento) -> None:
+    """E08 §1.2: constancia al reclamante (correo a la direccion del reclamo y, si lo presento con
+    sesion, bandeja) y bandeja a los ``supervisor_sede`` de la sede. Sin datos personales en la
+    bandeja ni en ``correo_saliente.datos``: solo ids y el numero."""
+    reclamo_id = UUID(str(evento.datos["reclamo_id"]))
+    sede_id = UUID(str(evento.datos["sede_id"]))
+    quien = await servicio.reclamante(sesion, reclamo_id)
+    if quien is None:
+        return
+    datos = {"reclamo_id": str(reclamo_id), "numero": quien.numero}
+    if quien.cuenta_id is not None:
+        titulo, cuerpo, _ = _texto(
+            evento.tipo, clase=quien.clase, numero=quien.numero, vence=quien.vence
+        )
+        await servicio.notificar(
+            sesion, quien.cuenta_id, evento.tipo, titulo, cuerpo, datos,
+            f"{evento.id}:{quien.cuenta_id}", evento.creado_en,
+        )  # fmt: skip
+    await servicio.encolar_correo_a(
+        sesion, quien.correo, "reclamo_constancia", datos, f"{evento.id}:reclamo_constancia",
+        evento.creado_en,
+    )  # fmt: skip
+    titulo, cuerpo, _ = _texto("reclamo.registrado.sede", clase=quien.clase, numero=quien.numero)
+    await servicio.notificar_rol(
+        sesion, "supervisor_sede", evento.tipo, titulo, cuerpo,
+        {**datos, "sede_id": str(sede_id)}, f"{evento.id}:sede", evento.creado_en, sede_id=sede_id,
+    )  # fmt: skip
+
+
 SUSCRIPTORES = {
     "compra.completada": compra,
     "compra.fallida": compra,
@@ -405,6 +459,7 @@ SUSCRIPTORES = {
     "oferta.retirada": oferta,
     "reembolso.completado": reembolso_completado,
     "antifraude.alerta_creada": alerta_antifraude,
+    "reclamo.registrado": reclamo_registrado,
 }
 
 

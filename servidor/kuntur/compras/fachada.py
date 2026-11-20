@@ -66,6 +66,7 @@ __all__ = [
     "codigos_y_funciones",
     "completadas_desde",
     "completar_compra",
+    "compra_id_por_codigo",
     "compras_para_cuadre",
     "conciliar_pagos",
     "configurar_cancelacion",
@@ -159,3 +160,9 @@ async def ventas_entre(sesion: AsyncSession, desde: Any, hasta: Any) -> list[Any
 async def codigos_y_funciones(sesion: AsyncSession, compra_ids: Sequence[UUID]) -> dict[UUID, Any]:
     """Por ``id``: ``codigo, funcion_id`` (``reembolsos.csv``)."""
     return await repositorio.codigos_y_funciones(sesion, compra_ids)
+
+
+async def compra_id_por_codigo(sesion: AsyncSession, codigo: str) -> UUID | None:
+    """Para ``reclamos``: la compra que el reclamante cita por su ``codigo`` (E07 §10.1)."""
+    fila = await repositorio.por_codigo(sesion, codigo)
+    return None if fila is None else fila.id

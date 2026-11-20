@@ -37,6 +37,22 @@ CuentaDeCompra = Callable[[AsyncSession, UUID], Awaitable[tuple[bool, UUID | Non
 CorreoDeCompra = Callable[[AsyncSession, UUID], Awaitable[str | None]]
 
 
+@dataclass(frozen=True)
+class Reclamante:
+    """A quien avisar de un reclamo (E08 §2): su correo y, si lo presento con sesion, su cuenta.
+    ``clase`` es ``reclamo`` o ``queja``; ``vence`` ya viene en hora de Lima, para el texto."""
+
+    cuenta_id: UUID | None
+    correo: str = field(repr=False)
+    numero: str
+    clase: str
+    vence: str
+
+
+# Lo aporta ``reclamos`` (N7): ``notificaciones`` no lee su tabla (E03 §7.3).
+ReclamanteDe = Callable[[AsyncSession, UUID], Awaitable[Reclamante | None]]
+
+
 @dataclass
 class _Config:
     cifrador: Cifrador | None = None
@@ -45,6 +61,7 @@ class _Config:
     cuenta_de_compra: CuentaDeCompra | None = None
     correo_de_compra: CorreoDeCompra | None = None
     contextos: dict[str, Contexto] = field(default_factory=dict)
+    reclamante: ReclamanteDe | None = None
 
 
 _config = _Config()
@@ -57,8 +74,10 @@ def configurar(
     cuenta_de_compra: CuentaDeCompra,
     contextos: Mapping[str, Contexto],
     correo_de_compra: CorreoDeCompra | None = None,
+    reclamante: ReclamanteDe | None = None,
 ) -> None:
     """Lo llaman ``principal`` y el ``worker``; ``contextos``: ``{"compra", "comprobante"}``."""
+    _config.reclamante = reclamante
     _config.cifrador = cifrador
     _config.vivo = vivo
     _config.url_publica = url_publica.rstrip("/")
@@ -76,6 +95,12 @@ async def cuenta_de_compra(sesion: AsyncSession, compra_id: UUID) -> UUID | None
         raise RuntimeError("notificaciones sin configurar")
     existe, cuenta = await _config.cuenta_de_compra(sesion, compra_id)
     return cuenta if existe else None
+
+
+async def reclamante(sesion: AsyncSession, reclamo_id: UUID) -> Reclamante | None:
+    if _config.reclamante is None:
+        raise RuntimeError("notificaciones sin configurar")
+    return await _config.reclamante(sesion, reclamo_id)
 
 
 async def correo_de_compra(sesion: AsyncSession, compra_id: UUID) -> str | None:

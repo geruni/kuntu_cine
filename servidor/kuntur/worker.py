@@ -53,6 +53,7 @@ from kuntur.plataforma.config import Config, obtener_config
 from kuntur.plataforma.cripto import Cifrador
 from kuntur.plataforma.fallas import PuntosDeFalla
 from kuntur.plataforma.reloj import Reloj
+from kuntur.reclamos import fachada as reclamos
 from kuntur.reventa import fachada as reventa
 
 ZONA = ZoneInfo("America/Lima")
@@ -249,12 +250,16 @@ async def conciliacion_diaria(ctx: ContextoTrabajo) -> None:
     await pagos.conciliar_dia(ctx.bd, ctx.reloj, servicio, programada.date() - timedelta(days=1))
 
 
+HORA_RECLAMOS = Diaria(time(8, 0))  # E02 §9
+
+
 def trabajos_del_sistema() -> list[Trabajo]:
     # Los demas trabajos de E02 §9 se suman en la tarea que los implementa.
     return [
         Trabajo("despachar_outbox", despachar_outbox, cada_seg=1.0),
         Trabajo("ancla_auditoria", ancla_auditoria, programacion=HORA_ANCLA),
         Trabajo("conciliacion_diaria", conciliacion_diaria, programacion=HORA_CONCILIACION),
+        Trabajo("vigilar_reclamos", reclamos.vigilar_reclamos, programacion=HORA_RECLAMOS),
         Trabajo("actualizar_estados_funcion", catalogo.actualizar_estados_funcion, cada_seg=60.0),
         Trabajo("expirar_apartados", compras.expirar_apartados, cada_seg=5.0),
         Trabajo("conciliar_pagos", compras.conciliar_pagos, cada_seg=60.0),
@@ -311,8 +316,10 @@ def crear_contexto(config: Config) -> ContextoTrabajo:
             "oferta": reventa.contexto_correo,
             "opcion": compras.contexto_correo_opcion,
             "cortesia": cortesias.contexto_correo(reloj),
+            "reclamo": reclamos.contexto_correo,
         },
         correo_de_compra=compras.correo_de_compra,
+        reclamante=reclamos.reclamante_de,
     )
     eventos_notificaciones.registrar()
     # T-042 (E03 §7.3): el resolutor de cortesia_masiva tambien aqui, como el de precios; el
