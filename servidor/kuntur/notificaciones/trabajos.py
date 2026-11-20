@@ -41,6 +41,8 @@ CONTEXTO: dict[str, tuple[str, str] | None] = {
     "funcion_cancelada": ("opcion", "opcion_id"),
     "cortesia_emitida": ("cortesia", "cortesia_id"),
     "ancla_auditoria": None,
+    "reclamo_constancia": ("reclamo", "reclamo_id"),
+    "reclamo_respuesta": ("reclamo", "reclamo_id"),
 }
 
 # Plantillas que muestran tal cual campos de ``datos`` (no hay entidad de la que leerlos): el ancla

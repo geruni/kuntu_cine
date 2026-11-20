@@ -15,6 +15,7 @@ from kuntur.cuentas import dominio, permisos, personal, repositorio, servicio
 from kuntur.cuentas.acceso import (
     PUBLICA,
     Cliente,
+    ClienteOpcional,
     ConSesion,
     ConSesionAparte,
     SesionCualquiera,
@@ -37,6 +38,7 @@ from kuntur.plataforma.reloj import Reloj
 __all__ = [
     "PUBLICA",
     "Cliente",
+    "ClienteOpcional",
     "ConSesion",
     "ConSesionAparte",
     "Entorno",

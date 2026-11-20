@@ -21,6 +21,8 @@ ASUNTOS = {
     "funcion_cancelada": "Se canceló tu función de $pelicula (compra $codigo)",
     "cortesia_emitida": "Tus entradas de cortesía de Kuntur Cines",
     "ancla_auditoria": "Ancla diaria de la auditoría de Kuntur Cines ($fecha)",
+    "reclamo_constancia": "Constancia de tu $clase $numero en el Libro de Reclamaciones",
+    "reclamo_respuesta": "Respuesta a tu $clase $numero del Libro de Reclamaciones",
 }
 
 

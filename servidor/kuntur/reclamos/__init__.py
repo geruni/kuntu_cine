@@ -1,1 +1,1 @@
-"""Modulo reclamos (E02 §2). Se implementa en su tarea de G01."""
+"""Modulo reclamos (E02 §2): Libro de Reclamaciones virtual (T-047)."""
