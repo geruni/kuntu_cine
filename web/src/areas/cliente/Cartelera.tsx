@@ -10,6 +10,7 @@ import { Buscador } from '../../componentes/Buscador'
 import { Poster } from '../../componentes/Poster'
 import { Titulo } from '../../componentes/Titulo'
 import { recordarSede, sedeRecordada } from './sede'
+import { Desplazable } from '../../componentes/Desplazable'
 
 export function Cartelera() {
   const [params, setParams] = useSearchParams()
@@ -63,7 +64,7 @@ export function Cartelera() {
             <span id="titulo-dias" className="solo-lectores">
               Día
             </span>
-            <div className="chips">
+            <Desplazable className="chips">
               {dias.map((d, i) => (
                 <button
                   key={d}
@@ -75,7 +76,7 @@ export function Cartelera() {
                   {i === 0 ? `Hoy, ${diaDeFecha(d)}` : diaDeFecha(d)}
                 </button>
               ))}
-            </div>
+            </Desplazable>
           </div>
         </div>
       )}

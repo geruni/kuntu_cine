@@ -11,3 +11,8 @@ web/dist/
 # Cobertura (CI, T-005)
 coverage.json
 .coverage
+
+# Pósters: originales de IA (~22 MB) y respaldo de las ilustradas. Solo se versionan los WebP finales
+# de web/public/posters/; los ilustrados se regeneran con web/prototipos/posters/posters.html.
+web/prototipos/posters/originales/
+web/prototipos/posters/ilustradas/

@@ -20,6 +20,7 @@ import { ESTADO_CORTESIA, textoEstado } from '../comun/logica'
 import { useMapaGestion } from '../comun/mapa'
 import { MapaGestion } from '../comun/MapaGestion'
 import { entradasConQr, quedoPendiente, validarCortesia } from './logica'
+import { Desplazable } from '../../../componentes/Desplazable'
 
 export default function Cortesias() {
   const { cuenta } = useSesion()
@@ -66,7 +67,7 @@ export default function Cortesias() {
             </select>
           </div>
         )}
-        <div className="chips" role="group" aria-label="Día">
+        <Desplazable className="chips" role="group" aria-label="Día">
           {dias.map((d) => (
             <button
               key={d}
@@ -81,7 +82,7 @@ export default function Cortesias() {
               {diaDeFecha(d)}
             </button>
           ))}
-        </div>
+        </Desplazable>
         {!sedeId && <p className="meta">Elige una sede.</p>}
         {sedeId && funciones.carga.estado === 'cargando' && <Esqueleto filas={1} etiqueta="Cargando las funciones" />}
         {funciones.carga.estado === 'error' && <ErrorConReintento error={funciones.carga.error} reintentar={funciones.reintentar} />}
