@@ -1,6 +1,9 @@
-// Proveedor de los avisos (ver contexto.ts). Con sesión, pide el contador y escucha el canal de su
-// cuenta; la verdad la da la instantánea HTTP, el canal solo la adelanta (E08 §3.3).
+// Proveedor de los avisos (ver contexto.ts). Con sesión, pide el contador al cambiar de pantalla. El
+// canal en vivo de la cuenta se abre solo en /notificaciones: E08 §3 da 3 conexiones por sesión y
+// las pantallas de asientos y de confirmación abren la suya; fuera de la bandeja basta con el
+// contador de cada pantalla. La verdad la da la instantánea HTTP; el canal solo la adelanta.
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react'
+import { useLocation } from 'react-router'
 
 import { api } from '../../../api/cliente'
 import { CanalesEnVivo } from '../../../api/sse'
@@ -10,6 +13,8 @@ import { ContextoAvisos } from './contexto'
 export function ProveedorAvisos({ children }: { children: ReactNode }) {
   const { cuenta } = useSesion()
   const cuentaId = cuenta?.id ?? null
+  const { pathname } = useLocation()
+  const enBandeja = pathname.startsWith('/notificaciones')
   const [estado, setEstado] = useState<{ cuentaId: string; noLeidas: number } | null>(null)
   const [vuelta, setVuelta] = useState(0)
 
@@ -29,10 +34,10 @@ export function ProveedorAvisos({ children }: { children: ReactNode }) {
       vigente = false
       control.abort()
     }
-  }, [cuentaId, vuelta])
+  }, [cuentaId, vuelta, pathname])
 
   useEffect(() => {
-    if (!cuentaId) return
+    if (!cuentaId || !enBandeja) return
     const vivo = new CanalesEnVivo({
       canales: [`cuenta:${cuentaId}`],
       // Al (re)conectar se pudo perder un aviso: se vuelve a pedir todo.
@@ -43,7 +48,7 @@ export function ProveedorAvisos({ children }: { children: ReactNode }) {
     })
     vivo.abrir()
     return () => vivo.cerrar()
-  }, [cuentaId, refrescar])
+  }, [cuentaId, enBandeja, refrescar])
 
   const valor = useMemo(
     () => ({ noLeidas: estado && estado.cuentaId === cuentaId ? estado.noLeidas : null, vuelta, refrescar }),
