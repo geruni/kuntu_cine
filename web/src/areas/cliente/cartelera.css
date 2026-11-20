@@ -1,0 +1,181 @@
+/* Cartelera (Cartelera.tsx). Clases con prefijo `cartelera-`: esta hoja se carga bajo demanda y queda
+   activa en toda la página, así que no redefine clases globales de base.css. Solo tokens de :root. */
+
+/* --- Destacada: "sala oscura" con el póster desenfocado detrás ---------------------------------- */
+.cartelera-destacada {
+  position: relative; isolation: isolate; overflow: hidden;
+  display: grid; grid-template-columns: 92px 1fr; grid-template-areas: 'poster cabeza' 'cuerpo cuerpo';
+  gap: var(--e-4); padding: var(--e-5) var(--e-4);
+  background: var(--sala); color: var(--sala-texto);
+  border-radius: var(--radio-xl); box-shadow: var(--relieve-lg);
+}
+.cartelera-destacada-fondo { position: absolute; inset: 0; z-index: -1; }
+.cartelera-destacada-fondo img {
+  width: 100%; height: 100%; object-fit: cover; transform: scale(1.2);
+  filter: blur(26px) saturate(1.25); opacity: 0.9;
+  animation: cartelera-deriva 24s ease-in-out infinite alternate;
+}
+/* Velo: el texto se lee sobre la sala casi pura (≥ 85 % de sala), sea cual sea el póster. */
+.cartelera-destacada-fondo::after {
+  content: ''; position: absolute; inset: 0;
+  background: color-mix(in srgb, var(--sala) 86%, transparent);
+}
+@keyframes cartelera-deriva { from { transform: scale(1.2) translate(0, 0); } to { transform: scale(1.32) translate(-3%, 2%); } }
+.cartelera-destacada-poster { grid-area: poster; align-self: start; }
+.cartelera-destacada-poster .poster { box-shadow: var(--sala-relieve); }
+.cartelera-destacada-cabeza { grid-area: cabeza; display: flex; flex-direction: column; gap: var(--e-2); align-self: center; min-width: 0; }
+.cartelera-destacada-cuerpo { grid-area: cuerpo; display: flex; flex-direction: column; gap: var(--e-3); }
+.cartelera-destacada h2 { font-size: var(--t-20); color: var(--sala-texto); overflow-wrap: anywhere; }
+.cartelera-destacada-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; color: var(--sala-texto-2); font-size: var(--t-13); }
+.cartelera-destacada-siguiente { color: var(--sala-texto-2); font-size: var(--t-15); }
+.cartelera-destacada-siguiente strong { color: var(--sala-texto); font-family: var(--fuente-titulo); font-variant-numeric: tabular-nums; }
+.cartelera-falta {
+  display: inline-block; margin-left: var(--e-2); padding: 0 8px; border-radius: 999px;
+  border: 1px solid var(--oro); color: var(--oro); font-size: var(--t-12); font-weight: 700;
+}
+.cartelera-destacada-acciones { display: flex; flex-wrap: wrap; align-items: center; gap: var(--e-3) var(--e-4); }
+.cartelera-destacada-acciones .boton { box-shadow: var(--sala-relieve-sm); }
+.cartelera-destacada-precio { color: var(--oro); font-weight: 700; font-variant-numeric: tabular-nums; }
+
+.cartelera-sobretitulo {
+  display: inline-flex; align-items: center; gap: var(--e-2);
+  font-size: var(--t-12); font-weight: 700; letter-spacing: 0.14em; text-transform: uppercase; color: var(--oro);
+}
+.cartelera-sobretitulo.oscuro { color: var(--oro-oscuro); }
+/* Punto "en vivo": late despacio. */
+.cartelera-punto {
+  width: 8px; height: 8px; border-radius: 50%; background: var(--oro); flex: none;
+  box-shadow: 0 0 0 0 color-mix(in srgb, var(--oro) 60%, transparent);
+  animation: cartelera-latido 2.2s ease-out infinite;
+}
+@keyframes cartelera-latido { 70% { box-shadow: 0 0 0 8px transparent; } 100% { box-shadow: 0 0 0 0 transparent; } }
+
+/* Sello de clasificación: oro sobre la sala; oro oscuro sobre claro. */
+.cartelera-sello {
+  display: inline-flex; align-items: center; min-height: 20px; padding: 0 6px; border-radius: 6px;
+  border: 1.5px solid var(--oro); color: var(--oro); font-size: var(--t-12); font-weight: 700; letter-spacing: 0.04em;
+}
+.cartelera-sello.claro { border-color: var(--oro-oscuro); color: var(--oro-oscuro); }
+
+/* --- Cifras del día ---------------------------------------------------------------------------- */
+.cartelera-cifras {
+  list-style: none; margin: 0; padding: 0;
+  display: grid; grid-template-columns: repeat(2, 1fr); gap: var(--e-3);
+}
+.cartelera-cifras li {
+  display: flex; flex-direction: column; gap: 2px; padding: var(--e-3) var(--e-4);
+  background: var(--superficie); border-radius: var(--radio-lg); box-shadow: var(--relieve-sm);
+}
+.cartelera-cifras strong { font-family: var(--fuente-titulo); font-size: var(--t-20); font-variant-numeric: tabular-nums; line-height: 1.2; }
+.cartelera-cifras span { font-size: var(--t-13); color: var(--texto-2); }
+
+/* --- Empiezan pronto: carril horizontal ---------------------------------------------------------- */
+.cartelera-carril {
+  display: flex; gap: var(--e-4); overflow-x: auto; scrollbar-width: none;
+  padding: 6px 6px 16px; margin: -6px -6px -10px;
+  scroll-snap-type: x proximity; scroll-padding-inline: 6px;
+}
+.cartelera-carril::-webkit-scrollbar { display: none; }
+.cartelera-pronto { flex: 0 0 248px; scroll-snap-align: start; display: flex; }
+.cartelera-pronto-enlace {
+  flex: 1; display: grid; grid-template-columns: 60px 1fr; gap: var(--e-3); align-items: center;
+  padding: 10px; border-radius: var(--radio-lg); text-decoration: none; color: var(--texto);
+  background: var(--superficie); border: 1.5px solid var(--borde-control); box-shadow: var(--relieve-sm);
+  transition: box-shadow var(--dur-rapida) ease, transform var(--dur-rapida) ease, border-color var(--dur-rapida) ease;
+}
+.cartelera-pronto-enlace:hover { border-color: var(--texto); box-shadow: var(--relieve); transform: translateY(-2px); }
+.cartelera-pronto-enlace:active { box-shadow: var(--hundido-sm); transform: none; }
+.cartelera-pronto-poster {
+  position: relative; display: block; aspect-ratio: 2 / 3; border-radius: 10px; overflow: hidden;
+  background: var(--carbon) url('/marca/alas.svg') no-repeat right -30% top 22% / 92% auto;
+}
+.cartelera-pronto-poster img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.cartelera-pronto-datos { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
+.cartelera-pronto-hora { font-family: var(--fuente-titulo); font-size: var(--t-18); font-variant-numeric: tabular-nums; }
+.cartelera-pronto-titulo { font-weight: 600; font-size: var(--t-15); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cartelera-pronto-meta { font-size: var(--t-12); color: var(--texto-2); }
+.cartelera-pronto-aviso { margin-top: 2px; font-size: var(--t-12); font-weight: 700; color: var(--oro-oscuro); }
+.cartelera-pronto-aviso.pocas { color: var(--aviso); }
+
+/* --- Todas las películas ----------------------------------------------------------------------- */
+.cartelera-cabeza-seccion { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px 12px; }
+.cartelera-cabeza-seccion h2 { font-size: var(--t-20); }
+.cartelera-tarjeta {
+  grid-template-columns: 96px minmax(0, 1fr); grid-template-areas: 'poster datos' 'horas horas'; padding: 14px;
+}
+.cartelera-tarjeta > .datos { grid-area: datos; }
+.cartelera-tarjeta-poster { grid-area: poster; display: block; align-self: start; border-radius: 15px; transition: transform var(--dur) var(--curva-salida); }
+.cartelera-tarjeta-poster:hover { transform: translateY(-2px) rotate(-1deg); }
+.cartelera-tarjeta-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; }
+.cartelera-etiquetas { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 6px; }
+.cartelera-etiquetas li {
+  padding: 1px 9px; border-radius: 999px; border: 1px solid var(--borde-control);
+  font-size: var(--t-12); font-weight: 600; color: var(--texto-2);
+}
+/* Horarios en columnas parejas; en el celular ocupan todo el ancho de la tarjeta. */
+.chips.envuelve.cartelera-horas { grid-area: horas; display: grid; grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); align-content: start; }
+.cartelera-horas .chip { justify-content: center; }
+/* Horario con la ocupación de la sala debajo (barrita): de un vistazo se ve cuál se está llenando. */
+.cartelera-hora { position: relative; padding-bottom: 13px; font-variant-numeric: tabular-nums; }
+.cartelera-hora::after {
+  content: ''; position: absolute; left: 12px; right: 12px; bottom: 5px; height: 3px; border-radius: 3px;
+  background: linear-gradient(90deg, var(--oro-oscuro) calc(var(--ocupado, 0) * 100%), var(--canal) 0);
+}
+.cartelera-hora:hover { border-color: var(--texto); box-shadow: var(--relieve); }
+.cartelera-hora .cartelera-hora-aviso { color: var(--aviso); }
+.cartelera-hora[data-nivel='agotada'] { box-shadow: var(--hundido-sm); color: var(--texto-2); }
+
+/* --- Pie: sede y garantías ----------------------------------------------------------------------- */
+.cartelera-pie { display: grid; gap: var(--e-4); margin-top: var(--e-3); }
+.cartelera-sede {
+  display: flex; flex-direction: column; gap: 4px; padding: var(--e-5);
+  background: var(--superficie); border-radius: var(--radio-xl); box-shadow: var(--hundido);
+  /* Las alas del cóndor como firma, abajo a la derecha (decorativas). */
+  background-image: url('/marca/alas.svg'); background-repeat: no-repeat;
+  background-position: right 20px bottom 20px; background-size: 84px auto;
+  padding-bottom: 64px;
+}
+.cartelera-sede h2 { font-size: var(--t-20); }
+.cartelera-sede p:not(.cartelera-sobretitulo) { font-size: var(--t-15); }
+.cartelera-garantias ul { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--e-3); }
+.cartelera-garantias li {
+  display: flex; gap: var(--e-4); align-items: center; padding: var(--e-4);
+  background: var(--superficie); border-radius: var(--radio-lg); box-shadow: var(--relieve-sm);
+}
+.cartelera-garantias li > div { display: flex; flex-direction: column; gap: 2px; }
+.cartelera-garantias strong { font-family: var(--fuente-titulo); font-weight: 600; }
+.cartelera-garantias span { font-size: var(--t-13); color: var(--texto-2); }
+.cartelera-icono {
+  flex: none; box-sizing: content-box; padding: 10px; border-radius: 50%;
+  background: var(--carbon); box-shadow: var(--relieve-sm);
+  fill: none; stroke: var(--oro); stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round;
+}
+
+/* --- Cargando ---------------------------------------------------------------------------------- */
+.cartelera-esqueleto { display: flex; flex-direction: column; gap: var(--e-5); }
+.cartelera-esqueleto-destacada { height: 230px; border-radius: var(--radio-xl); }
+.cartelera-esqueleto-tarjetas { display: grid; gap: var(--e-5); }
+.cartelera-esqueleto-tarjetas .esqueleto { height: 170px; }
+
+@media (min-width: 720px) {
+  .cartelera-destacada {
+    grid-template-columns: 1fr 190px; grid-template-areas: 'cabeza poster' 'cuerpo poster';
+    grid-template-rows: auto 1fr; gap: var(--e-4) var(--e-6); padding: var(--e-6);
+  }
+  /* En ancho el velo se abre hacia el póster: la luz sale de la derecha. */
+  .cartelera-destacada-fondo::after {
+    background: linear-gradient(90deg, var(--sala) 35%, color-mix(in srgb, var(--sala) 55%, transparent));
+  }
+  .cartelera-destacada-cabeza { align-self: end; }
+  .cartelera-destacada h2 { font-size: var(--t-30); }
+  .cartelera-destacada-poster { transform: rotate(2deg); transition: transform var(--dur-lenta) var(--curva-rebote); }
+  .cartelera-destacada:hover .cartelera-destacada-poster { transform: rotate(0deg) scale(1.02); }
+  .cartelera-cifras { grid-template-columns: repeat(4, 1fr); }
+  .cartelera-tarjeta {
+    grid-template-columns: 128px minmax(0, 1fr); grid-template-rows: auto 1fr;
+    grid-template-areas: 'poster datos' 'poster horas'; column-gap: 16px;
+  }
+  .cartelera-esqueleto-tarjetas { grid-template-columns: repeat(2, 1fr); }
+  .cartelera-pie { grid-template-columns: minmax(0, 1fr) minmax(0, 2fr); align-items: stretch; }
+  .cartelera-pronto { flex-basis: 268px; }
+}

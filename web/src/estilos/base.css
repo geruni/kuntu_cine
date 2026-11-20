@@ -441,11 +441,6 @@ h1:focus { outline: none; }
 }
 .poster img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
 
-/* Ficha */
-.ficha-cabecera { display: grid; grid-template-columns: 120px 1fr; gap: 18px; align-items: start; }
-.ficha-cabecera .poster { box-shadow: var(--relieve), inset 3px 3px 8px #000; }
-.ficha-cabecera .datos { display: flex; flex-direction: column; gap: 10px; }
-.ficha-cabecera .precio { color: var(--oro-oscuro); }
 .seccion { display: flex; flex-direction: column; gap: 12px; }
 .horarios { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 12px; }
 .horario {
@@ -533,7 +528,6 @@ h1:focus { outline: none; }
   .barra-filtros > .seccion { flex: 1; min-width: 0; }
   .lista-peliculas { display: grid; grid-template-columns: repeat(2, 1fr); }
   .tarjeta-pelicula { grid-template-columns: 116px 1fr; }
-  .ficha-cabecera { grid-template-columns: 200px 1fr; }
   .formulario { padding: 28px 26px; }
 }
 
