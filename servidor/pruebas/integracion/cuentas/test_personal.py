@@ -169,6 +169,14 @@ async def test_solo_admin_ti_gestiona_personal(sistema: Sistema) -> None:
     assert _codigo(await sistema.navegador().get("/admin/personal")) == "NO_AUTENTICADO"
 
 
+async def test_yo_trae_los_permisos_del_rol(sistema: Sistema) -> None:
+    # T-051: la web decide qué pantallas mostrar con esta lista.
+    gerente = await _con_mfa(sistema, GERENTE)
+    yo = (await gerente.get("/yo")).json()
+    assert "panel.ver" in yo["permisos"] and "personal.administrar" not in yo["permisos"]
+    assert yo["permisos"] == sorted(yo["permisos"])
+
+
 async def test_primer_ingreso_obliga_a_cambiar_la_contrasena(sistema: Sistema) -> None:
     admin = await _con_mfa(sistema, ADMIN)
     correo = f"nuevo-{uuid.uuid4().hex[:6]}@prueba.kuntur"

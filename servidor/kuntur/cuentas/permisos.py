@@ -54,3 +54,9 @@ def alcance(permiso: str, rol: str) -> Alcance | None:
     if permiso not in PERMISOS:
         raise KeyError(f"permiso fuera de E02 §5: {permiso}")
     return PERMISOS[permiso].get(rol)
+
+
+def permisos_de(rol: str) -> list[str]:
+    """Los permisos del rol, ordenados. La web los usa para mostrar pantallas y botones (T-051);
+    quien decide sigue siendo el servidor, que vuelve a comprobar cada ruta."""
+    return sorted(p for p, roles in PERMISOS.items() if rol in roles)
