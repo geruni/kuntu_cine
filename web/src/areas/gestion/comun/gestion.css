@@ -4,18 +4,104 @@
 
 .pantalla-gestion { gap: var(--e-5); }
 
-/* Navegación entre pantallas: enlaces con contorno; la actual, hundida con contorno carbón. */
-.nav-gestion { display: flex; flex-wrap: wrap; gap: var(--e-2); }
-.nav-gestion a {
-  min-height: 44px; display: inline-flex; align-items: center; padding: 8px 14px;
-  border-radius: var(--radio-sm); border: 1.5px solid var(--borde-control); background: var(--superficie);
-  color: var(--texto); font-size: var(--t-15); font-weight: 600; text-decoration: none; box-shadow: var(--relieve-sm);
+/* --- Marco: índice lateral + pantalla ---------------------------------------------------------- */
+/* Celular y tableta: el índice es una franja que se desliza bajo el encabezado (los grupos se
+   anuncian, pero no ocupan sitio). Desde 1024 px, una columna lateral fija agrupada por tema. */
+.marco-gestion { display: flex; flex-direction: column; gap: var(--e-4); min-width: 0; }
+.lateral-gestion { min-width: 0; }
+.cuenta-lateral-gestion { display: none; }
+.nav-gestion {
+  display: flex; gap: var(--e-2); overflow-x: auto; scrollbar-width: thin; scrollbar-color: var(--borde-control) transparent;
+  padding: 4px 4px 8px; margin: -4px -4px 0; scroll-padding-inline: 4px;
 }
-.nav-gestion a[aria-current='page'] { box-shadow: var(--hundido-sm); border-color: var(--accion); font-weight: 700; }
+.grupo-lateral-gestion { display: contents; }
+.titulo-grupo-gestion {
+  position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap;
+}
+.enlace-lateral-gestion {
+  flex: none; display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 6px 14px 6px 10px;
+  border-radius: var(--radio-sm); border: 1.5px solid var(--borde-control); background: var(--superficie);
+  color: var(--texto); font-size: var(--t-15); font-weight: 600; text-decoration: none; white-space: nowrap;
+  box-shadow: var(--relieve-sm);
+  transition: background-color var(--dur-rapida) ease, box-shadow var(--dur-rapida) ease, border-color var(--dur-rapida) ease;
+}
+.enlace-lateral-gestion .icono-gestion { color: var(--texto-2); }
+/* Pantalla actual: hundida, contorno carbón, icono en oro oscuro y el punto dorado de "aquí". */
+.enlace-lateral-gestion[aria-current='page'] { box-shadow: var(--hundido-sm); border-color: var(--accion); font-weight: 700; }
+.enlace-lateral-gestion[aria-current='page'] .icono-gestion { color: var(--oro-oscuro); }
+.enlace-lateral-gestion[aria-current='page']::after {
+  content: ''; width: 7px; height: 7px; margin-left: auto; border-radius: 50%; flex: none;
+  background: var(--oro); border: 1.5px solid var(--carbon);
+}
+.icono-gestion { flex: none; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+
+.miga-gestion {
+  display: inline-flex; align-items: center; gap: 6px; margin-bottom: calc(-1 * var(--e-3));
+  font-size: var(--t-12); font-weight: 700; letter-spacing: 0.12em; text-transform: uppercase; color: var(--oro-oscuro);
+}
+
+@media (min-width: 1024px) {
+  .marco-gestion { display: grid; grid-template-columns: 248px minmax(0, 1fr); gap: var(--e-6); align-items: start; }
+  .lateral-gestion {
+    position: sticky; top: var(--e-4); max-height: calc(100vh - 2 * var(--e-4)); overflow-y: auto;
+    display: flex; flex-direction: column; gap: var(--e-3); padding: var(--e-3) var(--e-2) var(--e-4);
+    background: var(--superficie); border-radius: var(--radio-xl); box-shadow: var(--relieve);
+    scrollbar-width: thin; scrollbar-color: var(--borde-control) transparent;
+  }
+  .cuenta-lateral-gestion {
+    display: flex; align-items: center; gap: var(--e-3); padding: var(--e-2) var(--e-2) var(--e-3);
+    border-bottom: 1px solid var(--canal);
+  }
+  .avatar-gestion {
+    flex: none; width: 40px; height: 40px; border-radius: 50%; display: grid; place-items: center;
+    background: var(--carbon); color: var(--oro); font-family: var(--fuente-titulo); font-weight: 700; font-size: var(--t-15);
+  }
+  .cuenta-datos-gestion { display: flex; flex-direction: column; min-width: 0; line-height: 1.3; }
+  .cuenta-datos-gestion strong { font-size: var(--t-15); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .cuenta-datos-gestion span { font-size: var(--t-12); color: var(--texto-2); }
+  .nav-gestion { flex-direction: column; overflow: visible; gap: 2px; padding: 0; margin: 0; }
+  .grupo-lateral-gestion { display: flex; flex-direction: column; gap: 2px; }
+  .titulo-grupo-gestion {
+    position: static; width: auto; height: auto; overflow: visible; clip: auto;
+    padding: var(--e-3) 10px 4px; font-size: var(--t-12); font-weight: 700; letter-spacing: 0.12em;
+    text-transform: uppercase; color: var(--texto-2);
+  }
+  /* En la columna los enlaces son filas planas: el contorno aparece al pasar o al estar elegidos. */
+  .enlace-lateral-gestion {
+    min-height: 40px; padding: 6px 10px; border-color: transparent; background: transparent; box-shadow: none;
+    font-size: var(--t-15); color: var(--texto);
+  }
+  .enlace-lateral-gestion:hover { border-color: var(--borde-control); background: var(--fondo); }
+  .enlace-lateral-gestion[aria-current='page'] { background: var(--superficie); }
+}
+
+/* --- Portada ---------------------------------------------------------------------------------- */
+.cabecera-portada-gestion { display: flex; flex-direction: column; gap: 4px; }
+.grupo-portada-gestion { display: flex; flex-direction: column; gap: var(--e-3); }
+.grupo-portada-gestion > h2 {
+  font-size: var(--t-12); font-family: var(--fuente); font-weight: 700; letter-spacing: 0.12em;
+  text-transform: uppercase; color: var(--texto-2);
+}
+.accesos-gestion { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 17rem), 1fr)); gap: var(--e-3); }
+.acceso-gestion {
+  display: flex; gap: var(--e-3); align-items: flex-start; padding: var(--e-4); min-height: 88px;
+  background: var(--superficie); border: 1.5px solid var(--canal); border-radius: var(--radio-lg);
+  color: var(--texto); text-decoration: none; box-shadow: var(--relieve-sm);
+  transition: box-shadow var(--dur-rapida) ease, border-color var(--dur-rapida) ease, transform var(--dur-rapida) ease;
+}
+.acceso-gestion:hover { border-color: var(--borde-control); box-shadow: var(--relieve); transform: translateY(-1px); }
+.acceso-gestion:active { box-shadow: var(--hundido-sm); transform: none; }
+.acceso-icono-gestion {
+  flex: none; width: 42px; height: 42px; border-radius: var(--radio-sm); display: grid; place-items: center;
+  background: var(--carbon); color: var(--oro);
+}
+.acceso-texto-gestion { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.acceso-texto-gestion strong { font-family: var(--fuente-titulo); font-weight: 600; font-size: var(--t-16); }
+.acceso-texto-gestion span { font-size: var(--t-13); color: var(--texto-2); line-height: 1.4; }
 
 .bloque-gestion {
   display: flex; flex-direction: column; gap: var(--e-3); background: var(--superficie);
-  border-radius: var(--radio-xl); box-shadow: var(--relieve-lg); padding: 18px;
+  border-radius: var(--radio-lg); box-shadow: var(--relieve); padding: 20px;
   min-width: 0;
 }
 .bloque-gestion > h2, .bloque-gestion > h3 { margin: 0; font-family: var(--fuente-titulo); }
@@ -24,10 +110,20 @@
 
 .desplazable-gestion { position: relative; overflow-x: auto; overscroll-behavior-x: contain; max-width: 100%; }
 .desplazable-gestion:focus-visible { outline: 2px solid var(--foco); outline-offset: 2px; }
-.tabla-gestion { width: 100%; border-collapse: collapse; font-size: var(--t-15); }
+/* Tablas: cabecera en franja, filas alternas y la fila bajo el cursor resaltada, para seguir una
+   línea larga sin perderse. Los colores salen del canal; el texto conserva su contraste. */
+.tabla-gestion { width: 100%; border-collapse: separate; border-spacing: 0; font-size: var(--t-15); }
 .tabla-gestion caption { text-align: left; font-weight: 600; padding-bottom: var(--e-2); }
-.tabla-gestion th, .tabla-gestion td { text-align: left; padding: 8px; border-bottom: 1px solid var(--canal); vertical-align: middle; }
-.tabla-gestion thead th { font-size: var(--t-13); color: var(--texto-2); font-weight: 600; white-space: nowrap; }
+.tabla-gestion th, .tabla-gestion td { text-align: left; padding: 10px 12px; border-bottom: 1px solid var(--canal); vertical-align: middle; }
+.tabla-gestion thead th {
+  background: var(--canal); color: var(--texto); border-bottom: 0;
+  font-size: var(--t-12); font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; white-space: nowrap;
+}
+.tabla-gestion thead th:first-child { border-radius: var(--radio-sm) 0 0 var(--radio-sm); }
+.tabla-gestion thead th:last-child { border-radius: 0 var(--radio-sm) var(--radio-sm) 0; }
+.tabla-gestion tbody tr:nth-child(even) > * { background: color-mix(in srgb, var(--canal) 32%, transparent); }
+.tabla-gestion tbody tr:hover > * { background: color-mix(in srgb, var(--canal) 62%, transparent); }
+.tabla-gestion tbody tr:last-child > * { border-bottom: 0; }
 .tabla-gestion tbody th { font-weight: 700; }
 .tabla-gestion .cifra-gestion { font-variant-numeric: tabular-nums; white-space: nowrap; }
 .tabla-gestion td.acciones-celda-gestion { white-space: nowrap; }
@@ -66,9 +162,14 @@
 .regla-gestion > legend { font-weight: 700; font-family: var(--fuente-titulo); padding: 0 6px; }
 
 .resumen-gestion { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 13rem), 1fr)); gap: var(--e-3); margin: 0; }
-.resumen-gestion div { border-radius: var(--radio); box-shadow: var(--hundido-sm); padding: 10px 12px; border: 1px solid var(--canal); }
-.resumen-gestion dt { font-size: var(--t-13); color: var(--texto-2); }
-.resumen-gestion dd { margin: 2px 0 0; font-weight: 700; font-variant-numeric: tabular-nums; }
+/* Cifras clave: tarjetas con la etiqueta pequeña arriba y el número grande, con un filete dorado. */
+.resumen-gestion div {
+  position: relative; overflow: hidden; border-radius: var(--radio); padding: 12px 14px 12px 18px;
+  background: var(--superficie); border: 1px solid var(--canal); box-shadow: var(--relieve-sm);
+}
+.resumen-gestion div::before { content: ''; position: absolute; left: 0; top: 10px; bottom: 10px; width: 4px; border-radius: 0 4px 4px 0; background: var(--oro-oscuro); }
+.resumen-gestion dt { font-size: var(--t-12); font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: var(--texto-2); }
+.resumen-gestion dd { margin: 4px 0 0; font-family: var(--fuente-titulo); font-size: var(--t-20); font-weight: 600; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
 
 .aviso-gestion { background: var(--aviso-fondo); color: var(--aviso); border-left: 4px solid var(--aviso); }
 
@@ -152,3 +253,108 @@ details > summary:focus-visible { outline: 2px solid var(--foco); outline-offset
 }
 .tabla-plegable-gestion { min-width: 0; }
 .filtros-panel-gestion .chips { padding: 0; }
+
+/* --- Parámetros ------------------------------------------------------------------------------- */
+.boton.boton-chico-gestion { min-height: 40px; padding: 6px 16px; font-size: var(--t-15); }
+.barra-parametros-gestion {
+  display: flex; flex-direction: column; gap: var(--e-3); padding: var(--e-4);
+  background: var(--superficie); border-radius: var(--radio-lg); box-shadow: var(--hundido-sm);
+}
+.buscar-parametros-gestion { max-width: 30rem; }
+.saltos-parametros-gestion { display: flex; flex-wrap: wrap; gap: var(--e-2); }
+.saltos-parametros-gestion a {
+  display: inline-flex; align-items: center; gap: 6px; min-height: 36px; padding: 4px 12px;
+  border: 1px solid var(--borde-control); border-radius: 999px; background: var(--superficie);
+  color: var(--texto); font-size: var(--t-13); font-weight: 600; text-decoration: none;
+}
+.saltos-parametros-gestion a:hover { border-color: var(--texto); box-shadow: var(--relieve-sm); }
+.saltos-parametros-gestion a span {
+  min-width: 20px; padding: 0 6px; border-radius: 999px; background: var(--carbon); color: var(--hueso);
+  font-size: var(--t-12); text-align: center; font-variant-numeric: tabular-nums;
+}
+.grupo-parametros-gestion { scroll-margin-top: var(--e-4); }
+.tabla-parametros-gestion tbody th { font-weight: 400; min-width: 16rem; }
+.tabla-parametros-gestion th:nth-child(1) { width: 52%; }
+.titulo-parametro-gestion { display: block; font-weight: 700; }
+.ayuda-parametro-gestion { display: block; margin-top: 2px; font-size: var(--t-13); color: var(--texto-2); line-height: 1.45; }
+.clave-parametro-gestion { display: block; margin-top: 4px; font-size: var(--t-12); color: var(--texto-2); }
+.clave-parametro-gestion code { font-family: ui-monospace, monospace; font-size: 1em; }
+.valor-parametro-gestion { display: block; font-family: var(--fuente-titulo); font-weight: 600; font-size: var(--t-18); }
+.crudo-parametro-gestion { display: block; font-size: var(--t-12); color: var(--texto-2); }
+.rango-parametro-gestion { display: block; font-size: var(--t-13); white-space: nowrap; }
+/* Dónde está el valor dentro de su rango: un riel con un punto dorado (decorativo: el texto dice el rango). */
+.riel-parametro-gestion {
+  position: relative; display: block; width: 8rem; height: 6px; margin-top: 8px; border-radius: 3px;
+  background: var(--canal); border: 1px solid var(--borde-control);
+}
+.riel-parametro-gestion span {
+  position: absolute; top: 50%; left: calc(var(--pos, 0) * 100%); width: 12px; height: 12px; translate: -50% -50%;
+  border-radius: 50%; background: var(--oro); border: 2px solid var(--carbon);
+}
+.tabla-gestion tbody tr.fila-abierta-gestion > * { background: color-mix(in srgb, var(--canal) 62%, transparent); border-bottom: 0; }
+.tabla-gestion tbody tr.edicion-parametro-gestion > td { background: color-mix(in srgb, var(--canal) 62%, transparent); padding-top: 0; }
+.formulario-parametro-gestion {
+  display: flex; flex-wrap: wrap; align-items: flex-end; gap: var(--e-3) var(--e-4); padding: var(--e-4);
+  background: var(--superficie); border: 1.5px solid var(--borde-control); border-radius: var(--radio);
+}
+.formulario-parametro-gestion .campo { flex: 0 1 18rem; }
+.previo-parametro-gestion { flex: 1 1 10rem; align-self: center; font-weight: 700; color: var(--oro-oscuro); font-variant-numeric: tabular-nums; }
+
+/* --- Acciones dentro de tablas: compactas y en una línea (filas parejas, menos scroll). ---------- */
+.tabla-gestion .acciones-celda-gestion .acciones-gestion { flex-wrap: nowrap; gap: 6px; }
+.tabla-gestion .acciones-celda-gestion .boton {
+  min-height: 38px; padding: 6px 12px; font-size: var(--t-13); border-radius: var(--radio-sm); box-shadow: var(--relieve-sm);
+}
+
+/* --- Funciones: día y cronograma ------------------------------------------------------------- */
+.dia-funciones-gestion { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: flex-start; gap: var(--e-3); }
+.dia-funciones-gestion > .campo { flex: 0 1 15rem; }
+.saltos-dia-gestion { margin-top: 28px; gap: 6px; }
+
+/* Cronograma por sala: barras sobre un eje de horas. En pantallas angostas se desliza de lado. */
+.cronograma-gestion {
+  display: flex; flex-direction: column; gap: 6px; padding: var(--e-4); overflow-x: auto;
+  background: var(--superficie); border-radius: var(--radio); box-shadow: var(--hundido-sm); border: 1px solid var(--canal);
+}
+.cronograma-eje-gestion, .cronograma-fila-gestion { display: grid; grid-template-columns: 64px minmax(0, 1fr); gap: var(--e-2); min-width: 640px; }
+.cronograma-eje-gestion .cronograma-pista-gestion { height: 18px; background: none; }
+.cronograma-pista-gestion { position: relative; height: 32px; border-radius: 6px; background: color-mix(in srgb, var(--canal) 45%, transparent); }
+.cronograma-sala-gestion { align-self: center; font-size: var(--t-13); font-weight: 700; white-space: nowrap; }
+.cronograma-marca-gestion {
+  position: absolute; top: 0; translate: -50% 0; font-size: var(--t-12); color: var(--texto-2);
+  font-variant-numeric: tabular-nums; white-space: nowrap;
+}
+.cronograma-linea-gestion { position: absolute; top: 0; bottom: 0; width: 1px; background: color-mix(in srgb, var(--borde-control) 35%, transparent); }
+.cronograma-barra-gestion {
+  position: absolute; top: 3px; bottom: 3px; display: flex; align-items: center; padding: 0 8px; overflow: hidden;
+  border-radius: 6px; border-left: 3px solid var(--oro); background: var(--carbon); color: var(--hueso);
+  font-size: var(--t-12); font-weight: 600; white-space: nowrap; text-overflow: ellipsis;
+}
+.cronograma-barra-gestion[data-estado='en_curso'], .cronograma-barra-gestion[data-estado='finalizada'] {
+  background: var(--texto-2); border-left-color: var(--texto-2);
+}
+.cronograma-barra-gestion[data-estado='cancelada'] {
+  background: var(--superficie); color: var(--texto-2); border: 1.5px dashed var(--borde-control); text-decoration: line-through;
+}
+.cronograma-limpieza-gestion {
+  position: absolute; top: 9px; bottom: 9px; border-radius: 0 4px 4px 0;
+  background: repeating-linear-gradient(135deg, var(--borde-control) 0 2px, transparent 2px 6px);
+}
+.cronograma-leyenda-gestion { display: flex; flex-wrap: wrap; gap: var(--e-4); margin-top: 4px; font-size: var(--t-12); color: var(--texto-2); min-width: 0; }
+.cronograma-leyenda-gestion span { display: inline-flex; align-items: center; gap: 6px; }
+.cronograma-leyenda-gestion span::before { content: ''; width: 20px; height: 10px; border-radius: 3px; }
+.muestra-funcion-gestion::before { background: var(--carbon); box-shadow: inset 3px 0 0 var(--oro); }
+.muestra-encurso-gestion::before { background: var(--texto-2); }
+.muestra-limpieza-gestion::before { background: repeating-linear-gradient(135deg, var(--borde-control) 0 2px, transparent 2px 6px); border: 1px solid var(--canal); }
+
+/* --- Panel: el periodo como barra de filtros (dos líneas en escritorio en vez de cinco). -------- */
+@media (min-width: 1024px) {
+  .filtros-panel-gestion { flex-flow: row wrap; align-items: flex-end; gap: var(--e-3) var(--e-4); padding: 16px 20px; }
+  .filtros-panel-gestion > h2 { flex: 0 0 auto; align-self: center; font-size: var(--t-16); }
+  .filtros-panel-gestion > .chips { flex: 1 1 auto; }
+  .filtros-panel-gestion > .rejilla-gestion { flex: 1 1 36rem; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .filtros-panel-gestion > .acciones-gestion { display: contents; }
+  .filtros-panel-gestion > .acciones-gestion > .boton { flex: 0 0 auto; }
+  .filtros-panel-gestion > .acciones-gestion > .meta { flex: 1 0 100%; }
+  .filtros-panel-gestion > .alerta { flex: 1 0 100%; }
+}

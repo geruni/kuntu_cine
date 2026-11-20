@@ -90,7 +90,7 @@ describe('qué ve cada rol (acceso.ts + permisos de GET /yo)', () => {
   it('admin TI ve personal, auditoría y antifraude; el supervisor, sus reclamos', () => {
     expect(rutas('admin_ti')).toEqual(['auditoria', 'antifraude', 'personal'])
     expect(rutas('supervisor_sede')).toEqual(['aforo', 'cortesias', 'reclamos'])
-    expect(rutas('operaciones')).toEqual(['aforo', 'funciones', 'peliculas', 'salas', 'pronostico'])
+    expect(rutas('operaciones')).toEqual(['aforo', 'pronostico', 'funciones', 'peliculas', 'salas'])
     expect(rutas('cajero')).toEqual([])
   })
 

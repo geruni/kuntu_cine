@@ -4,7 +4,6 @@ import { createBrowserRouter, type RouteObject } from 'react-router'
 
 import { ErrorDeRuta } from './componentes/ErrorDeRuta'
 import { Esqueleto } from './componentes/Estados'
-import { PortadaGestion } from './areas/gestion/Portada'
 import { DatosCuenta, MarcoCuenta, PrivacidadCuenta, SesionesCuenta } from './areas/cliente/cuenta/MarcoCuenta'
 
 const cliente: RouteObject = {
@@ -46,8 +45,8 @@ const cliente: RouteObject = {
 }
 
 const otrasAreas: RouteObject[] = [
-  // Solo enlaces: se ve apenas abre la página, sin esperar un trozo ni la sesión.
-  { path: '/gestion', element: <PortadaGestion /> },
+  // Portada con el índice y los accesos del rol: bajo demanda, en el mismo trozo que el área.
+  { path: '/gestion', lazy: async () => ({ Component: (await import('./areas/gestion/Portada')).PortadaGestion }) },
   { path: '/taquilla/*', lazy: async () => ({ Component: (await import('./areas/taquilla/Area')).Area }) },
   { path: '/puerta/*', lazy: async () => ({ Component: (await import('./areas/puerta/Area')).Area }) },
   { path: '/gestion/*', lazy: async () => ({ Component: (await import('./areas/gestion/Area')).Area }) },

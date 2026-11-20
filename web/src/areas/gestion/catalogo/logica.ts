@@ -1,6 +1,6 @@
 // Catálogo, funciones y bloqueos (E07 §12; RF-OPE-01 a 03), sin React ni red. Solo se revisa la
 // forma de lo que se escribe; RN-01 a 03 (horario, cruces, 3D) las valida el servidor.
-import type { AsientoMapa, MapaFuncion, PeliculaAdmin } from '../../../api/tipos'
+import type { AsientoMapa, FuncionAdmin, MapaFuncion, PeliculaAdmin } from '../../../api/tipos'
 import { hora } from '../../../componentes/formatos'
 import { desdeLocalLima, normalizarEntero, normalizarOcupacion } from '../comun/logica'
 
@@ -126,4 +126,41 @@ export function textoCancelada(titulo: string, iniciaEn: string, afectadas: numb
   if (afectadas === 0) return `${base} No tenía compras.`
   const quien = afectadas === 1 ? '1 compra afectada: su comprador recibirá' : `${afectadas} compras afectadas: sus compradores recibirán`
   return `${base} ${quien} el aviso con la opción de reembolso o cambio en unos minutos.`
+}
+
+// --- Cronograma del día (Cronograma.tsx) ---------------------------------------------------------
+
+const HORA = 3_600_000
+
+export interface Tramo {
+  id: string
+  sala: number
+  titulo: string
+  estado: string
+  /** Posiciones en % del ancho del eje. */
+  inicio: number
+  fin: number
+  finLimpieza: number
+}
+
+/** Eje del día (en horas enteras) y tramos de cada función en % de ese eje. */
+export function armarCronograma(funciones: Pick<FuncionAdmin, 'id' | 'sala_numero' | 'titulo' | 'estado' | 'inicia_en' | 'termina_en' | 'ocupa_sala_hasta'>[]) {
+  if (funciones.length === 0) return null
+  const t = (s: string) => new Date(s).getTime()
+  const desde = Math.floor(Math.min(...funciones.map((f) => t(f.inicia_en))) / HORA) * HORA
+  const hasta = Math.ceil(Math.max(...funciones.map((f) => t(f.ocupa_sala_hasta))) / HORA) * HORA
+  const rango = Math.max(hasta - desde, HORA)
+  const pct = (ms: number) => ((ms - desde) / rango) * 100
+  const tramos: Tramo[] = funciones.map((f) => ({
+    id: f.id,
+    sala: f.sala_numero,
+    titulo: f.titulo,
+    estado: f.estado,
+    inicio: pct(t(f.inicia_en)),
+    fin: pct(t(f.termina_en)),
+    finLimpieza: pct(t(f.ocupa_sala_hasta)),
+  }))
+  const salas = [...new Set(tramos.map((x) => x.sala))].sort((a, b) => a - b)
+  const marcas = Array.from({ length: rango / HORA + 1 }, (_, i) => ({ en: (i * HORA * 100) / rango, instante: new Date(desde + i * HORA) }))
+  return { salas, tramos, marcas }
 }

@@ -8,8 +8,6 @@ import { lazy, Suspense, type ReactNode } from 'react'
 import { Navigate, Route, Routes } from 'react-router'
 
 import { Esqueleto } from '../../componentes/Estados'
-import { MarcoPersonal } from '../../componentes/personal/Marco'
-import { AccesoPersonal } from '../../componentes/personal/AccesoPersonal'
 import { Aforo } from './aforo/Aforo'
 import { PantallaGestion } from './comun/Pantalla'
 
@@ -45,16 +43,7 @@ function Con({ children }: { children: ReactNode }) {
 export function Area() {
   return (
     <Routes>
-      <Route
-        path="aforo"
-        element={
-          <MarcoPersonal area="Gestión" ancho>
-            <AccesoPersonal area="Gestión">
-              <Aforo />
-            </AccesoPersonal>
-          </MarcoPersonal>
-        }
-      />
+      <Route path="aforo" element={<Con><Aforo /></Con>} />
       <Route path="precios" element={<Con><Versiones /></Con>} />
       <Route path="precios/:id" element={<Con><EditorVersion /></Con>} />
       <Route path="tipos-entrada" element={<Con><TiposEntrada /></Con>} />

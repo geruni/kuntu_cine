@@ -5,7 +5,6 @@
 import './aforo.css'
 
 import { useEffect, useRef, useState } from 'react'
-import { Link } from 'react-router'
 
 import { api } from '../../../api/cliente'
 import { CanalesEnVivo } from '../../../api/sse'
@@ -34,9 +33,6 @@ export function Aforo() {
   const sedeId = cuenta?.sede_id ?? null
   return (
     <div className="seccion tablero-aforo">
-      <p className="no-imprimir">
-        <Link to="/gestion">Volver a gestión</Link>
-      </p>
       <Titulo texto="Aforo en vivo">Aforo en vivo</Titulo>
       {sedeId ? (
         <TableroDeSede key={sedeId} sedeId={sedeId} />
@@ -159,6 +155,7 @@ function TableroDeSede({ sedeId }: { sedeId: string }) {
           <strong>Atención:</strong> {AVISO_CONTEO_INCOMPLETO.charAt(0).toLowerCase() + AVISO_CONTEO_INCOMPLETO.slice(1)}
         </p>
       )}
+      {aforo.tipo === 'listo' && aforo.datos.items.length > 0 && <CifrasAforo items={aforo.datos.items} />}
       <div className="bloque-aforo" aria-labelledby="titulo-funciones-aforo">
         <h2 id="titulo-funciones-aforo">Funciones con ingreso abierto</h2>
         {aforo.tipo === 'cargando' && <Esqueleto filas={2} etiqueta="Cargando el aforo" />}
@@ -173,7 +170,7 @@ function TableroDeSede({ sedeId }: { sedeId: string }) {
         )}
         {aforo.tipo === 'listo' && aforo.datos.items.length > 0 && (
           <div className="tabla-desplazable" role="region" aria-labelledby="titulo-funciones-aforo" tabIndex={0}>
-            <table className="tabla">
+            <table className="tabla tabla-gestion">
               <caption className="solo-lectores">Aforo por función; se actualiza solo</caption>
               <thead>
                 <tr>
@@ -235,7 +232,7 @@ function TableroDeSede({ sedeId }: { sedeId: string }) {
         )}
         {lectores.tipo === 'listo' && lectores.datos.items.length > 0 && (
           <div className="tabla-desplazable" role="region" aria-labelledby="titulo-lectores" tabIndex={0}>
-            <table className="tabla">
+            <table className="tabla tabla-gestion">
               <caption className="solo-lectores">Estado de los lectores de la sede</caption>
               <thead>
                 <tr>
@@ -267,5 +264,30 @@ function TableroDeSede({ sedeId }: { sedeId: string }) {
         )}
       </div>
     </>
+  )
+}
+
+/** Lo que el supervisor mira primero: cuánta gente hay dentro y si alguna sala está en alerta. */
+function CifrasAforo({ items }: { items: { dentro: number; capacidad: number; en_alerta: boolean }[] }) {
+  const dentro = items.reduce((s, f) => s + f.dentro, 0)
+  const capacidad = items.reduce((s, f) => s + f.capacidad, 0)
+  const alertas = items.filter((f) => f.en_alerta).length
+  return (
+    <dl className="resumen-gestion">
+      <div>
+        <dt>Personas dentro</dt>
+        <dd>
+          {dentro.toLocaleString('es-PE')} <span className="meta">de {capacidad.toLocaleString('es-PE')}</span>
+        </dd>
+      </div>
+      <div>
+        <dt>Funciones con ingreso abierto</dt>
+        <dd>{items.length}</dd>
+      </div>
+      <div className={alertas > 0 ? 'cifra-alerta-aforo' : undefined}>
+        <dt>Salas en alerta</dt>
+        <dd>{alertas === 0 ? 'Ninguna' : alertas}</dd>
+      </div>
+    </dl>
   )
 }
