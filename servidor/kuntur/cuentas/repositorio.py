@@ -666,3 +666,84 @@ async def personal_activo_con_rol(
         {"rol": rol, "sede": sede_id},
     )
     return list(filas.scalars())
+
+
+# --- derechos del titular (T-048, E10 §7.2) ----------------------------------------------
+
+
+_CUENTA_TITULAR = (
+    "SELECT id, tipo, correo::text AS correo, nombre, dni_cifrado, telefono_cifrado, estado, "
+    "declaro_mayor_edad_en, creado_en, ultimo_acceso_en FROM cuenta WHERE id = :id"
+)
+_CUENTA_TITULAR_BLOQUEADA = _CUENTA_TITULAR + " FOR UPDATE"
+
+
+async def cuenta_del_titular(
+    sesion: AsyncSession, cuenta_id: UUID, *, bloquear: bool = False
+) -> Row[Any] | None:
+    """La fila completa de ``cuenta`` (con lo cifrado aun cifrado). ``bloquear``: ``FOR UPDATE``,
+    que ademas espera a quien este insertando algo que la referencia (``FOR KEY SHARE``)."""
+    return (
+        await sesion.execute(
+            text(_CUENTA_TITULAR_BLOQUEADA if bloquear else _CUENTA_TITULAR),
+            {"id": cuenta_id},
+        )
+    ).one_or_none()
+
+
+async def historial_consentimientos(sesion: AsyncSession, cuenta_id: UUID) -> list[Row[Any]]:
+    filas = await sesion.execute(
+        text(
+            "SELECT tipo, version, otorgado, registrado_en FROM consentimiento "
+            "WHERE cuenta_id = :c ORDER BY registrado_en, id"
+        ),
+        {"c": cuenta_id},
+    )
+    return list(filas)
+
+
+async def sesiones_de(sesion: AsyncSession, cuenta_id: UUID) -> list[Row[Any]]:
+    """Todas las sesiones de la cuenta, tambien las cerradas o vencidas. Sin ``token_hash``."""
+    filas = await sesion.execute(
+        text(
+            "SELECT id, metodo, dispositivo, creado_en, ultimo_uso_en, vence_en, revocada_en "
+            "FROM sesion WHERE cuenta_id = :c ORDER BY creado_en, id"
+        ),
+        {"c": cuenta_id},
+    )
+    return list(filas)
+
+
+async def anonimizar_cuenta(sesion: AsyncSession, cuenta_id: UUID, ahora: datetime) -> bool:
+    """``activa → eliminada`` (E10 §7.2). Falso si la cuenta ya no estaba activa."""
+    r = await sesion.execute(
+        text(
+            "UPDATE cuenta SET correo = NULL, nombre = NULL, dni_cifrado = NULL, "
+            "dni_indice = NULL, telefono_cifrado = NULL, estado = 'eliminada', "
+            "eliminada_en = :ahora WHERE id = :id AND estado = 'activa' RETURNING id"
+        ),
+        {"id": cuenta_id, "ahora": ahora},
+    )
+    return r.scalar_one_or_none() is not None
+
+
+async def borrar_sesiones_de(sesion: AsyncSession, cuenta_id: UUID) -> list[bytes]:
+    """Borra todas las sesiones de la cuenta y devuelve sus ``token_hash`` (para la cache)."""
+    filas = await sesion.execute(
+        text("DELETE FROM sesion WHERE cuenta_id = :c RETURNING token_hash"), {"c": cuenta_id}
+    )
+    return [bytes(f.token_hash) for f in filas]
+
+
+async def borrar_credenciales_de(sesion: AsyncSession, cuenta_id: UUID) -> int:
+    r = await sesion.execute(
+        text("DELETE FROM credencial_passkey WHERE cuenta_id = :c"), {"c": cuenta_id}
+    )
+    return int(getattr(r, "rowcount", 0) or 0)
+
+
+async def borrar_codigos_de(sesion: AsyncSession, correo: str) -> int:
+    r = await sesion.execute(
+        text("DELETE FROM codigo_acceso WHERE correo = CAST(:c AS citext)"), {"c": correo}
+    )
+    return int(getattr(r, "rowcount", 0) or 0)

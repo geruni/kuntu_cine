@@ -7,6 +7,7 @@ pasarela, el pago sin compra y la confirmacion de reembolsos (T-024).
 ``compras`` usa solo esta fachada: nunca un adaptador (CA-RNF-COM-02-1).
 """
 
+from collections.abc import Sequence
 from datetime import datetime
 from typing import Any
 from uuid import UUID
@@ -68,6 +69,7 @@ __all__ = [
     "crear_pasarela",
     "crear_servicio_pagos",
     "entradas_de_reembolso",
+    "hay_reembolsos_sin_completar",
     "huella_peticion",
     "intento",
     "intento_por_clave",
@@ -150,6 +152,12 @@ async def rechazados_de_compras(
         return []
     filas = await repositorio.rechazados_de_compras(sesion, compra_ids, desde)
     return [(bytes(f.huella_peticion), f.resuelto_en) for f in filas]
+
+
+async def hay_reembolsos_sin_completar(sesion: AsyncSession, compra_ids: Sequence[UUID]) -> bool:
+    """Para el borrado de cuenta (E10 §7.2, S-37): algun reembolso de esas compras sin
+    completar. Cubre tambien el pago al vendedor de una reventa (va sobre su propia compra)."""
+    return await reembolsos.hay_sin_completar(sesion, compra_ids)
 
 
 async def reembolsos_de_compra(sesion: AsyncSession, compra_id: UUID) -> list[Reembolso]:

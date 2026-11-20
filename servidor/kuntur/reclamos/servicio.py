@@ -135,6 +135,22 @@ async def _completos(
     return [_completo(f, cifrador, codigos.get(f.compra_id)) for f in filas]
 
 
+def parte_datos(
+    entorno: Entorno,
+) -> Callable[[AsyncSession, UUID, datetime], Awaitable[list[dict[str, Any]]]]:
+    """Los reclamos de la cuenta para ``GET /yo/datos`` (T-048): la hoja completa, con el
+    documento, el domicilio y el telefono descifrados (son del titular). Los presentados sin
+    cuenta no van: no hay como saber que son suyos."""
+
+    async def reclamos_del_titular(
+        sesion: AsyncSession, cuenta_id: UUID, ahora: datetime
+    ) -> list[dict[str, Any]]:
+        filas = await repositorio.todos_de_cuenta(sesion, cuenta_id)
+        return await _completos(sesion, entorno.cifrador, filas)
+
+    return reclamos_del_titular
+
+
 # --- registro (POST /reclamos) ---------------------------------------------------------------
 
 

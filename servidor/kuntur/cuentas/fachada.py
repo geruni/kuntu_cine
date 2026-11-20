@@ -15,6 +15,7 @@ from kuntur.cuentas import dominio, permisos, personal, repositorio, servicio
 from kuntur.cuentas.acceso import (
     PUBLICA,
     Cliente,
+    ClienteAparte,
     ClienteOpcional,
     ConSesion,
     ConSesionAparte,
@@ -29,6 +30,11 @@ from kuntur.cuentas.acceso import (
 )
 from kuntur.cuentas.dominio import Usuario, normalizar_correo
 from kuntur.cuentas.servicio import Entorno, EnviadorCodigo
+from kuntur.cuentas.titular import (
+    registrar_impedimento_borrado,
+    registrar_limpieza_borrado,
+    registrar_parte_datos,
+)
 from kuntur.cuentas.vigilancia import Vigilancia, registrar_vigilancia
 from kuntur.plataforma.bd import BaseDatos
 from kuntur.plataforma.config import Config
@@ -38,6 +44,7 @@ from kuntur.plataforma.reloj import Reloj
 __all__ = [
     "PUBLICA",
     "Cliente",
+    "ClienteAparte",
     "ClienteOpcional",
     "ConSesion",
     "ConSesionAparte",
@@ -61,6 +68,9 @@ __all__ = [
     "identificar_vivo",
     "ids_de_cuentas",
     "normalizar_correo",
+    "registrar_impedimento_borrado",
+    "registrar_limpieza_borrado",
+    "registrar_parte_datos",
     "registrar_vigilancia",
     "requiere",
     "requiere_aparte",

@@ -308,3 +308,15 @@ async def cortesias_vigentes(sesion: AsyncSession, funcion_id: UUID) -> list[UUI
         {"f": funcion_id},
     )
     return list(filas.scalars())
+
+
+async def funciones_con_vivas_de_cuenta(sesion: AsyncSession, cuenta_id: UUID) -> list[UUID]:
+    """Funciones donde la cuenta tiene entradas ``vigente`` o ``en_reventa`` (E10 §7.2)."""
+    filas = await sesion.execute(
+        text(
+            "SELECT DISTINCT funcion_id FROM entrada WHERE cuenta_id = :c "
+            "AND estado IN ('vigente','en_reventa') ORDER BY funcion_id"
+        ),
+        {"c": cuenta_id},
+    )
+    return list(filas.scalars())

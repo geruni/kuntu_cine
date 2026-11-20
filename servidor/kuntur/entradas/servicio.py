@@ -471,6 +471,32 @@ async def vivas_de_cuenta(
     return await repositorio.vivas_de_cuenta(sesion, cuenta_id, list(funcion_ids))
 
 
+# --- derechos del titular (E10 §7.2, T-048) -------------------------------------------------
+
+
+def parte_datos(cifrador: Cifrador) -> Callable[[AsyncSession, UUID, datetime], Awaitable[Any]]:
+    """Las entradas de la cuenta para ``GET /yo/datos`` (la vista de ``GET /yo/entradas``), sin
+    ``token_qr``: el archivo puede terminar en cualquier lado y el QR es la entrada (duda 330)."""
+
+    async def entradas_del_titular(
+        sesion: AsyncSession, cuenta_id: UUID, ahora: datetime
+    ) -> list[dict[str, Any]]:
+        vistas = (await de_cuenta(sesion, cifrador, cuenta_id, None, ahora))["items"]
+        return [{k: v for k, v in e.items() if k != "token_qr"} for e in vistas]
+
+    return entradas_del_titular
+
+
+async def impide_borrar(sesion: AsyncSession, cuenta_id: UUID, ahora: datetime) -> bool:
+    """S-37: entradas ``vigente`` o ``en_reventa`` de una funcion que todavia no termina (una
+    funcion en curso cuenta como futura: la entrada aun sirve para entrar; duda 328)."""
+    funcion_ids = await repositorio.funciones_con_vivas_de_cuenta(sesion, cuenta_id)
+    if not funcion_ids:
+        return False
+    funciones = await catalogo.funciones_para_entradas(sesion, funcion_ids)
+    return any(f.termina_en > ahora for f in funciones.values())
+
+
 # --- cancelacion de una funcion (E09 §8, T-041) -------------------------------------------
 
 

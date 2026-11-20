@@ -340,7 +340,9 @@ async def test_documentos_legales_publicos_con_cache(sistema: Sistema) -> None:
         assert r.status_code == 200
         assert r.headers["cache-control"] == "public, max-age=300"
         cuerpo = r.json()
-        assert (cuerpo["tipo"], cuerpo["version"]) == (tipo, "1.0")
+        # La politica de cancelacion va en la 1.1 (T-048, migracion 0023): recoge RN-27 a RN-30.
+        version = "1.1" if tipo == "politica_cancelacion" else "1.0"
+        assert (cuerpo["tipo"], cuerpo["version"]) == (tipo, version)
         assert cuerpo["contenido_md"].startswith("# ")
     assert _codigo(await n.get("/documentos-legales/otro")) == "NO_ENCONTRADO"
 
@@ -417,7 +419,7 @@ async def test_reinicio_base_siembra_clientes_y_conserva_referencias(sistema: Si
         ).scalars()
         assert list(clientes) == [f"cliente{i}@prueba.kuntur" for i in range(1, 6)]
         documentos = (await s.execute(text("SELECT count(*) FROM documento_legal"))).scalar_one()
-        assert documentos == 3
+        assert documentos == 4  # tres 1.0 y la politica de cancelacion 1.1
         parametros = (await s.execute(text("SELECT count(*) FROM parametro"))).scalar_one()
         assert parametros == 32
     n = await sistema.ingresar("cliente1@prueba.kuntur")
