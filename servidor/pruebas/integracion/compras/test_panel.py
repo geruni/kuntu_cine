@@ -166,3 +166,36 @@ async def test_permiso_rango_y_sin_filtros(sistema: Sistema) -> None:
     fin = await sistema.personal("finanzas@prueba.kuntur")
     assert (await fin.get("/admin/panel")).json()["codigo"] == "SIN_PERMISO"
     assert (await sistema.http.get("/api/v1/admin/panel")).json()["codigo"] == "NO_AUTENTICADO"
+
+
+async def test_una_funcion_cancelada_no_cuenta_en_la_ocupacion_pero_su_venta_si(
+    sistema: Sistema, simulador: Simulador
+) -> None:
+    semilla = await sistema.semilla()
+    fn = semilla["funciones"]["fn_normal"]
+    n, c = await _compra(sistema, "panel.cancel@prueba.kuntur", ["E-1", "E-2"])
+    total = (await _pagar(n, c["id"], simulador.token_tarjeta("aprobado"))).json()["total"]
+    (f,) = await _filas(
+        sistema, "SELECT inicia_en, capacidad FROM funcion WHERE id = :f", f=UUID(fn)
+    )
+    dia = f.inicia_en.astimezone(ZONA_LIMA).date().isoformat()
+    hoy = _ahora(sistema).astimezone(ZONA_LIMA).date().isoformat()
+    ger = await sistema.personal(GER)
+
+    def lol(p: dict[str, Any]) -> dict[str, Any]:
+        return next(o for o in p["ocupacion_por_sede"] if o["sede_codigo"] == "LOL")
+
+    antes = lol(await _panel(ger, desde=dia, hasta=dia))
+    # Caja blanca: solo el estado; la cancelacion de verdad (reembolsos) es de T-040.
+    async with sistema.bd.transaccion() as s:
+        await s.execute(
+            text("UPDATE funcion SET estado = 'cancelada', cancelada_en = :a WHERE id = :f"),
+            {"a": _ahora(sistema), "f": UUID(fn)},
+        )
+    despues = lol(await _panel(ger, desde=dia, hasta=dia))
+    assert despues["funciones"] == antes["funciones"] - 1
+    assert despues["capacidad"] == antes["capacidad"] - f.capacidad
+    assert despues["vendidas"] == antes["vendidas"] - 2
+    # La venta ya ocurrio: sigue en las ventas del dia en que se hizo (como ventas.csv).
+    p = await _panel(ger, desde=hoy, hasta=hoy, sede_id=semilla["sedes"]["LOL"])
+    assert p["ventas_por_dia"] == [{"fecha": hoy, "compras": 1, "entradas": 2, "total": total}]
