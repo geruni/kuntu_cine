@@ -1,0 +1,33 @@
+/* Notificaciones y marca del encabezado (T-051). Sufijo `-avisos`: este CSS queda activo en toda la
+   página. Solo tokens de base.css: cada aviso es una tarjeta en relieve; el sin leer lleva contorno
+   carbón y el punto dorado de "es tuyo" (no solo la sombra). */
+
+.enlace-avisos { display: inline-flex; align-items: center; gap: 6px; }
+.contador-avisos {
+  display: inline-grid; place-items: center; min-width: 1.5rem; height: 1.5rem; padding: 0 6px;
+  border-radius: var(--radio-sm); background: var(--accion); color: var(--accion-texto);
+  font-size: var(--t-12); font-weight: 700; font-variant-numeric: tabular-nums;
+}
+
+.lista-avisos { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--e-4); }
+.aviso-avisos {
+  background: var(--superficie); border-radius: var(--radio-lg); box-shadow: var(--relieve);
+  border: 1.5px solid transparent; padding: 14px 16px; display: flex; flex-direction: column; gap: var(--e-2);
+}
+.aviso-avisos p { margin: 0; overflow-wrap: anywhere; }
+.aviso-avisos.nueva-avisos { border-color: var(--accion); }
+.cabeza-avisos { display: flex; align-items: flex-start; justify-content: space-between; gap: var(--e-3); }
+.cabeza-avisos h2 { margin: 0; font-family: var(--fuente-titulo); font-size: var(--t-16); line-height: 1.3; }
+.marca-nueva-avisos {
+  display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; font-size: var(--t-13);
+  font-weight: 700; color: var(--oro-oscuro);
+}
+.marca-nueva-avisos::before {
+  content: ''; width: 10px; height: 10px; border-radius: 50%; background: var(--oro); border: 2px solid var(--carbon);
+}
+.acciones-avisos { display: flex; flex-wrap: wrap; align-items: center; gap: var(--e-3); }
+.acciones-avisos:empty { display: none; }
+
+/* Libro de Reclamaciones en el pie: el icono del libro acompaña al texto. */
+.enlace-libro-avisos { gap: 6px; font-weight: 600; }
+.enlace-libro-avisos svg { flex: 0 0 auto; }

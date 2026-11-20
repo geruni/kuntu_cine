@@ -19,6 +19,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from kuntur.cuentas import dominio, repositorio
 from kuntur.cuentas.dominio import Tipo, Usuario
+from kuntur.cuentas.permisos import permisos_de
 from kuntur.cuentas.vigilancia import vigilancia
 from kuntur.plataforma.bd import BaseDatos, al_confirmar
 from kuntur.plataforma.cripto import Cifrador, Firmador, huella, iguales, token_aleatorio
@@ -397,6 +398,8 @@ async def vista_cuenta(sesion: AsyncSession, cuenta_id: UUID) -> dict[str, Any]:
         "sede_id": None if fila.sede_id is None else str(fila.sede_id),
         "tiene_passkey": bool(fila.tiene_passkey),
         "creado_en": en_lima(fila.creado_en),
+        # Campo agregado en T-051 (no está en E07 §3): el cliente no tiene ninguno.
+        "permisos": permisos_de(fila.rol) if fila.rol else [],
     }
 
 

@@ -163,3 +163,15 @@ def test_secreto_de_160_bits_y_uri_otpauth() -> None:
     assert consulta["secret"] == [totp.en_base32(secreto)]
     assert consulta["issuer"] == ["Kuntur Cines"]
     assert (consulta["digits"], consulta["period"]) == (["6"], ["30"])
+
+
+def test_permisos_de_un_rol_salen_de_la_matriz() -> None:
+    # T-051: la web muestra pantallas con esta lista; debe coincidir con `alcance`.
+    for rol in permisos.ROLES_PERSONAL:
+        esperados = sorted(p for p in PERMISOS_E02 if permisos.alcance(p, rol) is not None)
+        assert permisos.permisos_de(rol) == esperados
+    assert permisos.permisos_de("finanzas") == [
+        "antifraude.ver", "auditoria.ver", "conciliacion.gestionar", "reclamo.gestionar",
+        "reembolso.manual", "reporte.exportar",
+    ]  # fmt: skip
+    assert permisos.permisos_de("cliente") == []

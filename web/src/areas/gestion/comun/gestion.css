@@ -79,3 +79,76 @@
   .dos-columnas-gestion { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); gap: var(--e-5); align-items: start; }
 }
 .tabla-gestion tbody th ul { font-weight: 400; margin: 6px 0 0; padding-left: 18px; }
+
+/* --- T-051: gestión II ------------------------------------------------------------------------ */
+
+.texto-largo-gestion { overflow-wrap: anywhere; }
+.campo-corto-gestion { max-width: 18rem; }
+.alinear-abajo-gestion { align-items: flex-end; }
+.alinear-abajo-gestion > .campo { flex: 1 1 14rem; min-width: 0; }
+.formulario-gestion { display: flex; flex-direction: column; gap: var(--e-4); min-width: 0; }
+.formulario-gestion > h3 { margin: 0; font-family: var(--fuente-titulo); font-size: var(--t-18); }
+.opciones-columna-gestion { flex-direction: column; }
+.datos-gestion {
+  margin: 6px 0 0; padding: 8px 10px; max-width: 32rem; overflow-x: auto; font-size: var(--t-13);
+  background: var(--fondo); border: 1px solid var(--canal); border-radius: var(--radio-sm); box-shadow: var(--hundido-sm);
+}
+details > summary { cursor: pointer; min-height: 44px; display: inline-flex; align-items: center; font-weight: 600; }
+details > summary:focus-visible { outline: 2px solid var(--foco); outline-offset: 2px; }
+
+/* Tarjetas en lista (diferencias, alertas, personal): relieve suave con contorno, sin depender de la sombra. */
+.tarjetas-gestion { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--e-4); }
+.tarjeta-gestion {
+  border: 1.5px solid var(--borde-control); border-radius: var(--radio-lg); padding: 14px;
+  display: flex; flex-direction: column; gap: var(--e-3); min-width: 0; box-shadow: var(--relieve-sm);
+}
+.tarjeta-gestion p { margin: 0; overflow-wrap: anywhere; }
+.cabeza-tarjeta-gestion { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--e-2); }
+
+/* Reclamos: el texto del reclamante conserva sus saltos de línea. */
+.texto-reclamo-gestion { display: flex; flex-direction: column; gap: var(--e-2); }
+.texto-reclamo-gestion h3 { margin: 0; font-size: var(--t-15); font-family: var(--fuente-titulo); }
+.texto-reclamo-gestion p { margin: 0 0 var(--e-2); white-space: pre-line; overflow-wrap: anywhere; }
+
+/* Pronóstico: la corrida en cálculo "respira" (nada de ruedas). */
+.calculando-gestion { animation: respirar 1.6s ease-in-out infinite alternate; }
+
+/* --- Panel: gráficas con CSS propio. La cifra siempre va en texto; la barra solo apoya. --------- */
+
+.rejilla-panel-gestion { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--e-5); }
+@media (min-width: 900px) {
+  .rejilla-panel-gestion { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .ancho-panel-gestion { grid-column: 1 / -1; }
+}
+
+.columnas-panel-gestion {
+  display: flex; align-items: flex-end; gap: 4px; height: 180px; padding: 10px 6px 0;
+  border-radius: var(--radio); box-shadow: var(--hundido-sm); border: 1px solid var(--canal);
+}
+.columna-panel-gestion { flex: 1 1 0; min-width: 1.25rem; height: 100%; display: flex; flex-direction: column; justify-content: flex-end; align-items: center; gap: 4px; }
+.valor-columna-panel-gestion {
+  width: 100%; min-height: 0; border-radius: 6px 6px 2px 2px; background: var(--accion);
+  border: 1px solid var(--accion);
+}
+.dia-columna-panel-gestion { font-size: var(--t-12); color: var(--texto-2); font-variant-numeric: tabular-nums; line-height: 1.6; }
+
+.tabla-barras-gestion td { min-width: 7rem; }
+.barra-panel-gestion { display: grid; grid-template-columns: minmax(3rem, 1fr) auto; align-items: center; gap: 8px; }
+.riel-panel-gestion {
+  display: block; height: 14px; border-radius: 7px; background: var(--canal); box-shadow: var(--hundido-sm);
+  border: 1px solid var(--borde-control); overflow: hidden;
+}
+.relleno-panel-gestion { display: block; height: 100%; background: var(--accion); border-radius: 7px; }
+/* Esperadas: rayado (no solo otro color) para distinguirlas de lo vendido. */
+.relleno-panel-gestion.esperadas-panel-gestion {
+  background: repeating-linear-gradient(135deg, var(--oro-oscuro) 0 4px, var(--superficie) 4px 7px);
+}
+.leyenda-panel-gestion { display: flex; flex-wrap: wrap; gap: var(--e-4); font-size: var(--t-13); color: var(--texto-2); }
+.leyenda-panel-gestion span { display: inline-flex; align-items: center; gap: 6px; }
+.leyenda-panel-gestion span::before { content: ''; width: 22px; height: 12px; border-radius: 6px; border: 1px solid var(--borde-control); }
+.muestra-vendidas-gestion::before { background: var(--accion); }
+.muestra-esperadas-gestion::before {
+  background: repeating-linear-gradient(135deg, var(--oro-oscuro) 0 4px, var(--superficie) 4px 7px);
+}
+.tabla-plegable-gestion { min-width: 0; }
+.filtros-panel-gestion .chips { padding: 0; }

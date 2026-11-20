@@ -141,6 +141,40 @@ async function pedir<T>(metodo: Metodo, plantilla: string, op: Opciones<unknown>
   return (await r.json()) as T
 }
 
+/**
+ * Un archivo de la API (CSV de reportes, descarga de datos): el contenido y el nombre que sugiere
+ * `Content-Disposition`. Los errores llegan como problem+json, igual que en `api`.
+ */
+export async function pedirArchivo<R extends RutasCon<'get'>>(
+  ruta: R,
+  op: Opciones<Operacion<R, 'get'>> = {},
+): Promise<{ contenido: Blob; nombre: string | null }> {
+  let r: Response
+  try {
+    r = await fetch(armarUrl(ruta, op.ruta, op.consulta), { credentials: 'same-origin', signal: op.senal })
+  } catch (e) {
+    if (e instanceof DOMException && e.name === 'AbortError') throw e
+    throw new SinConexion()
+  }
+  if (!r.ok) throw await leerProblema(r)
+  return { contenido: await r.blob(), nombre: nombreDeArchivo(r.headers.get('Content-Disposition')) }
+}
+
+/** `attachment; filename="kuntur-mis-datos-2026-11-20.json"` → el nombre, sin rutas. */
+export function nombreDeArchivo(cabecera: string | null): string | null {
+  if (!cabecera) return null
+  const m = /filename\*?=(?:UTF-8'')?"?([^";]+)"?/i.exec(cabecera)
+  if (!m?.[1]) return null
+  let nombre = m[1]
+  try {
+    nombre = decodeURIComponent(nombre)
+  } catch {
+    // Se deja como vino.
+  }
+  const limpio = nombre.split(/[\\/]/).pop()?.trim() ?? ''
+  return limpio || null
+}
+
 type Respuesta<M extends Metodo, R extends Ruta> = `${Uppercase<M>} ${R}` extends keyof Respuestas
   ? Respuestas[`${Uppercase<M>} ${R}`]
   : unknown

@@ -41,7 +41,9 @@ async def test_registro_por_codigo_da_sesion_con_cookies_seguras(sistema: Sistem
         "sede_id",
         "tiene_passkey",
         "creado_en",
+        "permisos",
     }
+    assert cuenta["permisos"] == []
     assert (cuenta["correo"], cuenta["tipo"], cuenta["rol"]) == (correo, "cliente", "cliente")
     assert cuenta["creado_en"].endswith("-05:00")
     sesion = next(c for c in r.headers.get_list("set-cookie") if c.startswith("kc_sesion="))

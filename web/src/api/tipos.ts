@@ -13,6 +13,11 @@ export interface Cuenta {
   sede_id: string | null
   tiene_passkey: boolean
   creado_en: string
+  /**
+   * Permisos de E02 §5 que da el rol (T-051; vacío para clientes). Solo sirve para mostrar u
+   * ocultar pantallas y botones: el servidor vuelve a comprobar cada ruta.
+   */
+  permisos: string[]
 }
 
 export interface Sede {
@@ -555,6 +560,233 @@ export interface Cortesia {
   entradas: Entrada[]
 }
 
+// --- T-051: cuenta, notificaciones y reclamos (E07 §3, §10) -------------------------------
+
+export interface SesionAbierta {
+  id: string
+  dispositivo: string | null
+  creado_en: string
+  ultimo_uso_en: string
+  actual: boolean
+}
+
+export interface Consentimientos {
+  terminos: { version: string; registrado_en: string } | null
+  privacidad: { version: string; registrado_en: string } | null
+  marketing: { otorgado: boolean; registrado_en: string | null }
+}
+
+export interface Notificacion {
+  id: string
+  tipo: string
+  titulo: string
+  cuerpo: string
+  datos: Record<string, unknown>
+  leida_en: string | null
+  creado_en: string
+}
+
+export interface Bandeja {
+  items: Notificacion[]
+  no_leidas: number
+  cursor_siguiente: string | null
+}
+
+export type EstadoReclamo = 'registrado' | 'en_atencion' | 'respondido'
+
+/** `201` de `POST /reclamos`: el código de seguimiento solo llega aquí (duda 321). */
+export interface ConstanciaReclamo {
+  numero: string
+  codigo_seguimiento: string
+  vence_en: string
+}
+
+export interface SeguimientoReclamo {
+  numero: string
+  tipo: 'reclamo' | 'queja'
+  estado: EstadoReclamo
+  registrado_en: string
+  vence_en: string
+  respuesta: string | null
+  respondido_en: string | null
+}
+
+/** `reclamo_completo` (duda 322): la hoja entera, para quien la atiende. */
+export interface ReclamoCompleto extends SeguimientoReclamo {
+  id: string
+  sede_id: string
+  cuenta_id: string | null
+  nombre: string
+  doc_tipo: string
+  doc_numero: string
+  domicilio: string
+  telefono: string | null
+  correo: string
+  es_menor: boolean
+  apoderado_nombre: string | null
+  bien_tipo: 'producto' | 'servicio'
+  monto_reclamado: Soles | null
+  descripcion: string
+  pedido: string
+  compra_id: string | null
+  codigo_compra: string | null
+  respondido_por: string | null
+}
+
+// --- T-051: finanzas, auditoría, personal, antifraude, pronóstico y panel (E07 §3, §14) -----
+
+/** Duda 306. */
+export interface Diferencia {
+  id: string
+  tipo: string
+  pasarela: string
+  referencia_pasarela: string | null
+  compra_id: string | null
+  monto_pasarela: Soles | null
+  monto_sistema: Soles | null
+  estado: 'abierta' | 'resuelta'
+  detectada_en: string
+  resuelta_por: string | null
+  resolucion: string | null
+  resuelta_en: string | null
+}
+
+export interface EjecucionConciliacion {
+  fecha: string
+  cargos: number
+  reembolsos: number
+  diferencias_nuevas: number
+}
+
+/** Duda 305: `compra.reembolsos` más lo que finanzas necesita. */
+export interface ReembolsoFinanzas {
+  id: string
+  motivo: string
+  monto: Soles
+  medio: string
+  estado: string
+  creado_en: string
+  completado_en: string | null
+  compra_id: string | null
+  motivo_texto: string | null
+  solicitado_por: string | null
+  intentos: number
+}
+
+export interface RegistroAuditoria {
+  seq: number
+  ocurrido_en: string
+  actor_id: string | null
+  actor_rol: string | null
+  accion: string
+  entidad: string
+  entidad_id: string | null
+  datos: Record<string, unknown>
+  hash: string
+}
+
+export type VerificacionAuditoria =
+  | { integra: true; registros: number; ultimo_hash: string | null }
+  | { integra: false; primer_seq_alterado: number }
+
+export interface PersonalAdmin {
+  id: string
+  correo: string
+  nombre: string
+  rol: string
+  sede_id: string | null
+  activo: boolean
+  mfa_enrolado: boolean
+  debe_cambiar_contrasena: boolean
+  creado_en: string
+  ultimo_acceso_en: string | null
+}
+
+export interface AlertaAntifraude {
+  id: string
+  regla: string
+  cuenta_id: string | null
+  compra_id: string | null
+  detalle: Record<string, unknown>
+  estado: 'abierta' | 'revisada'
+  creado_en: string
+}
+
+/** Duda 337: métricas como fracciones (números JSON de 4 decimales). */
+export interface MetricasCorrida {
+  unidad?: string
+  mape_modelo?: number
+  mape_linea_base?: number
+  wape_modelo?: number
+  wape_linea_base?: number
+  dulceria_wape_modelo?: number
+  dulceria_wape_linea_base?: number
+  funciones_pronosticadas?: number
+  error?: string
+}
+
+export interface CorridaPronostico {
+  id: string
+  semana_inicio: string
+  ejecutada_en: string
+  estado: 'pendiente' | 'completada' | 'fallida'
+  modelo: string | null
+  supera_linea_base: boolean | null
+  metricas?: MetricasCorrida | null
+}
+
+/** Duda 340: cantidades como texto ("35.3", "0.235"). */
+export interface PronosticoFunciones {
+  corrida: CorridaPronostico | null
+  items: {
+    funcion_id: string
+    sede_id: string
+    pelicula_titulo: string
+    inicia_en: string
+    capacidad: number
+    entradas_esperadas: string
+    ocupacion_esperada: string
+  }[]
+}
+
+export interface PronosticoDulceria {
+  corrida: CorridaPronostico | null
+  items: { sede_id: string; fecha: string; producto: string; unidades_esperadas: string }[]
+}
+
+/** Dudas 346 a 349. */
+export interface Panel {
+  ventas_por_dia: { fecha: string; compras: number; entradas: number; total: Soles }[]
+  ocupacion_por_sede: {
+    sede_id: string
+    sede_codigo: string
+    funciones: number
+    capacidad: number
+    vendidas: number
+    ocupacion: string
+  }[]
+  por_medio_de_pago: { medio: string; compras: number; total: Soles }[]
+  por_tipo_entrada: { tipo_entrada: string; entradas: number; total: Soles }[]
+  pronostico_vs_real: {
+    corridas: CorridaPronostico[]
+    items: {
+      funcion_id: string
+      sede_id: string
+      sede_codigo: string
+      pelicula_titulo: string
+      inicia_en: string
+      capacidad: number
+      corrida_id: string
+      supera_linea_base: boolean | null
+      entradas_esperadas: string
+      entradas_vendidas: number
+      diferencia: string
+    }[]
+  }
+}
+
+type Paginada<T> = Lista<T> & { cursor_siguiente: string | null }
+
 export interface Respuestas {
   'GET /api/v1/yo': Cuenta
   'POST /api/v1/autenticacion/codigos': Record<string, never>
@@ -657,4 +889,36 @@ export interface Respuestas {
   // 201 cortesía `emitida` o 202 REQUIERE_APROBACION con `cortesia_id` (E07 §14).
   'POST /api/v1/admin/cortesias': Cortesia | RequiereAprobacion
   'GET /api/v1/admin/cortesias': Lista<Cortesia>
+  // T-051
+  'GET /api/v1/yo/sesiones': Lista<SesionAbierta>
+  'DELETE /api/v1/yo/sesiones/{sesion_id}': undefined
+  'GET /api/v1/yo/consentimientos': Consentimientos
+  'PUT /api/v1/yo/consentimientos/marketing': Consentimientos
+  'GET /api/v1/yo/datos': Record<string, unknown>
+  'DELETE /api/v1/yo': undefined
+  'GET /api/v1/yo/notificaciones': Bandeja
+  'POST /api/v1/yo/notificaciones/{notificacion_id}/lectura': undefined
+  'POST /api/v1/reclamos': ConstanciaReclamo
+  'GET /api/v1/reclamos/{numero}': SeguimientoReclamo
+  'GET /api/v1/admin/reclamos': Lista<ReclamoCompleto>
+  'POST /api/v1/admin/reclamos/{reclamo_id}/atencion': ReclamoCompleto
+  'POST /api/v1/admin/reclamos/{reclamo_id}/respuesta': ReclamoCompleto
+  'GET /api/v1/admin/conciliacion/diferencias': Lista<Diferencia>
+  'POST /api/v1/admin/conciliacion/ejecuciones': EjecucionConciliacion
+  'POST /api/v1/admin/conciliacion/diferencias/{diferencia_id}/resolucion': Diferencia
+  'GET /api/v1/admin/reembolsos': Lista<ReembolsoFinanzas>
+  'POST /api/v1/admin/reembolsos-manuales': ReembolsoFinanzas
+  'GET /api/v1/admin/auditoria': Paginada<RegistroAuditoria>
+  'GET /api/v1/admin/auditoria/verificacion': VerificacionAuditoria
+  'GET /api/v1/admin/personal': Paginada<PersonalAdmin>
+  'POST /api/v1/admin/personal': PersonalAdmin
+  'PATCH /api/v1/admin/personal/{cuenta_id}': PersonalAdmin
+  'POST /api/v1/admin/personal/{cuenta_id}/restablecimiento-mfa': undefined
+  'GET /api/v1/admin/alertas-antifraude': Paginada<AlertaAntifraude>
+  'POST /api/v1/admin/alertas-antifraude/{alerta_id}/revision': AlertaAntifraude
+  'GET /api/v1/admin/pronosticos/corridas': Lista<CorridaPronostico>
+  'POST /api/v1/admin/pronosticos/corridas': { corrida: CorridaPronostico }
+  'GET /api/v1/admin/pronosticos/funciones': PronosticoFunciones
+  'GET /api/v1/admin/pronosticos/dulceria': PronosticoDulceria
+  'GET /api/v1/admin/panel': Panel
 }
