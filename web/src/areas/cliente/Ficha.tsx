@@ -10,6 +10,7 @@ import { Poster } from '../../componentes/Poster'
 import { Titulo } from '../../componentes/Titulo'
 import type { FuncionElegida } from './asientos/Asientos'
 import { recordarSede, sedeRecordada } from './sede'
+import { Desplazable } from '../../componentes/Desplazable'
 
 export function Ficha() {
   const { id = '' } = useParams()
@@ -106,7 +107,7 @@ export function Ficha() {
                 ))}
               </select>
             </div>
-            <div role="group" aria-label="Día" className="chips">
+            <Desplazable role="group" aria-label="Día" className="chips">
               {dias.map((d) => (
                 <button
                   key={d}
@@ -118,7 +119,7 @@ export function Ficha() {
                   {diaDeFecha(d)}
                 </button>
               ))}
-            </div>
+            </Desplazable>
             <div role="group" aria-label="Horario" className="horarios">
               {horarios.map((f) => (
                 <button

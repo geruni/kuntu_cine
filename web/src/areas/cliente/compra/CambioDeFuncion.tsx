@@ -16,6 +16,7 @@ import { diaDeFecha, diaYHora, fechaLima, hora, idioma } from '../../../componen
 import { etiquetasDe, reducir } from '../asientos/logica'
 import { Leyenda, MapaAsientos } from '../asientos/Mapa'
 import { destinosDeCambio, errorDeCambio, sedesYDias } from '../reventa/logica'
+import { Desplazable } from '../../../componentes/Desplazable'
 
 const lista = new Intl.ListFormat('es', { style: 'long', type: 'conjunction' })
 
@@ -80,7 +81,7 @@ export function CambioDeFuncion({
           ))}
         </select>
       </div>
-      <div role="group" aria-label="Día" className="chips">
+      <Desplazable role="group" aria-label="Día" className="chips">
         {dias.map((d) => (
           <button
             key={d}
@@ -92,7 +93,7 @@ export function CambioDeFuncion({
             {diaDeFecha(d)}
           </button>
         ))}
-      </div>
+      </Desplazable>
       <div role="group" aria-label="Horario" className="horarios">
         {horarios.map((f) => (
           <button

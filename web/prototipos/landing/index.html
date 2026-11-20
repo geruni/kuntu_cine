@@ -1,0 +1,256 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <title>Kuntur Cines · Tu butaca te espera</title>
+  <link rel="stylesheet" href="../../src/estilos/base.css" />
+  <link rel="stylesheet" href="landing.css" />
+</head>
+<body class="portada">
+  <a class="saltar" href="#principal">Saltar al contenido</a>
+
+  <!-- ENCABEZADO -->
+  <header class="portada-nav">
+    <a class="marca" href="#" aria-label="Kuntur Cines, inicio">
+      <span class="marca-pastilla" aria-hidden="true">
+        <img src="../../public/marca/kuntur-simbolo.svg" alt="" width="36" height="12" />
+      </span>
+      <span class="marca-texto">Kuntur <span>Cines</span></span>
+    </a>
+    <nav aria-label="Secciones" class="portada-nav-enlaces">
+      <a href="#cartelera">Cartelera</a>
+      <a href="#como">Cómo funciona</a>
+      <a href="#sedes">Sedes</a>
+    </nav>
+    <a class="boton boton-oro" href="http://localhost:5173/">Comprar entradas</a>
+  </header>
+
+  <main id="principal">
+    <!-- HÉROE: sala oscura en 3D -->
+    <section class="heroe" aria-labelledby="heroe-titulo">
+      <div class="heroe-luz" aria-hidden="true"></div>
+      <div class="heroe-texto">
+        <p class="sobretitulo"><span class="punto-vivo" aria-hidden="true"></span> En cartelera hoy en 6 sedes</p>
+        <h1 id="heroe-titulo">Tu butaca te espera.<br /><em>Es tuya.</em></h1>
+        <p class="heroe-bajada">
+          Elige la función, toca tu asiento y paga en segundos. Entras con tu código, aunque en la puerta
+          no haya señal.
+        </p>
+        <div class="heroe-acciones">
+          <a class="boton boton-oro boton-grande" href="http://localhost:5173/">
+            Ver cartelera
+            <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M5 12h13M13 6l6 6-6 6" class="trazo" /></svg>
+          </a>
+          <a class="boton boton-fantasma boton-grande" href="#como">Cómo funciona</a>
+        </div>
+        <ul class="heroe-sellos" aria-label="Lo que te garantizamos">
+          <li>Un asiento, un dueño</li>
+          <li>Un solo cobro</li>
+          <li>Entrada sin internet</li>
+        </ul>
+      </div>
+
+      <div class="escena" id="escena" aria-hidden="true">
+        <div class="escena-pantalla"><span></span></div>
+        <div class="escena-piso">
+          <div class="escena-sala" id="sala-heroe"></div>
+        </div>
+        <div class="boleto3d" id="boleto3d">
+          <div class="boleto-cara boleto-frente">
+            <div class="boleto-cabeza">
+              <img src="../../public/marca/alas.svg" alt="" width="44" height="21" />
+              <span>KUNTUR CINES</span>
+            </div>
+            <p class="boleto-pelicula">El vuelo del Kuntur</p>
+            <dl class="boleto-datos">
+              <div><dt>Sala</dt><dd>3</dd></div>
+              <div><dt>Fila</dt><dd>F</dd></div>
+              <div><dt>Asiento</dt><dd>7</dd></div>
+              <div><dt>Hora</dt><dd>8:00 p. m.</dd></div>
+            </dl>
+            <div class="boleto-pie"><span class="punto-oro"></span> Es tuyo</div>
+          </div>
+          <div class="boleto-cara boleto-dorso">
+            <svg class="boleto-qr" id="boleto-qr" viewBox="0 0 25 25"></svg>
+            <p>Muéstralo en la puerta</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- CINTA -->
+    <div class="cinta" aria-hidden="true">
+      <div class="cinta-pista">
+        <span>Un asiento, un dueño</span><i></i><span>Te cobramos una sola vez</span><i></i>
+        <span>Entra aunque no haya señal</span><i></i><span>Butacas prime</span><i></i>
+        <span>3D y 2D</span><i></i><span>Combos en taquilla</span><i></i>
+        <span>Un asiento, un dueño</span><i></i><span>Te cobramos una sola vez</span><i></i>
+        <span>Entra aunque no haya señal</span><i></i><span>Butacas prime</span><i></i>
+        <span>3D y 2D</span><i></i><span>Combos en taquilla</span><i></i>
+      </div>
+    </div>
+
+    <!-- CARTELERA -->
+    <section class="bloque" id="cartelera" aria-labelledby="cartelera-titulo">
+      <div class="bloque-cabeza revelar">
+        <p class="sobretitulo claro">Esta semana</p>
+        <h2 id="cartelera-titulo">Historias que se ven mejor en pantalla grande</h2>
+      </div>
+      <div class="desplazable" id="desplazable-cartelera">
+        <button type="button" class="desplazable-flecha atras" tabindex="-1" aria-hidden="true" hidden><svg viewBox="0 0 24 24" width="18" height="18"><path d="M15 5l-7 7 7 7" /></svg></button>
+        <ul class="carrusel" id="carrusel"></ul>
+        <button type="button" class="desplazable-flecha adelante" tabindex="-1" aria-hidden="true" hidden><svg viewBox="0 0 24 24" width="18" height="18"><path d="M9 5l7 7-7 7" /></svg></button>
+      </div>
+    </section>
+
+    <!-- CÓMO FUNCIONA -->
+    <section class="bloque" id="como" aria-labelledby="como-titulo">
+      <div class="bloque-cabeza revelar">
+        <p class="sobretitulo claro">Tres toques</p>
+        <h2 id="como-titulo">De la cartelera a tu butaca</h2>
+      </div>
+      <ol class="pasos">
+        <li class="paso revelar">
+          <span class="paso-numero">1</span>
+          <div class="paso-icono" aria-hidden="true">
+            <svg viewBox="0 0 48 48"><rect x="8" y="10" width="32" height="28" rx="6" class="trazo" /><path d="M8 18h32M16 6v8M32 6v8" class="trazo" /><circle cx="30" cy="28" r="4" class="relleno-oro" /></svg>
+          </div>
+          <h3>Elige la función</h3>
+          <p>Película, sede y horario. Ves el precio final antes de seguir, sin sorpresas.</p>
+        </li>
+        <li class="paso revelar">
+          <span class="paso-numero">2</span>
+          <div class="paso-icono" aria-hidden="true">
+            <svg viewBox="0 0 48 48"><rect x="6" y="14" width="10" height="10" rx="3" class="trazo" /><rect x="19" y="14" width="10" height="10" rx="3" class="relleno-oro" /><rect x="32" y="14" width="10" height="10" rx="3" class="trazo" /><rect x="6" y="28" width="10" height="10" rx="3" class="trazo" /><rect x="19" y="28" width="10" height="10" rx="3" class="trazo" /><rect x="32" y="28" width="10" height="10" rx="3" class="trazo" /></svg>
+          </div>
+          <h3>Toca tu butaca</h3>
+          <p>La apartamos para ti mientras pagas. Nadie más puede tomarla.</p>
+        </li>
+        <li class="paso revelar">
+          <span class="paso-numero">3</span>
+          <div class="paso-icono" aria-hidden="true">
+            <svg viewBox="0 0 48 48"><rect x="10" y="6" width="28" height="36" rx="5" class="trazo" /><rect x="16" y="13" width="7" height="7" class="relleno" /><rect x="25" y="13" width="7" height="7" class="relleno" /><rect x="16" y="22" width="7" height="7" class="relleno" /><rect x="27" y="24" width="4" height="4" class="relleno-oro" /><path d="M18 36h12" class="trazo" /></svg>
+          </div>
+          <h3>Entra con tu código</h3>
+          <p>Tu entrada vive en tu celular. En la puerta la leemos aunque no haya señal.</p>
+        </li>
+      </ol>
+    </section>
+
+    <!-- PRUEBA INTERACTIVA -->
+    <section class="bloque bloque-sala" aria-labelledby="prueba-titulo">
+      <div class="prueba">
+        <div class="prueba-texto revelar">
+          <p class="sobretitulo">Pruébalo</p>
+          <h2 id="prueba-titulo">Elige un asiento. Siente que es tuyo.</h2>
+          <p>
+            Así se ve el mapa de la sala. Las butacas hundidas ya tienen dueño; las doradas largas son
+            prime. Toca una libre.
+          </p>
+          <div class="prueba-boleto" aria-live="polite">
+            <span class="punto-oro" aria-hidden="true"></span>
+            <span id="prueba-eleccion">Aún no eliges</span>
+          </div>
+          <a class="boton boton-oro" href="http://localhost:5173/">Quiero mi butaca de verdad</a>
+        </div>
+        <div class="prueba-mapa revelar">
+          <div class="prueba-pantalla" aria-hidden="true">Pantalla</div>
+          <div class="prueba-butacas" id="prueba-butacas" role="group" aria-label="Butacas de muestra"></div>
+          <ul class="leyenda" aria-label="Leyenda">
+            <li><span class="muestra libre"></span>Libre</li>
+            <li><span class="muestra prime"></span>Prime</li>
+            <li><span class="muestra vendida"></span>Vendida</li>
+            <li><span class="muestra tuya"></span>Tuya</li>
+          </ul>
+        </div>
+      </div>
+    </section>
+
+    <!-- GARANTÍAS -->
+    <section class="bloque" aria-labelledby="garantias-titulo">
+      <div class="bloque-cabeza revelar">
+        <p class="sobretitulo claro">Compra tranquilo</p>
+        <h2 id="garantias-titulo">Lo que te prometemos, lo cumple el sistema</h2>
+      </div>
+      <div class="garantias">
+        <article class="garantia revelar">
+          <div class="garantia-icono" aria-hidden="true">
+            <svg viewBox="0 0 48 48"><path d="M12 30v-8a6 6 0 0 1 6-6h12a6 6 0 0 1 6 6v8" class="trazo" /><path d="M8 30h32v6H8z" class="relleno-oro" /><path d="M14 36v5M34 36v5" class="trazo" /></svg>
+          </div>
+          <h3>Nadie más tendrá tu asiento</h3>
+          <p>Cada butaca se vende una sola vez. Si dos personas tocan la misma, solo una se la lleva, y no te cobramos si no fuiste tú.</p>
+        </article>
+        <article class="garantia revelar">
+          <div class="garantia-icono" aria-hidden="true">
+            <svg viewBox="0 0 48 48"><rect x="6" y="12" width="36" height="24" rx="5" class="trazo" /><path d="M6 20h36" class="trazo" /><path d="m18 29 4 4 8-8" class="trazo-oro" /></svg>
+          </div>
+          <h3>Te cobramos una sola vez</h3>
+          <p>Aunque se corte la conexión o vuelvas a tocar "Pagar", el cobro es uno solo. Si algo falla, el reembolso sale solo.</p>
+        </article>
+        <article class="garantia revelar">
+          <div class="garantia-icono" aria-hidden="true">
+            <svg viewBox="0 0 48 48"><path d="M8 20a24 24 0 0 1 32 0M14 26a15 15 0 0 1 20 0" class="trazo" /><circle cx="24" cy="33" r="3.5" class="relleno-oro" /><path d="M8 8l32 32" class="trazo" /></svg>
+          </div>
+          <h3>Entras aunque no haya señal</h3>
+          <p>La puerta valida tu código sin internet. Llegas, muestras tu celular y pasas.</p>
+        </article>
+      </div>
+    </section>
+
+    <!-- SEDES -->
+    <section class="bloque" id="sedes" aria-labelledby="sedes-titulo">
+      <div class="bloque-cabeza revelar">
+        <p class="sobretitulo claro">Cerca de ti</p>
+        <h2 id="sedes-titulo">Seis salas, de la costa a los Andes</h2>
+      </div>
+      <ul class="sedes revelar">
+        <li><strong>Los Olivos</strong><span>Lima</span></li>
+        <li><strong>San Miguel</strong><span>Lima</span></li>
+        <li><strong>Surco</strong><span>Lima</span></li>
+        <li><strong>Trujillo</strong><span>La Libertad</span></li>
+        <li><strong>Arequipa</strong><span>Yanahuara</span></li>
+        <li><strong>Cusco</strong><span>Av. de la Cultura</span></li>
+      </ul>
+    </section>
+
+    <!-- LLAMADA FINAL -->
+    <section class="final" aria-labelledby="final-titulo">
+      <div class="final-condor" id="final-condor" aria-hidden="true">
+        <svg viewBox="94 41 412 137">
+          <path class="condor-cuerpo" d="M274 74A26 26 0 0 0 326 74L414 58 376 137 336 138 320 140 324 164 300 178 276 164 280 140 264 138 224 137 186 58Z" />
+          <path class="condor-cuerpo" d="M283.5 66A16.5 16.5 0 1 1 316.5 66 16.5 16.5 0 1 1 283.5 66Z" />
+          <path class="condor-cuerpo" d="M307.5 51.5 322 54.5C328 55.6 331 60 329.2 67L325 64.8C324 62.6 321.5 61.8 316 62.6Z" />
+          <g class="ala ala-der">
+            <path d="M423.73 56.23 506 41.27V65.64L412.68 79.19Z" />
+            <path d="M408.59 87.71 486 77.55V101.18L398.1 109.51Z" />
+            <path d="M394.21 117.6 466 111.8V134.7L384.24 138.31Z" />
+          </g>
+          <g class="ala ala-izq">
+            <path d="M176.27 56.23 94 41.27V65.64L187.32 79.19Z" />
+            <path d="M191.41 87.71 114 77.55V101.18L201.9 109.51Z" />
+            <path d="M205.79 117.6 134 111.8V134.7L215.76 138.31Z" />
+          </g>
+        </svg>
+      </div>
+      <h2 id="final-titulo">Las luces se apagan pronto.</h2>
+      <p>Las mejores butacas se van primero. La tuya todavía está libre.</p>
+      <a class="boton boton-oro boton-grande" href="http://localhost:5173/">Elegir mi función</a>
+    </section>
+  </main>
+
+  <footer class="portada-pie">
+    <div class="marca">
+      <span class="marca-pastilla" aria-hidden="true"><img src="../../public/marca/kuntur-simbolo.svg" alt="" width="36" height="12" /></span>
+      <span class="marca-texto">Kuntur <span>Cines</span></span>
+    </div>
+    <nav aria-label="Legal">
+      <a href="http://localhost:5173/legal/terminos">Términos y condiciones</a>
+      <a href="http://localhost:5173/legal/privacidad">Política de privacidad</a>
+      <a href="http://localhost:5173/legal/politica_cancelacion">Política de cancelación</a>
+    </nav>
+  </footer>
+
+  <script src="landing.js"></script>
+</body>
+</html>

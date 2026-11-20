@@ -240,8 +240,61 @@ h1:focus { outline: none; }
   transition: border-color var(--dur-rapida) ease, background-color var(--dur-rapida) ease;
 }
 .campo input::placeholder { color: var(--texto-2); }
-.campo input:focus, .campo select:focus { background: #fbf9f5; }
+.campo input:focus { background: #fbf9f5; } /* el select tiene su propia regla: `background` borraría su flecha */
 .campo input[aria-invalid='true'] { border-color: var(--error); }
+/* El selector se toca y despliega opciones: va en relieve (como .chip o .horario) y no plano como un
+   texto que se escribe. Flecha propia en oro oscuro, dibujada con degradados para no salir de los
+   tokens, separada por un filete; al abrirlo o enfocarlo se hunde ("elegido"). El contorno se queda:
+   la sombra nunca es el único límite. */
+.campo select {
+  appearance: none; -webkit-appearance: none; cursor: pointer;
+  padding-right: 56px; font-weight: 600; border-radius: var(--radio-lg);
+  background-color: var(--superficie); box-shadow: var(--relieve-sm);
+  background-image:
+    linear-gradient(45deg, transparent 50%, var(--oro-oscuro) 50%),
+    linear-gradient(135deg, var(--oro-oscuro) 50%, transparent 50%),
+    linear-gradient(var(--sombra), var(--sombra));
+  background-position:
+    calc(100% - 25px) 50%,
+    calc(100% - 19px) 50%,
+    calc(100% - 44px) 50%;
+  background-size: 6px 6px, 6px 6px, 1.5px 24px;
+  background-repeat: no-repeat;
+  transition: box-shadow var(--dur-rapida) ease, border-color var(--dur-rapida) ease;
+}
+.campo select:hover:not(:disabled) { border-color: var(--texto); box-shadow: var(--relieve); }
+.campo select:focus, .campo select:active:not(:disabled) {
+  background-color: var(--superficie); border-color: var(--texto); box-shadow: var(--hundido-sm);
+}
+.campo select:disabled { cursor: not-allowed; color: var(--texto-2); box-shadow: var(--hundido-sm); }
+.campo select option { font-weight: 400; color: var(--texto); background: var(--hueso); }
+/* Lista desplegada con mouse (componentes/ListaDeSelect.tsx): tarjeta en relieve; la opción sobre la
+   que está el cursor sube un poco; la elegida va hundida con contorno carbón y punto dorado, igual
+   que un horario elegido. */
+.lista-select {
+  position: fixed; z-index: 50; margin: 0; padding: 8px; list-style: none;
+  max-height: 320px; overflow-y: auto; overscroll-behavior: contain;
+  background: var(--superficie); border: 1.5px solid var(--borde-control); border-radius: var(--radio-lg);
+  box-shadow: var(--relieve-lg);
+  display: flex; flex-direction: column; gap: 4px;
+  transform-origin: top center; animation: lista-abrir var(--dur-rapida) var(--curva-salida);
+  scrollbar-width: thin; scrollbar-color: var(--borde-control) transparent;
+}
+.lista-select.arriba { transform-origin: bottom center; }
+@keyframes lista-abrir { from { opacity: 0; transform: translateY(-6px) scale(0.98); } to { opacity: 1; transform: none; } }
+.lista-select-opcion {
+  position: relative; display: flex; align-items: center; min-height: 44px; padding: 10px 40px 10px 14px;
+  border-radius: var(--radio-sm); border: 1.5px solid transparent; cursor: pointer;
+  font-size: var(--t-15); color: var(--texto);
+  transition: box-shadow var(--dur-rapida) ease, border-color var(--dur-rapida) ease;
+}
+.lista-select-opcion[data-activa='true'] { box-shadow: var(--relieve-sm); border-color: var(--borde-control); }
+.lista-select-opcion[data-elegida='true'] { font-weight: 700; box-shadow: var(--hundido-sm); border-color: var(--accion); }
+.lista-select-opcion[data-elegida='true']::after {
+  content: ''; position: absolute; right: 16px; top: 50%; width: 9px; height: 9px; margin-top: -4.5px;
+  border-radius: 50%; background: var(--oro); border: 1.5px solid var(--carbon);
+}
+.lista-select-opcion[data-desactivada='true'] { color: var(--texto-2); cursor: not-allowed; }
 .campo .ayuda { font-size: var(--t-13); color: var(--texto-2); }
 .campo .error-campo { font-size: var(--t-13); color: var(--error); }
 .codigo-input { letter-spacing: 0.4em; font-size: var(--t-20) !important; text-align: center; font-variant-numeric: tabular-nums; }
@@ -276,9 +329,37 @@ h1:focus { outline: none; }
 .chips {
   display: flex; gap: 4px; overflow-x: auto; padding: 6px; scrollbar-width: none;
   border-radius: var(--radio-lg); background: var(--superficie); box-shadow: var(--hundido);
-  scroll-snap-type: x proximity;
+  scroll-snap-type: x proximity; scroll-padding-inline: 6px; /* el imán respeta el relleno del canal */
 }
 .chips::-webkit-scrollbar { display: none; }
+/* Carril horizontal con flechas (componentes/Desplazable.tsx). El borde que tiene más contenido se
+   desvanece para que se note que sigue; las flechas solo salen con mouse (hover fino): en tacto
+   basta con deslizar y ocuparían sitio. */
+.desplazable { position: relative; min-width: 0; }
+.desplazable > :not(.desplazable-flecha) {
+  --fade-izq: 0px; --fade-der: 0px;
+  -webkit-mask: linear-gradient(90deg, transparent, #000 var(--fade-izq), #000 calc(100% - var(--fade-der)), transparent);
+          mask: linear-gradient(90deg, transparent, #000 var(--fade-izq), #000 calc(100% - var(--fade-der)), transparent);
+}
+.desplazable.hay-atras > :not(.desplazable-flecha) { --fade-izq: 40px; }
+.desplazable.hay-adelante > :not(.desplazable-flecha) { --fade-der: 40px; }
+.desplazable .arrastrando { cursor: grabbing; scroll-snap-type: none; user-select: none; }
+.desplazable .arrastrando * { cursor: grabbing; }
+.desplazable-flecha {
+  display: none; position: absolute; top: 50%; z-index: 1; translate: 0 -50%;
+  width: 40px; height: 40px; padding: 0; border-radius: 50%; cursor: pointer;
+  place-items: center; color: var(--texto);
+  background: var(--superficie); border: 1.5px solid var(--borde-control); box-shadow: var(--relieve-sm);
+  transition: box-shadow var(--dur-rapida) ease, border-color var(--dur-rapida) ease;
+}
+.desplazable-flecha.atras { left: -6px; }
+.desplazable-flecha.adelante { right: -6px; }
+.desplazable-flecha:hover { border-color: var(--texto); box-shadow: var(--relieve); }
+.desplazable-flecha:active { box-shadow: var(--hundido-sm); }
+.desplazable-flecha svg { fill: none; stroke: currentColor; stroke-width: 2.6; stroke-linecap: round; stroke-linejoin: round; }
+@media (hover: hover) and (pointer: fine) {
+  .desplazable-flecha:not([hidden]) { display: grid; }
+}
 .chips.envuelve { flex-wrap: wrap; overflow: visible; padding: 2px; gap: 8px; background: none; box-shadow: none; border-radius: 0; }
 .chip {
   flex: 0 0 auto; min-height: 44px; padding: 8px 14px; border-radius: var(--radio-sm);
@@ -311,6 +392,30 @@ h1:focus { outline: none; }
 .busqueda { display: flex; gap: 10px; }
 .busqueda .campo { flex: 1; min-width: 0; }
 .busqueda .boton { align-self: flex-end; }
+/* Buscador del cliente (componentes/Buscador.tsx): una sola cápsula en relieve con la lupa, el texto
+   y el botón acoplado dentro, para que se lea como una pieza y no como un campo suelto más un botón.
+   El contorno lo lleva la cápsula; el foco se marca en ella (:focus-within) con el anillo de siempre. */
+.buscador { display: flex; flex-direction: column; gap: 6px; }
+.buscador label { font-weight: 600; font-size: var(--t-15); }
+.buscador-caja {
+  display: flex; align-items: center; gap: var(--e-2);
+  padding: 5px 5px 5px var(--e-4); border: 1.5px solid var(--borde-control);
+  border-radius: var(--radio-lg); background: var(--superficie); box-shadow: var(--relieve-sm);
+  transition: box-shadow var(--dur-rapida) ease, border-color var(--dur-rapida) ease;
+}
+.buscador-caja:hover { border-color: var(--texto); box-shadow: var(--relieve); }
+.buscador-caja:focus-within { border-color: var(--texto); box-shadow: var(--relieve); outline: 2px solid var(--foco); outline-offset: 3px; }
+.buscador-lupa { flex: none; color: var(--texto-2); transition: color var(--dur-rapida) ease; }
+.buscador-caja:focus-within .buscador-lupa { color: var(--texto); }
+/* La "×" nativa de Chrome sale en azul, fuera de la paleta; borrar el texto sigue a mano o con Esc. */
+.buscador-caja input::-webkit-search-cancel-button { -webkit-appearance: none; appearance: none; }
+.buscador-caja input {
+  flex: 1; min-width: 0; min-height: 44px; padding: 0; border: 0; background: transparent;
+  font: inherit; font-weight: 500; color: var(--texto);
+}
+.buscador-caja input::placeholder { color: var(--texto-2); font-weight: 400; }
+.buscador-caja input:focus-visible { outline: none; }
+.buscador-caja .boton { flex: none; min-height: 44px; padding: 8px 18px; border-radius: var(--radio); box-shadow: var(--relieve-sm); }
 .lista-peliculas { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--e-5); }
 /* Tarjeta en relieve; adentro, el póster va hundido y los horarios en relieve leve (dos niveles). */
 .tarjeta-pelicula {

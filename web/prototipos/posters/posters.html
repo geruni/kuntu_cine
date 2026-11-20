@@ -1,0 +1,303 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8" />
+<title>Pósters de la semilla</title>
+<!-- Fuente de los pósters de la semilla (servidor/semilla/catalogo.py → /posters/<alias>.webp).
+     Cada póster es un SVG de 600 × 900; generar.cjs los fotografía con Chromium y los pasa a WebP.
+     Son imágenes de contenido (no interfaz): cada película tiene su propio color, pero todas comparten
+     el estilo Kuntur (capas planas, luz dorada, grano y título en Poppins). -->
+<style>
+  @font-face { font-family: 'Poppins'; font-weight: 600; src: url('../../public/fuentes/poppins-600.woff2') format('woff2'); }
+  @font-face { font-family: 'Poppins'; font-weight: 700; src: url('../../public/fuentes/poppins-700.woff2') format('woff2'); }
+  body { margin: 0; background: #111; display: flex; flex-wrap: wrap; gap: 20px; padding: 20px; }
+  .poster { width: 600px; height: 900px; position: relative; overflow: hidden; }
+  .poster svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+  .poster .foto { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+  /* Sobre la foto, un velo inferior asegura el contraste del título aunque el fondo no sea tan oscuro. */
+  .poster:has(.foto)::after {
+    content: ''; position: absolute; inset: 55% 0 0; z-index: 0;
+    background: linear-gradient(180deg, transparent, rgb(10 10 12 / 0.75));
+  }
+  .sello, .titulo, .lema { z-index: 1; }
+  .titulo {
+    position: absolute; left: 0; right: 0; bottom: 64px; text-align: center; padding: 0 40px;
+    font-family: 'Poppins', sans-serif; font-weight: 700; text-transform: uppercase;
+    font-size: 58px; line-height: 0.98; letter-spacing: -0.01em; color: #f6f3ec;
+    text-shadow: 0 4px 24px rgb(0 0 0 / 0.55);
+  }
+  .lema {
+    position: absolute; left: 0; right: 0; bottom: 30px; text-align: center;
+    font-family: 'Poppins', sans-serif; font-weight: 600; font-size: 17px; letter-spacing: 0.32em;
+    text-transform: uppercase; color: var(--acento);
+  }
+  .sello {
+    position: absolute; top: 34px; left: 0; right: 0; text-align: center;
+    font-family: 'Poppins', sans-serif; font-weight: 600; font-size: 14px; letter-spacing: 0.5em;
+    color: rgb(246 243 236 / 0.85); text-shadow: 0 1px 8px rgb(0 0 0 / 0.7);
+  }
+</style>
+</head>
+<body>
+<script>
+// Defs comunes: grano de película y viñeta.
+const COMUN = `
+  <filter id="grano" x="0" y="0" width="100%" height="100%">
+    <feTurbulence type="fractalNoise" baseFrequency="0.9" numOctaves="2" stitchTiles="stitch"/>
+    <feColorMatrix values="0 0 0 0 0.5  0 0 0 0 0.5  0 0 0 0 0.5  0 0 0 0.9 0"/>
+  </filter>
+  <radialGradient id="vineta" cx="50%" cy="45%" r="75%">
+    <stop offset="55%" stop-color="#000" stop-opacity="0"/><stop offset="100%" stop-color="#000" stop-opacity="0.7"/>
+  </radialGradient>
+  <linearGradient id="pie" x1="0" y1="0" x2="0" y2="1">
+    <stop offset="0.55" stop-color="#000" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity="0.85"/>
+  </linearGradient>
+  <filter id="desenfoque"><feGaussianBlur stdDeviation="18"/></filter>
+  <filter id="brillo"><feGaussianBlur stdDeviation="6"/></filter>`
+const CAPAS_FINALES = `
+  <rect width="600" height="900" fill="url(#pie)"/>
+  <rect width="600" height="900" fill="url(#vineta)"/>
+  <rect width="600" height="900" filter="url(#grano)" opacity="0.10" style="mix-blend-mode:overlay"/>`
+
+// Azar determinista para estrellas, brasas, etc.
+function az(n) { const x = Math.sin(n * 12.9898) * 43758.5453; return x - Math.floor(x) }
+function puntos(n, semilla, { x0 = 0, x1 = 600, y0 = 0, y1 = 900, r0 = 1, r1 = 2.5, color = '#fff', op = 1 } = {}) {
+  let s = ''
+  for (let i = 0; i < n; i++) {
+    const x = x0 + az(semilla + i * 3.1) * (x1 - x0), y = y0 + az(semilla + i * 7.7) * (y1 - y0)
+    const r = r0 + az(semilla + i * 1.3) * (r1 - r0)
+    s += `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="${r.toFixed(1)}" fill="${color}" opacity="${(op * (0.4 + az(i + semilla) * 0.6)).toFixed(2)}"/>`
+  }
+  return s
+}
+
+const POSTERS = {
+  // ---------------------------------------------------------------- Los Andes en llamas
+  andes: { titulo: 'Los Andes<br>en llamas', lema: 'La montaña no espera', acento: '#ff9a3c', svg: `
+    <linearGradient id="cielo" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#1a0b12"/><stop offset="0.45" stop-color="#5a1a14"/><stop offset="0.75" stop-color="#c2441a"/><stop offset="1" stop-color="#2a0e0c"/>
+    </linearGradient>
+    <linearGradient id="fuego" x1="0" y1="1" x2="0" y2="0">
+      <stop offset="0" stop-color="#ffd27a"/><stop offset="0.5" stop-color="#ff7a1f"/><stop offset="1" stop-color="#ff7a1f" stop-opacity="0"/>
+    </linearGradient>
+    <rect width="600" height="900" fill="url(#cielo)"/>
+    <ellipse cx="300" cy="560" rx="380" ry="140" fill="#ff6a1a" opacity="0.55" filter="url(#desenfoque)"/>
+    <path d="M0 470 90 330 150 400 260 230 330 340 400 280 470 360 600 250V900H0Z" fill="#3a1414"/>
+    <path d="M0 470 90 330 150 400 260 230 330 340 400 280 470 360 600 250" fill="none" stroke="#ffb347" stroke-width="3" opacity="0.6" filter="url(#brillo)"/>
+    <path d="M0 560 80 500 170 540 250 450 340 520 420 470 520 530 600 490V900H0Z" fill="#250d0e"/>
+    <g fill="url(#fuego)" opacity="0.95">
+      <path d="M60 560c10-60 50-60 30-130 40 40 60 90 40 130Z"/><path d="M150 545c8-50 40-50 26-110 34 34 50 76 32 110Z"/>
+      <path d="M330 525c10-55 45-55 30-120 38 38 56 84 36 120Z"/><path d="M450 540c8-45 36-45 24-100 30 30 46 70 30 100Z"/>
+      <path d="M520 535c6-40 30-40 20-90 26 26 40 62 26 90Z"/>
+    </g>
+    ${puntos(70, 11, { y0: 200, y1: 620, r0: 1, r1: 3, color: '#ffc46b' })}
+    <path d="M0 700 120 610 230 650 330 590 600 660V900H0Z" fill="#120708"/>
+    <g fill="#0b0405" transform="translate(338 520)">
+      <circle cx="12" cy="10" r="10"/><path d="M2 22h20l6 52-6 40h-7l-3-34-4 34H1l2-44-4-6Z"/><rect x="-14" y="24" width="16" height="36" rx="5"/>
+      <path d="M26 30 52 -10" stroke="#0b0405" stroke-width="4"/>
+    </g>
+    ${CAPAS_FINALES}` },
+
+  // ---------------------------------------------------------------- El vuelo del Kuntur
+  kuntur: { titulo: 'El vuelo<br>del Kuntur', lema: 'Sobre el valle del Colca', acento: '#e2a230', svg: `
+    <linearGradient id="cielo" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#2d3f6b"/><stop offset="0.4" stop-color="#d9826a"/><stop offset="0.62" stop-color="#f4c27a"/><stop offset="1" stop-color="#f7dca6"/>
+    </linearGradient>
+    <radialGradient id="sol" cx="50%" cy="50%" r="50%"><stop offset="0" stop-color="#fff4cf"/><stop offset="0.5" stop-color="#ffd47a"/><stop offset="1" stop-color="#ffd47a" stop-opacity="0"/></radialGradient>
+    <rect width="600" height="900" fill="url(#cielo)"/>
+    <circle cx="300" cy="470" r="190" fill="url(#sol)"/>
+    <g fill="#fff" opacity="0.55"><ellipse cx="110" cy="250" rx="90" ry="16"/><ellipse cx="480" cy="300" rx="110" ry="14"/><ellipse cx="420" cy="200" rx="60" ry="10"/></g>
+    <path d="M0 520 70 440 130 500 0 640Z M600 470 520 420 450 520 600 640Z" fill="#b8644a" opacity="0.8"/>
+    <path d="M0 600 90 470 170 560 220 520 260 620 0 760Z" fill="#8e4636"/>
+    <path d="M600 560 500 470 420 560 360 540 330 640 600 780Z" fill="#7a3a2e"/>
+    <path d="M0 900V700l120-60 90 50 60-30 40 40 70-10 80-70 140 60V900Z" fill="#4a2420"/>
+    <path d="M230 900c20-90 40-150 70-210s50-60 70 0 30 120 40 210Z" fill="#2c4a5a" opacity="0.7"/>
+    <!-- El cóndor: las alas del logo, en grande, sobre el sol. -->
+    <g transform="translate(300 330) scale(0.95) translate(-300 -110)">
+      <g fill="#17161c">
+        <path d="M274 74A26 26 0 0 0 326 74L414 58 376 137 336 138 320 140 324 164 300 178 276 164 280 140 264 138 224 137 186 58Z"/>
+        <path d="M283.5 66A16.5 16.5 0 1 1 316.5 66 16.5 16.5 0 1 1 283.5 66Z"/>
+        <path d="M307.5 51.5 322 54.5C328 55.6 331 60 329.2 67L325 64.8C324 62.6 321.5 61.8 316 62.6Z"/>
+      </g>
+      <path d="M287 70a13 13 0 0 1 26 0" fill="#f6f3ec"/>
+      <g fill="#17161c">
+        <path d="M423.73 56.23 506 41.27V65.64L412.68 79.19Z"/><path d="M408.59 87.71 486 77.55V101.18L398.1 109.51Z"/><path d="M394.21 117.6 466 111.8V134.7L384.24 138.31Z"/>
+        <path d="M176.27 56.23 94 41.27V65.64L187.32 79.19Z"/><path d="M191.41 87.71 114 77.55V101.18L201.9 109.51Z"/><path d="M205.79 117.6 134 111.8V134.7L215.76 138.31Z"/>
+      </g>
+    </g>
+    ${CAPAS_FINALES}` },
+
+  // ---------------------------------------------------------------- Noche en Barranco
+  noche: { titulo: 'Noche en<br>Barranco', lema: 'Nadie se fue a casa', acento: '#9fb7ff', svg: `
+    <linearGradient id="cielo" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#070a1c"/><stop offset="0.6" stop-color="#1c2552"/><stop offset="1" stop-color="#0a0c1a"/>
+    </linearGradient>
+    <radialGradient id="farol" cx="50%" cy="50%" r="50%"><stop offset="0" stop-color="#ffd98a"/><stop offset="1" stop-color="#ffd98a" stop-opacity="0"/></radialGradient>
+    <rect width="600" height="900" fill="url(#cielo)"/>
+    ${puntos(80, 3, { y1: 380, r0: 0.6, r1: 1.8, color: '#dfe6ff' })}
+    <circle cx="430" cy="170" r="70" fill="#e8ecff"/><circle cx="455" cy="155" r="66" fill="#141b40" opacity="0.92"/>
+    <!-- Casonas con balcón y el puente de los suspiros -->
+    <path d="M0 900V430h70v-40h60v40h40v-70h80v540Z" fill="#0d1028"/>
+    <path d="M360 900V380h70v-50h90v50h80v520Z" fill="#0d1028"/>
+    <g fill="#ffcf6e"><rect x="30" y="470" width="22" height="32"/><rect x="190" y="400" width="22" height="32" opacity="0.4"/><rect x="460" y="420" width="22" height="32"/><rect x="530" y="500" width="22" height="32" opacity="0.5"/></g>
+    <path d="M150 620h300v24H150z" fill="#121637"/>
+    <path d="M170 644c0-60 60-100 130-100s130 40 130 100" fill="none" stroke="#121637" stroke-width="22"/>
+    <path d="M160 616v-16M200 616v-16M240 616v-16M280 616v-16M320 616v-16M360 616v-16M400 616v-16M440 616v-16" stroke="#121637" stroke-width="5"/>
+    <path d="M150 600h300" stroke="#121637" stroke-width="5"/>
+    <circle cx="180" cy="560" r="60" fill="url(#farol)"/><path d="M180 568v52" stroke="#090b1d" stroke-width="5"/><circle cx="180" cy="562" r="7" fill="#ffe2a0"/>
+    <circle cx="420" cy="560" r="60" fill="url(#farol)"/><path d="M420 568v52" stroke="#090b1d" stroke-width="5"/><circle cx="420" cy="562" r="7" fill="#ffe2a0"/>
+    <!-- Guitarra criolla caída en las escaleras -->
+    <g transform="translate(300 720) rotate(-28)" fill="#05060f">
+      <ellipse cx="0" cy="40" rx="36" ry="42"/><ellipse cx="0" cy="-4" rx="28" ry="30"/><rect x="-6" y="-110" width="12" height="90"/><rect x="-10" y="-130" width="20" height="24" rx="3"/>
+      <circle cx="0" cy="10" r="10" fill="#1c2552"/>
+    </g>
+    <rect y="600" width="600" height="300" fill="#2a3466" opacity="0.25" filter="url(#desenfoque)"/>
+    ${CAPAS_FINALES}` },
+
+  // ---------------------------------------------------------------- El último quipu
+  quipu: { titulo: 'El último<br>quipu', lema: 'La memoria tiene nudos', acento: '#e9b44c', svg: `
+    <linearGradient id="cielo" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#2a1a10"/><stop offset="0.5" stop-color="#7a4a24"/><stop offset="1" stop-color="#1c120c"/>
+    </linearGradient>
+    <radialGradient id="inti" cx="50%" cy="50%" r="50%"><stop offset="0" stop-color="#ffe2a0"/><stop offset="0.6" stop-color="#e9b44c"/><stop offset="1" stop-color="#e9b44c" stop-opacity="0"/></radialGradient>
+    <rect width="600" height="900" fill="url(#cielo)"/>
+    <circle cx="300" cy="560" r="170" fill="url(#inti)" opacity="0.9"/>
+    <path d="M0 640 120 560 220 610 300 540 400 600 500 550 600 600V900H0Z" fill="#3b2416"/>
+    <path d="M0 720 160 650 300 700 450 640 600 690V900H0Z" fill="#24160e"/>
+    <path d="M280 900C290 820 260 770 300 720s20-40 10-60" fill="none" stroke="#5a3a22" stroke-width="16" stroke-linecap="round"/>
+    <!-- Dos hermanos en el camino -->
+    <g fill="#120b07" transform="translate(296 640)">
+      <circle cx="0" cy="0" r="8"/><path d="M-8 10h16l3 34-5 26h-5l-1-22-2 22h-5l-4-26Z"/>
+      <circle cx="24" cy="12" r="6"/><path d="M18 20h12l2 26-4 18h-4l-1-16-1 16h-4l-3-18Z"/>
+    </g>
+    <!-- El quipu, enorme, colgando sobre el paisaje -->
+    <path d="M40 90 Q300 140 560 90" fill="none" stroke="#e9b44c" stroke-width="10" stroke-linecap="round"/>
+    ${(() => { let s = ''; const colores = ['#e9b44c', '#c8553d', '#f6f3ec', '#4f8a8b', '#e9b44c', '#c8553d', '#f6f3ec', '#4f8a8b', '#e9b44c', '#c8553d', '#f6f3ec'];
+      for (let i = 0; i < 11; i++) {
+        const t = (i + 0.5) / 11, x = 40 + t * 520, y = 90 + 4 * 25 * t * (1 - t) * 2
+        const largo = 200 + az(i + 2) * 230, c = colores[i]
+        s += `<path d="M${x} ${y} q${(az(i) - 0.5) * 30} ${largo / 2} ${(az(i + 9) - 0.5) * 20} ${largo}" fill="none" stroke="${c}" stroke-width="5" stroke-linecap="round" opacity="0.92"/>`
+        for (let k = 0; k < 3; k++) { const yy = y + 40 + az(i * 4 + k) * (largo - 60); s += `<ellipse cx="${x + (az(i) - 0.5) * 12}" cy="${yy.toFixed(0)}" rx="8" ry="10" fill="${c}"/>` }
+      } return s })()}
+    ${CAPAS_FINALES}` },
+
+  // ---------------------------------------------------------------- Selva adentro
+  selva: { titulo: 'Selva<br>adentro', lema: 'Río Ucayali arriba', acento: '#9ad17a', svg: `
+    <linearGradient id="cielo" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#0d2a1f"/><stop offset="0.45" stop-color="#3f7a52"/><stop offset="0.6" stop-color="#cfe2a8"/><stop offset="1" stop-color="#0b1f17"/>
+    </linearGradient>
+    <linearGradient id="rio" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#e8d9a0"/><stop offset="1" stop-color="#6b5a2e"/></linearGradient>
+    <rect width="600" height="900" fill="url(#cielo)"/>
+    <rect y="420" width="600" height="160" fill="#f4f0c8" opacity="0.5" filter="url(#desenfoque)"/>
+    <path d="M0 520c80-40 150-10 220-40s130-20 200-10 120-30 180-20V900H0Z" fill="#2d5a3c"/>
+    <path d="M250 540c60 0 90 20 70 60s-140 60-120 140 160 80 140 160H160c30-80-80-110-60-200s90-160 150-160Z" fill="url(#rio)"/>
+    <g transform="translate(265 640) rotate(-8)"><path d="M-46 0h92l-12 12h-68Z" fill="#1a120a"/><circle cx="6" cy="-18" r="7" fill="#1a120a"/><path d="M0-10h12l2 12H-2Z" fill="#1a120a"/><path d="M14-12 40 22" stroke="#1a120a" stroke-width="3"/></g>
+    <g fill="#0a1a12">
+      <path d="M0 300c70 20 110 90 90 190C50 470 0 420 0 300Z"/><path d="M0 520c90 0 140 70 120 160C60 660 0 600 0 520Z"/>
+      <path d="M600 260c-80 20-120 100-90 190 50-20 90-80 90-190Z"/><path d="M600 500c-100 10-140 80-110 170 60-20 110-80 110-170Z"/>
+      <path d="M0 0h600v70c-60 40-130 30-180 0-60 50-150 40-200 0C160 60 60 70 0 40Z"/>
+    </g>
+    ${puntos(40, 21, { y0: 120, y1: 520, r0: 1, r1: 2.2, color: '#e7ffb0', op: 0.8 })}
+    ${CAPAS_FINALES}` },
+
+  // ---------------------------------------------------------------- Robotito y la luna
+  robotito: { titulo: 'Robotito<br>y la luna', lema: 'Desde Huancayo, con amor', acento: '#8fe3e0', svg: `
+    <linearGradient id="cielo" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#140f3a"/><stop offset="0.55" stop-color="#3b2f8a"/><stop offset="1" stop-color="#6a4fb0"/>
+    </linearGradient>
+    <radialGradient id="halo" cx="50%" cy="50%" r="50%"><stop offset="0.55" stop-color="#fff6d8" stop-opacity="0.5"/><stop offset="1" stop-color="#fff6d8" stop-opacity="0"/></radialGradient>
+    <rect width="600" height="900" fill="url(#cielo)"/>
+    ${puntos(110, 8, { y1: 620, r0: 0.6, r1: 2.2, color: '#fff' })}
+    <circle cx="300" cy="300" r="220" fill="url(#halo)"/>
+    <circle cx="300" cy="300" r="150" fill="#fff3cf"/>
+    <circle cx="250" cy="260" r="24" fill="#ecd9a6"/><circle cx="350" cy="340" r="32" fill="#ecd9a6"/><circle cx="330" cy="230" r="12" fill="#ecd9a6"/>
+    <path d="M0 700c120-60 220-40 300-20s200 10 300-40V900H0Z" fill="#2a1f5c"/>
+    <path d="M0 760c100-30 200-10 300 10s200-10 300-30V900H0Z" fill="#1a1440"/>
+    <!-- Robotito mira la luna, de puntitas -->
+    <g transform="translate(300 600)">
+      <ellipse cx="0" cy="96" rx="60" ry="10" fill="#000" opacity="0.35"/>
+      <rect x="-34" y="20" width="68" height="62" rx="14" fill="#c9d3e0"/><rect x="-22" y="34" width="44" height="22" rx="6" fill="#8fe3e0"/>
+      <rect x="-30" y="-36" width="60" height="50" rx="16" fill="#e6ecf4"/>
+      <rect x="-20" y="-24" width="40" height="22" rx="10" fill="#17161c"/>
+      <circle cx="-9" cy="-14" r="5" fill="#8fe3e0"/><circle cx="9" cy="-14" r="5" fill="#8fe3e0"/>
+      <path d="M0 -36v-22" stroke="#c9d3e0" stroke-width="4"/><circle cx="0" cy="-62" r="7" fill="#e2a230"/>
+      <path d="M34 40 64 -6" stroke="#c9d3e0" stroke-width="10" stroke-linecap="round"/><path d="M-34 44-52 66" stroke="#c9d3e0" stroke-width="10" stroke-linecap="round"/>
+      <rect x="-24" y="80" width="16" height="12" rx="4" fill="#9aa6b8"/><rect x="8" y="80" width="16" height="12" rx="4" fill="#9aa6b8"/>
+    </g>
+    ${CAPAS_FINALES}` },
+
+  // ---------------------------------------------------------------- La casona
+  casona: { titulo: 'La<br>casona', lema: 'No está vacía', acento: '#d4553b', svg: `
+    <linearGradient id="cielo" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#0c100f"/><stop offset="0.6" stop-color="#2b3532"/><stop offset="1" stop-color="#0a0c0b"/>
+    </linearGradient>
+    <radialGradient id="ventana" cx="50%" cy="50%" r="50%"><stop offset="0" stop-color="#ffb070" stop-opacity="0.9"/><stop offset="1" stop-color="#ffb070" stop-opacity="0"/></radialGradient>
+    <rect width="600" height="900" fill="url(#cielo)"/>
+    <g fill="#3d4744" opacity="0.6"><ellipse cx="150" cy="140" rx="200" ry="40"/><ellipse cx="480" cy="200" rx="180" ry="34"/></g>
+    <circle cx="470" cy="120" r="36" fill="#c9cfc4" opacity="0.7"/>
+    <!-- Casona limeña con balcón de cajón -->
+    <path d="M70 900V330h460v570Z" fill="#141917"/>
+    <path d="M50 330h500v-30H50Z" fill="#0d110f"/>
+    <path d="M140 400h320v130H140Z" fill="#0d110f"/>
+    <g stroke="#1f2725" stroke-width="4">${Array.from({ length: 9 }, (_, i) => `<path d="M${160 + i * 35} 404v122"/>`).join('')}</g>
+    <path d="M130 530h340v16H130Z" fill="#0a0d0c"/>
+    <path d="M135 546l20 30M465 546l-20 30" stroke="#0a0d0c" stroke-width="8"/>
+    <circle cx="300" cy="465" r="120" fill="url(#ventana)"/>
+    <rect x="265" y="420" width="70" height="96" fill="#ff9f55"/>
+    <path d="M300 516v-58a14 14 0 1 0 0 0" fill="#141917"/>
+    <g fill="#141917"><circle cx="300" cy="448" r="13"/><path d="M282 516c0-40 8-56 18-56s18 16 18 56Z"/></g>
+    <g fill="#0d110f"><rect x="120" y="600" width="70" height="100"/><rect x="410" y="600" width="70" height="100"/><path d="M250 900V640a50 50 0 0 1 100 0V900Z"/></g>
+    <rect x="410" y="600" width="70" height="100" fill="#2d3f3a" opacity="0.4"/>
+    <rect y="700" width="600" height="200" fill="#56635e" opacity="0.35" filter="url(#desenfoque)"/>
+    ${CAPAS_FINALES}` },
+
+  // ---------------------------------------------------------------- Guardianes del Titicaca
+  titicaca: { titulo: 'Guardianes<br>del Titicaca', lema: 'El lago se defiende', acento: '#5fd0c9', svg: `
+    <linearGradient id="cielo" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#0b1a2e"/><stop offset="0.45" stop-color="#2a5a78"/><stop offset="0.58" stop-color="#f0b45a"/><stop offset="0.6" stop-color="#1d4a5c"/><stop offset="1" stop-color="#06121c"/>
+    </linearGradient>
+    <linearGradient id="reflejo" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffcf7a" stop-opacity="0.8"/><stop offset="1" stop-color="#ffcf7a" stop-opacity="0"/></linearGradient>
+    <rect width="600" height="900" fill="url(#cielo)"/>
+    <circle cx="300" cy="520" r="70" fill="#ffd27a"/>
+    <path d="M0 540 100 470 170 510 260 450 340 500 430 440 520 490 600 460V540Z" fill="#163040"/>
+    <!-- Monolitos guardianes, al estilo Tiwanaku -->
+    ${[[80, 0.9], [520, 0.9], [300, 1.25]].map(([x, s]) => `
+      <g transform="translate(${x} 560) scale(${s})" fill="#0c1d29">
+        <path d="M-50 0V-290q0-30 30-34h40q30 4 30 34V0Z"/>
+        <rect x="-36" y="-280" width="72" height="56" rx="6" fill="#132a3a"/>
+        <rect x="-26" y="-262" width="18" height="14" fill="#5fd0c9"/><rect x="8" y="-262" width="18" height="14" fill="#5fd0c9"/>
+        <path d="M-40 -200h80M-40 -170h80M-40 -140h80" stroke="#132a3a" stroke-width="6"/>
+        <rect x="-44" y="-120" width="88" height="20" fill="#132a3a"/>
+      </g>`).join('')}
+    <rect x="270" y="545" width="60" height="355" fill="url(#reflejo)" opacity="0.6"/>
+    <g stroke="#5fd0c9" stroke-width="2" opacity="0.5">${Array.from({ length: 14 }, (_, i) => `<path d="M${40 + az(i) * 480} ${580 + i * 22}h${40 + az(i + 5) * 90}"/>`).join('')}</g>
+    <!-- Balsa de totora -->
+    <g transform="translate(300 700)" fill="#e2a230">
+      <path d="M-90 0Q0 34 90 0q-6 18-30 22H-60q-24-4-30-22Z"/><path d="M-96 -6q6 6 10 8M96 -6q-6 6-10 8" stroke="#e2a230" stroke-width="6" stroke-linecap="round"/>
+      <path d="M0 2V-80" stroke="#3b2a12" stroke-width="4"/><path d="M2 -78 44 -20H2Z" fill="#f6f3ec" opacity="0.9"/>
+      <g fill="#0b0f12"><circle cx="-30" cy="-30" r="8"/><path d="M-38 -20h16l2 22h-20Z"/></g>
+    </g>
+    ${CAPAS_FINALES}` },
+}
+
+// ?fuente=ia usa las fotos de originales/ (generadas con IA) en vez del dibujo SVG; el título, el lema
+// y el sello se ponen igual en ambos casos.
+const conIA = new URLSearchParams(location.search).get('fuente') === 'ia'
+for (const [alias, p] of Object.entries(POSTERS)) {
+  const d = document.createElement('div')
+  d.className = 'poster'; d.id = alias; d.style.setProperty('--acento', p.acento)
+  if (conIA) {
+    d.innerHTML = `<img class="foto" src="originales/${alias}.jpg" alt="">
+      <div class="sello">KUNTUR CINES</div><div class="titulo">${p.titulo}</div><div class="lema">${p.lema}</div>`
+    document.body.appendChild(d)
+    continue
+  }
+  // Todos los SVG viven en el mismo documento: sin prefijo, `url(#cielo)` tomaría el del primero.
+  const svg = `<defs>${COMUN}</defs>${p.svg}`.replace(/id="([\w-]+)"/g, `id="${alias}-$1"`).replace(/url\(#([\w-]+)\)/g, `url(#${alias}-$1)`)
+  d.innerHTML = `<svg viewBox="0 0 600 900" xmlns="http://www.w3.org/2000/svg">${svg}</svg>
+    <div class="sello">KUNTUR CINES</div><div class="titulo">${p.titulo}</div><div class="lema">${p.lema}</div>`
+  document.body.appendChild(d)
+}
+</script>
+</body>
+</html>
