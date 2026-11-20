@@ -256,6 +256,8 @@ class FuncionPrecio:
     sede_id: UUID
     formato: str
     inicia_en: datetime  # con zona; la hora de Lima se calcula aqui
+    # Con el id, la ``Calculadora`` busca la ocupacion esperada del pronostico (T-049).
+    funcion_id: UUID | None = None
 
 
 @dataclass(frozen=True)

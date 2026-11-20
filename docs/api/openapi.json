@@ -6443,6 +6443,202 @@
         "x-kc-acceso": "permiso:reclamo.gestionar"
       }
     },
+    "/api/v1/admin/pronosticos/funciones": {
+      "get": {
+        "tags": [
+          "pronostico"
+        ],
+        "summary": "Funciones",
+        "description": "``{corrida, items: [{funcion_id, sede_id, pelicula_titulo, inicia_en, capacidad,\nentradas_esperadas, ocupacion_esperada}]}`` de la ultima corrida completada de esa semana.\nSin ``sede_id``, la del usuario (gerencia: todas).",
+        "operationId": "funciones_api_v1_admin_pronosticos_funciones_get",
+        "parameters": [
+          {
+            "name": "semana_inicio",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "date",
+              "title": "Semana Inicio"
+            }
+          },
+          {
+            "name": "sede_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Sede Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true,
+                  "title": "Response Funciones Api V1 Admin Pronosticos Funciones Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "x-kc-acceso": "permiso:pronostico.ver"
+      }
+    },
+    "/api/v1/admin/pronosticos/dulceria": {
+      "get": {
+        "tags": [
+          "pronostico"
+        ],
+        "summary": "Dulceria",
+        "description": "``{corrida, items: [{sede_id, fecha, producto, unidades_esperadas}]}``, por producto y\ndia.",
+        "operationId": "dulceria_api_v1_admin_pronosticos_dulceria_get",
+        "parameters": [
+          {
+            "name": "semana_inicio",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "date",
+              "title": "Semana Inicio"
+            }
+          },
+          {
+            "name": "sede_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Sede Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true,
+                  "title": "Response Dulceria Api V1 Admin Pronosticos Dulceria Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "x-kc-acceso": "permiso:pronostico.ver"
+      }
+    },
+    "/api/v1/admin/pronosticos/corridas": {
+      "get": {
+        "tags": [
+          "pronostico"
+        ],
+        "summary": "Corridas",
+        "description": "``{items: [corrida con metricas]}``, de la mas reciente a la mas antigua (hasta 100).",
+        "operationId": "corridas_api_v1_admin_pronosticos_corridas_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "type": "object",
+                  "title": "Response Corridas Api V1 Admin Pronosticos Corridas Get"
+                }
+              }
+            }
+          }
+        },
+        "x-kc-acceso": "permiso:pronostico.ver"
+      },
+      "post": {
+        "tags": [
+          "pronostico"
+        ],
+        "summary": "Pedir",
+        "description": "``202 {corrida}`` con la corrida ``pendiente``: la entrena el ``worker`` (duda 333).",
+        "operationId": "pedir_api_v1_admin_pronosticos_corridas_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PedidoCorrida"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "type": "object",
+                  "title": "Response Pedir Api V1 Admin Pronosticos Corridas Post"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "x-kc-acceso": "permiso:pronostico.ver"
+      }
+    },
     "/api/v1/admin/parametros": {
       "get": {
         "tags": [
@@ -7575,6 +7771,22 @@
           "nueva"
         ],
         "title": "PedidoContrasena"
+      },
+      "PedidoCorrida": {
+        "properties": {
+          "semana_inicio": {
+            "type": "string",
+            "format": "date",
+            "title": "Semana Inicio"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "semana_inicio"
+        ],
+        "title": "PedidoCorrida",
+        "description": "``POST /admin/pronosticos/corridas {semana_inicio}``: el jueves de la semana de cine."
       },
       "PedidoCortesia": {
         "properties": {

@@ -1,1 +1,1 @@
-"""Modulo pronostico (E02 §2). Se implementa en su tarea de G01."""
+"""Modulo pronostico (E02 §2; E09 §15; T-049)."""

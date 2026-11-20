@@ -7,7 +7,7 @@ se arman los datos de entrada.
 
 import json
 from collections.abc import Awaitable, Callable, Mapping, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import date, datetime, timedelta
 from decimal import ROUND_HALF_UP, Decimal
 from typing import Any
@@ -26,6 +26,7 @@ from kuntur.plataforma.errores import ErrorDeNegocio
 from kuntur.plataforma.reloj import en_lima
 from kuntur.precios import dominio, repositorio
 from kuntur.precios.esquemas import VersionEntrada
+from kuntur.pronostico import fachada as pronostico
 
 TIPO_SOLICITUD = "cambio_precio"
 CODIGOS_FIJOS = ("adulto", "discapacidad")  # E02 §6: el sistema los usa por nombre
@@ -475,10 +476,17 @@ async def guardar_version(
 
 @dataclass(frozen=True)
 class Calculadora:
-    """La version vigente y los tipos de un instante: se carga una vez por peticion."""
+    """La version vigente y los tipos de un instante: se carga una vez por peticion.
+
+    ``esperadas``: la ocupacion esperada de la ultima corrida de pronostico disponible para las
+    funciones pedidas al armarla (E09 §15.3 paso 4). Se usa cuando la ``FuncionPrecio`` trae su id
+    y quien llama no pasa una ocupacion esperada propia. Sin pronostico, la regla "Baja demanda
+    esperada" (o cualquiera con ``ocupacion_esperada_*``) no aplica.
+    """
 
     version: dominio.Version | None
     tipos: tuple[dominio.TipoEntrada, ...]
+    esperadas: Mapping[UUID, Decimal] = field(default_factory=dict)
 
     def calcular(
         self,
@@ -490,6 +498,8 @@ class Calculadora:
         """``PRECIO_INVALIDO`` si no hay version vigente o no tiene precio para la funcion."""
         if self.version is None:
             raise ErrorDeNegocio("PRECIO_INVALIDO", "No hay una version de precios vigente.")
+        if ocupacion_esperada is None and funcion.funcion_id is not None:
+            ocupacion_esperada = self.esperadas.get(funcion.funcion_id)
         return dominio.calcular_precios(
             funcion, clase_precio, ocupacion_actual, ocupacion_esperada, self.version, self.tipos
         )
@@ -508,8 +518,12 @@ class Calculadora:
             return None
 
 
-async def calculadora(sesion: AsyncSession, ahora: datetime) -> Calculadora:
-    return Calculadora(await version_vigente(sesion, ahora), await tipos_entrada(sesion))
+async def calculadora(
+    sesion: AsyncSession, ahora: datetime, funcion_ids: Sequence[UUID] = ()
+) -> Calculadora:
+    """Con ``funcion_ids``, carga tambien su ocupacion esperada (una consulta para todas)."""
+    esperadas = await pronostico.ocupaciones_esperadas(sesion, funcion_ids) if funcion_ids else {}
+    return Calculadora(await version_vigente(sesion, ahora), await tipos_entrada(sesion), esperadas)
 
 
 async def calcular_precios(
@@ -519,9 +533,28 @@ async def calcular_precios(
     ocupacion_actual: Decimal,
     ahora: datetime,
 ) -> dominio.ResultadoPrecios:
-    """E03 §5: precios por tipo de entrada con la version vigente en ``ahora``."""
-    calc = await calculadora(sesion, ahora)
+    """E03 §5: precios por tipo de entrada con la version vigente en ``ahora`` (y la ocupacion
+    esperada, si ``funcion`` trae su id y tiene pronostico)."""
+    ids = [funcion.funcion_id] if funcion.funcion_id is not None else []
+    calc = await calculadora(sesion, ahora, ids)
     return calc.calcular(funcion, clase_precio, ocupacion_actual)
+
+
+async def adultos_sin_pronostico(
+    sesion: AsyncSession, funciones: Sequence[Any], ahora: datetime
+) -> dict[UUID, int]:
+    """Precio adulto de cada funcion con la version vigente, sin ocupacion actual ni esperada: la
+    variable "precio relativo" del pronostico (E09 §15.2). Sin la esperada, porque es lo que se va a
+    pronosticar; sin la actual, porque "Alta ocupacion" depende de la venta. Las filas traen
+    ``id, sede_id, formato, inicia_en, sala_tipo``; una funcion sin precio no aparece."""
+    calc = await calculadora(sesion, ahora)
+    resultado = {}
+    for f in funciones:
+        fp = dominio.FuncionPrecio(f.sede_id, f.formato, f.inicia_en)
+        r = calc.intentar(fp, catalogo.dominio.clase_de_sala(f.sala_tipo), Decimal(0))
+        if r is not None:
+            resultado[f.id] = r.adulto_centimos
+    return resultado
 
 
 async def exigir_precio_base(
@@ -560,13 +593,16 @@ async def simular(
     """Precio actual y nuevo de cada funcion de la semana, sin cambiar nada (CA-RF-GER-05-1).
 
     La semana son los 7 dias desde ``semana_inicio`` (hora de Lima). "Actual" es la version
-    vigente ahora. La ocupacion actual es la de este instante; sin pronostico (T-049), las
-    entradas esperadas son el 50 % de la capacidad (E07 §13.2).
+    vigente ahora. La ocupacion actual es la de este instante. Con pronostico, las dos versiones
+    usan la ocupacion esperada de la ultima corrida disponible y el ingreso se calcula con sus
+    entradas esperadas; sin pronostico, las entradas esperadas son el 50 % de la capacidad (E07
+    §13.2).
     """
     _, nueva = await _fila_y_version(sesion, version_id)
-    calc = await calculadora(sesion, ahora)
     desde = datetime.combine(semana_inicio, datetime.min.time(), tzinfo=dominio.ZONA)
     funciones = await catalogo.funciones_entre(sesion, desde, desde + timedelta(days=7))
+    calc = await calculadora(sesion, ahora)
+    pronosticos = await pronostico.esperados(sesion, [f.id for f in funciones])
     ocupaciones = await _ocupaciones(sesion, [f.id for f in funciones])
     detalle: list[dict[str, Any]] = []
     errores: list[dict[str, Any]] = []
@@ -578,11 +614,13 @@ async def simular(
         clase = catalogo.dominio.clase_de_sala(f.sala_tipo)
         fp = dominio.FuncionPrecio(f.sede_id, f.formato, f.inicia_en)
         ocupacion = ocupaciones.get(f.id, Decimal(0))
-        esperadas = Decimal(f.capacidad) / 2
-        actual = calc.intentar(fp, clase, ocupacion)
+        esperado = pronosticos.get(f.id)
+        esperadas = Decimal(f.capacidad) / 2 if esperado is None else esperado.entradas
+        ocupacion_esperada = None if esperado is None else esperado.ocupacion
+        actual = calc.intentar(fp, clase, ocupacion, ocupacion_esperada)
         try:
             nuevo: dominio.ResultadoPrecios | None = dominio.calcular_precios(
-                fp, clase, ocupacion, None, nueva, calc.tipos
+                fp, clase, ocupacion, ocupacion_esperada, nueva, calc.tipos
             )
         except ErrorDeNegocio as e:
             nuevo = None
