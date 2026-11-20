@@ -11,9 +11,7 @@ import { mensajeDeError } from '../../../componentes/errores'
 import { ErrorConReintento, Esqueleto } from '../../../componentes/Estados'
 import { ExigeSesion } from '../../../componentes/ExigeSesion'
 import { diaYHora } from '../../../componentes/formatos'
-import { Titulo } from '../../../componentes/Titulo'
 import { nombreDispositivo, ordenarSesiones } from './logica'
-import { NavCuenta } from './NavCuenta'
 
 const OPERACIONES = ['GET /api/v1/yo/sesiones', 'DELETE /api/v1/yo/sesiones/{sesion_id}'] as const
 
@@ -45,8 +43,6 @@ function MisSesiones() {
 
   return (
     <>
-      <Titulo texto="Sesiones">Mi cuenta</Titulo>
-      <NavCuenta />
       <section className="bloque-cuenta" aria-labelledby="titulo-sesiones">
         <h2 id="titulo-sesiones">Sesiones abiertas</h2>
         <p className="meta">

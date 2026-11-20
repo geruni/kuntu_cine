@@ -11,8 +11,6 @@ import { mensajeDeError } from '../../componentes/errores'
 import { ExigeSesion } from '../../componentes/ExigeSesion'
 import { diaYHora } from '../../componentes/formatos'
 import { admiteLlaves, crearLlave, nombreSugerido } from '../../componentes/llaves'
-import { Titulo } from '../../componentes/Titulo'
-import { NavCuenta } from './cuenta/NavCuenta'
 
 const OPERACIONES = [
   'GET /api/v1/yo',
@@ -71,8 +69,6 @@ function MiCuenta() {
 
   return (
     <>
-      <Titulo texto="Mi cuenta">Mi cuenta</Titulo>
-      <NavCuenta />
       {cuenta && (
         <section className="resumen-funcion" aria-labelledby="titulo-datos">
           <h2 id="titulo-datos">Tus datos</h2>

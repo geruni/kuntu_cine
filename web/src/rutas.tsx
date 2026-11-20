@@ -5,6 +5,7 @@ import { createBrowserRouter, type RouteObject } from 'react-router'
 import { ErrorDeRuta } from './componentes/ErrorDeRuta'
 import { Esqueleto } from './componentes/Estados'
 import { PortadaGestion } from './areas/gestion/Portada'
+import { DatosCuenta, MarcoCuenta, PrivacidadCuenta, SesionesCuenta } from './areas/cliente/cuenta/MarcoCuenta'
 
 const cliente: RouteObject = {
   path: '/',
@@ -26,9 +27,16 @@ const cliente: RouteObject = {
     { path: 'entradas/:id', lazy: async () => ({ Component: (await import('./areas/cliente/entradas/DetalleEntrada')).DetalleEntrada }) },
     { path: 'compras', lazy: async () => ({ Component: (await import('./areas/cliente/entradas/MisCompras')).MisCompras }) },
     { path: 'ingresar', lazy: async () => ({ Component: (await import('./areas/cliente/Ingresar')).Ingresar }) },
-    { path: 'cuenta', lazy: async () => ({ Component: (await import('./areas/cliente/Cuenta')).Cuenta }) },
-    { path: 'cuenta/sesiones', lazy: async () => ({ Component: (await import('./areas/cliente/cuenta/Sesiones')).Sesiones }) },
-    { path: 'cuenta/privacidad', lazy: async () => ({ Component: (await import('./areas/cliente/cuenta/Privacidad')).Privacidad }) },
+    // Marco en el paquete inicial y secciones bajo demanda dentro (cuenta/MarcoCuenta.tsx).
+    {
+      path: 'cuenta',
+      Component: MarcoCuenta,
+      children: [
+        { index: true, Component: DatosCuenta },
+        { path: 'sesiones', Component: SesionesCuenta },
+        { path: 'privacidad', Component: PrivacidadCuenta },
+      ],
+    },
     { path: 'notificaciones', lazy: async () => ({ Component: (await import('./areas/cliente/avisos/Notificaciones')).Notificaciones }) },
     { path: 'libro-reclamaciones', lazy: async () => ({ Component: (await import('./areas/cliente/reclamos/Libro')).Libro }) },
     { path: 'libro-reclamaciones/seguimiento', lazy: async () => ({ Component: (await import('./areas/cliente/reclamos/Seguimiento')).Seguimiento }) },

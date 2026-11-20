@@ -70,8 +70,22 @@ function EnlaceAvisos() {
   )
 }
 
+/**
+ * Con sesión se precargan las secciones de "Mi cuenta" (cuenta/MarcoCuenta.tsx): al abrirlas, el
+ * contenido aparece sin esperar la red.
+ */
+function usePrecargaCuenta(conCuenta: boolean) {
+  useEffect(() => {
+    if (!conCuenta) return
+    void import('./Cuenta')
+    void import('./cuenta/Privacidad')
+    void import('./cuenta/Sesiones')
+  }, [conCuenta])
+}
+
 function Marco() {
   const { cuenta, sinConexion, salir } = useSesion()
+  usePrecargaCuenta(cuenta !== null)
   const enLinea = useEnLinea()
   const actualizar = useVersionNueva()
   const ubicacion = useLocation()

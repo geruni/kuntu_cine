@@ -14,10 +14,8 @@ import { mensajeDeError } from '../../../componentes/errores'
 import { ErrorConReintento, Esqueleto } from '../../../componentes/Estados'
 import { ExigeSesion } from '../../../componentes/ExigeSesion'
 import { diaYHora } from '../../../componentes/formatos'
-import { Titulo } from '../../../componentes/Titulo'
 import { borrarDatosLocales } from '../../../sin_conexion/almacen'
 import { codigoDeAcceso, nombreArchivoDatos, SE_BORRA, SE_CONSERVA } from './logica'
-import { NavCuenta } from './NavCuenta'
 
 const OPERACIONES = [
   'GET /api/v1/yo/consentimientos',
@@ -37,8 +35,6 @@ export function Privacidad() {
 function MiPrivacidad() {
   return (
     <>
-      <Titulo texto="Privacidad">Mi cuenta</Titulo>
-      <NavCuenta />
       <Marketing />
       <Descarga />
       <Borrado />
