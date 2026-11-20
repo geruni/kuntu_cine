@@ -220,9 +220,11 @@ async def apartar(
         )
 
     # Precios congelados: una vez por clase presente, con la ocupacion previa (RF-GER-07, RN-16).
-    calc = await precios.calculadora(sesion, ahora)
+    calc = await precios.calculadora(sesion, ahora, [funcion.id])
     ocupacion = _ocupacion(estados)
-    fp = precios.dominio.FuncionPrecio(funcion.sede_id, funcion.formato, funcion.inicia_en)
+    fp = precios.dominio.FuncionPrecio(
+        funcion.sede_id, funcion.formato, funcion.inicia_en, funcion.id
+    )
     por_clase = {
         clase: calc.calcular(fp, clase, ocupacion)
         for clase in {plano[i].clase_precio for i in pedidos}
@@ -501,9 +503,11 @@ async def mapa(
 ) -> dict[str, Any]:
     plano = _plano(await catalogo.plano_de_sala(sesion, funcion.sala_id))
     estados = {e.asiento_id: e for e in await repositorio.estados(sesion, funcion.id)}
-    calc = await precios.calculadora(sesion, ahora)
+    calc = await precios.calculadora(sesion, ahora, [funcion.id])
     ocupacion = _ocupacion(list(estados.values()))
-    fp = precios.dominio.FuncionPrecio(funcion.sede_id, funcion.formato, funcion.inicia_en)
+    fp = precios.dominio.FuncionPrecio(
+        funcion.sede_id, funcion.formato, funcion.inicia_en, funcion.id
+    )
     tabla: dict[str, dict[str, str]] = {}
     for clase in sorted({a.clase_precio for a in plano.values()}):
         r = calc.intentar(fp, clase, ocupacion)
@@ -581,9 +585,11 @@ async def sugerir(
     con_estado = {e.asiento_id for e in estados}
     # Un asiento sin fila en asiento_funcion (agregado despues de crear la funcion) no se vende.
     no_libres = {e.asiento_id for e in estados if e.estado != "libre"} | (set(plano) - con_estado)
-    calc = await precios.calculadora(sesion, ahora)
+    calc = await precios.calculadora(sesion, ahora, [funcion.id])
     ocupacion = _ocupacion(estados)
-    fp = precios.dominio.FuncionPrecio(funcion.sede_id, funcion.formato, funcion.inicia_en)
+    fp = precios.dominio.FuncionPrecio(
+        funcion.sede_id, funcion.formato, funcion.inicia_en, funcion.id
+    )
     precio_de: dict[str, int | None] = {}
     for clase in {a.clase_precio for a in plano.values()}:
         r = calc.intentar(fp, clase, ocupacion)

@@ -469,6 +469,24 @@ async def funciones_entre(sesion: AsyncSession, desde: datetime, hasta: datetime
     return list(filas)
 
 
+async def funciones_para_pronostico(
+    sesion: AsyncSession, desde: datetime, hasta: datetime
+) -> list[Row[Any]]:
+    filas = await sesion.execute(
+        text(
+            "SELECT f.id, f.sede_id, f.formato, f.inicia_en, f.capacidad, s.tipo AS sala_tipo, "
+            "p.generos, p.estreno_en, p.popularidad_estimada "
+            "FROM funcion f JOIN sala s ON s.id = f.sala_id "
+            "JOIN pelicula p ON p.id = f.pelicula_id "
+            "WHERE f.inicia_en >= :desde AND f.inicia_en < :hasta "
+            "AND f.estado IN ('programada', 'en_venta', 'en_preventa') "
+            "ORDER BY f.inicia_en, f.id"
+        ),
+        {"desde": desde, "hasta": hasta},
+    )
+    return list(filas)
+
+
 # --- preventas (T-037): la fila lee y mueve sus funciones por aqui -------------------------
 
 

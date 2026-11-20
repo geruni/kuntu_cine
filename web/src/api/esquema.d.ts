@@ -2103,6 +2103,73 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/admin/pronosticos/funciones": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Funciones
+         * @description ``{corrida, items: [{funcion_id, sede_id, pelicula_titulo, inicia_en, capacidad,
+         *     entradas_esperadas, ocupacion_esperada}]}`` de la ultima corrida completada de esa semana.
+         *     Sin ``sede_id``, la del usuario (gerencia: todas).
+         */
+        get: operations["funciones_api_v1_admin_pronosticos_funciones_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/pronosticos/dulceria": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Dulceria
+         * @description ``{corrida, items: [{sede_id, fecha, producto, unidades_esperadas}]}``, por producto y
+         *     dia.
+         */
+        get: operations["dulceria_api_v1_admin_pronosticos_dulceria_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/pronosticos/corridas": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Corridas
+         * @description ``{items: [corrida con metricas]}``, de la mas reciente a la mas antigua (hasta 100).
+         */
+        get: operations["corridas_api_v1_admin_pronosticos_corridas_get"];
+        put?: never;
+        /**
+         * Pedir
+         * @description ``202 {corrida}`` con la corrida ``pendiente``: la entrena el ``worker`` (duda 333).
+         */
+        post: operations["pedir_api_v1_admin_pronosticos_corridas_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/admin/parametros": {
         parameters: {
             query?: never;
@@ -2420,6 +2487,17 @@ export interface components {
             actual: string;
             /** Nueva */
             nueva: string;
+        };
+        /**
+         * PedidoCorrida
+         * @description ``POST /admin/pronosticos/corridas {semana_inicio}``: el jueves de la semana de cine.
+         */
+        PedidoCorrida: {
+            /**
+             * Semana Inicio
+             * Format: date
+             */
+            semana_inicio: string;
         };
         /** PedidoCortesia */
         PedidoCortesia: {
@@ -7335,6 +7413,131 @@ export interface operations {
         responses: {
             /** @description Successful Response */
             200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    funciones_api_v1_admin_pronosticos_funciones_get: {
+        parameters: {
+            query: {
+                semana_inicio: string;
+                sede_id?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    dulceria_api_v1_admin_pronosticos_dulceria_get: {
+        parameters: {
+            query: {
+                semana_inicio: string;
+                sede_id?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    corridas_api_v1_admin_pronosticos_corridas_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+        };
+    };
+    pedir_api_v1_admin_pronosticos_corridas_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PedidoCorrida"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            202: {
                 headers: {
                     [name: string]: unknown;
                 };

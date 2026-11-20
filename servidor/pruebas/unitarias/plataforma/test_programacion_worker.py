@@ -48,3 +48,21 @@ def test_trabajo_tiene_intervalo_o_programacion() -> None:
         Trabajo("x", _nada)
     with pytest.raises(ValueError):
         Trabajo("x", _nada, cada_seg=1, programacion=Diaria(time(3)))
+
+
+def test_atender_y_revision_son_de_los_de_hora_fija() -> None:
+    with pytest.raises(ValueError):
+        Trabajo("x", _nada, cada_seg=1, atender=_nada)
+    with pytest.raises(ValueError):
+        Trabajo("x", _nada, cada_seg=1, revision_seg=1)
+    Trabajo("x", _nada, programacion=Diaria(time(3)), atender=_nada, revision_seg=1)
+
+
+def test_pronostico_semanal_lunes_a_las_3_y_atiende_las_pedidas() -> None:
+    """E02 §9; la API deja corridas pendientes y el worker las resuelve (duda 333)."""
+    from kuntur import worker
+
+    (t,) = [t for t in worker.trabajos_del_sistema() if t.nombre == "pronostico_semanal"]
+    assert t.programacion == Semanal(0, time(3, 0))
+    assert t.atender is not None
+    assert t.revision_seg is not None and t.revision_seg <= 2

@@ -4,6 +4,7 @@ from kuntur.precios import dominio
 from kuntur.precios.servicio import (
     TIPO_SOLICITUD,
     Calculadora,
+    adultos_sin_pronostico,
     calculadora,
     calcular_precios,
     datos_tipos,
@@ -19,6 +20,7 @@ from kuntur.precios.servicio import (
 __all__ = [
     "TIPO_SOLICITUD",
     "Calculadora",
+    "adultos_sin_pronostico",
     "calculadora",
     "calcular_precios",
     "datos_tipos",

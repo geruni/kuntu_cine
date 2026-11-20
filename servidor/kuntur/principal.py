@@ -55,6 +55,8 @@ from kuntur.plataforma.fallas import PuntosDeFalla
 from kuntur.plataforma.reloj import Reloj
 from kuntur.precios import fachada as precios
 from kuntur.precios.router import router as router_precios
+from kuntur.pronostico import fachada as pronostico
+from kuntur.pronostico.router import router as router_pronostico
 from kuntur.reclamos import fachada as reclamos
 from kuntur.reclamos.router import router as router_reclamos
 from kuntur.reportes.router import router as router_reportes
@@ -160,6 +162,9 @@ def crear_app(config: Config | None = None) -> FastAPI:
     catalogo.registrar_contador_afectadas(compras.contar_afectadas)
     # La ocupacion de E09 §2.1 es de inventario, que esta sobre precios (simulacion, RF-GER-05).
     precios.registrar_fuente_ocupacion(inventario.ocupaciones)
+    # T-049: la variable "precio relativo" del pronostico sale de precios, que esta encima.
+    # La API solo entrena si tiene el extra pronostico (desarrollo); el worker, siempre.
+    pronostico.registrar_precios_adulto(precios.adultos_sin_pronostico)
     caja.registrar_apartados_activos(inventario.apartados_activos_de_turno)
     aprobaciones.registrar_resolutor(precios.TIPO_SOLICITUD, precios.resolver_cambio_precio)
     # La vista de una entrada (E07 §7) lleva el funcion_resumen de la cartelera y el codigo de la
@@ -293,6 +298,7 @@ def crear_app(config: Config | None = None) -> FastAPI:
     app.include_router(router_antifraude, prefix=PREFIJO_API)
     app.include_router(router_reportes, prefix=PREFIJO_API)
     app.include_router(router_reclamos, prefix=PREFIJO_API)
+    app.include_router(router_pronostico, prefix=PREFIJO_API)
     # parametros esta por debajo de cuentas (E03 §4): el permiso se lo pone principal (duda 17).
     app.include_router(
         router_parametros,

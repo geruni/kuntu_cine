@@ -85,7 +85,11 @@ services:
   api-2: *api
 
   worker:
-    image: kuntur-servidor:local
+    # La misma imagen con el extra pronostico (E11 §2.1): solo el worker entrena (E03 §2).
+    build:
+      context: ./servidor
+      args: { KC_EXTRAS: pronostico }
+    image: kuntur-worker:local
     env_file: .env
     environment:
       KC_PROCESO: worker

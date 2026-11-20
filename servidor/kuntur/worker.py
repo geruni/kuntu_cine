@@ -8,6 +8,9 @@
   programada que ya paso; si es posterior a ``ejecucion_trabajo.ultima_ejecucion_en``, el trabajo
   corre y se guarda esa hora programada (no la real). Asi, si el proceso estuvo detenido, el
   trabajo corre al despertar, **una sola vez** aunque se hayan perdido varias horas.
+- **Pedidos entre revisiones** (T-049): un trabajo de hora fija puede tener ademas una funcion
+  ``atender`` que corre en cada revision, cada ``revision_seg``. ``pronostico_semanal`` la usa para
+  resolver las corridas que deja la API, que no entrena (duda 333).
 - El reloj de negocio se sincroniza al inicio de cada ciclo (E03 §7.4).
 
 Todos los trabajos son idempotentes: si por error hubiera dos ``worker``, el resultado sigue siendo
@@ -53,6 +56,8 @@ from kuntur.plataforma.config import Config, obtener_config
 from kuntur.plataforma.cripto import Cifrador
 from kuntur.plataforma.fallas import PuntosDeFalla
 from kuntur.plataforma.reloj import Reloj
+from kuntur.precios import fachada as precios
+from kuntur.pronostico import fachada as pronostico
 from kuntur.reclamos import fachada as reclamos
 from kuntur.reventa import fachada as reventa
 
@@ -115,10 +120,32 @@ class Trabajo:
     funcion: FuncionTrabajo
     cada_seg: float | None = None
     programacion: Programacion | None = None
+    atender: FuncionTrabajo | None = None  # solo con programacion: corre en cada revision
+    revision_seg: float | None = None  # cada cuanto se revisa uno de hora fija
 
     def __post_init__(self) -> None:
         if (self.cada_seg is None) == (self.programacion is None):
             raise ValueError("un trabajo tiene intervalo o programacion, no ambos")
+        if self.programacion is None and (self.atender or self.revision_seg):
+            raise ValueError("atender y revision_seg son de los trabajos de hora fija")
+
+
+async def registrar_ejecucion(
+    sesion: AsyncSession, nombre: str, programada: datetime, ahora: datetime
+) -> None:
+    """Deja constancia de que ya se cubrio la hora ``programada`` (nunca retrocede)."""
+    await sesion.execute(
+        text(
+            "INSERT INTO ejecucion_trabajo "
+            "(nombre, ultima_ejecucion_en, ultimo_resultado, actualizado_en) "
+            "VALUES (:n, :programada, 'ok', :ahora) "
+            "ON CONFLICT (nombre) DO UPDATE SET "
+            "  ultima_ejecucion_en = GREATEST(ejecucion_trabajo.ultima_ejecucion_en, "
+            "                                 EXCLUDED.ultima_ejecucion_en), "
+            "  ultimo_resultado = 'ok', actualizado_en = EXCLUDED.actualizado_en"
+        ),
+        {"n": nombre, "programada": programada, "ahora": ahora},
+    )
 
 
 async def ejecutar_hora_fija(trabajo: Trabajo, ctx: ContextoTrabajo) -> bool:
@@ -153,18 +180,7 @@ async def ejecutar_hora_fija(trabajo: Trabajo, ctx: ContextoTrabajo) -> bool:
         return True
 
     async with ctx.bd.transaccion() as sesion:
-        await sesion.execute(
-            text(
-                "INSERT INTO ejecucion_trabajo "
-                "(nombre, ultima_ejecucion_en, ultimo_resultado, actualizado_en) "
-                "VALUES (:n, :programada, 'ok', :ahora) "
-                "ON CONFLICT (nombre) DO UPDATE SET "
-                "  ultima_ejecucion_en = GREATEST(ejecucion_trabajo.ultima_ejecucion_en, "
-                "                                 EXCLUDED.ultima_ejecucion_en), "
-                "  ultimo_resultado = 'ok', actualizado_en = EXCLUDED.actualizado_en"
-            ),
-            {"n": trabajo.nombre, "programada": programada, "ahora": ctx.reloj.ahora()},
-        )
+        await registrar_ejecucion(sesion, trabajo.nombre, programada, ctx.reloj.ahora())
     _registro.info("trabajo_hora_fija_ejecutado", trabajo=trabajo.nombre)
     return True
 
@@ -182,6 +198,8 @@ async def _bucle(trabajo: Trabajo, ctx: ContextoTrabajo, detener: asyncio.Event)
                 await ctx.reloj.sincronizar()
                 if trabajo.programacion is not None:
                     await ejecutar_hora_fija(trabajo, ctx)
+                    if trabajo.atender is not None:
+                        await trabajo.atender(ctx)
                 else:
                     seguir = bool(await trabajo.funcion(ctx))
             except Exception:
@@ -189,7 +207,7 @@ async def _bucle(trabajo: Trabajo, ctx: ContextoTrabajo, detener: asyncio.Event)
             if seguir:
                 await asyncio.sleep(0)  # cede el bucle a los demas trabajos
             else:
-                espera = trabajo.cada_seg or REVISION_HORA_FIJA_SEG
+                espera = trabajo.cada_seg or trabajo.revision_seg or REVISION_HORA_FIJA_SEG
                 await _esperar(detener, espera)
 
 
@@ -251,6 +269,9 @@ async def conciliacion_diaria(ctx: ContextoTrabajo) -> None:
 
 
 HORA_RECLAMOS = Diaria(time(8, 0))  # E02 §9
+HORA_PRONOSTICO = Semanal(0, time(3, 0))  # E02 §9: lunes 03:00
+# La API deja corridas pendientes (duda 333): el reinicio de la semilla espera la suya.
+REVISION_PRONOSTICO_SEG = 1.0
 
 
 def trabajos_del_sistema() -> list[Trabajo]:
@@ -260,6 +281,13 @@ def trabajos_del_sistema() -> list[Trabajo]:
         Trabajo("ancla_auditoria", ancla_auditoria, programacion=HORA_ANCLA),
         Trabajo("conciliacion_diaria", conciliacion_diaria, programacion=HORA_CONCILIACION),
         Trabajo("vigilar_reclamos", reclamos.vigilar_reclamos, programacion=HORA_RECLAMOS),
+        Trabajo(
+            "pronostico_semanal",
+            pronostico.pronostico_semanal,
+            programacion=HORA_PRONOSTICO,
+            atender=pronostico.atender_corridas,
+            revision_seg=REVISION_PRONOSTICO_SEG,
+        ),
         Trabajo("actualizar_estados_funcion", catalogo.actualizar_estados_funcion, cada_seg=60.0),
         Trabajo("expirar_apartados", compras.expirar_apartados, cada_seg=5.0),
         Trabajo("conciliar_pagos", compras.conciliar_pagos, cada_seg=60.0),
@@ -345,6 +373,8 @@ def crear_contexto(config: Config) -> ContextoTrabajo:
         ofertas_publicadas=reventa.ofertas_publicadas_desde,
     )
     eventos_antifraude.registrar()
+    # T-049 (E03 §7.3): la variable "precio relativo" del pronostico sale del motor de precios.
+    pronostico.registrar_precios_adulto(precios.adultos_sin_pronostico)
     compras.configurar_cancelacion(
         compras.Entorno(
             bd=bd,

@@ -65,7 +65,7 @@ def _precios(f: Any, calc: precios.Calculadora) -> dict[str, int] | None:
     ocupacion = precios.dominio.ocupacion_actual(
         int(f.ocupados), 0, int(f.libres) + int(f.ocupados) + int(f.bloqueados), int(f.bloqueados)
     )
-    funcion = precios.dominio.FuncionPrecio(f.sede_id, f.formato, f.inicia_en)
+    funcion = precios.dominio.FuncionPrecio(f.sede_id, f.formato, f.inicia_en, f.id)
     r = calc.intentar(funcion, dominio.clase_de_sala(f.sala_tipo), ocupacion)
     return None if r is None else r.precios
 
@@ -133,7 +133,7 @@ async def cartelera(
     filas = await repositorio.funciones_en_venta(
         sesion, ahora=ahora, sede_id=sede_id, desde=desde, hasta=hasta
     )
-    calc = await precios.calculadora(sesion, ahora)
+    calc = await precios.calculadora(sesion, ahora, [f.id for f in filas])
     por_pelicula: dict[UUID, dict[str, Any]] = {}
     for f in filas:
         grupo = por_pelicula.setdefault(
@@ -172,7 +172,7 @@ async def ficha(
     filas = await repositorio.funciones_en_venta(
         sesion, ahora=ahora, pelicula_id=pelicula_id, sede_id=sede_id, desde=desde, hasta=hasta
     )
-    calc = await precios.calculadora(sesion, ahora)
+    calc = await precios.calculadora(sesion, ahora, [f.id for f in filas])
     return {
         "pelicula": vista_pelicula(p),
         "funciones": [resumen(f, ahora, calc) for f in filas],
@@ -215,7 +215,7 @@ async def funciones(
     if len(filas) > limite:
         ultima = filas[limite - 1]
         siguiente = _cursor(ultima.inicia_en, ultima.id)
-    calc = await precios.calculadora(sesion, ahora)
+    calc = await precios.calculadora(sesion, ahora, [f.id for f in filas[:limite]])
     return {
         "items": [resumen(f, ahora, calc) for f in filas[:limite]],
         "cursor_siguiente": siguiente,
@@ -228,7 +228,7 @@ async def resumenes(
     """``funcion_resumen`` de cada funcion, en cualquier estado (para la vista de una entrada)."""
     if not funcion_ids:
         return {}
-    calc = await precios.calculadora(sesion, ahora)
+    calc = await precios.calculadora(sesion, ahora, funcion_ids)
     filas = [await repositorio.funcion(sesion, i) for i in funcion_ids]
     return {f.id: resumen(f, ahora, calc) for f in filas if f is not None}
 
@@ -238,7 +238,7 @@ async def detalle(sesion: AsyncSession, funcion_id: UUID, ahora: datetime) -> di
     f = await repositorio.funcion(sesion, funcion_id)
     if f is None:
         raise ErrorDeNegocio("NO_ENCONTRADO", "No existe esa funcion.")
-    calc = await precios.calculadora(sesion, ahora)
+    calc = await precios.calculadora(sesion, ahora, [f.id])
     tabla = _precios(f, calc)
     por_clase = (
         {}

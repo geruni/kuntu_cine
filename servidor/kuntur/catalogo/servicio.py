@@ -923,6 +923,17 @@ async def funciones_entre(sesion: AsyncSession, desde: datetime, hasta: datetime
     return await repositorio.funciones_entre(sesion, desde, hasta)
 
 
+async def funciones_para_pronostico(
+    sesion: AsyncSession, desde: datetime, hasta: datetime
+) -> list[Any]:
+    """Funciones ``programada`` o en venta que inician en [desde, hasta) (E09 §15.3 paso 2).
+
+    Cada fila: ``id, sede_id, formato, inicia_en, capacidad, sala_tipo, generos, estreno_en,
+    popularidad_estimada``.
+    """
+    return await repositorio.funciones_para_pronostico(sesion, desde, hasta)
+
+
 # --- para inventario y la cartelera --------------------------------------------------------
 
 

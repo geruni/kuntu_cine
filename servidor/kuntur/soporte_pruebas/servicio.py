@@ -35,9 +35,11 @@ from kuntur.plataforma.config import Config
 from kuntur.plataforma.errores import ErrorDeNegocio
 from kuntur.plataforma.fallas import CLAVE_FALLAS, NOMBRES, PuntosDeFalla, interpretar_accion
 from kuntur.plataforma.reloj import CLAVE_DESFASE, Reloj
+from kuntur.pronostico import fachada as pronostico
 from kuntur.soporte_pruebas.invariantes import INVARIANTES
 from semilla import catalogo as semilla_catalogo
 from semilla import cuentas as semilla_cuentas
+from semilla import historial as semilla_historial
 from semilla import precios as semilla_precios
 
 Escenario = Literal["base", "carga", "vacio"]
@@ -56,6 +58,7 @@ SEMBRADORES: dict[str, list[Sembrador]] = {
         semilla_catalogo.sembrar_base,
         semilla_precios.sembrar,
         semilla_cuentas.sembrar_clientes,
+        semilla_historial.sembrar_escenario,
     ],
     "carga": [semilla_catalogo.sembrar_carga, semilla_precios.sembrar],
     "vacio": [semilla_catalogo.sembrar_vacio, semilla_precios.sembrar],
@@ -183,11 +186,37 @@ async def reiniciar(
         await parametros.restablecer(sesion, ahora=ahora)
         for sembrar in SEMBRADORES[escenario]:
             await sembrar(sesion, ahora, entorno)
+        if escenario == "base":
+            # La corrida de la semilla es la de esta semana: sin esto, el worker veria
+            # ejecucion_trabajo vacia y correria otra que pronosticaria tambien los alias.
+            await worker.registrar_ejecucion(
+                sesion, "pronostico_semanal", worker.HORA_PRONOSTICO.ultima_hasta(ahora), ahora
+            )
     # Despues del COMMIT: el estado en Redis de las preventas de la semilla (fn_preventa,
     # fn_preventa_futura, la del escenario carga).
     async with bd.transaccion() as sesion:
         await fila.sembrar_vivas(sesion, redis, ahora)
+    if escenario == "base":
+        await _corrida_de_la_semilla(bd, reloj, ahora)
     return {"escenario": escenario, "generado_en": en_lima(ahora)}
+
+
+ESPERA_CORRIDA_SEG = 50.0  # menos que los 60 s del cliente de las pruebas
+
+
+async def _corrida_de_la_semilla(bd: BaseDatos, reloj: Reloj, ahora: datetime) -> None:
+    """V03 §3.6: "una corrida de pronostico ya calculada", de la semana de cine siguiente (duda 100
+    de la verificadora), sin las funciones con alias. La API no entrena: la pide y espera al
+    worker, que reutiliza el modelo si el historial no cambio (siempre es el mismo)."""
+    semana = pronostico.dominio.semana_siguiente(ahora)
+    corrida = await pronostico.ejecutar_corrida(bd, reloj, semana, ESPERA_CORRIDA_SEG)
+    if corrida["estado"] != "completada":
+        raise RuntimeError("la corrida de pronostico de la semilla fallo")
+    async with bd.transaccion() as sesion:
+        alias = await semilla_catalogo.alias_de_funciones(sesion)
+        await pronostico.quitar_funciones(
+            sesion, UUID(corrida["id"]), [UUID(i) for i in alias.values()]
+        )
 
 
 async def semilla(bd: BaseDatos) -> dict[str, Any]:

@@ -15,6 +15,7 @@ from kuntur.parametros import fachada as parametros
 from kuntur.plataforma.errores import ErrorDeNegocio
 from kuntur.precios import dominio, repositorio, servicio
 from kuntur.precios.esquemas import VersionEntrada
+from kuntur.pronostico import fachada as pronostico
 from pruebas.unitarias.precios.semilla_v1 import JUEVES, LIMA, LUNES, TIPOS, V1, funcion
 
 AHORA = datetime(2026, 11, 13, 15, tzinfo=UTC)
@@ -125,6 +126,9 @@ class Falso:
         self.auditoria: list[str] = []
         self.solicitudes: list[UUID] = []
         self.estados: list[tuple[str, str]] = []
+        # Pronostico por clase de sala de las funciones de ``_funciones`` (T-049).
+        self.pronostico: dict[str, Any] = {}
+        self.ids_funciones: dict[UUID, str] = {}
 
     def instalar(self, mp: pytest.MonkeyPatch) -> None:
         r = repositorio
@@ -145,6 +149,18 @@ class Falso:
         mp.setattr(aprobaciones, "solicitar", self._solicitar)
         mp.setattr(catalogo, "funciones_entre", self._funciones)
         mp.setattr(servicio, "obtener_version", self._obtener)
+        mp.setattr(pronostico, "esperados", self._esperados)
+        mp.setattr(pronostico, "ocupaciones_esperadas", self._ocupaciones_esperadas)
+
+    async def _esperados(self, _s: Any, ids: Any) -> dict[UUID, Any]:
+        return {
+            i: self.pronostico[self.ids_funciones[i]]
+            for i in ids
+            if self.ids_funciones.get(i) in self.pronostico
+        }
+
+    async def _ocupaciones_esperadas(self, s: Any, ids: Any) -> dict[UUID, Decimal]:
+        return {i: e.ocupacion for i, e in (await self._esperados(s, ids)).items()}
 
     async def _tipos(self, _s: Any) -> list[Any]:
         return list(self.tipos.values())
@@ -201,7 +217,7 @@ class Falso:
 
     async def _funciones(self, *_: Any) -> list[Any]:
         f = funcion(LIMA, "2D", LUNES)
-        return [
+        filas = [
             SimpleNamespace(
                 id=uuid4(), sede_id=LIMA, formato="2D", inicia_en=f.inicia_en, capacidad=150,
                 sala_tipo="regular",
@@ -211,6 +227,8 @@ class Falso:
                 sala_tipo="prime",
             ),
         ]  # fmt: skip
+        self.ids_funciones = {x.id: x.sala_tipo for x in filas}
+        return filas
 
     async def _obtener(self, _s: Any, i: UUID) -> dict[str, Any]:
         return {"id": str(i), "estado": self.versiones[i][0].estado}
@@ -352,3 +370,33 @@ async def test_simular(falso: Falso, monkeypatch: pytest.MonkeyPatch) -> None:
     assert sim["errores"][0]["motivo"] == "PRECIO_INVALIDO"
     assert sim["resumen"]["ingreso_esperado_nuevo"] == "937.50"  # 12,50 × 75
     assert sim["requiere_aprobacion"] is False
+
+
+async def test_simular_con_pronostico(falso: Falso, monkeypatch: pytest.MonkeyPatch) -> None:
+    """T-049: con pronostico, la ocupacion esperada entra en las reglas de las dos versiones y el
+    ingreso usa las entradas esperadas en vez del 50 % de la capacidad."""
+    monkeypatch.setattr(servicio, "_FUENTE_OCUPACION", [])
+    falso.pronostico = {
+        "regular": SimpleNamespace(ocupacion=Decimal("0.250"), entradas=Decimal("37.5")),
+        "prime": SimpleNamespace(ocupacion=Decimal("0.900"), entradas=Decimal("54.0")),
+    }
+    sim = await servicio.simular(None, V1.id, date(2026, 11, 12), AHORA)  # type: ignore[arg-type]
+    regular, prime = sim["detalle"]
+    # Lunes −30 % y "Baja demanda esperada" −15 %: 18,00 × 0,595 = 10,71 → 10,50.
+    assert regular["precio_adulto_nuevo"] == regular["precio_adulto_actual"] == "10.50"
+    assert "Baja demanda esperada" in regular["reglas_aplicadas"]
+    assert prime["precio_adulto_nuevo"] == "24.50"  # 0,90 esperado: la regla no aplica
+    assert "Baja demanda esperada" not in prime["reglas_aplicadas"]
+    # 10,50 × 37,5 + 24,50 × 54 = 393,75 + 1 323,00
+    assert sim["resumen"]["ingreso_esperado_nuevo"] == "1716.75"
+
+
+async def test_calculadora_usa_la_ocupacion_esperada_por_id(falso: Falso) -> None:
+    f = funcion(LIMA, "2D", JUEVES)
+    con_id = dominio.FuncionPrecio(f.sede_id, f.formato, f.inicia_en, uuid4())
+    calc = servicio.Calculadora(V1, TIPOS, {con_id.funcion_id: Decimal("0.200")})  # type: ignore[dict-item]
+    assert calc.calcular(con_id, "regular", Decimal(0)).adulto_centimos == 1550  # 18 × 0,85
+    sin_id = dominio.FuncionPrecio(f.sede_id, f.formato, f.inicia_en)
+    assert calc.calcular(sin_id, "regular", Decimal(0)).adulto_centimos == 1800
+    # Quien pasa su propia ocupacion esperada manda sobre la del pronostico.
+    assert calc.calcular(con_id, "regular", Decimal(0), Decimal("0.90")).adulto_centimos == 1800
