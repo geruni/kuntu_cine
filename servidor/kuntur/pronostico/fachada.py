@@ -6,11 +6,13 @@ No importa pandas ni scikit-learn: la API carga esta fachada y no tiene esas dep
 from kuntur.pronostico import dominio
 from kuntur.pronostico.servicio import (
     Esperado,
+    PronosticoPanel,
     cargar_historial,
     ejecutar_corrida,
     esperados,
     ocupacion_esperada,
     ocupaciones_esperadas,
+    para_panel,
     procesar_pendientes,
     puede_entrenar,
     quitar_funciones,
@@ -20,6 +22,7 @@ from kuntur.pronostico.trabajos import atender_corridas, pronostico_semanal
 
 __all__ = [
     "Esperado",
+    "PronosticoPanel",
     "atender_corridas",
     "cargar_historial",
     "dominio",
@@ -27,6 +30,7 @@ __all__ = [
     "esperados",
     "ocupacion_esperada",
     "ocupaciones_esperadas",
+    "para_panel",
     "procesar_pendientes",
     "pronostico_semanal",
     "puede_entrenar",

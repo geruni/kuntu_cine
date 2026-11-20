@@ -10,6 +10,7 @@ disparadores de formula y neutralizarlos es lo mas conservador.
 import csv
 import io
 from collections.abc import Iterable, Sequence
+from decimal import ROUND_HALF_UP, Decimal
 
 BOM = "\ufeff"
 SEPARADOR = ";"
@@ -30,3 +31,12 @@ def a_csv(encabezado: Sequence[str], filas: Iterable[Sequence[object]]) -> bytes
     for fila in filas:
         escritor.writerow([celda(c) for c in fila])
     return (BOM + salida.getvalue()).encode("utf-8")
+
+
+def fraccion(parte: int, total: int) -> str:
+    """Una ocupacion del panel: ``parte / total`` como texto con 3 decimales, redondeo de E09
+    §1.3 (empate hacia arriba). Texto, como el dinero (E07 §1), para no pasar por ``float``.
+    ``total`` 0 da ``"0.000"``."""
+    if total <= 0:
+        return "0.000"
+    return str((Decimal(parte) / Decimal(total)).quantize(Decimal("0.001"), ROUND_HALF_UP))

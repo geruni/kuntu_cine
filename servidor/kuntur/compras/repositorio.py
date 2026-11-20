@@ -489,6 +489,80 @@ async def ventas_entre(
     return list(filas)
 
 
+# --- panel de gerencia (T-050, E07 §14) -----------------------------------------------------
+
+# Las ventas del panel son las mismas que las de ``ventas.csv``: compras que llegaron a
+# ``completada`` con ``completada_en`` en ``[desde, hasta)``, aunque despues se reembolsaran.
+_VENTAS_PANEL = (
+    "FROM compra c WHERE c.completada_en IS NOT NULL "
+    "AND (CAST(:desde AS timestamptz) IS NULL OR c.completada_en >= :desde) "
+    "AND (CAST(:hasta AS timestamptz) IS NULL OR c.completada_en < :hasta) "
+    "AND (CAST(:fids AS uuid[]) IS NULL OR c.funcion_id = ANY(CAST(:fids AS uuid[])))"
+)
+
+
+def _filtro_panel(
+    desde: datetime | None, hasta: datetime | None, funcion_ids: Sequence[UUID] | None
+) -> dict[str, Any]:
+    return {
+        "desde": desde,
+        "hasta": hasta,
+        "fids": None if funcion_ids is None else list(funcion_ids),
+    }
+
+
+async def ventas_por_dia(
+    sesion: AsyncSession,
+    desde: datetime | None,
+    hasta: datetime | None,
+    funcion_ids: Sequence[UUID] | None,
+    zona: str,
+) -> list[Row[Any]]:
+    """Por dia de ``zona`` de ``completada_en``: compras, entradas y total (centimos)."""
+    filas = await sesion.execute(
+        text(
+            "SELECT v.fecha, count(*) AS compras, sum(v.items) AS entradas, "  # noqa: S608
+            "sum(v.total_centimos) AS total_centimos FROM ("
+            "SELECT (c.completada_en AT TIME ZONE :zona)::date AS fecha, c.total_centimos, "
+            "(SELECT count(*) FROM compra_item i WHERE i.compra_id = c.id) AS items "
+            f"{_VENTAS_PANEL}) v GROUP BY v.fecha ORDER BY v.fecha"
+        ),
+        {**_filtro_panel(desde, hasta, funcion_ids), "zona": zona},
+    )
+    return list(filas)
+
+
+async def ventas_por_tipo(
+    sesion: AsyncSession,
+    desde: datetime | None,
+    hasta: datetime | None,
+    funcion_ids: Sequence[UUID] | None,
+) -> list[Row[Any]]:
+    """Por ``tipo_entrada`` de los items vendidos: entradas y total (centimos)."""
+    filas = await sesion.execute(
+        text(
+            "SELECT i.tipo_entrada, count(*) AS entradas, sum(i.precio_centimos) AS total_centimos "  # noqa: S608
+            f"FROM compra_item i WHERE i.compra_id IN (SELECT c.id {_VENTAS_PANEL}) "
+            "GROUP BY i.tipo_entrada ORDER BY i.tipo_entrada"
+        ),
+        _filtro_panel(desde, hasta, funcion_ids),
+    )
+    return list(filas)
+
+
+async def ids_de_ventas(
+    sesion: AsyncSession,
+    desde: datetime | None,
+    hasta: datetime | None,
+    funcion_ids: Sequence[UUID] | None,
+) -> list[UUID]:
+    filas = await sesion.execute(
+        text(f"SELECT c.id {_VENTAS_PANEL}"),
+        _filtro_panel(desde, hasta, funcion_ids),
+    )
+    return [f.id for f in filas]
+
+
 async def codigos_y_funciones(
     sesion: AsyncSession, compra_ids: Sequence[UUID]
 ) -> dict[UUID, Row[Any]]:

@@ -288,3 +288,24 @@ async def esperados(sesion: AsyncSession, funcion_ids: Sequence[UUID]) -> list[R
         {"ids": list(funcion_ids)},
     )
     return list(filas)
+
+
+async def ultimas_de_su_semana(sesion: AsyncSession, funcion_ids: Sequence[UUID]) -> list[Row[Any]]:
+    """Por funcion, su fila en la ultima corrida ``completada`` de la semana de cine de esa
+    corrida, la supere o no la linea base (la misma que muestra ``GET /admin/pronosticos/
+    funciones``). Una funcion que esa corrida no pronostico no aparece."""
+    if not funcion_ids:
+        return []
+    filas = await sesion.execute(
+        text(
+            "WITH ultima AS (SELECT DISTINCT ON (semana_inicio) id, semana_inicio, ejecutada_en, "
+            "estado, modelo, supera_linea_base FROM corrida_pronostico WHERE estado = 'completada' "
+            "ORDER BY semana_inicio, ejecutada_en DESC, id DESC) "
+            "SELECT pf.funcion_id, pf.entradas_esperadas, pf.ocupacion_esperada, "
+            "u.id, u.semana_inicio, u.ejecutada_en, u.estado, u.modelo, u.supera_linea_base "
+            "FROM pronostico_funcion pf JOIN ultima u ON u.id = pf.corrida_id "
+            "WHERE pf.funcion_id = ANY(CAST(:ids AS uuid[]))"
+        ),
+        {"ids": list(funcion_ids)},
+    )
+    return list(filas)

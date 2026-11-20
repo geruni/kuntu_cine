@@ -204,3 +204,15 @@ async def medios_aprobados(sesion: AsyncSession, compra_ids: list[UUID]) -> dict
         {"ids": compra_ids},
     )
     return {f.compra_id: f.medio for f in filas}
+
+
+async def totales_por_medio(sesion: AsyncSession, compra_ids: list[UUID]) -> list[Row[Any]]:
+    filas = await sesion.execute(
+        text(
+            "SELECT medio, count(*) AS compras, sum(monto_centimos) AS total_centimos "
+            "FROM intento_pago WHERE estado = 'aprobado' "
+            "AND compra_id = ANY(CAST(:ids AS uuid[])) GROUP BY medio ORDER BY medio"
+        ),
+        {"ids": compra_ids},
+    )
+    return list(filas)
