@@ -19,6 +19,7 @@ export const ACCESO = {
   'DELETE /api/v1/admin/funciones/{funcion_id}/bloqueos': 'permiso:asiento.bloquear',
   'POST /api/v1/admin/funciones/{funcion_id}/cancelacion': 'permiso:funcion.cancelar',
   'POST /api/v1/admin/funciones/{funcion_id}/reprogramacion': 'permiso:funcion.cancelar',
+  'GET /api/v1/admin/panel': 'permiso:panel.ver',
   'GET /api/v1/admin/parametros': 'permiso:parametro.administrar',
   'PUT /api/v1/admin/parametros/{clave}': 'permiso:parametro.administrar',
   'GET /api/v1/admin/peliculas': 'permiso:pelicula.administrar',

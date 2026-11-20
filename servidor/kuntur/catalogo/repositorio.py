@@ -557,3 +557,28 @@ async def funciones_con_preventa_de_pelicula(sesion: AsyncSession, pelicula_id: 
         {"p": pelicula_id},
     )
     return [f.id for f in filas.all()]
+
+
+# --- panel de gerencia (T-050) ---------------------------------------------------------------
+
+
+async def funciones_para_panel(
+    sesion: AsyncSession, desde: datetime | None, hasta: datetime | None, sede_id: UUID | None
+) -> list[Row[Any]]:
+    filas = await sesion.execute(
+        text(
+            "SELECT f.id, f.sede_id, d.codigo AS sede_codigo, p.titulo AS pelicula_titulo, "
+            "f.inicia_en, f.capacidad FROM funcion f JOIN pelicula p ON p.id = f.pelicula_id "
+            "JOIN sede d ON d.id = f.sede_id WHERE f.estado <> 'cancelada' "
+            "AND (CAST(:desde AS timestamptz) IS NULL OR f.inicia_en >= :desde) "
+            "AND (CAST(:hasta AS timestamptz) IS NULL OR f.inicia_en < :hasta) "
+            "AND (CAST(:s AS uuid) IS NULL OR f.sede_id = :s) ORDER BY f.inicia_en, f.id"
+        ),
+        {"desde": desde, "hasta": hasta, "s": sede_id},
+    )
+    return list(filas)
+
+
+async def ids_de_funciones_de_sede(sesion: AsyncSession, sede_id: UUID) -> list[UUID]:
+    filas = await sesion.execute(text("SELECT id FROM funcion WHERE sede_id = :s"), {"s": sede_id})
+    return [f.id for f in filas]

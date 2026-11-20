@@ -6,6 +6,8 @@ Apartados por la API (T-018); la compra, el pago (T1, T2, T3), ``expirar_apartad
 """
 
 from collections.abc import Sequence
+from dataclasses import dataclass
+from datetime import datetime
 from typing import Any
 from uuid import UUID
 
@@ -55,6 +57,18 @@ from kuntur.compras.trabajos import (
 from kuntur.cuentas.fachada import Usuario
 from kuntur.plataforma.bd import BaseDatos
 from kuntur.plataforma.errores import ErrorDeNegocio
+from kuntur.plataforma.reloj import ZONA_LIMA
+
+
+@dataclass(frozen=True)
+class VentasPanel:
+    """``por_dia``: ``fecha, compras, entradas, total_centimos``; ``por_tipo``: ``tipo_entrada,
+    entradas, total_centimos``."""
+
+    por_dia: list[Any]
+    por_tipo: list[Any]
+    compra_ids: list[UUID]
+
 
 __all__ = [
     "CompraPorFinalizar",
@@ -63,6 +77,7 @@ __all__ = [
     "ItemPorFinalizar",
     "PedidoCompra",
     "PedidoReventa",
+    "VentasPanel",
     "autorizador_compra",
     "cancelacion",
     "codigos_de",
@@ -95,6 +110,7 @@ __all__ = [
     "registrar_retiro_reventa",
     "resolver_opciones_cancelacion",
     "ventas_entre",
+    "ventas_para_panel",
     "vista_de",
 ]
 
@@ -172,3 +188,20 @@ async def compra_id_por_codigo(sesion: AsyncSession, codigo: str) -> UUID | None
     """Para ``reclamos``: la compra que el reclamante cita por su ``codigo`` (E07 §10.1)."""
     fila = await repositorio.por_codigo(sesion, codigo)
     return None if fila is None else fila.id
+
+
+async def ventas_para_panel(
+    sesion: AsyncSession,
+    desde: datetime | None,
+    hasta: datetime | None,
+    funcion_ids: Sequence[UUID] | None,
+) -> VentasPanel:
+    """Para el panel (``reportes``, RF-GER-12): las ventas de ``ventas.csv`` (compras que llegaron
+    a ``completada`` con ``completada_en`` en ``[desde, hasta)``), de esas funciones (``None``:
+    todas), agregadas en SQL: por dia de Lima, por tipo de entrada y los ids (para los medios)."""
+    zona = ZONA_LIMA.key
+    return VentasPanel(
+        por_dia=await repositorio.ventas_por_dia(sesion, desde, hasta, funcion_ids, zona),
+        por_tipo=await repositorio.ventas_por_tipo(sesion, desde, hasta, funcion_ids),
+        compra_ids=await repositorio.ids_de_ventas(sesion, desde, hasta, funcion_ids),
+    )

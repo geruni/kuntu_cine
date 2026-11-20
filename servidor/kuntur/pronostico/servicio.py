@@ -344,3 +344,27 @@ async def quitar_funciones(
 ) -> None:
     """La semilla: las funciones con alias no tienen pronostico (V03 §3.6)."""
     await repositorio.quitar_funciones(sesion, corrida_id, funcion_ids)
+
+
+@dataclass(frozen=True)
+class PronosticoPanel:
+    """Para el panel: por funcion, lo esperado y el ``id`` de su corrida; y las corridas usadas
+    (``vista_corrida`` sin metricas), por ``id``."""
+
+    por_funcion: dict[UUID, tuple[Esperado, str]]
+    corridas: dict[str, dict[str, Any]]
+
+
+async def para_panel(sesion: AsyncSession, funcion_ids: Sequence[UUID]) -> PronosticoPanel:
+    """Para ``pronostico_vs_real`` del panel (RF-GER-12; E09 §15.3 paso 4: el panel muestra una
+    corrida que no supera la linea base). Por funcion, la ultima corrida completada de su semana,
+    como ``GET /admin/pronosticos/funciones``; no la que usan los precios (duda 339)."""
+    por_funcion: dict[UUID, tuple[Esperado, str]] = {}
+    corridas: dict[str, dict[str, Any]] = {}
+    for f in await repositorio.ultimas_de_su_semana(sesion, funcion_ids):
+        corrida = corridas.setdefault(str(f.id), vista_corrida(f, con_metricas=False))
+        por_funcion[f.funcion_id] = (
+            Esperado(f.ocupacion_esperada, f.entradas_esperadas),
+            corrida["id"],
+        )
+    return PronosticoPanel(por_funcion, corridas)

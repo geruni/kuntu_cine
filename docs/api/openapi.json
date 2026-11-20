@@ -5973,6 +5973,94 @@
         "x-kc-acceso": "permiso:reporte.exportar"
       }
     },
+    "/api/v1/admin/panel": {
+      "get": {
+        "tags": [
+          "reportes"
+        ],
+        "summary": "Panel",
+        "description": "RF-GER-12. ``desde``/``hasta``: dias de Lima incluidos; filtran la fecha de venta o la de\nla funcion segun la parte (``reportes/panel.py``).",
+        "operationId": "panel_api_v1_admin_panel_get",
+        "parameters": [
+          {
+            "name": "desde",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Desde"
+            }
+          },
+          {
+            "name": "hasta",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Hasta"
+            }
+          },
+          {
+            "name": "sede_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Sede Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true,
+                  "title": "Response Panel Api V1 Admin Panel Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "x-kc-acceso": "permiso:panel.ver"
+      }
+    },
     "/api/v1/admin/auditoria": {
       "get": {
         "tags": [

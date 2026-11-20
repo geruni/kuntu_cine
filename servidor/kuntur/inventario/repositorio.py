@@ -444,3 +444,15 @@ async def desbloquear_asientos(
         {"f": funcion_id, "ids": list(asiento_ids), "ahora": ahora},
     )
     return list(filas)
+
+
+async def vendidos(sesion: AsyncSession, funcion_ids: Sequence[UUID]) -> list[Row[Any]]:
+    filas = await sesion.execute(
+        text(
+            "SELECT funcion_id, count(*) AS vendidos FROM asiento_funcion "
+            "WHERE estado = 'vendido' AND funcion_id = ANY(CAST(:ids AS uuid[])) "
+            "GROUP BY funcion_id"
+        ),
+        {"ids": list(funcion_ids)},
+    )
+    return list(filas)

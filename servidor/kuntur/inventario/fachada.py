@@ -74,6 +74,7 @@ __all__ = [
     "reasignar_entrada",
     "sugerir",
     "vencidos",
+    "vendidos",
     "vista_apartado",
 ]
 
@@ -113,3 +114,8 @@ async def liberar_vendidos_de(
     """``vendido → libre`` (``entrada_id`` nulo, ``version + 1``) de asientos ya bloqueados con
     ``bloquear_vendidos_sin_espera``. No publica ``asientos.cambiados``: quien llama decide."""
     return await repositorio.liberar_vendidos_de(sesion, asientos, ahora)
+
+
+async def vendidos(sesion: AsyncSession, funcion_ids: Sequence[UUID]) -> dict[UUID, int]:
+    """Asientos ``vendido`` por funcion (contados en SQL). Una funcion sin ninguno no aparece."""
+    return {f.funcion_id: int(f.vendidos) for f in await repositorio.vendidos(sesion, funcion_ids)}

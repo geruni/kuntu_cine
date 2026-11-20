@@ -934,6 +934,20 @@ async def funciones_para_pronostico(
     return await repositorio.funciones_para_pronostico(sesion, desde, hasta)
 
 
+async def funciones_para_panel(
+    sesion: AsyncSession, desde: datetime | None, hasta: datetime | None, sede_id: UUID | None
+) -> list[Any]:
+    """Para el panel (RF-GER-12): las no canceladas que inician en ``[desde, hasta)`` (un extremo
+    ``None`` no limita), de la sede si se da. Cada fila: ``id, sede_id, sede_codigo,
+    pelicula_titulo, inicia_en, capacidad``."""
+    return await repositorio.funciones_para_panel(sesion, desde, hasta, sede_id)
+
+
+async def ids_de_funciones_de_sede(sesion: AsyncSession, sede_id: UUID) -> list[UUID]:
+    """Todas las funciones de la sede, canceladas incluidas (sus ventas siguen siendo de ella)."""
+    return await repositorio.ids_de_funciones_de_sede(sesion, sede_id)
+
+
 # --- para inventario y la cartelera --------------------------------------------------------
 
 

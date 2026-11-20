@@ -1,4 +1,5 @@
-"""Reportes CSV (RF-FIN-03) y consulta de la auditoria (RF-FIN-04, RF-ADM-03), E07 §14.
+"""Reportes CSV (RF-FIN-03), panel de gerencia (RF-GER-12) y consulta de la auditoria (RF-FIN-04,
+RF-ADM-03), E07 §14.
 
 ``reportes`` (N7) es "solo HTTP, lectura" (E03 §5). La auditoria se consulta aqui y no en su
 modulo porque ``auditoria`` (N1) esta por debajo de ``cuentas`` y no puede declarar el permiso.
@@ -18,12 +19,14 @@ from kuntur.cuentas.fachada import Usuario, requiere
 from kuntur.plataforma.bd import SesionBD
 from kuntur.plataforma.errores import ErrorDeNegocio
 from kuntur.plataforma.reloj import en_lima, rango_de_dias
+from kuntur.reportes import panel as panel_gerencia
 from kuntur.reportes import servicio
 
 router = APIRouter(tags=["reportes"])
 
 Exportador = Annotated[Usuario, Depends(requiere("reporte.exportar"))]
 Auditor = Annotated[Usuario, Depends(requiere("auditoria.ver"))]
+Gerente = Annotated[Usuario, Depends(requiere("panel.ver"))]
 
 
 def _rango(desde: date | None, hasta: date | None) -> tuple[datetime | None, datetime | None]:
@@ -59,6 +62,23 @@ async def reporte_csv(
         media_type="text/csv; charset=utf-8",
         headers={"Content-Disposition": f'attachment; filename="{tipo}.csv"'},
     )
+
+
+# --- panel de gerencia (T-050) --------------------------------------------------------------
+
+
+@router.get("/admin/panel")
+async def panel(
+    _: Gerente,
+    sesion: SesionBD,
+    desde: date | None = None,
+    hasta: date | None = None,
+    sede_id: UUID | None = None,
+) -> dict[str, Any]:
+    """RF-GER-12. ``desde``/``hasta``: dias de Lima incluidos; filtran la fecha de venta o la de
+    la funcion segun la parte (``reportes/panel.py``)."""
+    inicio, fin = _rango(desde, hasta)
+    return await panel_gerencia.panel(sesion, inicio, fin, sede_id)
 
 
 # --- auditoria -------------------------------------------------------------------------------

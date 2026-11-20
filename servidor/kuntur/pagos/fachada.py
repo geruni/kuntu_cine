@@ -90,6 +90,7 @@ __all__ = [
     "registrar_pago_sin_compra",
     "registrar_receptor",
     "solicitar_reembolso",
+    "totales_por_medio",
     "vista_reembolso",
     "vista_reembolso_finanzas",
 ]
@@ -194,3 +195,9 @@ async def reembolsos_entre(
 async def medios_aprobados(sesion: AsyncSession, compra_ids: list[UUID]) -> dict[UUID, str]:
     """El medio del intento aprobado de cada compra (``ventas.csv``)."""
     return await repositorio.medios_aprobados(sesion, compra_ids)
+
+
+async def totales_por_medio(sesion: AsyncSession, compra_ids: list[UUID]) -> list[Any]:
+    """Para el panel (``reportes``, RF-GER-12): por medio del intento aprobado de esas compras,
+    ``medio, compras, total_centimos`` (el intento aprobado cobra el total de la compra)."""
+    return await repositorio.totales_por_medio(sesion, compra_ids)
