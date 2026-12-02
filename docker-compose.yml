@@ -111,6 +111,7 @@ services:
       - ./infra/nginx/kc/seguridad.conf:/etc/nginx/kc/seguridad.conf:ro
       - ./infra/nginx/kc/api.conf:/etc/nginx/kc/api.conf:ro
       - ./infra/nginx/kc/micro.conf:/etc/nginx/kc/micro.conf:ro
+      - ./infra/nginx/kc/tiempo.conf:/etc/nginx/kc/tiempo.conf:ro
       # Límite por origen en local y prueba: acepta X-KC-Origen-Simulado (duda 58)
       - ./infra/nginx/kc/origen-con-cabecera.conf:/etc/nginx/kc/origen.conf:ro
       # y /api/prueba/ fuera de ese límite (también duda 58).

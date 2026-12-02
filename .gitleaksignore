@@ -1,0 +1,13 @@
+# Excepciones de gitleaks (E10 §10, CA-RNF-SEG-06-1). Una huella por hallazgo, con su razon.
+# Revisadas en T-054; el detalle esta en docs/evidencias/seguridad/gitleaks.md.
+# No agregues una huella sin escribir aqui por que no es un secreto.
+
+# Token QR de mentira para probar el dibujo del QR: su carga es {"e":"01a1ddbd"} y la firma no
+# sale de ninguna llave del sistema (las llaves se generan en cada entorno y no se confirman).
+1ca49d7f12f8eca7d048325ba3d96656b015228d:web/src/pruebas/compra.test.ts:generic-api-key:292
+
+# Falso positivo: es el alias del campo WebAuthn `authenticatorAttachment` (nombre de la norma).
+76547dddbb638d65bb068ceb27918174ffd6b6dc:servidor/kuntur/cuentas/esquemas.py:generic-api-key:106
+
+# Cookie inventada para probar que el filtro de registros la borra (E10 §7.3); nunca fue una sesion.
+20fc73240f2355139734c99686f890e0101603fd:servidor/pruebas/unitarias/plataforma/test_registros.py:generic-api-key:41

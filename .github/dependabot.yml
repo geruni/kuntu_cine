@@ -1,0 +1,19 @@
+# Dependabot (E11 §5.2, fila `sca`: "Dependabot activo"; T-054). Avisos semanales de dependencias
+# con parche, en una solicitud de integracion por ecosistema. Sin probar en GitHub (duda 370).
+version: 2
+updates:
+  - package-ecosystem: uv
+    directory: /servidor
+    schedule: { interval: weekly }
+  - package-ecosystem: uv
+    directory: /simulador
+    schedule: { interval: weekly }
+  - package-ecosystem: npm
+    directory: /web
+    schedule: { interval: weekly }
+  - package-ecosystem: docker
+    directories: [/servidor, /simulador]
+    schedule: { interval: weekly }
+  - package-ecosystem: github-actions
+    directory: /
+    schedule: { interval: weekly }
