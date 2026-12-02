@@ -15,7 +15,10 @@ import { clienteConPase, como, entrarComo, type Sesion } from './apoyo-fase4';
 async function irAPrivacidad(page: Page) {
   await page.goto('/');
   await page.getByRole('link', { name: /mi cuenta|hola,/i }).first().click({ timeout: 15_000 });
-  await page.getByRole('link', { name: /privacidad/i }).or(page.getByRole('tab', { name: /privacidad/i })).first().click();
+  // Dentro de "Secciones de mi cuenta": el enlace del encabezado lleva el nombre del cliente y
+  // podria contener "privacidad" (duda 352 de la implementadora).
+  const secciones = page.getByRole('navigation', { name: /secciones de mi cuenta/i });
+  await secciones.getByRole('link', { name: /privacidad/i }).or(secciones.getByRole('tab', { name: /privacidad/i })).first().click();
   await expect(page.getByRole('button', { name: /descargar mis datos/i })).toBeVisible({ timeout: 15_000 });
 }
 
@@ -65,7 +68,7 @@ test('E12 §11 Mi cuenta → Privacidad: marketing, descargar mis datos y la exp
   const fn = await prueba<any>(request, 'POST', '/funciones', {
     pelicula: 'quipu', sede_codigo: 'LOL', sala_numero: 6, inicia_en_seg: 35 * 86400 + 3600, estado: 'en_venta',
   });
-  const s = await clienteConPase(request, String(fn.funcion_id), 'e2e-privacidad');
+  const s = await clienteConPase(request, String(fn.funcion_id), 'e2e-priv-datos');
   const hecha = await prueba<any>(request, 'POST', '/compras-completadas', { cuenta_id: s.cuentaId, funcion_id: fn.funcion_id, etiquetas: ['A-1'] });
   const ctx = await browser.newContext();
   await entrarComo(ctx, s);

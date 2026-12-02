@@ -104,8 +104,9 @@ def reembolso_manual(
     return r, clave
 
 
-def reembolso_de(r: httpx.Response) -> dict[str, Any]:
-    cuerpo = r.json()
+def reembolso_de(r: httpx.Response | dict[str, Any]) -> dict[str, Any]:
+    # Acepta la respuesta o el cuerpo ya leido por `esperar_estado` (duda 308 de la implementadora).
+    cuerpo = r if isinstance(r, dict) else r.json()
     return cuerpo.get("reembolso", cuerpo) if isinstance(cuerpo, dict) else cuerpo
 
 

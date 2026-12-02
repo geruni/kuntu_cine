@@ -4,7 +4,8 @@
 // instantanea, y un `asientos.cambiados` con `version` menor o igual a la local
 // no cambia el mapa (E08 §3.3). Para controlar exactamente que mensajes llegan,
 // la prueba reemplaza la respuesta de `GET /api/v1/eventos` (solo la primera
-// conexion; las siguientes se cortan, asi no llega otro `resincronizar`).
+// conexion con el canal `funcion:<id>`; las siguientes con ese canal se cortan,
+// asi no llega otro `resincronizar`; las de otros canales van al servidor).
 //
 // CA-RNF-USA-03-2 (parte del mapa): nombre accesible con fila, numero, estado
 // y precio; flechas, Inicio, Fin y Espacio (E12 §4). El flujo completo hasta
@@ -78,6 +79,10 @@ test('CA-RF-CLI-03-2 resincronizar pide la instantanea y una version vieja no ca
   let conexiones = 0;
   const canal = `funcion:${fn.funcion_id}`;
   await page.route('**/api/v1/eventos**', async (ruta) => {
+    // Solo se simula la conexion que lleva el canal de la funcion (`?canal=`, E08 §3); otras
+    // (p. ej. `cuenta:<id>`) siguen al servidor (duda 360 de la implementadora).
+    const canales = new URL(ruta.request().url()).searchParams.getAll('canal');
+    if (!canales.includes(canal)) return ruta.continue();
     conexiones += 1;
     if (conexiones > 1) return ruta.abort();
     const ev = (nombre: string, datos: object) => `event: ${nombre}\ndata: ${JSON.stringify({ canal, ...datos })}\n\n`;
