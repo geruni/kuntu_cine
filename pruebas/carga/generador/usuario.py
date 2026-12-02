@@ -105,7 +105,15 @@ class Usuario:
         estado: Estado,
         tls: ssl.SSLContext | bool,
         escala: float = 1.0,
+        ambito: str = "general",
+        funciones: list[dict[str, Any]] | None = None,
+        espera_max: float = 120.0,
     ) -> None:
+        # 4.2 (llegada masiva): `ambito` de la preventa y sus funciones; el usuario pide turno
+        # primero y, al ser admitido, compra en una de `funciones` sin navegar la cartelera.
+        self.ambito = ambito
+        self.funciones = funciones
+        self.espera_max = espera_max
         self.numero = numero
         self.id = f"u{numero:05d}"
         self.reg = registro
@@ -393,7 +401,7 @@ class Usuario:
     async def recorrido(self, llegada: float, fase: str) -> None:
         info: dict[str, Any] = {
             "resultado": "en_curso", "medio": "", "compra_estado": "", "pago_estado": "",
-            "asientos": 0, "intentos_apartar": 0, "funcion_id": "",
+            "asientos": 0, "intentos_apartar": 0, "funcion_id": "", "compra_id": "",
         }
         self.estado.usuarios_activos += 1
         conector = aiohttp.TCPConnector(ssl=self.tls, limit=6, ttl_dns_cache=300)
@@ -413,7 +421,7 @@ class Usuario:
             self.reg.recorridos.writerow([
                 self.id, f"{llegada:.3f}", f"{time.time():.3f}", fase, info["resultado"], info["medio"],
                 info["compra_estado"], info["pago_estado"], self.peticiones, info["asientos"],
-                info["intentos_apartar"], info["funcion_id"],
+                info["intentos_apartar"], info["funcion_id"], info["compra_id"],
             ])
 
     async def _navegar(self) -> list[dict[str, Any]]:
@@ -464,31 +472,90 @@ class Usuario:
                 candidatas[d["id"]] = d
         return list(candidatas.values())
 
-    async def _turno(self) -> None:
-        """Ambito `general`: normalmente `admitido` de inmediato (E07 §5 regla 6)."""
+    async def _fila(self, metodo: str, ruta: str, camino: str, t: dict[str, Any]) -> Respuesta:
+        """Peticion de fila con hasta 5 reintentos automaticos con espera (V01 §4.2: un error
+        visible es una peticion que sigue fallando tras ellos). Un 429 ya lo reintenta `pedir`."""
+        espera = 1.0
+        for intento in range(6):
+            try:
+                r = await self.api(metodo, ruta, camino)
+                if r.estado < 500:
+                    return r
+            except Fallo:
+                pass
+            if intento == 5:
+                break
+            t["reintentos"] += 1
+            await asyncio.sleep(espera + random.uniform(0, 0.5))
+            espera = min(espera * 2, 8.0)
+        t["error_visible"] = ruta
+        raise Fallo(ruta, "error visible tras 5 reintentos")
+
+    async def _turno(self) -> bool:
+        """Turno en `self.ambito` y espera hasta ser admitido (E07 §5, reglas 1 a 5).
+        Devuelve False si la fila se agoto. En `general` normalmente es inmediato."""
         if not self.estado.fila:
             r = await self.pedir(
                 "POST", "POST /api/prueba/pases (en lugar del turno)", f"{config.PRUEBA}/pases",
-                json_cuerpo={"ambito": "general", "cuenta_ids": [self.cuenta_id]}, con_sesion=False,
+                json_cuerpo={"ambito": self.ambito, "cuenta_ids": [self.cuenta_id]}, con_sesion=False,
                 cabeceras={"X-KC-Clave-Prueba": config.clave_prueba()},
             )
             if r.estado not in (200, 201, 204):
                 raise Fallo("POST /api/prueba/pases", f"HTTP {r.estado} {r.codigo}")
-            return
-        r = await self.api("POST", "POST /filas/{ambito}/turnos", "/filas/general/turnos")
-        if r.estado != 200:
-            raise Fallo("POST /filas/{ambito}/turnos", f"HTTP {r.estado} {r.codigo}")
-        turno = r.datos or {}
-        limite = time.monotonic() + 120
-        while turno.get("estado_turno") != "admitido":
-            if time.monotonic() > limite:
-                raise Fallo("fila", "sin admitir en 120 s")
-            sondeo = float(((turno.get("fila") or {}).get("sondeo_seg")) or 6)
-            await asyncio.sleep(sondeo + random.uniform(-1, 1))
-            r = await self.api("GET", "GET /filas/{ambito}/turnos/mio", "/filas/general/turnos/mio")
+            return True
+        t: dict[str, Any] = {"llegada": time.time(), "t_turno": "", "inicial": "", "ordinal": "", "t_admitido": "",
+                             "t_agotada": "", "reintentos": 0, "error_visible": "", "max_hueco": 0.0, "sondeos": 0}
+        base = f"/filas/{self.ambito}"
+        try:
+            r = await self._fila("POST", "POST /filas/{ambito}/turnos", f"{base}/turnos", t)
+            if r.estado == 409 and r.codigo == "FILA_AGOTADA":
+                t["t_agotada"] = time.time()
+                return False
             if r.estado != 200:
-                raise Fallo("GET /filas/{ambito}/turnos/mio", f"HTTP {r.estado} {r.codigo}")
+                raise Fallo("POST /filas/{ambito}/turnos", f"HTTP {r.estado} {r.codigo}")
             turno = r.datos or {}
+            t["t_turno"], t["inicial"], t["ordinal"] = time.time(), turno.get("estado_turno"), turno.get("ordinal") or ""
+            limite = time.monotonic() + self.espera_max
+            ultimo_generado, t_ultimo = None, time.time()
+            while turno.get("estado_turno") != "admitido":
+                if time.monotonic() > limite:
+                    raise Fallo("fila", f"sin admitir en {self.espera_max:.0f} s")
+                fila = turno.get("fila") or {}
+                if fila.get("estado") == "agotada":  # regla 5
+                    t["t_agotada"] = time.time()
+                    return False
+                if turno.get("estado_turno") == "antes_de_apertura":  # regla 4
+                    abre = fila.get("abre_en")
+                    falta = (datetime.fromisoformat(abre).timestamp() - time.time()) if abre else 2.0
+                    await asyncio.sleep(max(falta, 0) + random.uniform(0, 10) if falta > 0 else 2.0)
+                    r = await self._fila("GET", "GET /filas/{ambito}/turnos/mio", f"{base}/turnos/mio", t)
+                    turno = r.datos or {}
+                    t["ordinal"] = turno.get("ordinal") or t["ordinal"]
+                    continue
+                # reglas 2 y 3: estado publico cada `sondeo_seg` ± 1 s; turnos/mio al llegar el turno
+                await asyncio.sleep(float(fila.get("sondeo_seg") or 6) + random.uniform(-1, 1))
+                r = await self._fila("GET", "GET /filas/{ambito}/estado", f"{base}/estado", t)
+                estado_fila = r.datos or {}
+                t["sondeos"] += 1
+                if estado_fila.get("generado_en") != ultimo_generado:
+                    ahora = time.time()
+                    t["max_hueco"] = max(t["max_hueco"], ahora - t_ultimo)
+                    ultimo_generado, t_ultimo = estado_fila.get("generado_en"), ahora
+                turno = {**turno, "fila": estado_fila}
+                if estado_fila.get("estado") == "agotada":
+                    continue
+                if (estado_fila.get("admitidos_hasta") or 0) >= (turno.get("ordinal") or 10**12):
+                    r = await self._fila("GET", "GET /filas/{ambito}/turnos/mio", f"{base}/turnos/mio", t)
+                    turno = {**(r.datos or {}), "fila": estado_fila}
+            t["t_admitido"] = time.time()
+            return True
+        finally:
+            self.reg.turnos.writerow([
+                self.id, self.ambito, f"{t['llegada']:.3f}", f"{t['t_turno']:.3f}" if t["t_turno"] else "",
+                t["inicial"], t["ordinal"], f"{t['t_admitido']:.3f}" if t["t_admitido"] else "",
+                f"{t['t_agotada']:.3f}" if t["t_agotada"] else "", t["reintentos"], t["error_visible"],
+                f"{t['max_hueco']:.1f}", t["sondeos"],
+            ])
 
     async def _apartar(self, funcion_id: str, info: dict[str, Any]) -> dict[str, Any] | None:
         """Sugerencia de 2 o 3 y apartar; si 409, otra sugerencia (max 3 veces)."""
@@ -554,16 +621,23 @@ class Usuario:
         return compra
 
     async def _recorrido(self, info: dict[str, Any]) -> None:
-        candidatas = await self._navegar()
-        if not candidatas:
-            info["resultado"] = "sin_funcion"
-            return
-        pesos = [max(1, (c.get("disponibilidad") or {}).get("libres", 1)) for c in candidatas]
-        fn = random.choices(candidatas, weights=pesos)[0]
+        if self.funciones is not None:
+            # 4.2: primero la fila de la preventa; al ser admitido, una de sus funciones.
+            if not await self._turno():
+                info["resultado"] = "agotada"
+                return
+            fn = random.choice(self.funciones)
+        else:
+            candidatas = await self._navegar()
+            if not candidatas:
+                info["resultado"] = "sin_funcion"
+                return
+            pesos = [max(1, (c.get("disponibilidad") or {}).get("libres", 1)) for c in candidatas]
+            fn = random.choices(candidatas, weights=pesos)[0]
+            await self._turno()
         funcion_id = fn["id"]
         info["funcion_id"] = funcion_id
 
-        await self._turno()
         await self.abrir_vivo(funcion_id)  # la primera instantanea la pide el `resincronizar`
         try:
             await asyncio.wait_for(self.sse_abierta_alguna_vez.wait(), timeout=15)
@@ -588,6 +662,7 @@ class Usuario:
             raise Fallo("POST /compras", f"HTTP {r.estado} {r.codigo}")
         compra = r.datos.get("compra", r.datos)
         compra_id = compra["id"]
+        info["compra_id"] = compra_id
         await self.pensar(PENSAR_PAGO)
 
         compra = await self._pagar(compra_id, info)

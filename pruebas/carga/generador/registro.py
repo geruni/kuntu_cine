@@ -33,7 +33,7 @@ class Registro:
         self.recorridos = abrir(
             "recorridos",
             ["usuario", "llegada", "fin", "fase", "resultado", "medio", "compra_estado",
-             "pago_estado", "peticiones", "asientos", "intentos_apartar", "funcion_id"],
+             "pago_estado", "peticiones", "asientos", "intentos_apartar", "funcion_id", "compra_id"],
         )
         # una fila por asiento apartado con exito
         self.apartados = abrir(
@@ -47,6 +47,12 @@ class Registro:
         # intervalos de conexion SSE (para saber quien deberia haber recibido un cambio)
         self.conexiones = abrir(
             "conexiones_sse", ["usuario", "funcion_id", "t_abierta", "t_cerrada", "motivo_cierre"]
+        )
+        # una fila por turno pedido (fila de 4.2; en `general` solo si existe la fila)
+        self.turnos = abrir(
+            "turnos",
+            ["usuario", "ambito", "llegada", "t_turno", "estado_inicial", "ordinal", "t_admitido",
+             "t_agotada", "reintentos", "error_visible", "max_hueco_estado_s", "sondeos"],
         )
         # muestras cada segundo
         self.muestras = abrir("muestras", ["t", "sse_abiertas", "usuarios_activos"])

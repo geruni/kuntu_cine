@@ -4,6 +4,8 @@ Uso (desde pruebas/carga):
 
     uv run python -m generador --salida ../../docs/evidencias/carga/<fecha>-carga-sostenida-antes
     uv run python -m generador --humo --salida /tmp/humo        # ~20 recorridos en 1 min
+    uv run python -m generador --estres --salida ../../docs/evidencias/carga/<fecha>-estres  # V01 §4.6
+    uv run python -m generador.estres <carpeta>                 # punto de quiebre por escalon
 
 Por defecto: 500 recorridos/min durante 15 min, con 2 min de rampa antes y
 rafagas al doble durante 30 s cada 3 min. Usa el reloj real: no mueve el
@@ -32,14 +34,18 @@ from generador import config
 from generador.proceso import ejecutar
 
 
-def tasa(t: float, base_min: float, rampa: float, duracion: float, rafaga_cada: float, rafaga_dur: float) -> float:
-    """Llegadas por segundo en el instante t (s desde el inicio)."""
+def tasa(t: float, base_min: float, rampa: float, duracion: float, rafaga_cada: float, rafaga_dur: float,
+         escalon_cada: float = 0.0, escalon_paso: float = 0.0) -> float:
+    """Llegadas por segundo en el instante t (s desde el inicio). Con `escalon_cada` > 0 (estres,
+    V01 §4.6) la base sube `escalon_paso` recorridos/min cada `escalon_cada` s y no hay rafagas."""
     base = base_min / 60.0
     if t < rampa:
         return base * max(t / rampa, 0.02)
     s = t - rampa
     if s >= duracion:
         return 0.0
+    if escalon_cada > 0:
+        return (base_min + escalon_paso * int(s // escalon_cada)) / 60.0
     if rafaga_cada > 0 and (s % rafaga_cada) >= rafaga_cada - rafaga_dur:
         return 2 * base
     return base
@@ -63,7 +69,8 @@ def programar(a: argparse.Namespace) -> list[tuple[float, str]]:
     acumulado = 0.0
     t = 0.0
     while t < total:
-        acumulado += tasa(t, a.tasa, a.rampa, a.duracion, a.rafaga_cada, a.rafaga_dur) * paso
+        acumulado += tasa(t, a.tasa, a.rampa, a.duracion, a.rafaga_cada, a.rafaga_dur,
+                          a.escalon_cada, a.escalon_paso) * paso
         if acumulado >= 1.0:
             acumulado -= 1.0
             llegadas.append((t, fase(t, a.rampa, a.rafaga_cada, a.rafaga_dur)))
@@ -185,7 +192,15 @@ def main() -> None:
     p.add_argument("--docker-cada", type=float, default=5.0)
     p.add_argument("--tiempo-max-recorrido", type=float, default=600.0)
     p.add_argument("--humo", action="store_true", help="~20 recorridos en 1 min con tiempos cortos")
+    p.add_argument("--escalon-cada", type=float, default=0.0,
+                   help="estres (V01 §4.6): s entre escalones; 0 = carga constante")
+    p.add_argument("--escalon-paso", type=float, default=250.0, help="recorridos/min que sube cada escalon")
+    p.add_argument("--estres", action="store_true",
+                   help="atajo de V01 §4.6: 500/min +250 cada 180 s, sin rafagas, 30 min de regimen")
     a = p.parse_args()
+    if a.estres:
+        a.escalon_cada, a.escalon_paso, a.rafaga_cada = 180.0, 250.0, 0.0
+        a.duracion = max(a.duracion, 1800.0)
     if a.humo:
         a.tasa, a.duracion, a.rampa, a.rafaga_cada, a.procesos, a.escala = 20, 60, 0, 0, 2, 0.1
 
