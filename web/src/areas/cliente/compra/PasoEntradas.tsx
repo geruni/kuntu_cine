@@ -245,7 +245,7 @@ function Formulario({ apartado, enCurso }: { apartado: Apartado; enCurso: Compra
           )}
         </section>
 
-        <button type="submit" className="boton ancho" disabled={enviando}>
+        <button type="submit" className="boton ancho" aria-disabled={enviando || undefined}>
           {enviando ? 'Guardando tus entradas…' : 'Continuar al pago'}
         </button>
       </form>

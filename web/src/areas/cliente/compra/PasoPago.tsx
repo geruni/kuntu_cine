@@ -22,6 +22,7 @@ import { Titulo } from '../../../componentes/Titulo'
 import { agregarEntradas } from '../../../sin_conexion/entradas'
 import { BarraApartado } from './BarraApartado'
 import {
+  CAMPOS_PAGO,
   datosParaTokenizar,
   desenlaceDeError,
   erroresPago,
@@ -168,6 +169,9 @@ function Pago({ compra }: { compra: Compra }) {
       setErrores(errs)
       if (Object.keys(errs).length > 0) {
         setAviso({ clase: 'error', texto: 'Revisa los datos marcados e inténtalo de nuevo.' })
+        // El foco va al primer campo con error: su mensaje se lee por aria-describedby (E12 §5, 3.3.1).
+        const primero = CAMPOS_PAGO.find((c) => errs[c])
+        if (primero) requestAnimationFrame(() => document.getElementById(`pago-${primero}`)?.focus())
         return
       }
     }
@@ -286,7 +290,9 @@ function Pago({ compra }: { compra: Compra }) {
               <p className="meta">Tus datos van directo a la pasarela de pagos; Kuntur Cines no los guarda.</p>
             </>
           )}
-          <button type="submit" className="boton ancho" disabled={pagando} aria-describedby="estado-pago">
+          {/* aria-disabled y no disabled: un botón desactivado pierde el foco y, si el pago falla,
+              quien usa el teclado volvería al inicio de la página. `enVuelo` evita el doble envío. */}
+          <button type="submit" className="boton ancho" aria-disabled={pagando || undefined} aria-describedby="estado-pago">
             Pagar {total}
           </button>
           <p id="estado-pago" role="status" className={pagando ? 'meta' : 'solo-lectores'}>

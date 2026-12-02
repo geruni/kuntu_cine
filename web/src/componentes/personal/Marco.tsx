@@ -45,7 +45,7 @@ export function MarcoPersonal({
           </div>
         )}
       </header>
-      <main id="principal" className={`contenido${ancho ? ' contenido-ancho' : ''}`}>
+      <main id="principal" className={`contenido${ancho ? ' contenido-ancho' : ''}`} tabIndex={-1}>
         {children}
       </main>
     </div>

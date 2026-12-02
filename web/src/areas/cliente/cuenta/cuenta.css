@@ -43,7 +43,7 @@
 .interruptor-cuenta input:checked { background: var(--accion); border-color: var(--accion); }
 .interruptor-cuenta input:checked::after { transform: translateX(22px); border-color: var(--oro); background: var(--oro); }
 .interruptor-cuenta input:focus-visible { outline: 2px solid var(--foco); outline-offset: 3px; }
-.interruptor-cuenta input:disabled { cursor: progress; }
+.interruptor-cuenta input[aria-disabled='true'] { cursor: progress; }
 .estado-interruptor-cuenta { font-size: var(--t-13); color: var(--texto-2); }
 
 .codigo-cuenta { max-width: 16rem; }

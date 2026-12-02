@@ -50,6 +50,9 @@ function Marketing() {
   const marketing = respuesta ?? (carga.estado === 'listo' ? carga.datos.marketing : null)
 
   async function cambiar(otorgado: boolean) {
+    // Mientras guarda no se acepta otro cambio. No se usa `disabled`: un control que se desactiva
+    // con el foco encima lo pierde y el teclado vuelve al inicio de la página (E12 §5, 2.4.3).
+    if (accion.ocupado) return
     const r = await accion.ejecutar(() => api.put('/api/v1/yo/consentimientos/marketing', { cuerpo: { otorgado } }))
     if (r.ok) setRespuesta(r.valor.marketing)
   }
@@ -66,7 +69,7 @@ function Marketing() {
               type="checkbox"
               role="switch"
               checked={marketing.otorgado}
-              disabled={accion.ocupado}
+              aria-disabled={accion.ocupado || undefined}
               aria-describedby="ayuda-marketing"
               onChange={(e) => void cambiar(e.target.checked)}
             />

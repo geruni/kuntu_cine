@@ -89,7 +89,7 @@ export function Seguimiento() {
             </span>
           )}
         </div>
-        <button type="submit" className="boton" disabled={accion.ocupado}>
+        <button type="submit" className="boton" aria-disabled={accion.ocupado || undefined}>
           {accion.ocupado ? 'Consultando…' : 'Consultar'}
         </button>
       </form>

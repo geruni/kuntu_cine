@@ -144,7 +144,9 @@ h2 { font-size: var(--t-18); }
 h3 { font-size: var(--t-16); }
 p { margin: 0; }
 a { color: var(--texto); text-underline-offset: 3px; }
-h1:focus { outline: none; }
+/* Destinos del foco que no son controles: el título del paso y el contenido ("Saltar al contenido",
+   que necesita tabIndex=-1 para que Safari mueva el foco). El siguiente Tab ya cae en un control. */
+h1:focus, main:focus { outline: none; }
 /* Foco visible (E12 §5, 2.4.7): carbón en la sala clara; oro en la sala oscura (asientos.css). */
 :focus-visible { outline: 2px solid var(--foco); outline-offset: 3px; }
 @media (prefers-reduced-motion: reduce) {

@@ -192,7 +192,7 @@ function Ventas({ datos, desde, hasta }: { datos: DatosPanel; desde: string; has
         </Vacio>
       ) : (
         <>
-          <div className="desplazable-gestion" tabIndex={0} role="region" aria-label="Gráfica de ventas por día">
+          <div className="desplazable-gestion" tabIndex={0} role="region" aria-label="Gráfica de ventas por día; las cifras están en «Ver las ventas día por día»">
             <div className="columnas-panel-gestion" aria-hidden="true" style={{ minWidth: `${dias.length * 1.75}rem` }}>
               {dias.map((d) => (
                 <div key={d.fecha} className="columna-panel-gestion" title={`${diaDeFecha(d.fecha)}: ${enSoles(d.centimos)}`}>
