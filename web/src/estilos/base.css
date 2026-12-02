@@ -493,9 +493,11 @@ h1:focus { outline: none; }
 /* Animaciones (T-020a). Todas se apagan con prefers-reduced-motion (regla de arriba): el estado
    final es el estilo base, así que sin animación todo se ve igual, solo que sin movimiento. */
 
-/* Entrada escalonada: cada bloque de la pantalla sube y aparece, +80 ms por bloque. No arranca en
-   opacidad 0: un elemento invisible no cuenta para el LCP y lo retrasaría. */
-@keyframes subir { from { opacity: 0.01; transform: translateY(14px); } }
+/* Entrada escalonada: cada bloque de la pantalla sube, +80 ms por bloque. Solo se mueve, no se
+   desvanece (T-057): con fundido, durante casi un segundo el texto quedaba por debajo de 4,5:1
+   (E12 §5, 1.4.3) y axe lo marcaba en todas las pantallas; además un elemento casi invisible no
+   cuenta para el LCP. */
+@keyframes subir { from { transform: translateY(14px); } }
 .contenido > *:not(h1, .solo-lectores) { animation: subir 650ms var(--curva-salida) both; }
 .contenido > :nth-child(2) { animation-delay: 80ms; }
 .contenido > :nth-child(3) { animation-delay: 160ms; }
