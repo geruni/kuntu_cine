@@ -77,8 +77,10 @@ probar-e2e: ## Playwright
 		cd pruebas/e2e && pnpm exec playwright test; \
 	else echo "(la IA verificadora aun no escribio pruebas/e2e)"; fi
 
-probar-mutacion: ## mutmut sobre precios/dominio.py
-	@echo "Pendiente: T-058." >&2; exit 1
+probar-mutacion: ## mutmut sobre precios/dominio.py; falla bajo 80 % (informe en docs/evidencias/mutacion/)
+	cd $(SRV) && rm -rf mutants && uv run mutmut run
+	cd $(SRV) && uv run mutmut results > ../docs/evidencias/mutacion/sobrevivientes.txt
+	cd $(SRV) && uv run python ../guiones/puntaje_mutacion.py | tee ../docs/evidencias/mutacion/puntaje.txt
 
 probar-todo: probar-unitarias probar-integracion probar-aceptacion probar-e2e ## Todo menos mutacion
 

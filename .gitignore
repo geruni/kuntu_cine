@@ -16,3 +16,7 @@ coverage.json
 # de web/public/posters/; los ilustrados se regeneran con web/prototipos/posters/posters.html.
 web/prototipos/posters/originales/
 web/prototipos/posters/ilustradas/
+
+# Mutacion (T-058): copia de trabajo y cache de mutmut
+servidor/mutants/
+servidor/.mutmut-cache

@@ -1,0 +1,32 @@
+# Mutacion semanal de precios/dominio.py (E11 §5.2, fila `mutacion`; V01 §7; RNF-MAN-03).
+# E11 §5.2 lo ubica en `seguridad.yml`, que aun no existe; va en su propio flujo para no esperar a
+# T-055 (duda 367). Falla si el puntaje baja de 80 %. Sin probar en GitHub: no hay `push` desde aqui.
+name: mutacion
+
+on:
+  schedule:
+    - cron: "0 7 * * 1" # lunes 07:00 UTC (02:00 en Lima)
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  UV_VERSION: "0.13.8"
+
+jobs:
+  mutacion:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+        with: { version: "${{ env.UV_VERSION }}" }
+      - run: cd servidor && uv sync --frozen
+      - run: make probar-mutacion
+      # El informe se sube aunque el puntaje falle: es lo que se necesita para ver que sobrevivio.
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: mutacion
+          path: docs/evidencias/mutacion/
