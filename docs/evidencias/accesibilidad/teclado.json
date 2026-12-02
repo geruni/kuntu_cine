@@ -1,0 +1,1537 @@
+[
+  {
+    "pantalla": "saltar al contenido",
+    "paradas": [],
+    "problemas": [],
+    "notas": [
+      "primer Tab: enlace «Saltar al contenido», visible=true, contorno=2px solid",
+      "Enter lleva el foco a: principal",
+      "el siguiente Tab cae en: input[search] «Buscar película»",
+      "al cargar la cartelera el foco está en H1"
+    ]
+  },
+  {
+    "pantalla": "cartelera",
+    "paradas": [
+      {
+        "n": 1,
+        "quien": "enlace «Saltar al contenido»",
+        "contorno": "2px solid",
+        "visible": true
+      },
+      {
+        "n": 2,
+        "quien": "enlace «Kuntur Cines, ir a la cartelera»",
+        "contorno": "2px solid",
+        "visible": true
+      },
+      {
+        "n": 3,
+        "quien": "enlace «Mis entradas»",
+        "contorno": "2px solid",
+        "visible": true
+      },
+      {
+        "n": 4,
+        "quien": "enlace «Notificaciones»",
+        "contorno": "2px solid",
+        "visible": true
+      },
+      {
+        "n": 5,
+        "quien": "enlace «Hola, kb-mx5yshqbj0r9: mi cuenta»",
+        "contorno": "2px solid",
+        "visible": true
+      },
+      {
+        "n": 6,
+        "quien": "boton «Salir»",
+        "contorno": "2px solid",
+        "visible": true
+      },
+      {
+        "n": 7,
+        "quien": "input[search] «Buscar película»",
+        "contorno": "2px solid (contenedor)",
+        "visible": true
+      },
+      {
+        "n": 8,
+        "quien": "boton «Buscar»",
+        "contorno": "2px solid",
+        "visible": true
+      },
+      {
+        "n": 9,
+        "quien": "select «Sede»",
+        "contorno": "2px solid",
+        "visible": true
+      },
+      {
+        "n": 10,
+        "quien": "boton «Hoy, mié 2 dic»",
+        "contorno": "2px solid",
+        "visible": true
+      },
+      {
+        "n": 11,
+        "quien": "boton «jue 3 dic»",
+        "contorno": "2px solid",
+        "visible": true
+      },
+      {
+        "n": 12,
+        "quien": "boton «vie 4 dic»",
+        "contorno": "2px solid",
+        "visible": true
+      },
+      {
+        "n": 13,
+        "quien": "boton «sáb 5 dic»",
+        "contorno": "2px solid",
+        "visible": true
+      },
+      {
+        "n": 14,
+        "quien": "boton «dom 6 dic»",
+        "contorno": "2px solid",
+        "visible": true
+      },
+      {
+        "n": 15,
+        "quien": "boton «lun 7 dic»",
+        "contorno": "2px solid",
+        "visible": true
+      },
+      {
+        "n": 16,
+        "quien": "boton «mar 8 dic»",
+        "contorno": "2px solid",
+        "visible": true
+      },
+      {
+        "n": 17,
+        "quien": "enlace «Ver horarios»",
+        "contorno": "2px solid",
+        "visible": true
+      },
+      {
+        "n": 18,
+        "quien": "enlace «11:00 a. m.El vuelo del KunturSala 3 · 2D · Subtitulada»",
+        "contorno": "2px solid",
+        "visible": true
+      },
+      {
+        "n": 19,
+        "quien": "enlace «11:00 a. m.El último quipuSala 6 · 3D · Subtitulada»",
+        "contorno": "2px solid",
+        "visible": true
+      },
+      {
+        "n": 20,
+        "quien": "enlace «11:00 a. m.Los Andes en llamasSala 5 · 2D · Doblada»",
+        "contorno": "2px solid",
+        "visible": true
+      },
+      {
+        "n": 21,
+        "quien": "enlace «11:00 a. m.Noche en BarrancoSala 1 · 2D · Doblada»",
+        "contorno": "2px solid",
+        "visible": true
+      },
+      {
+        "n": 22,
+        "quien": "enlace «11:00 a. m.Robotito y la lunaSala 2 · 2D · Doblada»",
+        "contorno": "2px solid",
+        "visible": true
+      },
+      {
+        "n": 23,
+        "quien": "enlace «11:00 a. m.Selva adentroSala 4 · 2D · Doblada»",
+        "contorno": "2px solid",
+        "visible": true
+      },
+      {
+        "n": 24,
+        "quien": "enlace «2:00 p. m.El vuelo del KunturSala 5 · 2D · Subtitulada»",
+        "contorno": "2px solid",
+        "visible": true
+      },
+      {
+        "n": 25,
+        "quien": "enlace «2:00 p. m.El último quipuSala 1 · 2D · Doblada»",
+        "contorno": "2px solid",
+        "visible": true
+      },
+      {
+        "n": 26,
+        "quien": "boton «Todas»",
+        "contorno": "2px solid",
+        "visible": true
+      },
+      {
+        "n": 27,
+        "quien": "boton «2D»",
+        "contorno": "2px solid",
+        "visible": true
+      },
+      {
+        "n": 28,
+        "quien": "boton «3D»",
+        "contorno": "2px solid",
+        "visible": true
+      },
+      {
+        "n": 29,
+        "quien": "boton «Doblada»",
+        "contorno": "2px solid",
+        "visible": true
+      },
+      {
+        "n": 30,
+        "quien": "boton «Subtitulada»",
+        "contorno": "2px solid",
+        "visible": true
+      },
+      {
+        "n": 31,
+        "quien": "enlace «El vuelo del Kuntur»",
+        "contorno": "2px solid",
+        "visible": true
+      },
+      {
+        "n": 32,
+        "quien": "enlace «11:00 a. m.2D»",
+        "contorno": "2px solid",
+        "visible": true
+      },
+      {
+        "n": 33,
+        "quien": "enlace «2:00 p. m.2D»",
+        "contorno": "2px solid",
+        "visible": true
+      },
+      {
+        "n": 34,
+        "quien": "enlace «8:00 p. m.2D»",
+        "contorno": "2px solid",
+        "visible": true
+      },
+      {
+        "n": 35,
+        "quien": "enlace «11:00 p. m.2D»",
+        "contorno": "2px solid",
+        "visible": true
+      },
+      {
+        "n": 36,
+        "quien": "enlace «El último quipu»",
+        "contorno": "2px solid",
+        "visible": true
+      },
+      {
+        "n": 37,
+        "quien": "enlace «11:00 a. m.3D»",
+        "contorno": "2px solid",
+        "visible": true
+      },
+      {
+        "n": 38,
+        "quien": "enlace «2:00 p. m.2D»",
+        "contorno": "2px solid",
+        "visible": true
+      },
+      {
+        "n": 39,
+        "quien": "enlace «5:00 p. m.2D»",
+        "contorno": "2px solid",
+        "visible": true
+      },
+      {
+        "n": 40,
+        "quien": "enlace «8:00 p. m.2D»",
+        "contorno": "2px solid",
+        "visible": true
+      },
+      {
+        "n": 41,
+        "quien": "enlace «La casona»",
+        "contorno": "2px solid",
+        "visible": true
+      },
+      {
+        "n": 42,
+        "quien": "enlace «2:00 p. m.2D»",
+        "contorno": "2px solid",
+        "visible": true
+      },
+      {
+        "n": 43,
+        "quien": "enlace «5:00 p. m.2D»",
+        "contorno": "2px solid",
+        "visible": true
+      },
+      {
+        "n": 44,
+        "quien": "enlace «8:00 p. m.3D»",
+        "contorno": "2px solid",
+        "visible": true
+      },
+      {
+        "n": 45,
+        "quien": "enlace «11:00 p. m.2D»",
+        "contorno": "2px solid",
+        "visible": true
+      },
+      {
+        "n": 46,
+        "quien": "enlace «Los Andes en llamas»",
+        "contorno": "2px solid",
+        "visible": true
+      },
+      {
+        "n": 47,
+        "quien": "enlace «11:00 a. m.2D»",
+        "contorno": "2px solid",
+        "visible": true
+      },
+      {
+        "n": 48,
+        "quien": "enlace «5:00 p. m.2D»",
+        "contorno": "2px solid",
+        "visible": true
+      },
+      {
+        "n": 49,
+        "quien": "enlace «8:00 p. m.2D»",
+        "contorno": "2px solid",
+        "visible": true
+      },
+      {
+        "n": 50,
+        "quien": "enlace «11:00 p. m.3D»",
+        "contorno": "2px solid",
+        "visible": true
+      },
+      {
+        "n": 51,
+        "quien": "enlace «Noche en Barranco»",
+        "contorno": "2px solid",
+        "visible": true
+      },
+      {
+        "n": 52,
+        "quien": "enlace «11:00 a. m.2D»",
+        "contorno": "2px solid",
+        "visible": true
+      },
+      {
+        "n": 53,
+        "quien": "enlace «2:00 p. m.2D»",
+        "contorno": "2px solid",
+        "visible": true
+      },
+      {
+        "n": 54,
+        "quien": "enlace «5:00 p. m.2D»",
+        "contorno": "2px solid",
+        "visible": true
+      },
+      {
+        "n": 55,
+        "quien": "enlace «11:00 p. m.2D»",
+        "contorno": "2px solid",
+        "visible": true
+      },
+      {
+        "n": 56,
+        "quien": "enlace «Robotito y la luna»",
+        "contorno": "2px solid",
+        "visible": true
+      },
+      {
+        "n": 57,
+        "quien": "enlace «11:00 a. m.2D»",
+        "contorno": "2px solid",
+        "visible": true
+      },
+      {
+        "n": 58,
+        "quien": "enlace «2:00 p. m.2D»",
+        "contorno": "2px solid",
+        "visible": true
+      },
+      {
+        "n": 59,
+        "quien": "enlace «5:00 p. m.3D»",
+        "contorno": "2px solid",
+        "visible": true
+      },
+      {
+        "n": 60,
+        "quien": "enlace «8:00 p. m.2D»",
+        "contorno": "2px solid",
+        "visible": true
+      },
+      {
+        "n": 61,
+        "quien": "enlace «11:00 p. m.2D»",
+        "contorno": "2px solid",
+        "visible": true
+      },
+      {
+        "n": 62,
+        "quien": "enlace «Selva adentro»",
+        "contorno": "2px solid",
+        "visible": true
+      },
+      {
+        "n": 63,
+        "quien": "enlace «11:00 a. m.2D»",
+        "contorno": "2px solid",
+        "visible": true
+      },
+      {
+        "n": 64,
+        "quien": "enlace «2:00 p. m.3D»",
+        "contorno": "2px solid",
+        "visible": true
+      },
+      {
+        "n": 65,
+        "quien": "enlace «5:00 p. m.2D»",
+        "contorno": "2px solid",
+        "visible": true
+      },
+      {
+        "n": 66,
+        "quien": "enlace «8:00 p. m.2D»",
+        "contorno": "2px solid",
+        "visible": true
+      },
+      {
+        "n": 67,
+        "quien": "enlace «11:00 p. m.2D»",
+        "contorno": "2px solid",
+        "visible": true
+      },
+      {
+        "n": 68,
+        "quien": "enlace «Términos y condiciones»",
+        "contorno": "2px solid",
+        "visible": true
+      },
+      {
+        "n": 69,
+        "quien": "enlace «Política de privacidad»",
+        "contorno": "2px solid",
+        "visible": true
+      },
+      {
+        "n": 70,
+        "quien": "enlace «Política de cancelación»",
+        "contorno": "2px solid",
+        "visible": true
+      },
+      {
+        "n": 71,
+        "quien": "enlace «Libro de Reclamaciones»",
+        "contorno": "2px solid",
+        "visible": true
+      }
+    ],
+    "problemas": [],
+    "notas": [
+      "vuelve al inicio tras 71 paradas (sin trampa)"
+    ]
+  },
+  {
+    "pantalla": "1 · función (ficha)",
+    "paradas": [
+      {
+        "n": 1,
+        "quien": "enlace «Saltar al contenido»",
+        "contorno": "2px solid",
+        "visible": true
+      },
+      {
+        "n": 2,
+        "quien": "enlace «Kuntur Cines, ir a la cartelera»",
+        "contorno": "2px solid",
+        "visible": true
+      },
+      {
+        "n": 3,
+        "quien": "enlace «Mis entradas»",
+        "contorno": "2px solid",
+        "visible": true
+      },
+      {
+        "n": 4,
+        "quien": "enlace «Notificaciones»",
+        "contorno": "2px solid",
+        "visible": true
+      },
+      {
+        "n": 5,
+        "quien": "enlace «Hola, kb-mx5yshqbj0r9: mi cuenta»",
+        "contorno": "2px solid",
+        "visible": true
+      },
+      {
+        "n": 6,
+        "quien": "boton «Salir»",
+        "contorno": "2px solid",
+        "visible": true
+      },
+      {
+        "n": 7,
+        "quien": "enlace «‹ Cartelera»",
+        "contorno": "2px solid",
+        "visible": true
+      },
+      {
+        "n": 8,
+        "quien": "select «Sede»",
+        "contorno": "2px solid",
+        "visible": true
+      },
+      {
+        "n": 9,
+        "quien": "boton «mié 2 dic»",
+        "contorno": "2px solid",
+        "visible": true
+      },
+      {
+        "n": 10,
+        "quien": "boton «jue 3 dic»",
+        "contorno": "2px solid",
+        "visible": true
+      },
+      {
+        "n": 11,
+        "quien": "boton «vie 4 dic»",
+        "contorno": "2px solid",
+        "visible": true
+      },
+      {
+        "n": 12,
+        "quien": "boton «sáb 5 dic»",
+        "contorno": "2px solid",
+        "visible": true
+      },
+      {
+        "n": 13,
+        "quien": "boton «dom 6 dic»",
+        "contorno": "2px solid",
+        "visible": true
+      },
+      {
+        "n": 14,
+        "quien": "boton «lun 7 dic»",
+        "contorno": "2px solid",
+        "visible": true
+      },
+      {
+        "n": 15,
+        "quien": "boton «mar 8 dic»",
+        "contorno": "2px solid",
+        "visible": true
+      },
+      {
+        "n": 16,
+        "quien": "boton «mié 9 dic»",
+        "contorno": "2px solid",
+        "visible": true
+      },
+      {
+        "n": 17,
+        "quien": "boton «11:00 a. m.2D · Doblada · Sala 2Desde S/ 11.00»",
+        "contorno": "2px solid",
+        "visible": true
+      },
+      {
+        "n": 18,
+        "quien": "boton «11:00 a. m.2D · Subtitulada · Sala 9Desde S/ 21.00»",
+        "contorno": "2px solid",
+        "visible": true
+      },
+      {
+        "n": 19,
+        "quien": "boton «2:00 p. m.2D · Doblada · Sala 4Desde S/ 11.00»",
+        "contorno": "2px solid",
+        "visible": true
+      },
+      {
+        "n": 20,
+        "quien": "boton «5:00 p. m.2D · Doblada · Sala 1Desde S/ 12.50»",
+        "contorno": "2px solid",
+        "visible": true
+      },
+      {
+        "n": 21,
+        "quien": "boton «5:00 p. m.2D · Doblada · Sala 2Desde S/ 12.50»",
+        "contorno": "2px solid",
+        "visible": true
+      },
+      {
+        "n": 22,
+        "quien": "boton «5:00 p. m.2D · Doblada · Sala 6Desde S/ 11.00»",
+        "contorno": "2px solid",
+        "visible": true
+      },
+      {
+        "n": 23,
+        "quien": "boton «8:00 p. m.2D · Doblada · Sala 1Desde S/ 11.00»",
+        "contorno": "2px solid",
+        "visible": true
+      },
+      {
+        "n": 24,
+        "quien": "boton «8:00 p. m.3D · Doblada · Sala 8Desde S/ 13.00»",
+        "contorno": "2px solid",
+        "visible": true
+      },
+      {
+        "n": 25,
+        "quien": "boton «11:00 p. m.2D · Doblada · Sala 3Desde S/ 11.00»",
+        "contorno": "2px solid",
+        "visible": true
+      },
+      {
+        "n": 26,
+        "quien": "enlace «Elegir asientos»",
+        "contorno": "2px solid",
+        "visible": true
+      },
+      {
+        "n": 27,
+        "quien": "enlace «El vuelo del KunturAPT · 7 funciones»",
+        "contorno": "2px solid",
+        "visible": true
+      },
+      {
+        "n": 28,
+        "quien": "enlace «El último quipuAPT · 6 funciones»",
+        "contorno": "2px solid",
+        "visible": true
+      },
+      {
+        "n": 29,
+        "quien": "enlace «La casonaM18 · 4 funciones»",
+        "contorno": "2px solid",
+        "visible": true
+      },
+      {
+        "n": 30,
+        "quien": "enlace «Noche en BarrancoM18 · 4 funciones»",
+        "contorno": "2px solid",
+        "visible": true
+      },
+      {
+        "n": 31,
+        "quien": "enlace «Robotito y la lunaAPT · 7 funciones»",
+        "contorno": "2px solid",
+        "visible": true
+      },
+      {
+        "n": 32,
+        "quien": "enlace «Selva adentroM14 · 8 funciones»",
+        "contorno": "2px solid",
+        "visible": true
+      },
+      {
+        "n": 33,
+        "quien": "enlace «Términos y condiciones»",
+        "contorno": "2px solid",
+        "visible": true
+      },
+      {
+        "n": 34,
+        "quien": "enlace «Política de privacidad»",
+        "contorno": "2px solid",
+        "visible": true
+      },
+      {
+        "n": 35,
+        "quien": "enlace «Política de cancelación»",
+        "contorno": "2px solid",
+        "visible": true
+      },
+      {
+        "n": 36,
+        "quien": "enlace «Libro de Reclamaciones»",
+        "contorno": "2px solid",
+        "visible": true
+      }
+    ],
+    "problemas": [],
+    "notas": [
+      "vuelve al inicio tras 36 paradas (sin trampa)"
+    ]
+  },
+  {
+    "pantalla": "2 · asientos (llegada)",
+    "paradas": [],
+    "problemas": [],
+    "notas": [
+      "al llegar, el foco está en H1: Elige tus asientos"
+    ]
+  },
+  {
+    "pantalla": "2 · asientos",
+    "paradas": [
+      {
+        "n": 1,
+        "quien": "enlace «Saltar al contenido»",
+        "contorno": "2px solid",
+        "visible": true
+      },
+      {
+        "n": 2,
+        "quien": "enlace «Kuntur Cines, ir a la cartelera»",
+        "contorno": "2px solid",
+        "visible": true
+      },
+      {
+        "n": 3,
+        "quien": "enlace «Mis entradas»",
+        "contorno": "2px solid",
+        "visible": true
+      },
+      {
+        "n": 4,
+        "quien": "enlace «Notificaciones»",
+        "contorno": "2px solid",
+        "visible": true
+      },
+      {
+        "n": 5,
+        "quien": "enlace «Hola, kb-mx5yshqbj0r9: mi cuenta»",
+        "contorno": "2px solid",
+        "visible": true
+      },
+      {
+        "n": 6,
+        "quien": "boton «Salir»",
+        "contorno": "2px solid",
+        "visible": true
+      },
+      {
+        "n": 7,
+        "quien": "enlace «‹ Los Andes en llamas»",
+        "contorno": "2px solid",
+        "visible": true
+      },
+      {
+        "n": 8,
+        "quien": "enlace «Ver entradas en reventa»",
+        "contorno": "2px solid",
+        "visible": true
+      },
+      {
+        "n": 9,
+        "quien": "summary «Sugerir asientos»",
+        "contorno": "2px solid",
+        "visible": true
+      },
+      {
+        "n": 10,
+        "quien": "boton «Ver como lista»",
+        "contorno": "2px solid",
+        "visible": true
+      },
+      {
+        "n": 11,
+        "quien": "boton «Fila A, asiento 1, libre, S/ 18.00»",
+        "contorno": "2px solid",
+        "visible": true
+      },
+      {
+        "n": 12,
+        "quien": "enlace «Términos y condiciones»",
+        "contorno": "2px solid",
+        "visible": true
+      },
+      {
+        "n": 13,
+        "quien": "enlace «Política de privacidad»",
+        "contorno": "2px solid",
+        "visible": true
+      },
+      {
+        "n": 14,
+        "quien": "enlace «Política de cancelación»",
+        "contorno": "2px solid",
+        "visible": true
+      },
+      {
+        "n": 15,
+        "quien": "enlace «Libro de Reclamaciones»",
+        "contorno": "2px solid",
+        "visible": true
+      }
+    ],
+    "problemas": [],
+    "notas": [
+      "vuelve al inicio tras 15 paradas (sin trampa)",
+      "paradas de Tab dentro del mapa: 1 (E12 §4: una sola)",
+      "Inicio, → y Fin en la fila E: el foco termina en «Fila E, asiento 15, libre, S/ 18.00»",
+      "Espacio elige el asiento; región en vivo: «Elegiste el asiento: E-1.»"
+    ]
+  },
+  {
+    "pantalla": "3 · entradas (llegada)",
+    "paradas": [],
+    "problemas": [],
+    "notas": [
+      "al llegar, el foco está en H1: Elige tus entradas"
+    ]
+  },
+  {
+    "pantalla": "3 · entradas y comprobante",
+    "paradas": [
+      {
+        "n": 1,
+        "quien": "enlace «Saltar al contenido»",
+        "contorno": "2px solid",
+        "visible": true
+      },
+      {
+        "n": 2,
+        "quien": "enlace «Kuntur Cines, ir a la cartelera»",
+        "contorno": "2px solid",
+        "visible": true
+      },
+      {
+        "n": 3,
+        "quien": "enlace «Mis entradas»",
+        "contorno": "2px solid",
+        "visible": true
+      },
+      {
+        "n": 4,
+        "quien": "enlace «Notificaciones»",
+        "contorno": "2px solid",
+        "visible": true
+      },
+      {
+        "n": 5,
+        "quien": "enlace «Hola, kb-mx5yshqbj0r9: mi cuenta»",
+        "contorno": "2px solid",
+        "visible": true
+      },
+      {
+        "n": 6,
+        "quien": "boton «Salir»",
+        "contorno": "2px solid",
+        "visible": true
+      },
+      {
+        "n": 7,
+        "quien": "enlace «‹ Asientos»",
+        "contorno": "2px solid",
+        "visible": true
+      },
+      {
+        "n": 8,
+        "quien": "select «Asiento E-1»",
+        "contorno": "2px solid",
+        "visible": true
+      },
+      {
+        "n": 9,
+        "quien": "input[checkbox] «Necesito factura»",
+        "contorno": "2px solid",
+        "visible": true
+      },
+      {
+        "n": 10,
+        "quien": "boton «Continuar al pago»",
+        "contorno": "2px solid",
+        "visible": true
+      },
+      {
+        "n": 11,
+        "quien": "enlace «Términos y condiciones»",
+        "contorno": "2px solid",
+        "visible": true
+      },
+      {
+        "n": 12,
+        "quien": "enlace «Política de privacidad»",
+        "contorno": "2px solid",
+        "visible": true
+      },
+      {
+        "n": 13,
+        "quien": "enlace «Política de cancelación»",
+        "contorno": "2px solid",
+        "visible": true
+      },
+      {
+        "n": 14,
+        "quien": "enlace «Libro de Reclamaciones»",
+        "contorno": "2px solid",
+        "visible": true
+      }
+    ],
+    "problemas": [],
+    "notas": [
+      "vuelve al inicio tras 14 paradas (sin trampa)"
+    ]
+  },
+  {
+    "pantalla": "4 · pago (llegada)",
+    "paradas": [],
+    "problemas": [],
+    "notas": [
+      "al llegar, el foco está en H1: Paga tu compra",
+      "pagar sin datos: foco en INPUT ; role=alert: [\"Revisa los datos marcados e inténtalo de nuevo.\"]"
+    ]
+  },
+  {
+    "pantalla": "4 · pago (Yape elegido)",
+    "paradas": [
+      {
+        "n": 1,
+        "quien": "enlace «Saltar al contenido»",
+        "contorno": "2px solid",
+        "visible": true
+      },
+      {
+        "n": 2,
+        "quien": "enlace «Kuntur Cines, ir a la cartelera»",
+        "contorno": "2px solid",
+        "visible": true
+      },
+      {
+        "n": 3,
+        "quien": "enlace «Mis entradas»",
+        "contorno": "2px solid",
+        "visible": true
+      },
+      {
+        "n": 4,
+        "quien": "enlace «Notificaciones»",
+        "contorno": "2px solid",
+        "visible": true
+      },
+      {
+        "n": 5,
+        "quien": "enlace «Hola, kb-mx5yshqbj0r9: mi cuenta»",
+        "contorno": "2px solid",
+        "visible": true
+      },
+      {
+        "n": 6,
+        "quien": "boton «Salir»",
+        "contorno": "2px solid",
+        "visible": true
+      },
+      {
+        "n": 7,
+        "quien": "enlace «‹ Entradas»",
+        "contorno": "2px solid",
+        "visible": true
+      },
+      {
+        "n": 8,
+        "quien": "input[radio] «Yape»",
+        "contorno": "2px solid",
+        "visible": true
+      },
+      {
+        "n": 9,
+        "quien": "input[text] «Celular de Yape»",
+        "contorno": "2px solid",
+        "visible": true
+      },
+      {
+        "n": 10,
+        "quien": "input[text] «Código de aprobación»",
+        "contorno": "2px solid",
+        "visible": true
+      },
+      {
+        "n": 11,
+        "quien": "boton «Pagar S/ 18.00»",
+        "contorno": "2px solid",
+        "visible": true
+      },
+      {
+        "n": 12,
+        "quien": "enlace «Términos y condiciones»",
+        "contorno": "2px solid",
+        "visible": true
+      },
+      {
+        "n": 13,
+        "quien": "enlace «Política de privacidad»",
+        "contorno": "2px solid",
+        "visible": true
+      },
+      {
+        "n": 14,
+        "quien": "enlace «Política de cancelación»",
+        "contorno": "2px solid",
+        "visible": true
+      },
+      {
+        "n": 15,
+        "quien": "enlace «Libro de Reclamaciones»",
+        "contorno": "2px solid",
+        "visible": true
+      }
+    ],
+    "problemas": [],
+    "notas": [
+      "vuelve al inicio tras 15 paradas (sin trampa)"
+    ]
+  },
+  {
+    "pantalla": "5 · confirmación (llegada)",
+    "paradas": [],
+    "problemas": [],
+    "notas": [
+      "al llegar, el foco está en H1: Compra completada: tus entradas"
+    ]
+  },
+  {
+    "pantalla": "5 · confirmación",
+    "paradas": [
+      {
+        "n": 1,
+        "quien": "enlace «Saltar al contenido»",
+        "contorno": "2px solid",
+        "visible": true
+      },
+      {
+        "n": 2,
+        "quien": "enlace «Kuntur Cines, ir a la cartelera»",
+        "contorno": "2px solid",
+        "visible": true
+      },
+      {
+        "n": 3,
+        "quien": "enlace «Mis entradas»",
+        "contorno": "2px solid",
+        "visible": true
+      },
+      {
+        "n": 4,
+        "quien": "enlace «Notificaciones»",
+        "contorno": "2px solid",
+        "visible": true
+      },
+      {
+        "n": 5,
+        "quien": "enlace «Hola, kb-mx5yshqbj0r9: mi cuenta»",
+        "contorno": "2px solid",
+        "visible": true
+      },
+      {
+        "n": 6,
+        "quien": "boton «Salir»",
+        "contorno": "2px solid",
+        "visible": true
+      },
+      {
+        "n": 7,
+        "quien": "enlace «Mis entradas»",
+        "contorno": "2px solid",
+        "visible": true
+      },
+      {
+        "n": 8,
+        "quien": "enlace «Mis entradas»",
+        "contorno": "2px solid",
+        "visible": true
+      },
+      {
+        "n": 9,
+        "quien": "boton «Cancelar compra»",
+        "contorno": "2px solid",
+        "visible": true
+      },
+      {
+        "n": 10,
+        "quien": "enlace «Mis entradas»",
+        "contorno": "2px solid",
+        "visible": true
+      },
+      {
+        "n": 11,
+        "quien": "enlace «Historial de compras»",
+        "contorno": "2px solid",
+        "visible": true
+      },
+      {
+        "n": 12,
+        "quien": "enlace «Términos y condiciones»",
+        "contorno": "2px solid",
+        "visible": true
+      },
+      {
+        "n": 13,
+        "quien": "enlace «Política de privacidad»",
+        "contorno": "2px solid",
+        "visible": true
+      },
+      {
+        "n": 14,
+        "quien": "enlace «Política de cancelación»",
+        "contorno": "2px solid",
+        "visible": true
+      },
+      {
+        "n": 15,
+        "quien": "enlace «Libro de Reclamaciones»",
+        "contorno": "2px solid",
+        "visible": true
+      }
+    ],
+    "problemas": [],
+    "notas": [
+      "vuelve al inicio tras 15 paradas (sin trampa)"
+    ]
+  },
+  {
+    "pantalla": "mis entradas",
+    "paradas": [
+      {
+        "n": 1,
+        "quien": "enlace «Saltar al contenido»",
+        "contorno": "2px solid",
+        "visible": true
+      },
+      {
+        "n": 2,
+        "quien": "enlace «Kuntur Cines, ir a la cartelera»",
+        "contorno": "2px solid",
+        "visible": true
+      },
+      {
+        "n": 3,
+        "quien": "enlace «Mis entradas»",
+        "contorno": "2px solid",
+        "visible": true
+      },
+      {
+        "n": 4,
+        "quien": "enlace «Notificaciones, 1 sin leer»",
+        "contorno": "2px solid",
+        "visible": true
+      },
+      {
+        "n": 5,
+        "quien": "enlace «Hola, kb-mx5yshqbj0r9: mi cuenta»",
+        "contorno": "2px solid",
+        "visible": true
+      },
+      {
+        "n": 6,
+        "quien": "boton «Salir»",
+        "contorno": "2px solid",
+        "visible": true
+      },
+      {
+        "n": 7,
+        "quien": "enlace «Los Andes en llamas · Asiento E-1»",
+        "contorno": "2px solid",
+        "visible": true
+      },
+      {
+        "n": 8,
+        "quien": "boton «Revender esta entrada»",
+        "contorno": "2px solid",
+        "visible": true
+      },
+      {
+        "n": 9,
+        "quien": "enlace «Historial de compras»",
+        "contorno": "2px solid",
+        "visible": true
+      },
+      {
+        "n": 10,
+        "quien": "enlace «Mis ofertas de reventa»",
+        "contorno": "2px solid",
+        "visible": true
+      },
+      {
+        "n": 11,
+        "quien": "enlace «Términos y condiciones»",
+        "contorno": "2px solid",
+        "visible": true
+      },
+      {
+        "n": 12,
+        "quien": "enlace «Política de privacidad»",
+        "contorno": "2px solid",
+        "visible": true
+      },
+      {
+        "n": 13,
+        "quien": "enlace «Política de cancelación»",
+        "contorno": "2px solid",
+        "visible": true
+      },
+      {
+        "n": 14,
+        "quien": "enlace «Libro de Reclamaciones»",
+        "contorno": "2px solid",
+        "visible": true
+      }
+    ],
+    "problemas": [],
+    "notas": [
+      "vuelve al inicio tras 14 paradas (sin trampa)"
+    ]
+  },
+  {
+    "pantalla": "mis compras",
+    "paradas": [
+      {
+        "n": 1,
+        "quien": "enlace «Saltar al contenido»",
+        "contorno": "2px solid",
+        "visible": true
+      },
+      {
+        "n": 2,
+        "quien": "enlace «Kuntur Cines, ir a la cartelera»",
+        "contorno": "2px solid",
+        "visible": true
+      },
+      {
+        "n": 3,
+        "quien": "enlace «Mis entradas»",
+        "contorno": "2px solid",
+        "visible": true
+      },
+      {
+        "n": 4,
+        "quien": "enlace «Notificaciones, 1 sin leer»",
+        "contorno": "2px solid",
+        "visible": true
+      },
+      {
+        "n": 5,
+        "quien": "enlace «Hola, kb-mx5yshqbj0r9: mi cuenta»",
+        "contorno": "2px solid",
+        "visible": true
+      },
+      {
+        "n": 6,
+        "quien": "boton «Salir»",
+        "contorno": "2px solid",
+        "visible": true
+      },
+      {
+        "n": 7,
+        "quien": "enlace «‹ Mis entradas»",
+        "contorno": "2px solid",
+        "visible": true
+      },
+      {
+        "n": 8,
+        "quien": "enlace «Los Andes en llamasvie 4 dic · 5:00 p. m. · Los OlivosKC-VET»",
+        "contorno": "2px solid",
+        "visible": true
+      },
+      {
+        "n": 9,
+        "quien": "enlace «Términos y condiciones»",
+        "contorno": "2px solid",
+        "visible": true
+      },
+      {
+        "n": 10,
+        "quien": "enlace «Política de privacidad»",
+        "contorno": "2px solid",
+        "visible": true
+      },
+      {
+        "n": 11,
+        "quien": "enlace «Política de cancelación»",
+        "contorno": "2px solid",
+        "visible": true
+      },
+      {
+        "n": 12,
+        "quien": "enlace «Libro de Reclamaciones»",
+        "contorno": "2px solid",
+        "visible": true
+      }
+    ],
+    "problemas": [],
+    "notas": [
+      "vuelve al inicio tras 12 paradas (sin trampa)"
+    ]
+  },
+  {
+    "pantalla": "Libro de Reclamaciones",
+    "paradas": [
+      {
+        "n": 1,
+        "quien": "enlace «Saltar al contenido»",
+        "contorno": "2px solid",
+        "visible": true
+      },
+      {
+        "n": 2,
+        "quien": "enlace «Kuntur Cines, ir a la cartelera»",
+        "contorno": "2px solid",
+        "visible": true
+      },
+      {
+        "n": 3,
+        "quien": "enlace «Mis entradas»",
+        "contorno": "2px solid",
+        "visible": true
+      },
+      {
+        "n": 4,
+        "quien": "enlace «Notificaciones, 1 sin leer»",
+        "contorno": "2px solid",
+        "visible": true
+      },
+      {
+        "n": 5,
+        "quien": "enlace «Hola, kb-mx5yshqbj0r9: mi cuenta»",
+        "contorno": "2px solid",
+        "visible": true
+      },
+      {
+        "n": 6,
+        "quien": "boton «Salir»",
+        "contorno": "2px solid",
+        "visible": true
+      },
+      {
+        "n": 7,
+        "quien": "enlace «Presentar un reclamo»",
+        "contorno": "2px solid",
+        "visible": true
+      },
+      {
+        "n": 8,
+        "quien": "enlace «Seguimiento»",
+        "contorno": "2px solid",
+        "visible": true
+      },
+      {
+        "n": 9,
+        "quien": "input[radio] «Reclamo»",
+        "contorno": "2px solid",
+        "visible": true
+      },
+      {
+        "n": 10,
+        "quien": "select «Sede»",
+        "contorno": "2px solid",
+        "visible": true
+      },
+      {
+        "n": 11,
+        "quien": "input[text] «Nombre completo»",
+        "contorno": "2px solid",
+        "visible": true
+      },
+      {
+        "n": 12,
+        "quien": "select «Tipo de documento»",
+        "contorno": "2px solid",
+        "visible": true
+      },
+      {
+        "n": 13,
+        "quien": "input[text] «Número de documento»",
+        "contorno": "2px solid",
+        "visible": true
+      },
+      {
+        "n": 14,
+        "quien": "input[text] «Domicilio»",
+        "contorno": "2px solid",
+        "visible": true
+      },
+      {
+        "n": 15,
+        "quien": "input[email] «Correo electrónico»",
+        "contorno": "2px solid",
+        "visible": true
+      },
+      {
+        "n": 16,
+        "quien": "input[tel] «Teléfono (opcional)»",
+        "contorno": "2px solid",
+        "visible": true
+      },
+      {
+        "n": 17,
+        "quien": "input[checkbox] «Quien reclama es menor de edad (lo presenta su padre, madre »",
+        "contorno": "2px solid",
+        "visible": true
+      },
+      {
+        "n": 18,
+        "quien": "input[radio] «Producto»",
+        "contorno": "2px solid",
+        "visible": true
+      },
+      {
+        "n": 19,
+        "quien": "input[text] «Monto reclamado en soles (opcional)»",
+        "contorno": "2px solid",
+        "visible": true
+      },
+      {
+        "n": 20,
+        "quien": "input[text] «Código de compra (opcional)»",
+        "contorno": "2px solid",
+        "visible": true
+      },
+      {
+        "n": 21,
+        "quien": "textarea «Detalle de lo ocurrido»",
+        "contorno": "2px solid",
+        "visible": true
+      },
+      {
+        "n": 22,
+        "quien": "textarea «Pedido del consumidor»",
+        "contorno": "2px solid",
+        "visible": true
+      },
+      {
+        "n": 23,
+        "quien": "boton «Enviar reclamo»",
+        "contorno": "2px solid",
+        "visible": true
+      },
+      {
+        "n": 24,
+        "quien": "enlace «Términos y condiciones»",
+        "contorno": "2px solid",
+        "visible": true
+      },
+      {
+        "n": 25,
+        "quien": "enlace «Política de privacidad»",
+        "contorno": "2px solid",
+        "visible": true
+      },
+      {
+        "n": 26,
+        "quien": "enlace «Política de cancelación»",
+        "contorno": "2px solid",
+        "visible": true
+      },
+      {
+        "n": 27,
+        "quien": "enlace «Libro de Reclamaciones»",
+        "contorno": "2px solid",
+        "visible": true
+      }
+    ],
+    "problemas": [],
+    "notas": [
+      "vuelve al inicio tras 27 paradas (sin trampa)",
+      "enviar vacío: el foco va a alert «Completa o corrige los campos obligatorios marcados:Reclamo »",
+      "enlaces del resumen a los campos: 9",
+      "Enter en el primer enlace lleva a: fieldset «Reclamo o quejaReclamoSobre el producto o servicio que compr»"
+    ]
+  },
+  {
+    "pantalla": "fila (llegada)",
+    "paradas": [],
+    "problemas": [],
+    "notas": [
+      "al llegar, el foco está en H1: Sala de espera",
+      "regiones que anuncian: [\"/polite: Tu posición: 4. Espera estimada: unos 4 min.\"]"
+    ]
+  },
+  {
+    "pantalla": "fila (sala de espera)",
+    "paradas": [
+      {
+        "n": 1,
+        "quien": "enlace «Saltar al contenido»",
+        "contorno": "2px solid",
+        "visible": true
+      },
+      {
+        "n": 2,
+        "quien": "enlace «Kuntur Cines, ir a la cartelera»",
+        "contorno": "2px solid",
+        "visible": true
+      },
+      {
+        "n": 3,
+        "quien": "enlace «Mis entradas»",
+        "contorno": "2px solid",
+        "visible": true
+      },
+      {
+        "n": 4,
+        "quien": "enlace «Notificaciones»",
+        "contorno": "2px solid",
+        "visible": true
+      },
+      {
+        "n": 5,
+        "quien": "enlace «Hola, kb-fila-mx5yst9ukifk: mi cuenta»",
+        "contorno": "2px solid",
+        "visible": true
+      },
+      {
+        "n": 6,
+        "quien": "boton «Salir»",
+        "contorno": "2px solid",
+        "visible": true
+      },
+      {
+        "n": 7,
+        "quien": "enlace «‹ Robotito y la luna»",
+        "contorno": "2px solid",
+        "visible": true
+      },
+      {
+        "n": 8,
+        "quien": "boton «Salir de la fila»",
+        "contorno": "2px solid",
+        "visible": true
+      },
+      {
+        "n": 9,
+        "quien": "enlace «Términos y condiciones»",
+        "contorno": "2px solid",
+        "visible": true
+      },
+      {
+        "n": 10,
+        "quien": "enlace «Política de privacidad»",
+        "contorno": "2px solid",
+        "visible": true
+      },
+      {
+        "n": 11,
+        "quien": "enlace «Política de cancelación»",
+        "contorno": "2px solid",
+        "visible": true
+      },
+      {
+        "n": 12,
+        "quien": "enlace «Libro de Reclamaciones»",
+        "contorno": "2px solid",
+        "visible": true
+      }
+    ],
+    "problemas": [],
+    "notas": [
+      "vuelve al inicio tras 12 paradas (sin trampa)"
+    ]
+  }
+]

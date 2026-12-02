@@ -190,7 +190,7 @@ function Hoja({ alRegistrar }: { alRegistrar: (c: ConstanciaReclamo) => void }) 
             {mensajeDeError(accion.error)} No se registró el reclamo.
           </p>
         )}
-        <button type="submit" className="boton" disabled={accion.ocupado}>
+        <button type="submit" className="boton" aria-disabled={accion.ocupado || undefined}>
           {accion.ocupado ? 'Enviando…' : 'Enviar reclamo'}
         </button>
       </form>

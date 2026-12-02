@@ -144,7 +144,9 @@ h2 { font-size: var(--t-18); }
 h3 { font-size: var(--t-16); }
 p { margin: 0; }
 a { color: var(--texto); text-underline-offset: 3px; }
-h1:focus { outline: none; }
+/* Destinos del foco que no son controles: el título del paso y el contenido ("Saltar al contenido",
+   que necesita tabIndex=-1 para que Safari mueva el foco). El siguiente Tab ya cae en un control. */
+h1:focus, main:focus { outline: none; }
 /* Foco visible (E12 §5, 2.4.7): carbón en la sala clara; oro en la sala oscura (asientos.css). */
 :focus-visible { outline: 2px solid var(--foco); outline-offset: 3px; }
 @media (prefers-reduced-motion: reduce) {
@@ -186,6 +188,21 @@ h1:focus { outline: none; }
 .encabezado .cuenta { display: flex; align-items: center; justify-content: flex-end; flex-wrap: wrap; gap: 0 10px; font-size: var(--t-15); min-width: 0; }
 .encabezado .cuenta a { display: inline-flex; align-items: center; min-height: 44px; overflow-wrap: anywhere; }
 .encabezado a, .encabezado .boton-enlace { color: var(--texto); }
+/* Con sesión, en pantalla ancha todo va en una fila; en el celular (abajo) "Notificaciones", el
+   nombre y "Salir" bajan a una segunda fila. El orden visual sigue siendo el del DOM (2.4.3). */
+.encabezado .cuenta-sesion { display: contents; }
+@media (max-width: 719px) {
+  .encabezado { flex-wrap: wrap; row-gap: 0; }
+  .encabezado .cuenta:has(.cuenta-sesion) { display: contents; }
+  .encabezado .cuenta-sesion {
+    flex-basis: 100%; min-width: 0; display: flex; align-items: center; gap: 0 var(--e-4); font-size: var(--t-15);
+  }
+  /* Ninguna palabra se parte: solo el nombre se encoge (con puntos suspensivos). */
+  .encabezado .cuenta-sesion a { flex: none; white-space: nowrap; overflow-wrap: normal; }
+  .encabezado .cuenta-sesion a:has(.nombre-cuenta) { flex: 0 1 auto; min-width: 0; }
+  .encabezado .cuenta-sesion .boton-enlace { margin-left: auto; flex: none; }
+  .encabezado .nombre-cuenta { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+}
 .contenido {
   flex: 1; width: 100%; max-width: 960px; margin: 0 auto;
   padding: 18px max(var(--margen-pantalla), env(safe-area-inset-right, 0px)) 32px max(var(--margen-pantalla), env(safe-area-inset-left, 0px));
@@ -493,9 +510,11 @@ h1:focus { outline: none; }
 /* Animaciones (T-020a). Todas se apagan con prefers-reduced-motion (regla de arriba): el estado
    final es el estilo base, así que sin animación todo se ve igual, solo que sin movimiento. */
 
-/* Entrada escalonada: cada bloque de la pantalla sube y aparece, +80 ms por bloque. No arranca en
-   opacidad 0: un elemento invisible no cuenta para el LCP y lo retrasaría. */
-@keyframes subir { from { opacity: 0.01; transform: translateY(14px); } }
+/* Entrada escalonada: cada bloque de la pantalla sube, +80 ms por bloque. Solo se mueve, no se
+   desvanece (T-057): con fundido, durante casi un segundo el texto quedaba por debajo de 4,5:1
+   (E12 §5, 1.4.3) y axe lo marcaba en todas las pantallas; además un elemento casi invisible no
+   cuenta para el LCP. */
+@keyframes subir { from { transform: translateY(14px); } }
 .contenido > *:not(h1, .solo-lectores) { animation: subir 650ms var(--curva-salida) both; }
 .contenido > :nth-child(2) { animation-delay: 80ms; }
 .contenido > :nth-child(3) { animation-delay: 160ms; }

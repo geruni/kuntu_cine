@@ -227,6 +227,10 @@ export function luhn(numero: string): boolean {
   return numero.length > 0 && suma % 10 === 0
 }
 
+/** Orden en que se ven los campos del pago (Yape y luego tarjeta): con errores, el foco va al primero
+ *  (E12 §5, 3.3.1). */
+export const CAMPOS_PAGO = ['celular', 'codigo', 'numero', 'vencimiento', 'cvv', 'titular'] as const
+
 /** Errores por campo antes de tokenizar. `ahora` decide si la tarjeta ya venció. */
 export function erroresPago(f: FormularioPago, ahora: Date): Record<string, string> {
   const e: Record<string, string> = {}

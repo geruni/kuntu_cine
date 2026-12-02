@@ -1,0 +1,369 @@
+{
+ "1-funcion": [
+  {
+   "pantalla": "1-funcion",
+   "regla": "color-contrast",
+   "impacto": "serious",
+   "nodos": [
+    "#titulo-otras"
+   ]
+  }
+ ],
+ "2-asientos": [
+  {
+   "pantalla": "2-asientos",
+   "regla": "color-contrast",
+   "impacto": "serious",
+   "nodos": [
+    "summary",
+    "#titulo-mapa",
+    ".cabecera-mapa > .boton-enlace[type=\"button\"]",
+    "li:nth-child(1)",
+    "li:nth-child(2)"
+   ]
+  }
+ ],
+ "3-entradas": [
+  {
+   "pantalla": "3-entradas",
+   "regla": "color-contrast",
+   "impacto": "serious",
+   "nodos": [
+    ".meta:nth-child(1)",
+    ".meta:nth-child(1) > a[data-discover=\"true\"]",
+    "#titulo-tipos",
+    ".campo > label",
+    "#titulo-comprobante"
+   ]
+  }
+ ],
+ "3-entradas-factura": [],
+ "4-pago": [
+  {
+   "pantalla": "4-pago",
+   "regla": "color-contrast",
+   "impacto": "serious",
+   "nodos": [
+    ".meta:nth-child(1)",
+    "legend",
+    ".opcion-medio:nth-child(2)",
+    ".opcion-medio:nth-child(3)",
+    "label[for=\"pago-celular\"]"
+   ]
+  }
+ ],
+ "5-confirmacion": [
+  {
+   "pantalla": "5-confirmacion",
+   "regla": "color-contrast",
+   "impacto": "serious",
+   "nodos": [
+    ".meta:nth-child(1)",
+    ".alerta > p",
+    ".alerta > p > a[href$=\"entradas\"][data-discover=\"true\"]",
+    "#titulo-cancelar",
+    ".meta > a[href$=\"entradas\"][data-discover=\"true\"]"
+   ]
+  }
+ ],
+ "fila": [
+  {
+   "pantalla": "fila",
+   "regla": "color-contrast",
+   "impacto": "serious",
+   "nodos": [
+    ".meta:nth-child(3)",
+    "#titulo-lugar",
+    "p:nth-child(2) > strong",
+    ".boton"
+   ]
+  }
+ ],
+ "cartelera": [
+  {
+   "pantalla": "cartelera",
+   "regla": "color-contrast",
+   "impacto": "serious",
+   "nodos": [
+    ".secundario",
+    "li:nth-child(2) > strong",
+    "li:nth-child(3) > strong",
+    "li:nth-child(4) > strong",
+    "#titulo-pronto"
+   ]
+  }
+ ],
+ "mis-entradas": [
+  {
+   "pantalla": "mis-entradas",
+   "regla": "color-contrast",
+   "impacto": "serious",
+   "nodos": [
+    "a[href$=\"compras\"]",
+    "a[href$=\"reventas\"]"
+   ]
+  }
+ ],
+ "mis-compras": [
+  {
+   "pantalla": "mis-compras",
+   "regla": "color-contrast",
+   "impacto": "serious",
+   "nodos": [
+    "strong",
+    "span:nth-child(3)",
+    ".precio",
+    ".estado-compra"
+   ]
+  }
+ ],
+ "notificaciones": [
+  {
+   "pantalla": "notificaciones",
+   "regla": "color-contrast",
+   "impacto": "serious",
+   "nodos": [
+    "h2",
+    "p:nth-child(2)",
+    ".boton-enlace[data-discover=\"true\"]",
+    ".boton"
+   ]
+  }
+ ],
+ "mi-cuenta": [
+  {
+   "pantalla": "mi-cuenta",
+   "regla": "color-contrast",
+   "impacto": "serious",
+   "nodos": [
+    ".active",
+    "a[href$=\"sesiones\"]",
+    ".nav-cuenta > a[href$=\"privacidad\"][data-discover=\"true\"]",
+    "#titulo-datos",
+    "dd:nth-child(2)"
+   ]
+  }
+ ],
+ "libro-de-reclamaciones": [
+  {
+   "pantalla": "libro-de-reclamaciones",
+   "regla": "color-contrast",
+   "impacto": "serious",
+   "nodos": [
+    ".active",
+    ".nav-reclamos > a[data-discover=\"true\"]:nth-child(2)",
+    "p:nth-child(3)",
+    ".grupo-reclamos:nth-child(1) > legend",
+    "#tipo > legend"
+   ]
+  }
+ ],
+ "terminos": [
+  {
+   "pantalla": "terminos",
+   "regla": "color-contrast",
+   "impacto": "serious",
+   "nodos": [
+    "p:nth-child(2)",
+    "li:nth-child(1)",
+    "li:nth-child(2)",
+    "li:nth-child(3)",
+    "li:nth-child(4)"
+   ]
+  }
+ ],
+ "privacidad": [
+  {
+   "pantalla": "privacidad",
+   "regla": "color-contrast",
+   "impacto": "serious",
+   "nodos": [
+    "p:nth-child(2)",
+    "li:nth-child(1)",
+    "li:nth-child(2)",
+    "li:nth-child(3)",
+    "li:nth-child(4)"
+   ]
+  }
+ ],
+ "politica-de-cancelacion": [
+  {
+   "pantalla": "politica-de-cancelacion",
+   "regla": "color-contrast",
+   "impacto": "serious",
+   "nodos": [
+    ".meta",
+    "p:nth-child(2)",
+    "li:nth-child(1)",
+    "li:nth-child(2)",
+    "li:nth-child(3)"
+   ]
+  }
+ ],
+ "ficha-de-pelicula": [
+  {
+   "pantalla": "ficha-de-pelicula",
+   "regla": "color-contrast",
+   "impacto": "serious",
+   "nodos": [
+    ".meta",
+    "#titulo-sinopsis",
+    ".ficha-sinopsis > p",
+    "div:nth-child(1) > dt",
+    "div:nth-child(1) > dd"
+   ]
+  }
+ ],
+ "ingresar": [
+  {
+   "pantalla": "ingresar",
+   "regla": "color-contrast",
+   "impacto": "serious",
+   "nodos": [
+    "p:nth-child(1)",
+    "label",
+    "#correo",
+    "button[type=\"submit\"]",
+    ".meta"
+   ]
+  }
+ ],
+ "/taquilla-portada · cajero.lol": [],
+ "/puerta-portada · ingreso.lol": [],
+ "/gestion-portada · supervisor.lol": [
+  {
+   "pantalla": "/gestion-portada",
+   "regla": "color-contrast",
+   "impacto": "serious",
+   "nodos": [
+    "p",
+    "#portada-resumen",
+    ".acceso-gestion[href$=\"aforo\"][data-discover=\"true\"] > .acceso-texto-gestion > span",
+    "#portada-comercial",
+    ".acceso-gestion[href$=\"cortesias\"][data-discover=\"true\"] > .acceso-texto-gestion > span"
+   ]
+  }
+ ],
+ "/gestion/aforo · supervisor.lol": [
+  {
+   "pantalla": "/gestion/aforo",
+   "regla": "color-contrast",
+   "impacto": "serious",
+   "nodos": [
+    ".miga-gestion",
+    "th[scope=\"col\"]:nth-child(1)",
+    "th[scope=\"col\"]:nth-child(2)",
+    "th[scope=\"col\"]:nth-child(3)",
+    "th[scope=\"col\"]:nth-child(4)"
+   ]
+  }
+ ],
+ "/gestion/cortesias · supervisor.lol": [],
+ "/gestion/reclamos · supervisor.lol": [],
+ "/gestion-portada · operaciones.lol": [
+  {
+   "pantalla": "/gestion-portada",
+   "regla": "color-contrast",
+   "impacto": "serious",
+   "nodos": [
+    "p",
+    "#portada-resumen",
+    ".acceso-gestion[href$=\"aforo\"][data-discover=\"true\"] > .acceso-texto-gestion > span",
+    ".acceso-gestion[href$=\"pronostico\"][data-discover=\"true\"] > .acceso-texto-gestion > span",
+    "#portada-programaci-n"
+   ]
+  }
+ ],
+ "/gestion/aforo · operaciones.lol": [
+  {
+   "pantalla": "/gestion/aforo",
+   "regla": "color-contrast",
+   "impacto": "serious",
+   "nodos": [
+    ".miga-gestion",
+    "div:nth-child(1) > dt",
+    "dd > .meta",
+    "div:nth-child(2) > dt",
+    "div:nth-child(3) > dt"
+   ]
+  }
+ ],
+ "/gestion/pronostico · operaciones.lol": [],
+ "/gestion/funciones · operaciones.lol": [],
+ "/gestion/peliculas · operaciones.lol": [],
+ "/gestion/salas · operaciones.lol": [],
+ "/gestion-portada · gerente1": [
+  {
+   "pantalla": "/gestion-portada",
+   "regla": "color-contrast",
+   "impacto": "serious",
+   "nodos": [
+    "p",
+    "#portada-resumen",
+    ".acceso-gestion[href$=\"panel\"][data-discover=\"true\"] > .acceso-texto-gestion > span",
+    ".acceso-gestion[href$=\"aforo\"][data-discover=\"true\"] > .acceso-texto-gestion > span",
+    ".acceso-gestion[href$=\"pronostico\"][data-discover=\"true\"] > .acceso-texto-gestion > span"
+   ]
+  }
+ ],
+ "/gestion/panel · gerente1": [],
+ "/gestion/aforo · gerente1": [
+  {
+   "pantalla": "/gestion/aforo",
+   "regla": "color-contrast",
+   "impacto": "serious",
+   "nodos": [
+    "a[href$=\"panel\"] > span",
+    ".active > span",
+    "a[href$=\"pronostico\"] > span",
+    "a[href$=\"preventas\"] > span",
+    "a[href$=\"cortesias\"] > span"
+   ]
+  }
+ ],
+ "/gestion/pronostico · gerente1": [],
+ "/gestion/preventas · gerente1": [],
+ "/gestion/cortesias · gerente1": [],
+ "/gestion/precios · gerente1": [],
+ "/gestion/tipos-entrada · gerente1": [],
+ "/gestion/aprobaciones · gerente1": [],
+ "/gestion/auditoria · gerente1": [],
+ "/gestion/parametros · gerente1": [],
+ "/gestion-portada · finanzas": [
+  {
+   "pantalla": "/gestion-portada",
+   "regla": "color-contrast",
+   "impacto": "serious",
+   "nodos": [
+    "p",
+    "#portada-finanzas",
+    ".acceso-gestion[href$=\"conciliacion\"][data-discover=\"true\"] > .acceso-texto-gestion > span",
+    ".acceso-gestion[href$=\"reembolsos\"][data-discover=\"true\"] > .acceso-texto-gestion > span",
+    ".acceso-gestion[href$=\"reportes\"][data-discover=\"true\"] > .acceso-texto-gestion > span"
+   ]
+  }
+ ],
+ "/gestion/conciliacion · finanzas": [],
+ "/gestion/reembolsos · finanzas": [],
+ "/gestion/reportes · finanzas": [],
+ "/gestion/reclamos · finanzas": [],
+ "/gestion/auditoria · finanzas": [],
+ "/gestion/antifraude · finanzas": [],
+ "/gestion-portada · admin": [
+  {
+   "pantalla": "/gestion-portada",
+   "regla": "color-contrast",
+   "impacto": "serious",
+   "nodos": [
+    "p",
+    "#portada-atenci-n-y-control",
+    ".acceso-gestion[href$=\"auditoria\"][data-discover=\"true\"] > .acceso-texto-gestion > span",
+    ".acceso-gestion[href$=\"antifraude\"][data-discover=\"true\"] > .acceso-texto-gestion > span",
+    "#portada-sistema"
+   ]
+  }
+ ],
+ "/gestion/auditoria · admin": [],
+ "/gestion/antifraude · admin": [],
+ "/gestion/personal · admin": []
+}

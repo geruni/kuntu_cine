@@ -110,12 +110,15 @@ function Marco() {
         <div className="cuenta">
           {/* Sin conexión la sesión no se confirma, pero las entradas guardadas sí se ven (E12 §7). */}
           {(cuenta || sinConexion) && <Link to="/entradas">Mis entradas</Link>}
-          {cuenta && <EnlaceAvisos />}
           {cuenta ? (
-            <>
-              {/* El nombre accesible empieza con el texto visible (WCAG 2.5.3). */}
+            // En el celular esto baja a una segunda fila (base.css), así el encabezado ocupa dos
+            // líneas y no cuatro sin esconder nada tras un menú (T-057).
+            <div className="cuenta-sesion">
+              <EnlaceAvisos />
+              {/* El nombre accesible empieza con el texto visible (WCAG 2.5.3); si el nombre es
+                  largo, en el celular se recorta a la vista, pero se anuncia entero. */}
               <Link to="/cuenta" aria-label={`Hola, ${cuenta.nombre.split(' ')[0]}: mi cuenta`}>
-                Hola, {cuenta.nombre.split(' ')[0]}
+                <span className="nombre-cuenta">Hola, {cuenta.nombre.split(' ')[0]}</span>
               </Link>
               <button
                 type="button"
@@ -126,7 +129,7 @@ function Marco() {
               >
                 Salir
               </button>
-            </>
+            </div>
           ) : (
             !enIngreso && <Link to={`/ingresar?volver=${volver}`}>Ingresar</Link>
           )}
@@ -146,7 +149,7 @@ function Marco() {
           </button>
         </div>
       )}
-      <main id="principal" className="contenido">
+      <main id="principal" className="contenido" tabIndex={-1}>
         <Outlet />
       </main>
       <footer className="pie">
