@@ -188,6 +188,21 @@ h1:focus, main:focus { outline: none; }
 .encabezado .cuenta { display: flex; align-items: center; justify-content: flex-end; flex-wrap: wrap; gap: 0 10px; font-size: var(--t-15); min-width: 0; }
 .encabezado .cuenta a { display: inline-flex; align-items: center; min-height: 44px; overflow-wrap: anywhere; }
 .encabezado a, .encabezado .boton-enlace { color: var(--texto); }
+/* Con sesión, en pantalla ancha todo va en una fila; en el celular (abajo) "Notificaciones", el
+   nombre y "Salir" bajan a una segunda fila. El orden visual sigue siendo el del DOM (2.4.3). */
+.encabezado .cuenta-sesion { display: contents; }
+@media (max-width: 719px) {
+  .encabezado { flex-wrap: wrap; row-gap: 0; }
+  .encabezado .cuenta:has(.cuenta-sesion) { display: contents; }
+  .encabezado .cuenta-sesion {
+    flex-basis: 100%; min-width: 0; display: flex; align-items: center; gap: 0 var(--e-4); font-size: var(--t-15);
+  }
+  /* Ninguna palabra se parte: solo el nombre se encoge (con puntos suspensivos). */
+  .encabezado .cuenta-sesion a { flex: none; white-space: nowrap; overflow-wrap: normal; }
+  .encabezado .cuenta-sesion a:has(.nombre-cuenta) { flex: 0 1 auto; min-width: 0; }
+  .encabezado .cuenta-sesion .boton-enlace { margin-left: auto; flex: none; }
+  .encabezado .nombre-cuenta { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+}
 .contenido {
   flex: 1; width: 100%; max-width: 960px; margin: 0 auto;
   padding: 18px max(var(--margen-pantalla), env(safe-area-inset-right, 0px)) 32px max(var(--margen-pantalla), env(safe-area-inset-left, 0px));
