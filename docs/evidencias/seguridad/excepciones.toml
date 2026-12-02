@@ -1,0 +1,1328 @@
+# Excepciones de los analisis de seguridad (E11 §5.2, T-054). Las lee guiones/umbral_seguridad.py.
+#
+# Una entrada = un hallazgo concreto: herramienta(s), regla(s), archivo (o paquete) y, en el
+# codigo, un fragmento de la linea. Sin `archivo` solo se usa en trivy, donde el CVE ya es concreto.
+# `tipo` es "falso positivo" (no hay riesgo) o "riesgo aceptado" (lo hay, acotado, y se dice por
+# que se acepta). `razon` es obligatoria. Si el hallazgo desaparece, resumen.md avisa que la
+# excepcion sobra: borrala.
+#
+# gitleaks no esta aqui: sus excepciones viven en .gitleaksignore (las lee gitleaks mismo).
+
+# --- semgrep y bandit: criptografia, nombres y configuracion -----------------------------------
+
+[[excepcion]]
+herramientas = ["bandit", "semgrep"]
+reglas = ["B303", "insecure-hash-algorithm-sha1"]
+archivo = "servidor/kuntur/cuentas/totp.py"
+fragmento = "return TOTP(secreto, DIGITOS, SHA1(), PASO_SEG, enforce_key_length=False)"
+tipo = "falso positivo"
+razon = "HMAC-SHA-1 es el algoritmo que fija RFC 6238 y E10 §2.2/§6 para TOTP (lo exigen las apps de autenticacion). En HMAC no influyen las colisiones de SHA-1; no se usa SHA-1 como hash de integridad en ningun otro lugar. El secreto es de 160 bits (enforce_key_length=False solo evita la exigencia de 128 bits minimos de la libreria para la longitud de E10, que ya se cumple)."
+
+[[excepcion]]
+herramienta = "bandit"
+regla = "B105"
+archivo = "simulador/simulador/almacen.py"
+fragmento = "TOKEN = \"sim:token:\""
+tipo = "falso positivo"
+razon = "Es el prefijo de las claves de Redis donde el simulador guarda sus tokens de mentira, no una contrasena."
+
+[[excepcion]]
+herramienta = "semgrep"
+regla = "request-host-used"
+archivo = "infra/nginx/nginx.conf"
+fragmento = "return 301 https://$host:8443$request_uri;"
+tipo = "riesgo aceptado"
+razon = "Redireccion de HTTP a HTTPS (E10 §8). Un navegador manda en Host el dominio que escribio, asi que un tercero no puede llevar a la victima a otro sitio con esta respuesta; quien falsifica su propio Host solo se redirige a si mismo. La respuesta no se guarda en cache."
+
+[[excepcion]]
+herramienta = "semgrep"
+regla = "request-host-used"
+archivo = "infra/nginx/nginx.conf"
+fragmento = "proxy_set_header Host $host;"
+tipo = "falso positivo"
+razon = "Se reenvia Host a la API y al simulador, pero el servidor no arma URL ni decide nada con el: la URL publica y el origen permitido salen de KC_URL_PUBLICA (E10 §2.3, revisado con grep de base_url, request.url y url_for en servidor/kuntur)."
+
+[[excepcion]]
+herramienta = "semgrep"
+regla = "request-host-used"
+archivo = "infra/nginx/kc/api.conf"
+fragmento = "proxy_set_header Host $host;"
+tipo = "falso positivo"
+razon = "Igual que en nginx.conf: la API no usa Host para armar URL ni para autorizar (usa KC_URL_PUBLICA)."
+
+[[excepcion]]
+herramienta = "semgrep"
+regla = "request-host-used"
+archivo = "infra/nginx/kc/micro.conf"
+fragmento = "proxy_cache_key $scheme$request_method$host$request_uri;"
+tipo = "falso positivo"
+razon = "Host forma parte de la llave de la microcache, lo que separa las entradas por anfitrion: un Host falso crea su propia entrada y no envenena la de los demas."
+
+# --- pnpm audit: herramientas de desarrollo ---------------------------------------------------
+
+[[excepcion]]
+herramienta = "pnpm audit"
+regla = "GHSA-g3hv-75wg-m249"
+archivo = "minimatch"
+tipo = "riesgo aceptado"
+razon = "Moderada (ReDoS con patrones glob). minimatch 10 solo lo usa eslint al leer su configuracion y los patrones son los del repositorio; no llega al paquete de la web. El parche exige minimatch 11, fuera del rango que pide eslint; se toma cuando eslint lo suba."
+
+[[excepcion]]
+herramienta = "pnpm audit"
+regla = "GHSA-c859-jr93-m5j4"
+archivo = "minimatch"
+tipo = "riesgo aceptado"
+razon = "Moderada (minimatch.escape). Mismo caso: solo eslint en desarrollo, con patrones del repositorio; el parche exige un salto de version mayor fuera del rango de eslint."
+
+[[excepcion]]
+herramienta = "pnpm audit"
+regla = "GHSA-3g3m-2fjr-6pw4"
+archivo = "glob"
+tipo = "riesgo aceptado"
+razon = "Moderada (AbortSignal ignorado). glob 11 solo lo usa workbox-build al compilar el service worker con rutas del repositorio; no se ejecuta en el navegador ni en el servidor. El parche exige glob 13, fuera del rango de workbox-build."
+
+# --- trivy: paquetes de Debian 13 sin parche publicado -----------------------------------------
+# apt-get upgrade en los Dockerfile toma cada parche en cuanto Debian lo publica; la corrida
+# semanal lo detecta (la excepcion queda sin uso y resumen.md lo avisa).
+
+[[excepcion]]
+herramienta = "trivy"
+regla = "CVE-2025-69720"
+tipo = "riesgo aceptado"
+razon = "ncurses, sin parche de Debian. Los contenedores no tienen terminal interactiva ni procesan terminfo de terceros."
+
+[[excepcion]]
+herramienta = "trivy"
+regla = "CVE-2026-107494"
+tipo = "riesgo aceptado"
+razon = "OpenSSL, colas de tramas QUIC (Debian: fix_deferred). Ni la API ni el simulador usan QUIC: el TLS lo termina nginx en el proxy y adentro se habla HTTP/1.1 en claro por la red de compose."
+
+[[excepcion]]
+herramienta = "trivy"
+regla = "CVE-2026-124709"
+tipo = "riesgo aceptado"
+razon = "OpenSSL, fuga de memoria en flujos QUIC (Debian: fix_deferred). Sin QUIC en estos contenedores, igual que CVE-2026-107494."
+
+[[excepcion]]
+herramienta = "trivy"
+regla = "CVE-2026-119373"
+tipo = "riesgo aceptado"
+razon = "SQLite FTS5, sin parche. La aplicacion no usa SQLite (los datos viven en PostgreSQL y Redis); solo viene con la imagen de Python."
+
+[[excepcion]]
+herramienta = "trivy"
+regla = "CVE-2026-119374"
+tipo = "riesgo aceptado"
+razon = "SQLite, indice FTS5 corrupto, sin parche. La aplicacion no abre bases SQLite."
+
+[[excepcion]]
+herramienta = "trivy"
+regla = "CVE-2026-119379"
+tipo = "riesgo aceptado"
+razon = "SQLite, changesets de sesion, sin parche. La aplicacion no abre bases SQLite ni aplica changesets."
+
+[[excepcion]]
+herramienta = "trivy"
+regla = "CVE-2026-16742"
+tipo = "riesgo aceptado"
+razon = "systemd-homed (escalada local), sin parche. En el contenedor no corre systemd ni homed: solo uvicorn o el worker, como usuario sin privilegios (uid 10001)."
+
+[[excepcion]]
+herramienta = "trivy"
+regla = "CVE-2026-54369"
+tipo = "riesgo aceptado"
+razon = "libacl, symlinks, sin parche. Escalada que exige un proceso privilegiado que manipule ACL; los procesos corren sin privilegios y no tocan ACL."
+
+[[excepcion]]
+herramienta = "trivy"
+regla = "CVE-2026-76642"
+tipo = "riesgo aceptado"
+razon = "util-linux (ayudante de mount), sin parche. Nadie monta sistemas de archivos dentro del contenedor y el usuario no es root."
+
+[[excepcion]]
+herramienta = "trivy"
+regla = "CVE-2026-78408"
+tipo = "riesgo aceptado"
+razon = "util-linux nsenter, sin parche. nsenter no se ejecuta en el contenedor y exige privilegios que el usuario 10001 no tiene."
+
+[[excepcion]]
+herramienta = "trivy"
+regla = "CVE-2026-78409"
+tipo = "riesgo aceptado"
+razon = "util-linux, X-mount.subdir, sin parche. No hay montajes dentro del contenedor."
+
+[[excepcion]]
+herramienta = "trivy"
+regla = "CVE-2026-78410"
+tipo = "riesgo aceptado"
+razon = "util-linux, bind mounts restringidos, sin parche. No hay montajes dentro del contenedor."
+
+[[excepcion]]
+herramienta = "trivy"
+regla = "CVE-2026-9538"
+tipo = "riesgo aceptado"
+razon = "Perl Archive::Tar (Debian: fix_deferred). Perl viene con la base de Debian; la aplicacion no lo invoca ni desempaqueta tar de terceros."
+
+# --- ZAP baseline (bajo e informativo; ninguno bloquea, pero se clasifican) --------------------
+
+[[excepcion]]
+herramienta = "zap"
+regla = "90004"
+archivo = "Insufficient Site Isolation Against Spectre Vulnerability"
+tipo = "riesgo aceptado"
+razon = "Bajo. Faltan Cross-Origin-Embedder-Policy y Cross-Origin-Resource-Policy, que E10 §8 no pide (la lista de cabeceras es cerrada y ya trae COOP same-origin y frame-ancestors 'none'). La app no comparte origen con contenido de terceros. Agregarlas se deja como duda para el diseno (COEP require-corp puede romper la tokenizacion de la pasarela en demo)."
+
+[[excepcion]]
+herramienta = "zap"
+regla = "10116"
+archivo = "ZAP is Out of Date"
+tipo = "riesgo aceptado"
+razon = "Bajo. Aviso de la propia herramienta: la imagen esta fijada en zap-stable 2.16.1 para que la corrida sea repetible. Subir la version es un cambio del Makefile y de seguridad.yml."
+
+[[excepcion]]
+herramienta = "zap"
+regla = "10027"
+archivo = "Information Disclosure - Suspicious Comments"
+tipo = "falso positivo"
+razon = "Informativo. Palabras como 'select' o 'user' dentro del JavaScript minificado de React y de las librerias; el codigo propio no lleva comentarios en el paquete (vite los quita)."
+
+[[excepcion]]
+herramienta = "zap"
+regla = "10109"
+archivo = "Modern Web Application"
+tipo = "falso positivo"
+razon = "Informativo: ZAP solo avisa que la app es una SPA y que conviene el spider AJAX."
+
+[[excepcion]]
+herramienta = "zap"
+regla = "10015"
+archivo = "Re-examine Cache-control Directives"
+tipo = "falso positivo"
+razon = "Informativo, en manifest.webmanifest y robots.txt: archivos publicos sin datos de usuario; cachearlos es lo deseado."
+
+[[excepcion]]
+herramienta = "zap"
+regla = "10049"
+archivo = "Storable and Cacheable Content"
+tipo = "falso positivo"
+razon = "Informativo. Recursos estaticos con huella en el nombre (assets/*-hash.js, fuentes): deben cachearse (E11 §8). Las respuestas de la API con datos de usuario no son cacheables."
+
+[[excepcion]]
+herramienta = "zap"
+regla = "10049"
+archivo = "Storable but Non-Cacheable Content"
+tipo = "falso positivo"
+razon = "Informativo: contenido publico con no-cache (index.html), para que una version nueva de la app llegue enseguida."
+
+# --- SQL armado con texto (bandit B608, semgrep avoid-sqlalchemy-text) ------------------------
+# E10 §9 prohibe concatenar *valores* en SQL. En cada caso de abajo lo interpolado es un fragmento
+# fijo del codigo (columnas, ' FOR UPDATE', una condicion literal); los valores van como :parametros.
+# Ya llevaban `# noqa: S608` de ruff. Una entrada por sentencia; si bandit y semgrep marcan la misma,
+# la entrada cubre a las dos.
+
+[[excepcion]]
+herramientas = ["bandit", "semgrep"]
+reglas = ["B608", "avoid-sqlalchemy-text"]
+archivo = "servidor/kuntur/antifraude/repositorio.py"
+fragmento = "f\"SELECT {_ALERTA} FROM alerta_antifraude \"  # noqa: S608"
+tipo = "falso positivo"
+razon = "`_ALERTA` es una constante del modulo (columnas o SQL fijo). Los valores externos van como parametros enlazados (E10 §9)."
+
+[[excepcion]]
+herramientas = ["bandit", "semgrep"]
+reglas = ["B608", "avoid-sqlalchemy-text"]
+archivo = "servidor/kuntur/antifraude/repositorio.py"
+fragmento = "text(f\"SELECT {_ALERTA} FROM alerta_antifraude WHERE id = :id\"),  # noqa: S608"
+tipo = "falso positivo"
+razon = "`_ALERTA` es una constante del modulo (columnas o SQL fijo). Los valores externos van como parametros enlazados (E10 §9)."
+
+[[excepcion]]
+herramientas = ["bandit", "semgrep"]
+reglas = ["B608", "avoid-sqlalchemy-text"]
+archivo = "servidor/kuntur/aprobaciones/repositorio.py"
+fragmento = "text(f\"SELECT {_COLUMNAS} FROM solicitud_aprobacion WHERE id = :id{sufijo}\"),  # noqa: S608"
+tipo = "falso positivo"
+razon = "`_COLUMNAS` es una constante del modulo (columnas o SQL fijo); `sufijo` es el literal ' FOR UPDATE' o vacio, segun un booleano del codigo. Los valores externos van como parametros enlazados (E10 §9)."
+
+[[excepcion]]
+herramientas = ["bandit", "semgrep"]
+reglas = ["B608", "avoid-sqlalchemy-text"]
+archivo = "servidor/kuntur/aprobaciones/repositorio.py"
+fragmento = "f\"SELECT {_COLUMNAS} FROM solicitud_aprobacion \"  # noqa: S608"
+tipo = "falso positivo"
+razon = "`_COLUMNAS` es una constante del modulo (columnas o SQL fijo); `sufijo` es el literal ' FOR UPDATE' o vacio, segun un booleano del codigo. Los valores externos van como parametros enlazados (E10 §9)."
+
+[[excepcion]]
+herramientas = ["bandit", "semgrep"]
+reglas = ["B608", "avoid-sqlalchemy-text"]
+archivo = "servidor/kuntur/aprobaciones/repositorio.py"
+fragmento = "f\"SELECT {_COLUMNAS} FROM solicitud_aprobacion{filtro} \"  # noqa: S608"
+tipo = "falso positivo"
+razon = "`_COLUMNAS` es una constante del modulo (columnas o SQL fijo); `filtro` es una condicion literal del codigo o vacia; su valor va como parametro. Los valores externos van como parametros enlazados (E10 §9)."
+
+[[excepcion]]
+herramientas = ["bandit", "semgrep"]
+reglas = ["B608", "avoid-sqlalchemy-text"]
+archivo = "servidor/kuntur/auditoria/repositorio.py"
+fragmento = "\"SELECT seq, ocurrido_en, actor_id, actor_rol, sede_id, accion, entidad, \"  # noqa: S608"
+tipo = "falso positivo"
+razon = "`condiciones` junta condiciones literales con nombres de campo fijos del codigo; los valores van como parametros. Los valores externos van como parametros enlazados (E10 §9)."
+
+[[excepcion]]
+herramientas = ["bandit", "semgrep"]
+reglas = ["B608", "avoid-sqlalchemy-text"]
+archivo = "servidor/kuntur/caja/repositorio.py"
+fragmento = "f\"SELECT {_COLUMNAS} FROM turno_caja WHERE cajero_id = :c \"  # noqa: S608"
+tipo = "falso positivo"
+razon = "`_COLUMNAS` es una constante del modulo (columnas o SQL fijo); `sufijo` es el literal ' FOR UPDATE' o vacio, segun un booleano del codigo. Los valores externos van como parametros enlazados (E10 §9)."
+
+[[excepcion]]
+herramientas = ["bandit", "semgrep"]
+reglas = ["B608", "avoid-sqlalchemy-text"]
+archivo = "servidor/kuntur/caja/repositorio.py"
+fragmento = "text(f\"SELECT {_COLUMNAS} FROM turno_caja WHERE id = :id\"),  # noqa: S608"
+tipo = "falso positivo"
+razon = "`_COLUMNAS` es una constante del modulo (columnas o SQL fijo). Los valores externos van como parametros enlazados (E10 §9)."
+
+[[excepcion]]
+herramientas = ["semgrep"]
+reglas = ["avoid-sqlalchemy-text"]
+archivo = "servidor/kuntur/cartelera/repositorio.py"
+fragmento = "text(sql),"
+tipo = "falso positivo"
+razon = "`sql` concatena las constantes _FUNCION y _PUNTAJE con texto literal. Los valores externos van como parametros enlazados (E10 §9)."
+
+[[excepcion]]
+herramientas = ["semgrep"]
+reglas = ["avoid-sqlalchemy-text"]
+archivo = "servidor/kuntur/cartelera/repositorio.py"
+fragmento = "await sesion.execute(text(_FUNCION + \" WHERE f.id = :id\"), {\"id\": funcion_id})"
+tipo = "falso positivo"
+razon = "`_FUNCION` es una constante del modulo (columnas o SQL fijo). Los valores externos van como parametros enlazados (E10 §9)."
+
+[[excepcion]]
+herramientas = ["bandit", "semgrep"]
+reglas = ["B608", "avoid-sqlalchemy-text"]
+archivo = "servidor/kuntur/cartelera/repositorio.py"
+fragmento = "text(f\"SELECT {_PELICULA} FROM pelicula p WHERE p.activa ORDER BY p.titulo\")  # noqa: S608"
+tipo = "falso positivo"
+razon = "`_PELICULA` es una constante del modulo (columnas o SQL fijo). Los valores externos van como parametros enlazados (E10 §9)."
+
+[[excepcion]]
+herramientas = ["bandit", "semgrep"]
+reglas = ["B608", "avoid-sqlalchemy-text"]
+archivo = "servidor/kuntur/cartelera/repositorio.py"
+fragmento = "f\"SELECT {_PELICULA}, {_PUNTAJE} AS puntaje FROM pelicula p \"  # noqa: S608"
+tipo = "falso positivo"
+razon = "`_PELICULA` es una constante del modulo (columnas o SQL fijo); `_PUNTAJE` es una constante del modulo (columnas o SQL fijo). Los valores externos van como parametros enlazados (E10 §9)."
+
+[[excepcion]]
+herramientas = ["bandit", "semgrep"]
+reglas = ["B608", "avoid-sqlalchemy-text"]
+archivo = "servidor/kuntur/cartelera/repositorio.py"
+fragmento = "text(f\"SELECT {_PELICULA} FROM pelicula p WHERE p.id = :id AND p.activa\"),  # noqa: S608"
+tipo = "falso positivo"
+razon = "`_PELICULA` es una constante del modulo (columnas o SQL fijo). Los valores externos van como parametros enlazados (E10 §9)."
+
+[[excepcion]]
+herramientas = ["bandit", "semgrep"]
+reglas = ["B608", "avoid-sqlalchemy-text"]
+archivo = "servidor/kuntur/catalogo/repositorio.py"
+fragmento = "return list(await sesion.execute(text(f\"SELECT {_SEDE} FROM sede {filtro} ORDER BY codigo\")))  # noqa: S608"
+tipo = "falso positivo"
+razon = "`_SEDE` es una constante del modulo (columnas o SQL fijo); `filtro` es una condicion literal del codigo o vacia; su valor va como parametro. Los valores externos van como parametros enlazados (E10 §9)."
+
+[[excepcion]]
+herramientas = ["bandit", "semgrep"]
+reglas = ["B608", "avoid-sqlalchemy-text"]
+archivo = "servidor/kuntur/catalogo/repositorio.py"
+fragmento = "text(f\"SELECT {_SEDE} FROM sede WHERE id = :id{sufijo}\"),  # noqa: S608"
+tipo = "falso positivo"
+razon = "`_SEDE` es una constante del modulo (columnas o SQL fijo); `sufijo` es el literal ' FOR UPDATE' o vacio, segun un booleano del codigo. Los valores externos van como parametros enlazados (E10 §9)."
+
+[[excepcion]]
+herramientas = ["bandit", "semgrep"]
+reglas = ["B608", "avoid-sqlalchemy-text"]
+archivo = "servidor/kuntur/catalogo/repositorio.py"
+fragmento = "f\"SELECT {_SALA} FROM sala WHERE CAST(:s AS uuid) IS NULL OR sede_id = :s \"  # noqa: S608"
+tipo = "falso positivo"
+razon = "`_SALA` es una constante del modulo (columnas o SQL fijo). Los valores externos van como parametros enlazados (E10 §9)."
+
+[[excepcion]]
+herramientas = ["bandit", "semgrep"]
+reglas = ["B608", "avoid-sqlalchemy-text"]
+archivo = "servidor/kuntur/catalogo/repositorio.py"
+fragmento = "text(f\"SELECT {_SALA} FROM sala WHERE id = :id{sufijo}\"),  # noqa: S608"
+tipo = "falso positivo"
+razon = "`_SALA` es una constante del modulo (columnas o SQL fijo); `sufijo` es el literal ' FOR UPDATE' o vacio, segun un booleano del codigo. Los valores externos van como parametros enlazados (E10 §9)."
+
+[[excepcion]]
+herramientas = ["bandit", "semgrep"]
+reglas = ["B608", "avoid-sqlalchemy-text"]
+archivo = "servidor/kuntur/catalogo/repositorio.py"
+fragmento = "\"SELECT id, fila, numero, etiqueta, tipo, clase_precio, columna, pareja_asiento_id, \"  # noqa: S608"
+tipo = "falso positivo"
+razon = "`filtro` es una condicion literal del codigo o vacia; su valor va como parametro. Los valores externos van como parametros enlazados (E10 §9)."
+
+[[excepcion]]
+herramientas = ["bandit", "semgrep"]
+reglas = ["B608", "avoid-sqlalchemy-text"]
+archivo = "servidor/kuntur/catalogo/repositorio.py"
+fragmento = "return list(await sesion.execute(text(f\"SELECT {_PELICULA} FROM pelicula ORDER BY titulo\")))  # noqa: S608"
+tipo = "falso positivo"
+razon = "`_PELICULA` es una constante del modulo (columnas o SQL fijo). Los valores externos van como parametros enlazados (E10 §9)."
+
+[[excepcion]]
+herramientas = ["bandit", "semgrep"]
+reglas = ["B608", "avoid-sqlalchemy-text"]
+archivo = "servidor/kuntur/catalogo/repositorio.py"
+fragmento = "text(f\"SELECT {_PELICULA} FROM pelicula WHERE id = :id\"),  # noqa: S608"
+tipo = "falso positivo"
+razon = "`_PELICULA` es una constante del modulo (columnas o SQL fijo). Los valores externos van como parametros enlazados (E10 §9)."
+
+[[excepcion]]
+herramientas = ["bandit", "semgrep"]
+reglas = ["B608", "avoid-sqlalchemy-text"]
+archivo = "servidor/kuntur/catalogo/repositorio.py"
+fragmento = "f\"SELECT {_FUNCION} FROM funcion f JOIN pelicula p ON p.id = f.pelicula_id \"  # noqa: S608"
+tipo = "falso positivo"
+razon = "`_FUNCION` es una constante del modulo (columnas o SQL fijo); `sufijo` es el literal ' FOR UPDATE' o vacio, segun un booleano del codigo. Los valores externos van como parametros enlazados (E10 §9)."
+
+[[excepcion]]
+herramientas = ["semgrep"]
+reglas = ["avoid-sqlalchemy-text"]
+archivo = "servidor/kuntur/catalogo/repositorio.py"
+fragmento = "text(f\"SELECT {_PARA_ENTRADAS} WHERE f.id = ANY(:ids)\"),"
+tipo = "falso positivo"
+razon = "`_PARA_ENTRADAS` es una constante del modulo (columnas o SQL fijo). Los valores externos van como parametros enlazados (E10 §9)."
+
+[[excepcion]]
+herramientas = ["semgrep"]
+reglas = ["avoid-sqlalchemy-text"]
+archivo = "servidor/kuntur/catalogo/repositorio.py"
+fragmento = "f\"SELECT {_PARA_ENTRADAS} WHERE f.sede_id = :s AND f.estado <> 'cancelada' \""
+tipo = "falso positivo"
+razon = "`_PARA_ENTRADAS` es una constante del modulo (columnas o SQL fijo). Los valores externos van como parametros enlazados (E10 §9)."
+
+[[excepcion]]
+herramientas = ["bandit", "semgrep"]
+reglas = ["B608", "avoid-sqlalchemy-text"]
+archivo = "servidor/kuntur/catalogo/repositorio.py"
+fragmento = "f\"SELECT {_FUNCION} FROM funcion f JOIN pelicula p ON p.id = f.pelicula_id \"  # noqa: S608"
+tipo = "falso positivo"
+razon = "`_FUNCION` es una constante del modulo (columnas o SQL fijo). Los valores externos van como parametros enlazados (E10 §9)."
+
+[[excepcion]]
+herramientas = ["bandit", "semgrep"]
+reglas = ["B608", "avoid-sqlalchemy-text"]
+archivo = "servidor/kuntur/compras/repositorio.py"
+fragmento = "text(f\"SELECT {_COLUMNAS} FROM compra WHERE id = :id{sufijo}\"),  # noqa: S608"
+tipo = "falso positivo"
+razon = "`_COLUMNAS` es una constante del modulo (columnas o SQL fijo); `sufijo` es el literal ' FOR UPDATE' o vacio, segun un booleano del codigo. Los valores externos van como parametros enlazados (E10 §9)."
+
+[[excepcion]]
+herramientas = ["bandit", "semgrep"]
+reglas = ["B608", "avoid-sqlalchemy-text"]
+archivo = "servidor/kuntur/compras/repositorio.py"
+fragmento = "text(f\"SELECT {_COLUMNAS} FROM compra WHERE apartado_id = :a{sufijo}\"),  # noqa: S608"
+tipo = "falso positivo"
+razon = "`_COLUMNAS` es una constante del modulo (columnas o SQL fijo); `sufijo` es el literal ' FOR UPDATE' o vacio, segun un booleano del codigo. Los valores externos van como parametros enlazados (E10 §9)."
+
+[[excepcion]]
+herramientas = ["bandit", "semgrep"]
+reglas = ["B608", "avoid-sqlalchemy-text"]
+archivo = "servidor/kuntur/compras/repositorio.py"
+fragmento = "\"UPDATE compra SET estado = :destino, \"  # noqa: S608"
+tipo = "falso positivo"
+razon = "`marcas` sale de un diccionario literal indexado por el estado destino, que fija el codigo. Los valores externos van como parametros enlazados (E10 §9)."
+
+[[excepcion]]
+herramientas = ["bandit", "semgrep"]
+reglas = ["B608", "avoid-sqlalchemy-text"]
+archivo = "servidor/kuntur/compras/repositorio.py"
+fragmento = "f\"SELECT {_COLUMNAS} FROM compra WHERE cuenta_id = :c{condicion} \"  # noqa: S608"
+tipo = "falso positivo"
+razon = "`_COLUMNAS` es una constante del modulo (columnas o SQL fijo); `condicion` es una condicion literal del codigo o vacia; sus valores van como parametros. Los valores externos van como parametros enlazados (E10 §9)."
+
+[[excepcion]]
+herramientas = ["bandit", "semgrep"]
+reglas = ["B608", "avoid-sqlalchemy-text"]
+archivo = "servidor/kuntur/compras/repositorio.py"
+fragmento = "text(f\"SELECT {_COLUMNAS} FROM compra WHERE codigo = :c\"),  # noqa: S608"
+tipo = "falso positivo"
+razon = "`_COLUMNAS` es una constante del modulo (columnas o SQL fijo). Los valores externos van como parametros enlazados (E10 §9)."
+
+[[excepcion]]
+herramientas = ["bandit", "semgrep"]
+reglas = ["B608", "avoid-sqlalchemy-text"]
+archivo = "servidor/kuntur/compras/repositorio.py"
+fragmento = "text(f\"SELECT {_OPCION} FROM opcion_cancelacion o WHERE o.id = :id{sufijo}\"),  # noqa: S608"
+tipo = "falso positivo"
+razon = "`_OPCION` es una constante del modulo (columnas o SQL fijo); `sufijo` es el literal ' FOR UPDATE' o vacio, segun un booleano del codigo. Los valores externos van como parametros enlazados (E10 §9)."
+
+[[excepcion]]
+herramientas = ["bandit", "semgrep"]
+reglas = ["B608", "avoid-sqlalchemy-text"]
+archivo = "servidor/kuntur/compras/repositorio.py"
+fragmento = "f\"SELECT {_OPCION} FROM opcion_cancelacion o \"  # noqa: S608"
+tipo = "falso positivo"
+razon = "`_OPCION` es una constante del modulo (columnas o SQL fijo). Los valores externos van como parametros enlazados (E10 §9)."
+
+[[excepcion]]
+herramientas = ["bandit", "semgrep"]
+reglas = ["B608", "avoid-sqlalchemy-text"]
+archivo = "servidor/kuntur/compras/repositorio.py"
+fragmento = "f\"SELECT {_OPCION}, c.codigo AS compra_codigo FROM opcion_cancelacion o \"  # noqa: S608"
+tipo = "falso positivo"
+razon = "`_OPCION` es una constante del modulo (columnas o SQL fijo). Los valores externos van como parametros enlazados (E10 §9)."
+
+[[excepcion]]
+herramientas = ["bandit", "semgrep"]
+reglas = ["B608", "avoid-sqlalchemy-text"]
+archivo = "servidor/kuntur/compras/repositorio.py"
+fragmento = "\"SELECT v.fecha, count(*) AS compras, sum(v.items) AS entradas, \"  # noqa: S608"
+tipo = "falso positivo"
+razon = "`_VENTAS_PANEL` es una constante del modulo (columnas o SQL fijo). Los valores externos van como parametros enlazados (E10 §9)."
+
+[[excepcion]]
+herramientas = ["bandit", "semgrep"]
+reglas = ["B608", "avoid-sqlalchemy-text"]
+archivo = "servidor/kuntur/compras/repositorio.py"
+fragmento = "\"SELECT i.tipo_entrada, count(*) AS entradas, sum(i.precio_centimos) AS total_centimos \"  # noqa: S608"
+tipo = "falso positivo"
+razon = "`_VENTAS_PANEL` es una constante del modulo (columnas o SQL fijo). Los valores externos van como parametros enlazados (E10 §9)."
+
+[[excepcion]]
+herramientas = ["semgrep"]
+reglas = ["avoid-sqlalchemy-text"]
+archivo = "servidor/kuntur/compras/repositorio.py"
+fragmento = "text(f\"SELECT c.id {_VENTAS_PANEL}\"),"
+tipo = "falso positivo"
+razon = "`_VENTAS_PANEL` es una constante del modulo (columnas o SQL fijo). Los valores externos van como parametros enlazados (E10 §9)."
+
+[[excepcion]]
+herramientas = ["bandit", "semgrep"]
+reglas = ["B608", "avoid-sqlalchemy-text"]
+archivo = "servidor/kuntur/compras/repositorio.py"
+fragmento = "f\"SELECT {_COLUMNAS}, receptor_doc_cifrado, receptor_nombre, \"  # noqa: S608"
+tipo = "falso positivo"
+razon = "`_COLUMNAS` es una constante del modulo (columnas o SQL fijo). Los valores externos van como parametros enlazados (E10 §9)."
+
+[[excepcion]]
+herramientas = ["bandit", "semgrep"]
+reglas = ["B608", "avoid-sqlalchemy-text"]
+archivo = "servidor/kuntur/comprobantes/repositorio.py"
+fragmento = "text(f\"SELECT {_COLUMNAS} FROM comprobante WHERE id = :id\"),  # noqa: S608"
+tipo = "falso positivo"
+razon = "`_COLUMNAS` es una constante del modulo (columnas o SQL fijo). Los valores externos van como parametros enlazados (E10 §9)."
+
+[[excepcion]]
+herramientas = ["bandit", "semgrep"]
+reglas = ["B608", "avoid-sqlalchemy-text"]
+archivo = "servidor/kuntur/comprobantes/repositorio.py"
+fragmento = "text(f\"SELECT {_COLUMNAS} FROM comprobante WHERE clave_idempotencia = :c\"),  # noqa: S608"
+tipo = "falso positivo"
+razon = "`_COLUMNAS` es una constante del modulo (columnas o SQL fijo). Los valores externos van como parametros enlazados (E10 §9)."
+
+[[excepcion]]
+herramientas = ["bandit", "semgrep"]
+reglas = ["B608", "avoid-sqlalchemy-text"]
+archivo = "servidor/kuntur/comprobantes/repositorio.py"
+fragmento = "text(f\"SELECT {_COLUMNAS} FROM comprobante WHERE id = ANY(:ids)\"),  # noqa: S608"
+tipo = "falso positivo"
+razon = "`_COLUMNAS` es una constante del modulo (columnas o SQL fijo). Los valores externos van como parametros enlazados (E10 §9)."
+
+[[excepcion]]
+herramientas = ["bandit", "semgrep"]
+reglas = ["B608", "avoid-sqlalchemy-text"]
+archivo = "servidor/kuntur/comprobantes/repositorio.py"
+fragmento = "f\"SELECT {_COLUMNAS} FROM comprobante WHERE compra_id = :c \"  # noqa: S608"
+tipo = "falso positivo"
+razon = "`_COLUMNAS` es una constante del modulo (columnas o SQL fijo). Los valores externos van como parametros enlazados (E10 §9)."
+
+[[excepcion]]
+herramientas = ["bandit", "semgrep"]
+reglas = ["B608", "avoid-sqlalchemy-text"]
+archivo = "servidor/kuntur/comprobantes/repositorio.py"
+fragmento = "f\"SELECT {_COLUMNAS} FROM comprobante \"  # noqa: S608"
+tipo = "falso positivo"
+razon = "`_COLUMNAS` es una constante del modulo (columnas o SQL fijo). Los valores externos van como parametros enlazados (E10 §9)."
+
+[[excepcion]]
+herramientas = ["bandit", "semgrep"]
+reglas = ["B608", "avoid-sqlalchemy-text"]
+archivo = "servidor/kuntur/cortesias/repositorio.py"
+fragmento = "text(f\"SELECT {_CORTESIA} FROM cortesia WHERE id = :id{sufijo}\"),  # noqa: S608"
+tipo = "falso positivo"
+razon = "`_CORTESIA` es una constante del modulo (columnas o SQL fijo); `sufijo` es el literal ' FOR UPDATE' o vacio, segun un booleano del codigo. Los valores externos van como parametros enlazados (E10 §9)."
+
+[[excepcion]]
+herramientas = ["bandit", "semgrep"]
+reglas = ["B608", "avoid-sqlalchemy-text"]
+archivo = "servidor/kuntur/cortesias/repositorio.py"
+fragmento = "f\"SELECT {_CORTESIA} FROM cortesia c \"  # noqa: S608"
+tipo = "falso positivo"
+razon = "`_CORTESIA` es una constante del modulo (columnas o SQL fijo). Los valores externos van como parametros enlazados (E10 §9)."
+
+[[excepcion]]
+herramientas = ["semgrep"]
+reglas = ["avoid-sqlalchemy-text"]
+archivo = "servidor/kuntur/cuentas/repositorio.py"
+fragmento = "text(_ULTIMO_CODIGO_BLOQUEADO if bloquear else _ULTIMO_CODIGO),"
+tipo = "falso positivo"
+razon = "`_ULTIMO_CODIGO` es una constante del modulo (columnas o SQL fijo); `_ULTIMO_CODIGO_BLOQUEADO` es una constante del modulo (columnas o SQL fijo). Los valores externos van como parametros enlazados (E10 §9)."
+
+[[excepcion]]
+herramientas = ["bandit", "semgrep"]
+reglas = ["B608", "avoid-sqlalchemy-text"]
+archivo = "servidor/kuntur/cuentas/repositorio.py"
+fragmento = "text(f\"UPDATE cuenta SET {asignaciones} WHERE id = :id\"),  # noqa: S608"
+tipo = "falso positivo"
+razon = "`asignaciones` usa solo columnas de una lista blanca del repositorio ({nombre, telefono_cifrado}; otra columna lanza ValueError). Los valores externos van como parametros enlazados (E10 §9)."
+
+[[excepcion]]
+herramientas = ["bandit", "semgrep"]
+reglas = ["B608", "avoid-sqlalchemy-text"]
+archivo = "servidor/kuntur/cuentas/repositorio.py"
+fragmento = "f\"SELECT {_COLUMNAS_PERSONAL} FROM cuenta c JOIN personal p ON p.cuenta_id = c.id \"  # noqa: S608"
+tipo = "falso positivo"
+razon = "`_COLUMNAS_PERSONAL` es una constante del modulo (columnas o SQL fijo). Los valores externos van como parametros enlazados (E10 §9)."
+
+[[excepcion]]
+herramientas = ["bandit", "semgrep"]
+reglas = ["B608", "avoid-sqlalchemy-text"]
+archivo = "servidor/kuntur/cuentas/repositorio.py"
+fragmento = "f\"SELECT {_COLUMNAS_PERSONAL} FROM cuenta c JOIN personal p ON p.cuenta_id = c.id \"  # noqa: S608"
+tipo = "falso positivo"
+razon = "`_COLUMNAS_PERSONAL` es una constante del modulo (columnas o SQL fijo). Los valores externos van como parametros enlazados (E10 §9)."
+
+[[excepcion]]
+herramientas = ["bandit", "semgrep"]
+reglas = ["B608", "avoid-sqlalchemy-text"]
+archivo = "servidor/kuntur/cuentas/repositorio.py"
+fragmento = "f\"SELECT {_COLUMNAS_PERSONAL} FROM cuenta c JOIN personal p ON p.cuenta_id = c.id \"  # noqa: S608"
+tipo = "falso positivo"
+razon = "`_COLUMNAS_PERSONAL` es una constante del modulo (columnas o SQL fijo). Los valores externos van como parametros enlazados (E10 §9)."
+
+[[excepcion]]
+herramientas = ["semgrep"]
+reglas = ["avoid-sqlalchemy-text"]
+archivo = "servidor/kuntur/cuentas/repositorio.py"
+fragmento = "text(_CUENTA_TITULAR_BLOQUEADA if bloquear else _CUENTA_TITULAR),"
+tipo = "falso positivo"
+razon = "`_CUENTA_TITULAR` es una constante del modulo (columnas o SQL fijo); `_CUENTA_TITULAR_BLOQUEADA` es una constante del modulo (columnas o SQL fijo). Los valores externos van como parametros enlazados (E10 §9)."
+
+[[excepcion]]
+herramientas = ["bandit", "semgrep"]
+reglas = ["B608", "avoid-sqlalchemy-text"]
+archivo = "servidor/kuntur/entradas/repositorio.py"
+fragmento = "text(f\"SELECT {_COLUMNAS} FROM entrada WHERE id = ANY(:ids) ORDER BY id\"),  # noqa: S608"
+tipo = "falso positivo"
+razon = "`_COLUMNAS` es una constante del modulo (columnas o SQL fijo). Los valores externos van como parametros enlazados (E10 §9)."
+
+[[excepcion]]
+herramientas = ["bandit", "semgrep"]
+reglas = ["B608", "avoid-sqlalchemy-text"]
+archivo = "servidor/kuntur/entradas/repositorio.py"
+fragmento = "text(f\"SELECT {_COLUMNAS} FROM entrada WHERE id = :id{sufijo}\"),  # noqa: S608"
+tipo = "falso positivo"
+razon = "`_COLUMNAS` es una constante del modulo (columnas o SQL fijo); `sufijo` es el literal ' FOR UPDATE' o vacio, segun un booleano del codigo. Los valores externos van como parametros enlazados (E10 §9)."
+
+[[excepcion]]
+herramientas = ["bandit", "semgrep"]
+reglas = ["B608", "avoid-sqlalchemy-text"]
+archivo = "servidor/kuntur/entradas/repositorio.py"
+fragmento = "f\"SELECT {_COLUMNAS} FROM entrada WHERE cuenta_id = :c{filtro} \"  # noqa: S608"
+tipo = "falso positivo"
+razon = "`_COLUMNAS` es una constante del modulo (columnas o SQL fijo); `filtro` es una condicion literal del codigo o vacia; su valor va como parametro. Los valores externos van como parametros enlazados (E10 §9)."
+
+[[excepcion]]
+herramientas = ["bandit", "semgrep"]
+reglas = ["B608", "avoid-sqlalchemy-text"]
+archivo = "servidor/kuntur/entradas/repositorio.py"
+fragmento = "f\"SELECT {_COLUMNAS} FROM entrada WHERE compra_id = :c \"  # noqa: S608"
+tipo = "falso positivo"
+razon = "`_COLUMNAS` es una constante del modulo (columnas o SQL fijo). Los valores externos van como parametros enlazados (E10 §9)."
+
+[[excepcion]]
+herramientas = ["bandit", "semgrep"]
+reglas = ["B608", "avoid-sqlalchemy-text"]
+archivo = "servidor/kuntur/entradas/repositorio.py"
+fragmento = "f\"SELECT {_COLUMNAS} FROM entrada \"  # noqa: S608"
+tipo = "falso positivo"
+razon = "`_COLUMNAS` es una constante del modulo (columnas o SQL fijo). Los valores externos van como parametros enlazados (E10 §9)."
+
+[[excepcion]]
+herramientas = ["bandit", "semgrep"]
+reglas = ["B608", "avoid-sqlalchemy-text"]
+archivo = "servidor/kuntur/fila/repositorio.py"
+fragmento = "text(f\"SELECT {_COLUMNAS} FROM preventa WHERE id = :id{sufijo}\"),  # noqa: S608"
+tipo = "falso positivo"
+razon = "`_COLUMNAS` es una constante del modulo (columnas o SQL fijo); `sufijo` es el literal ' FOR UPDATE' o vacio, segun un booleano del codigo. Los valores externos van como parametros enlazados (E10 §9)."
+
+[[excepcion]]
+herramientas = ["bandit", "semgrep"]
+reglas = ["B608", "avoid-sqlalchemy-text"]
+archivo = "servidor/kuntur/fila/repositorio.py"
+fragmento = "text(f\"SELECT {_COLUMNAS} FROM preventa ORDER BY inicia_en DESC, id\")  # noqa: S608"
+tipo = "falso positivo"
+razon = "`_COLUMNAS` es una constante del modulo (columnas o SQL fijo). Los valores externos van como parametros enlazados (E10 §9)."
+
+[[excepcion]]
+herramientas = ["bandit", "semgrep"]
+reglas = ["B608", "avoid-sqlalchemy-text"]
+archivo = "servidor/kuntur/fila/repositorio.py"
+fragmento = "f\"SELECT {_COLUMNAS} FROM preventa \"  # noqa: S608"
+tipo = "falso positivo"
+razon = "`_COLUMNAS` es una constante del modulo (columnas o SQL fijo). Los valores externos van como parametros enlazados (E10 §9)."
+
+[[excepcion]]
+herramientas = ["bandit", "semgrep"]
+reglas = ["B608", "avoid-sqlalchemy-text"]
+archivo = "servidor/kuntur/fila/repositorio.py"
+fragmento = "f\"SELECT {_COLUMNAS} FROM preventa WHERE pelicula_id = :p \"  # noqa: S608"
+tipo = "falso positivo"
+razon = "`_COLUMNAS` es una constante del modulo (columnas o SQL fijo). Los valores externos van como parametros enlazados (E10 §9)."
+
+[[excepcion]]
+herramientas = ["bandit", "semgrep"]
+reglas = ["B608", "avoid-sqlalchemy-text"]
+archivo = "servidor/kuntur/fila/repositorio.py"
+fragmento = "f\"UPDATE preventa SET {asignaciones} WHERE id = :id \"  # noqa: S608"
+tipo = "falso positivo"
+razon = "`_COLUMNAS` es una constante del modulo (columnas o SQL fijo); `asignaciones` usa solo columnas de una lista blanca del repositorio (CAMPOS_MODIFICABLES). Los valores externos van como parametros enlazados (E10 §9)."
+
+[[excepcion]]
+herramientas = ["bandit", "semgrep"]
+reglas = ["B608", "avoid-sqlalchemy-text"]
+archivo = "servidor/kuntur/fila/repositorio.py"
+fragmento = "f\"UPDATE preventa SET ritmo_admision_por_min = :r WHERE id = :id \"  # noqa: S608"
+tipo = "falso positivo"
+razon = "`_COLUMNAS` es una constante del modulo (columnas o SQL fijo). Los valores externos van como parametros enlazados (E10 §9)."
+
+[[excepcion]]
+herramientas = ["bandit", "semgrep"]
+reglas = ["B608", "avoid-sqlalchemy-text"]
+archivo = "servidor/kuntur/fila/repositorio.py"
+fragmento = "\"UPDATE preventa SET estado = :d, \"  # noqa: S608"
+tipo = "falso positivo"
+razon = "`_COLUMNAS` es una constante del modulo (columnas o SQL fijo). Los valores externos van como parametros enlazados (E10 §9)."
+
+[[excepcion]]
+herramientas = ["bandit", "semgrep"]
+reglas = ["B608", "avoid-sqlalchemy-text"]
+archivo = "servidor/kuntur/ingreso/repositorio.py"
+fragmento = "text(f\"SELECT {_DISPOSITIVO} FROM dispositivo WHERE id = :id\"),  # noqa: S608"
+tipo = "falso positivo"
+razon = "`_DISPOSITIVO` es una constante del modulo (columnas o SQL fijo). Los valores externos van como parametros enlazados (E10 §9)."
+
+[[excepcion]]
+herramientas = ["bandit", "semgrep"]
+reglas = ["B608", "avoid-sqlalchemy-text"]
+archivo = "servidor/kuntur/ingreso/repositorio.py"
+fragmento = "f\"SELECT {_DISPOSITIVO} FROM dispositivo WHERE sede_id = :s \"  # noqa: S608"
+tipo = "falso positivo"
+razon = "`_DISPOSITIVO` es una constante del modulo (columnas o SQL fijo). Los valores externos van como parametros enlazados (E10 §9)."
+
+[[excepcion]]
+herramientas = ["bandit", "semgrep"]
+reglas = ["B608", "avoid-sqlalchemy-text"]
+archivo = "servidor/kuntur/inventario/repositorio.py"
+fragmento = "text(f\"SELECT {_APARTADO} FROM apartado WHERE id = :id{sufijo}\"),  # noqa: S608"
+tipo = "falso positivo"
+razon = "`_APARTADO` es una constante del modulo (columnas o SQL fijo); `sufijo` es el literal ' FOR UPDATE' o vacio, segun un booleano del codigo. Los valores externos van como parametros enlazados (E10 §9)."
+
+[[excepcion]]
+herramientas = ["bandit", "semgrep"]
+reglas = ["B608", "avoid-sqlalchemy-text"]
+archivo = "servidor/kuntur/inventario/repositorio.py"
+fragmento = "f\"SELECT {_APARTADO} FROM apartado WHERE funcion_id = :f AND cuenta_id = :c \"  # noqa: S608"
+tipo = "falso positivo"
+razon = "`_APARTADO` es una constante del modulo (columnas o SQL fijo). Los valores externos van como parametros enlazados (E10 §9)."
+
+[[excepcion]]
+herramientas = ["bandit", "semgrep"]
+reglas = ["B608", "avoid-sqlalchemy-text"]
+archivo = "servidor/kuntur/notificaciones/repositorio.py"
+fragmento = "\"SELECT id, tipo, titulo, cuerpo, datos, leida_en, creado_en FROM notificacion \"  # noqa: S608"
+tipo = "falso positivo"
+razon = "`filtro` es una condicion literal del codigo o vacia; su valor va como parametro. Los valores externos van como parametros enlazados (E10 §9)."
+
+[[excepcion]]
+herramientas = ["bandit", "semgrep"]
+reglas = ["B608", "avoid-sqlalchemy-text"]
+archivo = "servidor/kuntur/pagos/conciliacion.py"
+fragmento = "f\"SELECT {_COLUMNAS} FROM diferencia_conciliacion \"  # noqa: S608"
+tipo = "falso positivo"
+razon = "`_COLUMNAS` es una constante del modulo (columnas o SQL fijo). Los valores externos van como parametros enlazados (E10 §9)."
+
+[[excepcion]]
+herramientas = ["bandit", "semgrep"]
+reglas = ["B608", "avoid-sqlalchemy-text"]
+archivo = "servidor/kuntur/pagos/conciliacion.py"
+fragmento = "\"UPDATE diferencia_conciliacion SET estado = 'resuelta', resolucion = :r, \"  # noqa: S608"
+tipo = "falso positivo"
+razon = "`_COLUMNAS` es una constante del modulo (columnas o SQL fijo). Los valores externos van como parametros enlazados (E10 §9)."
+
+[[excepcion]]
+herramientas = ["bandit", "semgrep"]
+reglas = ["B608", "avoid-sqlalchemy-text"]
+archivo = "servidor/kuntur/pagos/reembolsos.py"
+fragmento = "text(f\"SELECT {_COLUMNAS} FROM reembolso WHERE clave_idempotencia = :k\"),  # noqa: S608"
+tipo = "falso positivo"
+razon = "`_COLUMNAS` es una constante del modulo (columnas o SQL fijo). Los valores externos van como parametros enlazados (E10 §9)."
+
+[[excepcion]]
+herramientas = ["bandit", "semgrep"]
+reglas = ["B608", "avoid-sqlalchemy-text"]
+archivo = "servidor/kuntur/pagos/reembolsos.py"
+fragmento = "text(f\"SELECT {_COLUMNAS} FROM reembolso WHERE id = :id{bloqueo}\"),  # noqa: S608"
+tipo = "falso positivo"
+razon = "`_COLUMNAS` es una constante del modulo (columnas o SQL fijo); `bloqueo` es el literal ' FOR UPDATE' o vacio, segun un booleano del codigo. Los valores externos van como parametros enlazados (E10 §9)."
+
+[[excepcion]]
+herramientas = ["bandit", "semgrep"]
+reglas = ["B608", "avoid-sqlalchemy-text"]
+archivo = "servidor/kuntur/pagos/reembolsos.py"
+fragmento = "f\"SELECT {_COLUMNAS} FROM reembolso WHERE compra_id = :c \"  # noqa: S608"
+tipo = "falso positivo"
+razon = "`_COLUMNAS` es una constante del modulo (columnas o SQL fijo). Los valores externos van como parametros enlazados (E10 §9)."
+
+[[excepcion]]
+herramientas = ["bandit", "semgrep"]
+reglas = ["B608", "avoid-sqlalchemy-text"]
+archivo = "servidor/kuntur/pagos/reembolsos.py"
+fragmento = "f\"SELECT {_COLUMNAS} FROM reembolso WHERE estado = 'pendiente' \"  # noqa: S608"
+tipo = "falso positivo"
+razon = "`_COLUMNAS` es una constante del modulo (columnas o SQL fijo). Los valores externos van como parametros enlazados (E10 §9)."
+
+[[excepcion]]
+herramientas = ["bandit", "semgrep"]
+reglas = ["B608", "avoid-sqlalchemy-text"]
+archivo = "servidor/kuntur/pagos/reembolsos.py"
+fragmento = "f\"SELECT {_COLUMNAS} FROM reembolso WHERE estado = 'en_proceso' \"  # noqa: S608"
+tipo = "falso positivo"
+razon = "`_COLUMNAS` es una constante del modulo (columnas o SQL fijo). Los valores externos van como parametros enlazados (E10 §9)."
+
+[[excepcion]]
+herramientas = ["bandit", "semgrep"]
+reglas = ["B608", "avoid-sqlalchemy-text"]
+archivo = "servidor/kuntur/pagos/reembolsos.py"
+fragmento = "f\"SELECT {_COLUMNAS} FROM reembolso \"  # noqa: S608"
+tipo = "falso positivo"
+razon = "`_COLUMNAS` es una constante del modulo (columnas o SQL fijo). Los valores externos van como parametros enlazados (E10 §9)."
+
+[[excepcion]]
+herramientas = ["bandit", "semgrep"]
+reglas = ["B608", "avoid-sqlalchemy-text"]
+archivo = "servidor/kuntur/pagos/repositorio.py"
+fragmento = "f\"INSERT INTO intento_pago ({_COLUMNAS}) VALUES (:id, :compra_id, \"  # noqa: S608"
+tipo = "falso positivo"
+razon = "`_COLUMNAS` es una constante del modulo (columnas o SQL fijo). Los valores externos van como parametros enlazados (E10 §9)."
+
+[[excepcion]]
+herramientas = ["bandit", "semgrep"]
+reglas = ["B608", "avoid-sqlalchemy-text"]
+archivo = "servidor/kuntur/pagos/repositorio.py"
+fragmento = "text(f\"SELECT {_COLUMNAS} FROM intento_pago WHERE id = :id{bloqueo}\"),  # noqa: S608"
+tipo = "falso positivo"
+razon = "`_COLUMNAS` es una constante del modulo (columnas o SQL fijo); `bloqueo` es el literal ' FOR UPDATE' o vacio, segun un booleano del codigo. Los valores externos van como parametros enlazados (E10 §9)."
+
+[[excepcion]]
+herramientas = ["bandit", "semgrep"]
+reglas = ["B608", "avoid-sqlalchemy-text"]
+archivo = "servidor/kuntur/pagos/repositorio.py"
+fragmento = "f\"SELECT {_COLUMNAS} FROM intento_pago \"  # noqa: S608"
+tipo = "falso positivo"
+razon = "`_COLUMNAS` es una constante del modulo (columnas o SQL fijo). Los valores externos van como parametros enlazados (E10 §9)."
+
+[[excepcion]]
+herramientas = ["bandit", "semgrep"]
+reglas = ["B608", "avoid-sqlalchemy-text"]
+archivo = "servidor/kuntur/pagos/repositorio.py"
+fragmento = "f\"SELECT {_COLUMNAS} FROM intento_pago WHERE compra_id = :c \"  # noqa: S608"
+tipo = "falso positivo"
+razon = "`_COLUMNAS` es una constante del modulo (columnas o SQL fijo). Los valores externos van como parametros enlazados (E10 §9)."
+
+[[excepcion]]
+herramientas = ["bandit", "semgrep"]
+reglas = ["B608", "avoid-sqlalchemy-text"]
+archivo = "servidor/kuntur/pagos/repositorio.py"
+fragmento = "f\"SELECT {_COLUMNAS} FROM intento_pago \"  # noqa: S608"
+tipo = "falso positivo"
+razon = "`_COLUMNAS` es una constante del modulo (columnas o SQL fijo). Los valores externos van como parametros enlazados (E10 §9)."
+
+[[excepcion]]
+herramientas = ["bandit", "semgrep"]
+reglas = ["B608", "avoid-sqlalchemy-text"]
+archivo = "servidor/kuntur/precios/repositorio.py"
+fragmento = "return list(await sesion.execute(text(f\"SELECT {_TIPO} FROM tipo_entrada ORDER BY codigo\")))  # noqa: S608"
+tipo = "falso positivo"
+razon = "`_TIPO` es una constante del modulo (columnas o SQL fijo). Los valores externos van como parametros enlazados (E10 §9)."
+
+[[excepcion]]
+herramientas = ["bandit", "semgrep"]
+reglas = ["B608", "avoid-sqlalchemy-text"]
+archivo = "servidor/kuntur/precios/repositorio.py"
+fragmento = "text(f\"SELECT {_TIPO} FROM tipo_entrada WHERE codigo = :c{sufijo}\"),  # noqa: S608"
+tipo = "falso positivo"
+razon = "`_TIPO` es una constante del modulo (columnas o SQL fijo); `sufijo` es el literal ' FOR UPDATE' o vacio, segun un booleano del codigo. Los valores externos van como parametros enlazados (E10 §9)."
+
+[[excepcion]]
+herramientas = ["bandit", "semgrep"]
+reglas = ["B608", "avoid-sqlalchemy-text"]
+archivo = "servidor/kuntur/precios/repositorio.py"
+fragmento = "f\"INSERT INTO tipo_entrada ({_TIPO}) VALUES (:codigo, :abreviatura, :nombre, \"  # noqa: S608"
+tipo = "falso positivo"
+razon = "`_TIPO` es una constante del modulo (columnas o SQL fijo). Los valores externos van como parametros enlazados (E10 §9)."
+
+[[excepcion]]
+herramientas = ["bandit", "semgrep"]
+reglas = ["B608", "avoid-sqlalchemy-text"]
+archivo = "servidor/kuntur/precios/repositorio.py"
+fragmento = "text(f\"SELECT {_VERSION} FROM version_precios WHERE id = :id{sufijo}\"),  # noqa: S608"
+tipo = "falso positivo"
+razon = "`_VERSION` es una constante del modulo (columnas o SQL fijo); `sufijo` es el literal ' FOR UPDATE' o vacio, segun un booleano del codigo. Los valores externos van como parametros enlazados (E10 §9)."
+
+[[excepcion]]
+herramientas = ["bandit", "semgrep"]
+reglas = ["B608", "avoid-sqlalchemy-text"]
+archivo = "servidor/kuntur/precios/repositorio.py"
+fragmento = "text(f\"SELECT {_VERSION} FROM version_precios WHERE numero = :n\"),  # noqa: S608"
+tipo = "falso positivo"
+razon = "`_VERSION` es una constante del modulo (columnas o SQL fijo). Los valores externos van como parametros enlazados (E10 §9)."
+
+[[excepcion]]
+herramientas = ["bandit", "semgrep"]
+reglas = ["B608", "avoid-sqlalchemy-text"]
+archivo = "servidor/kuntur/precios/repositorio.py"
+fragmento = "await sesion.execute(text(f\"SELECT {_VERSION} FROM version_precios ORDER BY numero DESC\"))  # noqa: S608"
+tipo = "falso positivo"
+razon = "`_VERSION` es una constante del modulo (columnas o SQL fijo). Los valores externos van como parametros enlazados (E10 §9)."
+
+[[excepcion]]
+herramientas = ["bandit", "semgrep"]
+reglas = ["B608", "avoid-sqlalchemy-text"]
+archivo = "servidor/kuntur/pronostico/repositorio.py"
+fragmento = "f\"SELECT {_CORRIDA} FROM corrida_pronostico \"  # noqa: S608"
+tipo = "falso positivo"
+razon = "`_CORRIDA` es una constante del modulo (columnas o SQL fijo). Los valores externos van como parametros enlazados (E10 §9)."
+
+[[excepcion]]
+herramientas = ["bandit", "semgrep"]
+reglas = ["B608", "avoid-sqlalchemy-text"]
+archivo = "servidor/kuntur/pronostico/repositorio.py"
+fragmento = "f\"SELECT {_CORRIDA} FROM corrida_pronostico WHERE estado = 'pendiente' \"  # noqa: S608"
+tipo = "falso positivo"
+razon = "`_CORRIDA` es una constante del modulo (columnas o SQL fijo). Los valores externos van como parametros enlazados (E10 §9)."
+
+[[excepcion]]
+herramientas = ["bandit", "semgrep"]
+reglas = ["B608", "avoid-sqlalchemy-text"]
+archivo = "servidor/kuntur/pronostico/repositorio.py"
+fragmento = "text(f\"SELECT {_CORRIDA} FROM corrida_pronostico WHERE id = :id\"),  # noqa: S608"
+tipo = "falso positivo"
+razon = "`_CORRIDA` es una constante del modulo (columnas o SQL fijo). Los valores externos van como parametros enlazados (E10 §9)."
+
+[[excepcion]]
+herramientas = ["bandit", "semgrep"]
+reglas = ["B608", "avoid-sqlalchemy-text"]
+archivo = "servidor/kuntur/pronostico/repositorio.py"
+fragmento = "f\"SELECT {_CORRIDA} FROM corrida_pronostico \"  # noqa: S608"
+tipo = "falso positivo"
+razon = "`_CORRIDA` es una constante del modulo (columnas o SQL fijo). Los valores externos van como parametros enlazados (E10 §9)."
+
+[[excepcion]]
+herramientas = ["bandit", "semgrep"]
+reglas = ["B608", "avoid-sqlalchemy-text"]
+archivo = "servidor/kuntur/pronostico/repositorio.py"
+fragmento = "f\"SELECT {_CORRIDA} FROM corrida_pronostico \"  # noqa: S608"
+tipo = "falso positivo"
+razon = "`_CORRIDA` es una constante del modulo (columnas o SQL fijo). Los valores externos van como parametros enlazados (E10 §9)."
+
+[[excepcion]]
+herramientas = ["bandit", "semgrep"]
+reglas = ["B608", "avoid-sqlalchemy-text"]
+archivo = "servidor/kuntur/reclamos/repositorio.py"
+fragmento = "text(f\"SELECT {_COLUMNAS} FROM reclamo WHERE id = :id\"),  # noqa: S608"
+tipo = "falso positivo"
+razon = "`_COLUMNAS` es una constante del modulo (columnas o SQL fijo). Los valores externos van como parametros enlazados (E10 §9)."
+
+[[excepcion]]
+herramientas = ["bandit", "semgrep"]
+reglas = ["B608", "avoid-sqlalchemy-text"]
+archivo = "servidor/kuntur/reclamos/repositorio.py"
+fragmento = "text(f\"SELECT {_COLUMNAS} FROM reclamo WHERE numero = :n\"),  # noqa: S608"
+tipo = "falso positivo"
+razon = "`_COLUMNAS` es una constante del modulo (columnas o SQL fijo). Los valores externos van como parametros enlazados (E10 §9)."
+
+[[excepcion]]
+herramientas = ["bandit", "semgrep"]
+reglas = ["B608", "avoid-sqlalchemy-text"]
+archivo = "servidor/kuntur/reclamos/repositorio.py"
+fragmento = "f\"SELECT {_COLUMNAS} FROM reclamo WHERE cuenta_id = :c \"  # noqa: S608"
+tipo = "falso positivo"
+razon = "`_COLUMNAS` es una constante del modulo (columnas o SQL fijo). Los valores externos van como parametros enlazados (E10 §9)."
+
+[[excepcion]]
+herramientas = ["bandit", "semgrep"]
+reglas = ["B608", "avoid-sqlalchemy-text"]
+archivo = "servidor/kuntur/reclamos/repositorio.py"
+fragmento = "f\"SELECT {_COLUMNAS} FROM reclamo \"  # noqa: S608"
+tipo = "falso positivo"
+razon = "`_COLUMNAS` es una constante del modulo (columnas o SQL fijo). Los valores externos van como parametros enlazados (E10 §9)."
+
+[[excepcion]]
+herramientas = ["bandit", "semgrep"]
+reglas = ["B608", "avoid-sqlalchemy-text"]
+archivo = "servidor/kuntur/reclamos/repositorio.py"
+fragmento = "f\"SELECT {_COLUMNAS} FROM reclamo WHERE cuenta_id = :c \"  # noqa: S608"
+tipo = "falso positivo"
+razon = "`_COLUMNAS` es una constante del modulo (columnas o SQL fijo). Los valores externos van como parametros enlazados (E10 §9)."
+
+[[excepcion]]
+herramientas = ["bandit", "semgrep"]
+reglas = ["B608", "avoid-sqlalchemy-text"]
+archivo = "servidor/kuntur/reventa/repositorio.py"
+fragmento = "text(f\"SELECT {_COLUMNAS} FROM oferta_reventa WHERE id = :id{sufijo}\"),  # noqa: S608"
+tipo = "falso positivo"
+razon = "`_COLUMNAS` es una constante del modulo (columnas o SQL fijo); `sufijo` es el literal ' FOR UPDATE' o vacio, segun un booleano del codigo. Los valores externos van como parametros enlazados (E10 §9)."
+
+[[excepcion]]
+herramientas = ["bandit", "semgrep"]
+reglas = ["B608", "avoid-sqlalchemy-text"]
+archivo = "servidor/kuntur/reventa/repositorio.py"
+fragmento = "\"UPDATE oferta_reventa SET estado = :destino, motivo_cierre = :motivo, \"  # noqa: S608"
+tipo = "falso positivo"
+razon = "`condicion` es una condicion literal del codigo o vacia; sus valores van como parametros. Los valores externos van como parametros enlazados (E10 §9)."
+
+[[excepcion]]
+herramientas = ["bandit", "semgrep"]
+reglas = ["B608", "avoid-sqlalchemy-text"]
+archivo = "servidor/kuntur/reventa/repositorio.py"
+fragmento = "f\"SELECT {_COLUMNAS} FROM oferta_reventa WHERE vendedor_cuenta_id = :c \"  # noqa: S608"
+tipo = "falso positivo"
+razon = "`_COLUMNAS` es una constante del modulo (columnas o SQL fijo). Los valores externos van como parametros enlazados (E10 §9)."
+
+[[excepcion]]
+herramientas = ["bandit", "semgrep"]
+reglas = ["B608", "avoid-sqlalchemy-text"]
+archivo = "servidor/kuntur/reventa/repositorio.py"
+fragmento = "f\"SELECT {_COLUMNAS} FROM oferta_reventa WHERE funcion_id = :f \"  # noqa: S608"
+tipo = "falso positivo"
+razon = "`_COLUMNAS` es una constante del modulo (columnas o SQL fijo). Los valores externos van como parametros enlazados (E10 §9)."
+
+[[excepcion]]
+herramientas = ["semgrep"]
+reglas = ["avoid-sqlalchemy-text"]
+archivo = "servidor/kuntur/soporte_pruebas/servicio.py"
+fragmento = "await c.execute(text(f\"TRUNCATE {lista} CASCADE\"))"
+tipo = "falso positivo"
+razon = "`lista` son nombres de tabla leidos de pg_tables, entre comillas dobles; solo existe en la API de pruebas, ausente fuera de local y prueba (CS-35). Los valores externos van como parametros enlazados (E10 §9)."
+
+# --- assert (bandit B101) ---------------------------------------------------------------------
+
+[[excepcion]]
+herramienta = "bandit"
+regla = "B101"
+archivo = "servidor/kuntur/caja/servicio.py"
+fragmento = "assert usuario.sede_id is not None  # noqa: S101 (exigir_permiso con alcance de sede)"
+tipo = "falso positivo"
+razon = "`usuario.sede_id is not None` solo estrecha el tipo para mypy (exigir_permiso con alcance de sede); no decide permisos ni reglas de negocio. Ninguna imagen corre con -O ni PYTHONOPTIMIZE, y si la condicion fallara, la operacion se corta con un error y su transaccion se revierte."
+
+[[excepcion]]
+herramienta = "bandit"
+regla = "B101"
+archivo = "servidor/kuntur/compras/cancelacion.py"
+fragmento = "assert opcion is not None  # noqa: S101"
+tipo = "falso positivo"
+razon = "`opcion is not None` solo estrecha el tipo para mypy; no decide permisos ni reglas de negocio. Ninguna imagen corre con -O ni PYTHONOPTIMIZE, y si la condicion fallara, la operacion se corta con un error y su transaccion se revierte."
+
+[[excepcion]]
+herramienta = "bandit"
+regla = "B101"
+archivo = "servidor/kuntur/compras/cancelacion.py"
+fragmento = "assert funcion_destino_id is not None and asiento_ids is not None  # noqa: S101"
+tipo = "falso positivo"
+razon = "`funcion_destino_id is not None and asiento_ids is not None` solo estrecha el tipo para mypy; no decide permisos ni reglas de negocio. Ninguna imagen corre con -O ni PYTHONOPTIMIZE, y si la condicion fallara, la operacion se corta con un error y su transaccion se revierte."
+
+[[excepcion]]
+herramienta = "bandit"
+regla = "B101"
+archivo = "servidor/kuntur/compras/flujo.py"
+fragmento = "assert compra is not None and intento is not None  # noqa: S101"
+tipo = "falso positivo"
+razon = "`compra is not None and intento is not None` solo estrecha el tipo para mypy; no decide permisos ni reglas de negocio. Ninguna imagen corre con -O ni PYTHONOPTIMIZE, y si la condicion fallara, la operacion se corta con un error y su transaccion se revierte."
+
+[[excepcion]]
+herramienta = "bandit"
+regla = "B101"
+archivo = "servidor/kuntur/compras/flujo.py"
+fragmento = "assert servicio is not None  # noqa: S101"
+tipo = "falso positivo"
+razon = "`servicio is not None` solo estrecha el tipo para mypy; no decide permisos ni reglas de negocio. Ninguna imagen corre con -O ni PYTHONOPTIMIZE, y si la condicion fallara, la operacion se corta con un error y su transaccion se revierte."
+
+[[excepcion]]
+herramienta = "bandit"
+regla = "B101"
+archivo = "servidor/kuntur/compras/flujo.py"
+fragmento = "assert hallada is not None  # noqa: S101"
+tipo = "falso positivo"
+razon = "`hallada is not None` solo estrecha el tipo para mypy; no decide permisos ni reglas de negocio. Ninguna imagen corre con -O ni PYTHONOPTIMIZE, y si la condicion fallara, la operacion se corta con un error y su transaccion se revierte."
+
+[[excepcion]]
+herramienta = "bandit"
+regla = "B101"
+archivo = "servidor/kuntur/compras/manual.py"
+fragmento = "assert monto is not None  # noqa: S101 (sin entradas, monto es obligatorio)"
+tipo = "falso positivo"
+razon = "`monto is not None` solo estrecha el tipo para mypy (sin entradas, monto es obligatorio); no decide permisos ni reglas de negocio. Ninguna imagen corre con -O ni PYTHONOPTIMIZE, y si la condicion fallara, la operacion se corta con un error y su transaccion se revierte."
+
+[[excepcion]]
+herramienta = "bandit"
+regla = "B101"
+archivo = "servidor/kuntur/compras/manual.py"
+fragmento = "assert hecho is not None  # noqa: S101"
+tipo = "falso positivo"
+razon = "`hecho is not None` solo estrecha el tipo para mypy; no decide permisos ni reglas de negocio. Ninguna imagen corre con -O ni PYTHONOPTIMIZE, y si la condicion fallara, la operacion se corta con un error y su transaccion se revierte."
+
+[[excepcion]]
+herramienta = "bandit"
+regla = "B101"
+archivo = "servidor/kuntur/comprobantes/servicio.py"
+fragmento = "assert existente is not None  # noqa: S101 (el conflicto fue por esa clave)"
+tipo = "falso positivo"
+razon = "`existente is not None` solo estrecha el tipo para mypy (el conflicto fue por esa clave); no decide permisos ni reglas de negocio. Ninguna imagen corre con -O ni PYTHONOPTIMIZE, y si la condicion fallara, la operacion se corta con un error y su transaccion se revierte."
+
+[[excepcion]]
+herramienta = "bandit"
+regla = "B101"
+archivo = "servidor/kuntur/comprobantes/servicio.py"
+fragmento = "assert afectado is not None  # noqa: S101"
+tipo = "falso positivo"
+razon = "`afectado is not None` solo estrecha el tipo para mypy; no decide permisos ni reglas de negocio. Ninguna imagen corre con -O ni PYTHONOPTIMIZE, y si la condicion fallara, la operacion se corta con un error y su transaccion se revierte."
+
+[[excepcion]]
+herramienta = "bandit"
+regla = "B101"
+archivo = "servidor/kuntur/comprobantes/trabajos.py"
+fragmento = "assert afectado is not None  # noqa: S101 (FK)"
+tipo = "falso positivo"
+razon = "`afectado is not None` solo estrecha el tipo para mypy (FK); no decide permisos ni reglas de negocio. Ninguna imagen corre con -O ni PYTHONOPTIMIZE, y si la condicion fallara, la operacion se corta con un error y su transaccion se revierte."
+
+[[excepcion]]
+herramienta = "bandit"
+regla = "B101"
+archivo = "servidor/kuntur/cortesias/servicio.py"
+fragmento = "assert c is not None  # noqa: S101 (recien creada en esta transaccion)"
+tipo = "falso positivo"
+razon = "`c is not None` solo estrecha el tipo para mypy (recien creada en esta transaccion); no decide permisos ni reglas de negocio. Ninguna imagen corre con -O ni PYTHONOPTIMIZE, y si la condicion fallara, la operacion se corta con un error y su transaccion se revierte."
+
+[[excepcion]]
+herramienta = "bandit"
+regla = "B101"
+archivo = "servidor/kuntur/cuentas/acceso.py"
+fragmento = "assert isinstance(entorno, Entorno)  # noqa: S101  (lo instala principal.crear_app)"
+tipo = "falso positivo"
+razon = "`isinstance(entorno, Entorno)` solo estrecha el tipo para mypy (lo instala principal.crear_app); no decide permisos ni reglas de negocio. Ninguna imagen corre con -O ni PYTHONOPTIMIZE, y si la condicion fallara, la operacion se corta con un error y su transaccion se revierte."
+
+[[excepcion]]
+herramienta = "bandit"
+regla = "B101"
+archivo = "servidor/kuntur/cuentas/router.py"
+fragmento = "assert ingreso.sesion is not None and ingreso.cuenta_id is not None  # noqa: S101"
+tipo = "falso positivo"
+razon = "`ingreso.sesion is not None and ingreso.cuenta_id is not None` solo estrecha el tipo para mypy; no decide permisos ni reglas de negocio. Ninguna imagen corre con -O ni PYTHONOPTIMIZE, y si la condicion fallara, la operacion se corta con un error y su transaccion se revierte."
+
+[[excepcion]]
+herramienta = "bandit"
+regla = "B101"
+archivo = "servidor/kuntur/entradas/servicio.py"
+fragmento = "assert fila is not None and fila.clave_privada_cifrada is not None  # noqa: S101"
+tipo = "falso positivo"
+razon = "`fila is not None and fila.clave_privada_cifrada is not None` solo estrecha el tipo para mypy; no decide permisos ni reglas de negocio. Ninguna imagen corre con -O ni PYTHONOPTIMIZE, y si la condicion fallara, la operacion se corta con un error y su transaccion se revierte."
+
+[[excepcion]]
+herramienta = "bandit"
+regla = "B101"
+archivo = "servidor/kuntur/ingreso/servicio.py"
+fragmento = "assert d is not None  # noqa: S101  (se acaba de insertar o ya existia)"
+tipo = "falso positivo"
+razon = "`d is not None` solo estrecha el tipo para mypy (se acaba de insertar o ya existia); no decide permisos ni reglas de negocio. Ninguna imagen corre con -O ni PYTHONOPTIMIZE, y si la condicion fallara, la operacion se corta con un error y su transaccion se revierte."
+
+[[excepcion]]
+herramienta = "bandit"
+regla = "B101"
+archivo = "servidor/kuntur/ingreso/servicio.py"
+fragmento = "assert previa is not None  # noqa: S101  (por eso se revirtio)"
+tipo = "falso positivo"
+razon = "`previa is not None` solo estrecha el tipo para mypy (por eso se revirtio); no decide permisos ni reglas de negocio. Ninguna imagen corre con -O ni PYTHONOPTIMIZE, y si la condicion fallara, la operacion se corta con un error y su transaccion se revierte."
+
+[[excepcion]]
+herramienta = "bandit"
+regla = "B101"
+archivo = "servidor/kuntur/notificaciones/suscriptores.py"
+fragmento = "assert plantilla is not None  # noqa: S101"
+tipo = "falso positivo"
+razon = "`plantilla is not None` solo estrecha el tipo para mypy; no decide permisos ni reglas de negocio. Ninguna imagen corre con -O ni PYTHONOPTIMIZE, y si la condicion fallara, la operacion se corta con un error y su transaccion se revierte."
+
+[[excepcion]]
+herramienta = "bandit"
+regla = "B101"
+archivo = "servidor/kuntur/pagos/reembolsos.py"
+fragmento = "assert hecho is not None  # noqa: S101"
+tipo = "falso positivo"
+razon = "`hecho is not None` solo estrecha el tipo para mypy; no decide permisos ni reglas de negocio. Ninguna imagen corre con -O ni PYTHONOPTIMIZE, y si la condicion fallara, la operacion se corta con un error y su transaccion se revierte."
+
+[[excepcion]]
+herramienta = "bandit"
+regla = "B101"
+archivo = "servidor/kuntur/pagos/reembolsos.py"
+fragmento = "assert otro is not None  # noqa: S101"
+tipo = "falso positivo"
+razon = "`otro is not None` solo estrecha el tipo para mypy; no decide permisos ni reglas de negocio. Ninguna imagen corre con -O ni PYTHONOPTIMIZE, y si la condicion fallara, la operacion se corta con un error y su transaccion se revierte."
+
+[[excepcion]]
+herramienta = "bandit"
+regla = "B101"
+archivo = "servidor/kuntur/pagos/trabajos.py"
+fragmento = "assert r.cargo_referencia is not None  # noqa: S101 (CHECK de E06 §7)"
+tipo = "falso positivo"
+razon = "`r.cargo_referencia is not None` solo estrecha el tipo para mypy (CHECK de E06 §7); no decide permisos ni reglas de negocio. Ninguna imagen corre con -O ni PYTHONOPTIMIZE, y si la condicion fallara, la operacion se corta con un error y su transaccion se revierte."
+
+[[excepcion]]
+herramienta = "bandit"
+regla = "B101"
+archivo = "servidor/kuntur/parametros/fachada.py"
+fragmento = "assert isinstance(nuevo, int)  # noqa: S101  (motivo_invalido ya lo garantiza)"
+tipo = "falso positivo"
+razon = "`isinstance(nuevo, int)` solo estrecha el tipo para mypy (motivo_invalido ya lo garantiza); no decide permisos ni reglas de negocio. Ninguna imagen corre con -O ni PYTHONOPTIMIZE, y si la condicion fallara, la operacion se corta con un error y su transaccion se revierte."
+
+[[excepcion]]
+herramienta = "bandit"
+regla = "B101"
+archivo = "servidor/kuntur/plataforma/bd.py"
+fragmento = "assert isinstance(base, BaseDatos)  # noqa: S101  (lo instala principal.crear_app)"
+tipo = "falso positivo"
+razon = "`isinstance(base, BaseDatos)` solo estrecha el tipo para mypy (lo instala principal.crear_app); no decide permisos ni reglas de negocio. Ninguna imagen corre con -O ni PYTHONOPTIMIZE, y si la condicion fallara, la operacion se corta con un error y su transaccion se revierte."
+
+[[excepcion]]
+herramienta = "bandit"
+regla = "B101"
+archivo = "servidor/kuntur/plataforma/errores.py"
+fragmento = "assert isinstance(exc, ErrorDeNegocio)  # noqa: S101  (garantizado por el registro)"
+tipo = "falso positivo"
+razon = "`isinstance(exc, ErrorDeNegocio)` solo estrecha el tipo para mypy (garantizado por el registro); no decide permisos ni reglas de negocio. Ninguna imagen corre con -O ni PYTHONOPTIMIZE, y si la condicion fallara, la operacion se corta con un error y su transaccion se revierte."
+
+[[excepcion]]
+herramienta = "bandit"
+regla = "B101"
+archivo = "servidor/kuntur/plataforma/errores.py"
+fragmento = "assert isinstance(exc, ServicioNoDisponible)  # noqa: S101"
+tipo = "falso positivo"
+razon = "`isinstance(exc, ServicioNoDisponible)` solo estrecha el tipo para mypy; no decide permisos ni reglas de negocio. Ninguna imagen corre con -O ni PYTHONOPTIMIZE, y si la condicion fallara, la operacion se corta con un error y su transaccion se revierte."
+
+[[excepcion]]
+herramienta = "bandit"
+regla = "B101"
+archivo = "servidor/kuntur/plataforma/errores.py"
+fragmento = "assert isinstance(exc, RequestValidationError)  # noqa: S101"
+tipo = "falso positivo"
+razon = "`isinstance(exc, RequestValidationError)` solo estrecha el tipo para mypy; no decide permisos ni reglas de negocio. Ninguna imagen corre con -O ni PYTHONOPTIMIZE, y si la condicion fallara, la operacion se corta con un error y su transaccion se revierte."
+
+[[excepcion]]
+herramienta = "bandit"
+regla = "B101"
+archivo = "servidor/kuntur/plataforma/errores.py"
+fragmento = "assert isinstance(exc, StarletteHTTPException)  # noqa: S101"
+tipo = "falso positivo"
+razon = "`isinstance(exc, StarletteHTTPException)` solo estrecha el tipo para mypy; no decide permisos ni reglas de negocio. Ninguna imagen corre con -O ni PYTHONOPTIMIZE, y si la condicion fallara, la operacion se corta con un error y su transaccion se revierte."
+
+[[excepcion]]
+herramienta = "bandit"
+regla = "B101"
+archivo = "servidor/kuntur/pronostico/servicio.py"
+fragmento = "assert fila is not None  # noqa: S101 - recien insertada en esta transaccion"
+tipo = "falso positivo"
+razon = "`fila is not None` solo estrecha el tipo para mypy (recien insertada en esta transaccion); no decide permisos ni reglas de negocio. Ninguna imagen corre con -O ni PYTHONOPTIMIZE, y si la condicion fallara, la operacion se corta con un error y su transaccion se revierte."
+
+[[excepcion]]
+herramienta = "bandit"
+regla = "B101"
+archivo = "servidor/kuntur/reclamos/esquemas.py"
+fragmento = "assert texto is not None  # noqa: S101"
+tipo = "falso positivo"
+razon = "`texto is not None` solo estrecha el tipo para mypy; no decide permisos ni reglas de negocio. Ninguna imagen corre con -O ni PYTHONOPTIMIZE, y si la condicion fallara, la operacion se corta con un error y su transaccion se revierte."
+
+[[excepcion]]
+herramienta = "bandit"
+regla = "B101"
+archivo = "servidor/kuntur/reclamos/servicio.py"
+fragmento = "assert r is not None  # noqa: S101  (se acaba de actualizar en esta transaccion)"
+tipo = "falso positivo"
+razon = "`r is not None` solo estrecha el tipo para mypy (se acaba de actualizar en esta transaccion); no decide permisos ni reglas de negocio. Ninguna imagen corre con -O ni PYTHONOPTIMIZE, y si la condicion fallara, la operacion se corta con un error y su transaccion se revierte."
+
+[[excepcion]]
+herramienta = "bandit"
+regla = "B101"
+archivo = "servidor/kuntur/reventa/servicio.py"
+fragmento = "assert oferta is not None  # noqa: S101"
+tipo = "falso positivo"
+razon = "`oferta is not None` solo estrecha el tipo para mypy; no decide permisos ni reglas de negocio. Ninguna imagen corre con -O ni PYTHONOPTIMIZE, y si la condicion fallara, la operacion se corta con un error y su transaccion se revierte."
+
+[[excepcion]]
+herramienta = "bandit"
+regla = "B101"
+archivo = "servidor/kuntur/reventa/servicio.py"
+fragmento = "assert funcion is not None  # noqa: S101"
+tipo = "falso positivo"
+razon = "`funcion is not None` solo estrecha el tipo para mypy; no decide permisos ni reglas de negocio. Ninguna imagen corre con -O ni PYTHONOPTIMIZE, y si la condicion fallara, la operacion se corta con un error y su transaccion se revierte."
+
+[[excepcion]]
+herramienta = "bandit"
+regla = "B101"
+archivo = "servidor/kuntur/reventa/servicio.py"
+fragmento = "assert original is not None  # noqa: S101"
+tipo = "falso positivo"
+razon = "`original is not None` solo estrecha el tipo para mypy; no decide permisos ni reglas de negocio. Ninguna imagen corre con -O ni PYTHONOPTIMIZE, y si la condicion fallara, la operacion se corta con un error y su transaccion se revierte."
+
+[[excepcion]]
+herramienta = "bandit"
+regla = "B101"
+archivo = "servidor/kuntur/soporte_pruebas/router.py"
+fragmento = "assert self.cantidad is not None  # noqa: S101  (lo garantiza el validador)"
+tipo = "falso positivo"
+razon = "`self.cantidad is not None` solo estrecha el tipo para mypy (lo garantiza el validador); no decide permisos ni reglas de negocio. Ninguna imagen corre con -O ni PYTHONOPTIMIZE, y si la condicion fallara, la operacion se corta con un error y su transaccion se revierte."
+
+[[excepcion]]
+herramienta = "bandit"
+regla = "B101"
+archivo = "servidor/kuntur/soporte_pruebas/servicio.py"
+fragmento = "assert valor is not None  # noqa: S101  (el esquema exige uno de los dos)"
+tipo = "falso positivo"
+razon = "`valor is not None` solo estrecha el tipo para mypy (el esquema exige uno de los dos); no decide permisos ni reglas de negocio. Ninguna imagen corre con -O ni PYTHONOPTIMIZE, y si la condicion fallara, la operacion se corta con un error y su transaccion se revierte."
+
+[[excepcion]]
+herramienta = "bandit"
+regla = "B101"
+archivo = "servidor/kuntur/worker.py"
+fragmento = "assert trabajo.programacion is not None  # noqa: S101"
+tipo = "falso positivo"
+razon = "`trabajo.programacion is not None` solo estrecha el tipo para mypy; no decide permisos ni reglas de negocio. Ninguna imagen corre con -O ni PYTHONOPTIMIZE, y si la condicion fallara, la operacion se corta con un error y su transaccion se revierte."
+
+[[excepcion]]
+herramienta = "bandit"
+regla = "B101"
+archivo = "simulador/simulador/comprobantes.py"
+fragmento = "assert ganador is not None  # noqa: S101"
+tipo = "falso positivo"
+razon = "`ganador is not None` solo estrecha el tipo para mypy; no decide permisos ni reglas de negocio. Ninguna imagen corre con -O ni PYTHONOPTIMIZE, y si la condicion fallara, la operacion se corta con un error y su transaccion se revierte."
+
+[[excepcion]]
+herramienta = "bandit"
+regla = "B101"
+archivo = "simulador/simulador/pasarela.py"
+fragmento = "assert existente is not None  # noqa: S101"
+tipo = "falso positivo"
+razon = "`existente is not None` solo estrecha el tipo para mypy; no decide permisos ni reglas de negocio. Ninguna imagen corre con -O ni PYTHONOPTIMIZE, y si la condicion fallara, la operacion se corta con un error y su transaccion se revierte."
+

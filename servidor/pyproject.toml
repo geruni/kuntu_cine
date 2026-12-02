@@ -45,6 +45,10 @@ dev = [
     "kuntur[pronostico]",
     "mutmut>=3.10.0",
 ]
+seguridad = [
+    "bandit[toml]>=1.9.4",
+    "pip-audit>=2.9.0",
+]
 
 [build-system]
 requires = ["hatchling"]

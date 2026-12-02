@@ -52,6 +52,7 @@ from kuntur.plataforma.bd import BaseDatos
 from kuntur.plataforma.config import Config, obtener_config
 from kuntur.plataforma.cripto import Cifrador
 from kuntur.plataforma.fallas import PuntosDeFalla
+from kuntur.plataforma.limites import MiddlewareLimiteCuerpo
 from kuntur.plataforma.reloj import Reloj
 from kuntur.precios import fachada as precios
 from kuntur.precios.router import router as router_precios
@@ -245,11 +246,15 @@ def crear_app(config: Config | None = None) -> FastAPI:
         await bd.cerrar()
         await cliente_redis.aclose()
 
+    # T-054: el esquema y la pagina de documentacion son rutas publicas que E07 no declara (E10
+    # §1, negar por defecto); fuera de local y prueba no existen. `make openapi`, las pruebas y la
+    # web usan docs/api/openapi.json, generado con app.openapi(), que no necesita la ruta.
+    con_documentacion = config.es_entorno_de_prueba
     app = FastAPI(
         title="Kuntur Cines",
         version="0.1.0",
-        openapi_url=f"{PREFIJO_API}/openapi.json",
-        docs_url=f"{PREFIJO_API}/docs",
+        openapi_url=f"{PREFIJO_API}/openapi.json" if con_documentacion else None,
+        docs_url=f"{PREFIJO_API}/docs" if con_documentacion else None,
         redoc_url=None,
         lifespan=ciclo_de_vida,
     )
@@ -272,7 +277,9 @@ def crear_app(config: Config | None = None) -> FastAPI:
     _registrar_titular(entorno_compras, cifrador_entradas, app.state.reclamos)
 
     errores.instalar(app)
-    # El ultimo agregado es el mas externo: la traza envuelve todo, incluso al reloj.
+    # El ultimo agregado es el mas externo: la traza envuelve todo, incluso al reloj. El limite
+    # de cuerpo queda dentro de la traza para que su 422 lleve traza_id y quede registrado.
+    app.add_middleware(MiddlewareLimiteCuerpo)
     if config.es_entorno_de_prueba:
         app.add_middleware(MiddlewareReloj, reloj=reloj)
     app.add_middleware(telemetria.MiddlewareTraza)

@@ -1,0 +1,155 @@
+# Analisis de seguridad (E11 §5.2, RNF-SEG-07; T-054). En cada cambio a main y una vez por semana.
+# Cada trabajo corre el mismo objetivo del Makefile que se usa en local (`make seguridad-*`) y sube
+# su informe crudo; `umbral` los junta y falla si queda un hallazgo alto o critico sin excepcion
+# justificada en docs/evidencias/seguridad/excepciones.toml. Los informes quedan como artefacto
+# `seguridad`; se copian a docs/evidencias/seguridad/ corriendo `make seguridad` en local.
+# Sin probar en GitHub Actions: no hay `push` desde la PC del proyecto (duda 370).
+name: seguridad
+
+on:
+  push:
+    branches: [main]
+  schedule:
+    - cron: "0 7 * * 1" # lunes 07:00 UTC (02:00 en Lima)
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: seguridad-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  UV_VERSION: "0.13.8"
+  PNPM_VERSION: "11.18.0"
+  NODE_VERSION: "26"
+  GITLEAKS_VERSION: "8.30.1" # la misma que trae pacman en la PC
+
+jobs:
+  secretos:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 0 } # gitleaks revisa el historial completo (E10 §10)
+      - name: Instalar gitleaks (version fija)
+        run: |
+          curl -sSfL "https://github.com/gitleaks/gitleaks/releases/download/v${GITLEAKS_VERSION}/gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz" \
+            | sudo tar -xz -C /usr/local/bin gitleaks
+      - name: gitleaks sobre todo el historial
+        run: make seguridad-secretos
+      - uses: actions/upload-artifact@v4
+        with: { name: seguridad-secretos, path: docs/evidencias/seguridad/gitleaks.json }
+
+  sast:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+        with: { version: "${{ env.UV_VERSION }}" }
+      - run: cd servidor && uv sync --frozen --group seguridad
+      # semgrep corre en su imagen oficial con version fija (sus versiones nuevas chocan con las
+      # dependencias del servidor); bandit, en el grupo `seguridad` de servidor/pyproject.toml.
+      - name: semgrep (p/python, p/typescript, p/owasp-top-ten, p/react) y bandit
+        run: make seguridad-sast
+      - uses: actions/upload-artifact@v4
+        with:
+          name: seguridad-sast
+          path: |
+            docs/evidencias/seguridad/semgrep.json
+            docs/evidencias/seguridad/bandit.json
+
+  sca:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+        with: { version: "${{ env.UV_VERSION }}" }
+      - uses: pnpm/action-setup@v4
+        with: { version: "${{ env.PNPM_VERSION }}" }
+      - uses: actions/setup-node@v4
+        with: { node-version: "${{ env.NODE_VERSION }}", cache: pnpm, cache-dependency-path: web/pnpm-lock.yaml }
+      - run: cd servidor && uv sync --frozen --group seguridad
+      - run: cd web && pnpm install --frozen-lockfile
+      - name: pip-audit (servidor, simulador) y pnpm audit (web)
+        run: make seguridad-sca
+      - uses: actions/upload-artifact@v4
+        with:
+          name: seguridad-sca
+          path: |
+            docs/evidencias/seguridad/pip-audit-*.json
+            docs/evidencias/seguridad/pnpm-audit.json
+
+  imagenes:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - run: ./guiones/generar_llaves.sh # compose exige el .env aunque solo construya
+      - run: docker compose build api-1 worker simulador
+      - name: trivy image sobre servidor, worker y simulador
+        run: make seguridad-imagenes
+      - uses: actions/upload-artifact@v4
+        with: { name: seguridad-imagenes, path: docs/evidencias/seguridad/trivy-*.json }
+
+  dast:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+        with: { version: "${{ env.UV_VERSION }}" }
+      - uses: pnpm/action-setup@v4
+        with: { version: "${{ env.PNPM_VERSION }}" }
+      - uses: actions/setup-node@v4
+        with: { node-version: "${{ env.NODE_VERSION }}", cache: pnpm, cache-dependency-path: web/pnpm-lock.yaml }
+      # El entorno se levanta en el propio flujo (E11 §5.2), igual que en la PC.
+      - run: make preparar
+      - run: make levantar
+      - name: OWASP ZAP baseline contra https://localhost:8443
+        run: make seguridad-dast
+      - uses: actions/upload-artifact@v4
+        with:
+          name: seguridad-dast
+          path: |
+            docs/evidencias/seguridad/zap.json
+            docs/evidencias/seguridad/zap.html
+      - if: always()
+        run: make bajar
+
+  umbral:
+    needs: [secretos, sast, sca, imagenes, dast]
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+        with: { version: "${{ env.UV_VERSION }}" }
+      - uses: actions/download-artifact@v4
+        with: { pattern: seguridad-*, path: docs/evidencias/seguridad, merge-multiple: true }
+      # Falla con un hallazgo alto o critico sin excepcion, o si falta el informe de un trabajo.
+      - run: make seguridad-umbral
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: seguridad, path: docs/evidencias/seguridad/ }
+
+  # Fila `mutacion` de E11 §5.2 (V01 §7, RNF-MAN-03): solo la corrida semanal o a mano, no en cada
+  # cambio a main (tarda ~10 min). Venia de mutacion.yml (T-058); se movio aqui (duda 370).
+  mutacion:
+    if: github.event_name != 'push'
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+        with: { version: "${{ env.UV_VERSION }}" }
+      - run: cd servidor && uv sync --frozen
+      - run: make probar-mutacion
+      # El informe se sube aunque el puntaje falle: es lo que se necesita para ver que sobrevivio.
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: mutacion, path: docs/evidencias/mutacion/ }
