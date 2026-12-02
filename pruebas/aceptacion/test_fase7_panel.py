@@ -54,7 +54,8 @@ def ventas(base: Apoyo, ger: Usuario) -> SimpleNamespace:
     pronosticada = filas[0]
     pid = str(pronosticada["funcion_id"])
     (u3,) = con_pase(base, pid, prefijo="panel-pron")
-    c3 = completada(base, u3, pid, ["E-1", "E-2", "E-3"], None, "yape")
+    # El segmento E-1..E-4 completo: con 3 quedaria E-4 aislado (RN-11, duda 345 de la implementadora).
+    c3 = completada(base, u3, pid, ["E-1", "E-2", "E-3", "E-4"], None, "yape")
     # Una compra iniciada y sin pagar no es una venta.
     _u4, c4, _ = nueva(base, ("C-1",), fn=fn, prefijo="panel-ini")
     inicio_fn = esperar_estado(Usuario().get(f"/funciones/{fid}"), 200)["inicia_en"]
@@ -85,7 +86,8 @@ def test_CA_RF_GER_12_1_medios_de_pago_y_tipos_de_entrada(base: Apoyo, ger: Usua
         fila = pl.fila_con(p["por_medio_de_pago"], medio)
         assert fila, f"por_medio_de_pago no trae {medio}: {p['por_medio_de_pago']}"
         assert pl.dinero(pl.valor(fila, "total", "monto", "importe", "valor")) == monto, (fila, monto)
-    for tipo, cantidad in {"adulto": 6, "nino": 1}.items():
+    # A-1, A-2 + B-1 (adulto) + E-1..E-4: 7 adultos; B-2: 1 nino.
+    for tipo, cantidad in {"adulto": 7, "nino": 1}.items():
         fila = pl.fila_con(p["por_tipo_entrada"], tipo)
         assert fila, f"por_tipo_entrada no trae {tipo}: {p['por_tipo_entrada']}"
         assert int(pl.valor(fila, "entradas", "cantidad", "vendidas", "unidades", "valor")) == cantidad, (fila, cantidad)
@@ -116,7 +118,7 @@ def test_CA_RF_GER_12_1_pronostico_frente_a_lo_real(base: Apoyo, ger: Usuario, v
     assert valor_esp in esperado, f"{fila}: se esperaba uno de {esperado}"
     capacidad = pn.numero(f.get("capacidad") or 150)
     real = pn.numero(pl.valor(fila, "real", "vendid"))
-    assert real == 3 or abs(real - Decimal(3) / capacidad) < Decimal("0.001"), f"{fila}: 3 entradas vendidas"
+    assert real == 4 or abs(real - Decimal(4) / capacidad) < Decimal("0.001"), f"{fila}: 4 entradas vendidas"
 
 
 @pytest.mark.parametrize("correo", SIN_PANEL)

@@ -1114,3 +1114,160 @@ Hoy toda la fase 7 falla por "aún no implementado", salvo lo indicado.
 - La revisión de registros (RNF-SEG-08) pasa hoy casi en vacío: hay que repetirla cuando existan T-047 y T-048 (reclamos y borrado con datos reales).
 - Las corridas de pronóstico `lento` solo llegaron hasta su primer `404`; no se sabe cuánto tardará un entrenamiento real.
 - El lector en WebKit (duda 90) no se investigó más allá de la sonda: no se puede abrir `web/src`.
+
+## Sesión del 2026-12-02 — Fase 8 de G01 (endurecimiento y cierre, T-052 a T-060)
+
+Rama `pruebas-fase-8`. Solo se tocaron `pruebas/` y este archivo (no el cambio sin commit de `Makefile` ni `docs/entregables/`, `docs/guia-presentacion.md` y `guiones/datos_presentacion.py`). Estado del sistema: `main` en a47ad60 (fase 7 cerrada; T-052 a T-060 sin empezar). `git branch --no-merged main` solo dio `der-base-de-datos`. Antes de medir se corrió `make levantar` (`db`, `redis` y `correo` estaban detenidos; la imagen del servidor ya era la del código actual).
+
+### 0. Pendientes
+
+#### a. Fase 7 contra el código real
+
+**Aceptación** (`-m fase7`, 98 casos, con las `lento`, 3 min 10 s): primera corrida, con las correcciones de 308 y 345 ya hechas, **96 pasan, 1 se omite, 1 falla**. La que falla la causó mi propia corrección de la 345 (el panel esperaba 6 adultos y ahora son 7: `A-1, A-2, B-1` + `E-1..E-4`); corregida: **97 de 98** (la omitida es CB-68, duda 92).
+
+**E2E de la fase 7 y `fase2-asientos`, Chromium: 9 de 9.** Firefox (`fase6-gestion` + `fase7-reclamos`, 6 vueltas seguidas): 6 de 6 antes del cambio de la 359 y 4 de 4 después (Chromium y Firefox).
+
+| Duda (implementadora) | Clasificación | Qué se hizo |
+|---|---|---|
+| 308 (3 pruebas de finanzas) | **prueba mal**: `kc/finanzas.py::reembolso_de` llamaba `.json()` sobre el cuerpo ya leído por `esperar_estado` | Acepta la respuesta o el cuerpo. `test_fase7_finanzas.py`: 10 de 10 |
+| 345 (asiento aislado en la fixture del panel) | **prueba mal** (E09 §3.1, RN-11: con `E-1..E-3` queda `E-4` solo) | Compra el segmento entero `E-1..E-4`; esperados ajustados a 4 entradas y 7 adultos. `test_fase7_panel.py`: 11 de 11 |
+| 352 (prefijo `e2e-privacidad-`) | **prueba mal**: el enlace "Hola, e2e-privacidad-…: mi cuenta" coincide con `/privacidad/` (WCAG 2.5.3 obliga a dejar el nombre, E12 §5) | El enlace se busca dentro de la navegación "Secciones de mi cuenta" (nombre de la respuesta a mi 97) y el prefijo pasa a `e2e-priv-datos`. 4 de 4 |
+| 359 (reclamos en Firefox, 1 de 5) | **prueba frágil**: tras "Ver", `atender.count()` no espera; si el detalle aún no se dibujó, se saltaba "Atender" y se respondía un reclamo `registrado`, que nunca llegaba a `respondido`. Más probable en Firefox, que es más lento | Espera el detalle (botón "Atender" o campo "Respuesta") y, si atiende, espera `en_atencion` (E02 §6) en la API. No se reprodujo en 6 vueltas antes del cambio, así que la causa es una deducción |
+| 360 (conexiones SSE por página) | **prueba frágil** ante una pantalla con dos canales | `fase2-asientos.spec.ts` solo simula las conexiones cuyo `?canal=` incluye `funcion:<id>`; las demás van al servidor (`route.continue`) |
+| Respuesta a mi 97 | Leída: los nombres que se usaron coinciden con lo que suponían las pruebas | Ningún cambio, salvo el de la 352 |
+
+### 1. Qué se añadió
+
+**Aceptación (`-m fase8`, corren con `make probar-aceptacion`):**
+- `test_fase8_permisos.py` (215 casos, 4 min 20 s): CA-RF-ADM-01-1 sin escribir a mano lo esperado de cada ruta. Lee `x-kc-acceso` de cada una de las 139 operaciones de `openapi.json` y la tabla de E10 §4 (copiada en `MATRIZ`) y llama cada operación con 13 identidades (anónimo, cliente y las 11 cuentas de personal de V03 §3.5), cada una con el `sede_id` de su sede. Toda ruta que modifica recibe como cuerpo campos de tarjeta (`numero`, `cvv`): con `extra='forbid'` un rol autorizado solo puede recibir `VALIDACION`, así la matriz no cambia nada **y** a la vez prueba CA-RNF-SEG-04-2 (además tiene su propia prueba por ruta). Aparte: sede ajena con recursos reales (aforo, lectores, cancelar, bloquear y cambiar `fn_cusco` desde LOL → `SIN_PERMISO` y la función sigue igual), sede propia, gerencia en todas las sedes, pronóstico de otra sede, V01 §6 "segundo factor" (personal sin TOTP en las 120 rutas protegidas), "recursos ajenos" (compra, comprobantes, PDF, entrada, apartado y oferta de otro cliente → 404), "manipulación de precio y estado" (`precio`, `estado`, `total`, `cuenta_id`, `rol`, `resultado` en apartar, comprar, pagar y `PATCH /yo` → `VALIDACION`) y cerrar la sesión (al final, porque la cierra).
+- `test_fase8_seguridad.py`: cifrados débiles (resto de SEG-03-1), SEG-04-1 (tarjeta con CVV y titular reconocibles y Yape con celular reconocible; se busca en `pg_dump --data-only`, en los registros y en Mailpit), SEG-05-1 (dos reclamos con el mismo DNI y teléfono, `PATCH /yo {telefono}` y una boleta con DNI; ninguna columna `*_cifrado` guarda el valor en claro y dos cifrados del mismo valor difieren), SEG-06-1 (`gitleaks` si está instalado; el servidor no completa el arranque con `KC_CLAVE_DATOS` vacía o de 16 bytes, probado con `docker compose run --no-deps api-1`) y SEG-08-1 (recorrido completo con datos reconocibles; registros de `api-1`, `api-2`, `worker`, `proxy` **y** `simulador`, también cookie, código de acceso, código de seguimiento y `token_qr`). No se repiten las de fases anteriores (SEG-03-1 y 09 en `test_fase5_proxy.py`, CSP en `fase3-compra.spec.ts`, QR, avisos, CSRF, auditoría y CS-35).
+- `test_fase8_documentos.py` (34 casos): los criterios `Doc` y la evidencia de los `Manual`. Solo lee `docs/`, `.github/workflows/` e `infra/observabilidad/`. REN-05-1 (planes de Q1 a Q5: `BUFFERS`, `Execution Time` < 50 ms, índice de E06 §13), REN-08-1 (`estres.md`), V01 §4.7 (`antes-y-despues.md`), V01 §12 (una carpeta por prueba de §4), SEG-01-1 (columnas "Controles" y "Prueba" de cada `AM-xx` de A05), SEG-02-1 (lista ASVS y ZAP sin altos), SEG-07-1 (`seguridad.yml` con las siete herramientas e informes), FIA-04-1, USA-02-1 (recalcula el SUS de cada fila con la fórmula de E12 §10), recorrido manual de E12 §5, MAN-03-1, MAN-01-1 (informe por módulo y `ci.yml`), MAN-02-1, MAN-04-1, OPE-03-1 (tablero con SLO-1 a SLO-4 y presupuesto), las 7 alertas de E11 §6.5, `despliegue.yml` y la evidencia de OPE-01-1, 01-2, 02-1 y 02-2.
+- `test_fase8_observabilidad.py`: métricas de E11 §6.2, etiquetas sin identificadores, alertas cargadas, traza completa de una compra por `X-Traza-Id` (OPE-01-1) y `ErroresAltos` con `error_500` durante 7 min (OPE-01-2, `lento`). **Se omiten** sin `KC_URL_PROMETHEUS` / `KC_URL_TEMPO` (duda 111).
+- Marcador `fase8` en `pyproject.toml`.
+
+**E2E (`pruebas/e2e`):**
+- `fase8-accesibilidad.spec.ts` (10 pruebas): `@axe-core/playwright` 4.10.1 (dependencia nueva de `pnpm`, versión fija), etiquetas `wcag2a`, `wcag2aa`, `wcag21a` y `wcag21aa`; fallan solo los impactos `serious` y `critical` (CA-RNF-USA-03-1); todas las violaciones quedan adjuntas al informe. Cubre: las 5 pantallas del flujo (con un asiento elegido y con "factura" abierta), la sala de espera (preventa propia a 1/min con 3 personas delante), 11 pantallas más del cliente (cartelera, ficha, mis entradas, mis compras, notificaciones, mi cuenta, Libro de Reclamaciones, documentos legales, ingresar) y la portada y cada enlace de la navegación de taquilla, puerta y gestión para 7 cuentas del personal. CA-RNF-USA-03-2 ya estaba (teclado en `fase3-compra.spec.ts`; nombre accesible en `fase2-asientos.spec.ts`).
+- `fase8-humo-demo.spec.ts`: E11 §5.3 contra `KC_URL_DEMO` (salud con el despertar de Render, CS-35, cartelera, manifiesto, HSTS y, con `KC_DEMO_SESION`/`KC_DEMO_CSRF`, una compra completa). Se omite sin `KC_URL_DEMO`.
+
+**Carga (`pruebas/carga`, a mano; no corren con `make probar-aceptacion`):**
+- Generador: los recorridos registran `compra_id` (4.5 "0 compras perdidas"); el usuario sigue las reglas del cliente de E07 §5 en cualquier ámbito (sala previa, `estado` cada `sondeo_seg` ± 1 s, `turnos/mio` al llegar su turno, agotado, hasta 5 reintentos con espera) y escribe `turnos-NN.csv`; `--estres` (500/min + 250 cada 3 min, V01 §4.6) y `python -m generador.estres <carpeta>` (punto de quiebre, margen y CPU por contenedor por escalón).
+- `python -m generador.llegada` (4.2): reinicia `carga`, pide las sesiones, mueve la apertura si hace falta (duda 114), programa 5 000 llegadas en la sala previa y 15 000 tras abrir, muestrea la fila cada 1 s, cambia el ritmo a 300/min en el minuto 5, intercala 1 000 peticiones sin pase y evalúa REN-06-1, ESP-02-1 (ventanas de 60 s y cambio en ≤ 2 s), RN-40 (Spearman), ESP-03, ESP-04, ESP-05 y FIA-03-1 (`llegada.md`).
+- `k6/mismo_asiento.js` y `mismo_asiento.sh` (4.3, CA-RNF-FIA-01-1): 1 000 VU con barrera de hora común, 20 rondas por una butaca más 3 de la variante (3 butacas en 6 órdenes distintos), el ganador cancela a mitad del periodo, umbrales por ronda (`count==1` ganadores y `count==999` `ASIENTO_NO_DISPONIBLE`, 0 `5xx`, p99 < 1 s). El envoltorio levanta `docker-compose.carga.yml`, reinicia `base`, revisa INV-01, 03 y 11, el cuadre y que el registro de `db` no tenga "deadlock detected". Con `CAOS=1` mata `api-1` en la ronda 5 (V01 §5) y solo exige "a lo sumo un ganador".
+
+**Caos (`pruebas/caos`, fuera de `testpaths`):**
+- `test_f20_reinicio_db.py`: F20 (V01 §4.4; mi duda 32) en dos momentos, con el punto de falla `demorar:8000` que ya usa F16: después de cobrar y antes de cobrar. Exige estado final correcto, ≤ 1 cargo, cargo con entradas o con reembolso, ventas confirmadas antes del reinicio intactas, cuadre e INV-04 a 09; luego, que se pueda volver a comprar, y el cuadre final de CA-RNF-FIA-02-1.
+- `caida.py`: corre el generador de 4.1 y actúa sobre los contenedores en los minutos de V01 §4.5 (escenario `caida`) o de §5 (`db`: `restart db` en el minuto 5; `simulador-lento`: `lenta` 5 000 ms). En paralelo, la sonda sintética de CA-RNF-FIA-03-2 (`GET /salud/listo` cada 10 s). Al final: ventana de degradación tras cada acción (≤ 30 s), compras `completada` que el generador vio y no están en la base (SQL de solo lectura), invariantes, cuadre, disponibilidad de la sonda y, con el simulador lento, cuántos `PASARELA_NO_DISPONIBLE`. Al terminar (o si se corta) deja todo arrancado y el simulador sin fallas.
+- `simulacro_respaldo.py`: **no destruye nada**. `antes` guarda las compras `completada` con su hora; `despues` comprueba `salud/listo`, que existan todas las de hasta `t − 5 min`, `make invariantes` y la API, y escribe el tiempo total y la pérdida que lee `test_fase8_documentos.py`.
+
+**Guiones (`pruebas/guiones/`):** observabilidad (OPE-01-1, 01-2, 03-1), despliegue (OPE-02-1, 02-2), simulacro (FIA-04-1), prueba con 5 usuarios con la plantilla de `sus.md` (USA-02-1), accesibilidad manual (teclado, lector de pantalla, zoom) y mutación (cómo debe ser el informe de `mutmut`; la verificadora no lo ejecuta).
+
+### Criterio → prueba → estado
+
+| Tarea | Criterio | Archivo | Estado |
+|---|---|---|---|
+| T-052 | CA-RNF-OPE-01-1 | `test_fase8_observabilidad.py` (traza por Tempo) + `guiones/observabilidad.md` + evidencia en `test_fase8_documentos.py` | **pendiente** (Manual; lo automático se omite sin `KC_URL_TEMPO`, duda 111) |
+| T-052 | CA-RNF-OPE-01-2 | `test_fase8_observabilidad.py` (`lento`) + guion + evidencia | ambigua (duda 112); se omite sin `KC_URL_PROMETHEUS` |
+| T-052 | CA-RNF-OPE-03-1 | `test_fase8_documentos.py` (tablero) | escrita; falla: no existe `infra/observabilidad/` |
+| T-052 | E11 §6.2 y §6.5 (métricas, etiquetas, alertas) | `test_fase8_observabilidad.py`, `test_fase8_documentos.py` | escrita; se omite o falla hasta T-052 |
+| T-053 | CA-RNF-REN-01-1, 02-1, 03-1, 07-1 | `carga/generador` (4.1, ya de T-029) | escrita; **pendiente de ejecución** (corrida "después" con `docker-compose.carga.yml`) |
+| T-053 | CA-RNF-REN-04-1 | `test_fase4_ingreso.py`, `fase4-lector.spec.ts` (fase 4) | ya escrita |
+| T-053 | CA-RNF-REN-05-1 | `test_fase8_documentos.py` (Q1 a Q5) | ambigua (duda 107); falla: no existe `docs/evidencias/planes/` |
+| T-053 | CA-RNF-REN-06-1, CA-RNF-ESP-02-1, CA-RNF-FIA-03-1 | `carga/generador/llegada.py` (4.2) | ambigua (duda 114); **sin ejecutar** |
+| T-053 | CA-RNF-REN-08-1 | `generador --estres` + `generador.estres` + `test_fase8_documentos.py` | escrita; **sin ejecutar**; el informe falta |
+| T-053 | CA-RNF-FIA-01-1 (4.3 completa, 1 000) | `carga/k6/mismo_asiento.js`, `mismo_asiento.sh` | ambigua (duda 115); **sin ejecutar: falta k6** |
+| T-053 | CA-RNF-FIA-01-2 | `test_fase2_apartados.py` (fase 2, 200 solapadas) | ya escrita |
+| T-053 | CA-RNF-FIA-01-3 | `mismo_asiento.sh`, `caos/caida.py`, `generador.llegada` (los tres miran invariantes al final) | escrita; sin ejecutar |
+| T-053 | CA-RNF-FIA-02-1 (4.4 completa con F20 y cuadre final) | `test_fase3_fallas.py` + `caos/test_f20_reinicio_db.py` | escrita (ver "Resultado") |
+| T-053 | CA-RF-CLI-08-1 F20 | `caos/test_f20_reinicio_db.py` | escrita (ver "Resultado") |
+| T-053 | CA-RNF-FIA-03-2 (sonda sintética) | `caos/caida.py` | escrita; sin ejecutar |
+| T-053 | CA-RNF-FIA-05-1, 07-1 (4.5 y §5) | `caos/caida.py`, `mismo_asiento.sh` con `CAOS=1` | escrita; sin ejecutar |
+| T-053 | Informe "antes y después" | `test_fase8_documentos.py` | escrita; falla: falta `antes-y-despues.md` |
+| T-054 | CA-RF-ADM-01-1 | `test_fase8_permisos.py` | ambigua (dudas 102 a 104); **pasa** |
+| T-054 | CA-RNF-SEG-01-1 | `test_fase8_documentos.py` | escrita; falla por AM-29 (duda 108, es del diseño) |
+| T-054 | CA-RNF-SEG-02-1, 07-1 | `test_fase8_documentos.py` | escrita; falla: no existen `seguridad.yml` ni `docs/evidencias/seguridad/` |
+| T-054 | CA-RNF-SEG-03-1 | `test_fase5_proxy.py` (fase 5) + cifrados débiles en `test_fase8_seguridad.py` | ambigua (duda 105); **pasa** |
+| T-054 | CA-RNF-SEG-03-2 | `fase3-compra.spec.ts` (fase 3) | ya escrita |
+| T-054 | CA-RNF-SEG-04-1 | `test_fase8_seguridad.py` | ambigua (duda 106); **pasa** |
+| T-054 | CA-RNF-SEG-04-2 | `test_fase8_permisos.py` | ambigua (duda 117); **pasa** |
+| T-054 | CA-RNF-SEG-05-1 | `test_fase8_seguridad.py` | escrita; **pasa** |
+| T-054 | CA-RNF-SEG-06-1 | `test_fase8_seguridad.py` | ambigua (duda 113); el arranque **pasa**; `gitleaks` **falla** (3 hallazgos) |
+| T-054 | CA-RNF-SEG-08-1 | `test_fase8_seguridad.py` | escrita; **pasa** |
+| T-054 | CA-RNF-SEG-09-1, 09-2 | `test_fase5_proxy.py`, `test_fase6_antifraude.py` | ya escritas |
+| T-054 | V01 §6: segundo factor, recursos ajenos, manipulación | `test_fase8_permisos.py` | escrita; **pasa** |
+| T-055 | CA-RNF-OPE-02-1 | `fase8-humo-demo.spec.ts`, `guiones/despliegue.md`, evidencia | **pendiente** (no hay `demo`; duda 116) |
+| T-055 | CA-RNF-OPE-02-2 | `guiones/despliegue.md`, evidencia | **pendiente** (Manual, PC limpia) |
+| T-056 | CA-RNF-FIA-04-1 | `caos/simulacro_respaldo.py`, `guiones/simulacro-respaldo.md`, `test_fase8_documentos.py` | ambigua (duda 109); **pendiente** (faltan `respaldar.sh` y `restaurar.sh`) |
+| T-057 | CA-RNF-USA-02-1 | `guiones/usabilidad-sus.md`, `test_fase8_documentos.py` | **pendiente** (Manual: 5 personas) |
+| T-057 | CA-RNF-USA-03-1 | `fase8-accesibilidad.spec.ts` | escrita; falla (contraste, ver "Resultado") |
+| T-057 | CA-RNF-USA-03-2 | `fase3-compra.spec.ts`, `fase2-asientos.spec.ts` | ya escrita; la parte con lector de pantalla queda en `guiones/accesibilidad-manual.md` |
+| T-058 | CA-RNF-MAN-03-1 | `test_fase8_documentos.py`, `guiones/mutacion.md` | ambigua (duda 110); falla: falta el informe |
+| T-060 | CA-RNF-MAN-01-1 | `test_fase8_documentos.py` | ambigua (duda 110); `ci.yml` **pasa**; el informe por módulo falta |
+| T-060 | CA-RNF-MAN-02-1 | `test_fase8_documentos.py` | escrita; falla: `ci.yml` no tiene el trabajo `aceptacion` (E11 §5.1) |
+| T-060 | CA-RNF-MAN-04-1 | `test_fase8_documentos.py` | escrita; **pasa** (G04 tiene todos los RNF de V02) |
+| T-059 | Contrato con `KC_PASARELA=mercadopago` | — | sin criterio de caja negra (opcional; la batería de contrato es de la implementadora) |
+
+### Resultado de la ejecución (2026-12-02, con T-001 a T-051 hechas y T-052 a T-060 sin empezar)
+
+- **Aceptación de la fase 8** (`-m fase8`, 264 casos, con las `lento`, 6 min 42 s): **226 pasan, 5 se omiten, 33 fallan.**
+  - **Pasan contra el código real (226):** toda la matriz de permisos (CA-RF-ADM-01-1, 139 operaciones × 13 identidades), CA-RNF-SEG-04-2 en las 60 rutas con cuerpo, sede ajena y propia, segundo factor en las 120 rutas protegidas, recursos ajenos, manipulación de precio y estado, cifrados débiles, SEG-04-1 (tablas, registros y correos), SEG-05-1, el arranque sin `KC_CLAVE_DATOS`, SEG-08-1 (también con el `simulador`), MAN-01-1 en `ci.yml` y MAN-04-1. **No encontraron ningún error del código.**
+  - **Se omiten (5):** observabilidad, sin `KC_URL_PROMETHEUS` ni `KC_URL_TEMPO` (T-052).
+  - **Aún no implementado (33):** 32 de `test_fase8_documentos.py` porque faltan las evidencias y flujos de T-052 a T-060 (`docs/evidencias/planes/`, `seguridad/`, `respaldo/`, `mutacion/`, `cobertura/`, `observabilidad/`, `despliegue/`, `accesibilidad/`, `usabilidad/sus.md`, `carga/estres.md`, `carga/antes-y-despues.md`, las carpetas de V01 §12, `seguridad.yml`, `despliegue.yml`, `infra/observabilidad/` y el trabajo `aceptacion` de `ci.yml`), salvo SEG-01-1, que falla por AM-29 (duda 108, del diseño). Y **`gitleaks`: 3 hallazgos `generic-api-key`** en el historial (dos en archivos de pruebas y uno en un esquema de `cuentas`; vistos solo la ruta y la regla, el valor sale censurado). Seguramente falsos positivos; resolverlos (lista de permitidos o cambio) es de T-054.
+  - Correcciones mías durante la sesión (errores de mis pruebas, no del código): en la matriz, las cuentas de CUS recibían el `sede_id` de LOL (el `SIN_PERMISO` era correcto), `canal=1` sin formato válido, y "acepta campos de tarjeta" se aplicaba también a rutas sin cuerpo (duda 117); en SEG-06-1 la llave corta no era base64 válido; en SEG-08-1 leía un código ya consumido y apartaba en la fila J (silla de ruedas, `ASIENTO_RESTRINGIDO`); en SEG-01-1 la columna "Prueba" se buscaba con una expresión demasiado estrecha.
+- **E2E de la fase 8, Chromium:** `fase8-accesibilidad`: **5 pasan** (taquilla, puerta y gestión de gerencia, finanzas y TI) y **5 fallan por contraste** (`color-contrast`, impacto `serious`), que es **código aún no hecho (T-057)**: las 5 pantallas del flujo, la fila, las 11 pantallas del cliente auditadas (cartelera, ficha, mis entradas, mis compras, notificaciones, mi cuenta, Libro de Reclamaciones, los tres documentos legales e ingresar), y la portada y el aforo de gestión del supervisor y de operaciones. Ninguna otra regla seria o crítica apareció. Los nodos señalados se repiten: `.meta`, `dt`, títulos de sección, `legend`, `.boton`, enlaces activos de la navegación. Tres errores míos corregidos antes de esta cuenta: `count()` sin esperar al encabezado, "Mis compras" no está en el encabezado (se llega desde "Mis entradas") y `waitForLoadState('networkidle')`, que nunca llega en pantallas con sondeo o SSE. `fase8-humo-demo`: se omite (no hay `demo`).
+- **Caos, F20** (`uv run pytest caos`, 51 s): **4 de 4 pasan.** `db` volvió en 1,5 s y 0,7 s; las dos compras terminaron `completada` con un cargo; las ventas previas siguen; el cuadre y los invariantes están bien y se vuelve a comprar enseguida.
+- **Regresión de las fases 0 a 7** (`-m "not fase8"`, con las `lento`, 31 min 34 s): **493 pasan, 3 se omiten, 11 fallan.** Ninguna usa un archivo que cambié en esta sesión.
+  - Duda 46 (7): SIS-02-1 ×3, SIS-02-2, F09, F13 y FIA-06-1 (F09 sin forzar).
+  - Duda 85 (1): "429 desde la 21" (fue la 22).
+  - Duda 59 de la implementadora (1): USA-04-1, por el historial.
+  - Duda 28 (1): CB-29 en el límite exacto de 120 min (reloj real; intermitente).
+  - **Prueba frágil, nueva (1):** CA-RF-OPE-01-4 "20 creaciones simultáneas solapadas, un solo 201": 2 de las 20 recibieron `LIMITE_DE_PETICIONES` (límite por cuenta de 5 escrituras/s con ráfaga 10, T-043, posterior a la prueba). Duda 118. No se corrigió en esta sesión.
+  - El código está mal: 0.
+- **E2E de las fases 1 a 7, Chromium: 29 de 29.**
+- **`make invariantes`:** 17 de 17 sin filas. **`make revisar`:** pasa.
+- **Generador de carga modificado** (`--humo`): 20 de 20 recorridos `completada`, con `compra_id` y `turnos-NN.csv`; la 4.1 sigue funcionando.
+- **Sin ejecutar:** 4.1 "después", 4.2 (`generador.llegada`), 4.3 (falta **k6**; la persona prefirió no instalarlo por ahora), 4.5 y §5 (`caos.caida`), 4.6 (estrés), el simulacro de respaldo (faltan los guiones de T-056), la observabilidad (falta T-052) y el humo de `demo` (falta T-055). Ni `generador.llegada --humo` ni `caos.caida --humo` se probaron: el primero reinicia el escenario `carga` y el segundo cambia el entorno al perfil de carga y mata contenedores; quedan para la sesión de T-053. Son el código más nuevo y menos probado de esta sesión.
+
+### Cómo se corre cada parte
+
+| Qué | Comando |
+|---|---|
+| Aceptación de la fase 8 (entra en `make probar-aceptacion`) | `cd pruebas && uv run pytest aceptacion -m fase8` (sin la matriz completa ni la alerta de 7 min: `-m "fase8 and not lento"`) |
+| Observabilidad (tras T-052) | `KC_URL_PROMETHEUS=… KC_URL_TEMPO=… uv run pytest aceptacion/test_fase8_observabilidad.py` |
+| Accesibilidad | `cd pruebas/e2e && pnpm exec playwright test fase8-accesibilidad` (≈ 20 min; las violaciones menores quedan adjuntas al informe) |
+| Humo de `demo` (tras T-055) | `KC_URL_DEMO=… [KC_DEMO_SESION=… KC_DEMO_CSRF=…] pnpm exec playwright test fase8-humo-demo` |
+| F20 y cierre de 4.4 (**no** entra en `make probar-aceptacion`; reinicia `db`) | `cd pruebas && uv run pytest aceptacion/test_fase3_fallas.py && uv run pytest caos` |
+| 4.1 después (V01 §4.7) | `docker compose -f docker-compose.yml -f docker-compose.carga.yml up -d --wait`, reinicio `carga` y `cd pruebas/carga && uv run python -m generador --salida ../../docs/evidencias/carga/<fecha>-carga-sostenida-despues` |
+| 4.2 llegada masiva | `cd pruebas/carga && uv run python -m generador.llegada --salida ../../docs/evidencias/carga/<fecha>-llegada-masiva` (`--humo` primero) |
+| 4.3 mismo asiento (necesita k6: `sudo pacman -S k6`) | `pruebas/carga/mismo_asiento.sh docs/evidencias/carga/<fecha>-mismo-asiento`; con `CAOS=1`, la de V01 §5 |
+| 4.5 y V01 §5 | `cd pruebas && uv run python -m caos.caida {caida|db|simulador-lento} --salida ../docs/evidencias/carga/<fecha>-<escenario>` (`--humo` primero) |
+| 4.6 estrés | `cd pruebas/carga && uv run python -m generador --estres --salida …-estres && uv run python -m generador.estres …-estres`; la variante con `fila_max_activos` alto: cambiar el parámetro con `PUT /admin/parametros/fila_max_activos` antes y devolverlo después |
+| Simulacro de respaldo (tras T-056; destruye el volumen a mano) | `pruebas/guiones/simulacro-respaldo.md` |
+| Guiones manuales | `pruebas/guiones/README.md` |
+
+Orden sugerido para T-053 (una sola cosa a la vez; cada una deja el sistema bajo carga): 4.3 → 4.1 después → 4.2 → 4.5 → §5 (`db`, `simulador-lento`, `CAOS=1` de 4.3) → 4.6. Después de cada una: `make invariantes` y el cuadre (los guiones ya los registran).
+
+### Dudas nuevas
+
+102. **Matriz de permisos, rutas `sesion`.** E10 §4 no dice qué recibe el personal en las rutas de acceso `sesion` (mapa, apartar, compras, eventos…): la prueba solo exige que no responda `NO_AUTENTICADO` ni `MFA_REQUERIDO`. Para `cliente`, que el personal reciba `SIN_PERMISO` (así responde hoy).
+103. **Alcance `sede` con un recurso que no existe.** Un rol con alcance de sede y un id inventado en la ruta puede recibir `SIN_PERMISO` o `NO_ENCONTRADO` (no hay sede con qué comparar): se aceptan los dos. Además, `GET /eventos?canal=1` responde `422 VALIDACION` **antes** que `401 NO_AUTENTICADO` a un anónimo (la validación de la consulta va antes que la sesión). Con un canal bien formado responde 401; la prueba usa uno bien formado. No lo clasifico como error del código, pero muestra el esquema a quien no inició sesión.
+104. **Segundo factor frente a permiso.** V01 §6 dice "personal sin TOTP en cualquier ruta protegida → `MFA_REQUERIDO`"; E10 §3 comprueba el permiso (paso 1) antes que el segundo factor (paso 3). En las rutas de un permiso que el rol no tiene se acepta `SIN_PERMISO` o `MFA_REQUERIDO`. Hoy el código responde `MFA_REQUERIDO` en todas: cumple las dos lecturas.
+105. **"Sin cifrados débiles" (V01 §6, SEG-03-1).** No se define. OpenSSL 4 ya no puede ofrecer RC4, 3DES, NULL ni EXPORT; se prueban intercambio RSA sin secreto hacia adelante (`kRSA`) y CBC con SHA-1, y el proxy rechaza los dos. Si el curso exige `testssl.sh` o `sslyze`, hay que instalarlos.
+106. **SEG-04-1 y el simulador.** "Ningún registro contiene el número de tarjeta": se revisan `api`, `worker`, `proxy` y `db`, no el `simulador`, que hace de pasarela (es quien recibe la tarjeta). SEG-08-1, en cambio, nombra al `simulador` y se revisa. El CVV y el código de Yape son números cortos: se buscan junto a su nombre (`cvv`, `codigo`), no sueltos.
+107. **Evidencias de T-053.** No se fijan: el nombre de los archivos de `docs/evidencias/planes/` (se busca `q1` … `q5` en el nombre), cómo consta que se usó el escenario `carga` (se busca "carga" en el texto o el nombre) ni el sufijo de cada carpeta de V01 §12 (se esperan `carga-sostenida`, `llegada-masiva`, `mismo-asiento`, `caida` y `estres`).
+108. **A05, AM-29** ("el servidor guarda su propia hora…"): su columna "Prueba" dice solo "Riesgo residual (§5)". CA-RNF-SEG-01-1 pide que **cada** amenaza tenga una prueba. Es del diseño, no del código: o se agrega una prueba o el criterio admite riesgos aceptados.
+109. **Simulacro (FIA-04-1).** El formato del registro no está fijado; la prueba lee "Tiempo total: N min" y "Pérdida: N min", que es lo que escribe `caos/simulacro_respaldo.py`.
+110. **Informes de mutación y de cobertura.** No se fija su formato ni (cobertura) su carpeta: se usan `docs/evidencias/mutacion/` y `docs/evidencias/cobertura/`. Además, V01 §2 mide la cobertura "sobre unitarias + integración", pero `ci.yml` (y E11 §5.1) solo la mide en `unitarias`: discrepancia del diseño.
+111. **Perfil `obs`.** E11 no fija qué servidor de métricas y de trazas usa ni sus puertos. Las pruebas leen `KC_URL_PROMETHEUS` y `KC_URL_TEMPO` (API estándar de Prometheus y Tempo) y se omiten sin ellas (amplía la 26).
+112. **CA-RNF-OPE-01-2.** "Con el simulador provocando `500`" no produce `5xx` del sistema: E09 §5.4 reintenta y responde `202` o `503`. La prueba lo detecta y queda `xfail` si el sistema no da ningún 5xx. Pido decir cómo se provocan los 5xx (por ejemplo, un punto de falla).
+113. **"El servidor no arranca sin `KC_CLAVE_DATOS`".** Con la llave vacía o inválida la aplicación no carga (`ValidationError` que nombra `clave_datos`), pero el proceso de `uvicorn` sigue vivo (salida 124 al cortarlo a los 40 s). La prueba lo acepta como "no arranca" (nunca llega a `Application startup complete`); E10 §10 dice "el arranque falla", que también puede leerse como "el proceso termina con error".
+114. **Llegada masiva (4.2).** (a) "20 000 llegan en 60 s (40 % en los primeros 10 s). 5 000 llegan antes de la apertura": se interpreta 5 000 en la sala previa y 15 000 tras abrir, con 8 000 (40 % de 20 000) en los primeros 10 s. (b) Pedir 20 000 sesiones puede tardar más que los 2 min que faltan para abrir (V03 §3.7); el generador mueve la apertura con `PATCH /admin/preventas/{id}` como gerente. (c) "El ordinal crece con el instante de llegada" se mide con Spearman ≥ 0,99 (llegadas casi simultáneas pueden invertirse).
+115. **4.3 y las filas.** "Una fila distinta en cada repetición" con 20 repeticiones no cabe en la sala regular de `fn_normal` (10 filas). Las rondas 0 a 9 usan el asiento 1 de A a J y las 10 a 19 el asiento 12 (primero del tercer segmento) de las mismas filas, que vuelven a estar vacías porque el ganador cancela.
+116. **Humo en `demo`.** E11 §5.3 pide "una compra completa" en `demo`, donde no hay API de apoyo ni Mailpit: no hay forma automática de iniciar sesión (código por correo real). La prueba usa una cookie de una cuenta ya creada (`KC_DEMO_SESION`, `KC_DEMO_CSRF`); sin ella omite la compra. Pido decidir cómo se entra en `despliegue.yml` (una cuenta de prueba con llave de acceso virtual, un secreto, …).
+117. **CA-RNF-SEG-04-2 en rutas sin cuerpo.** Las rutas que `openapi.json` declara sin cuerpo (por ejemplo `POST /filas/{ambito}/turnos`) ignoran lo que se mande y responden 200. Se toma "ninguna ruta acepta campos de tarjeta" como "ninguna ruta **con cuerpo**". Si se quiere que también esas rechacen un cuerpo, es un cambio del código.
+118. **CA-RF-OPE-01-4 frente al límite por cuenta (E09 §13).** El criterio pide 20 creaciones **simultáneas** de una misma cuenta de operaciones; desde T-043 toda cuenta tiene 5 escrituras/s con ráfaga 10, así que algunas reciben `LIMITE_DE_PETICIONES` antes de llegar a la regla de solapamiento. La prueba (de la fase 1) debería exigir "a lo sumo un `201` y ninguna otra creación aceptada", o repartir las 20 entre varias cuentas de operaciones de LOL (la semilla tiene una sola). Pido decidir cuál; no la cambié todavía.
+
+**Lo que quedó sin escribir o sin probar:**
+- Ninguna prueba de carga, caos bajo carga, simulacro, observabilidad ni `demo` se ejecutó: dependen de T-052 a T-056 o de k6. Pueden salir errores de las propias pruebas cuando se corran, sobre todo en `generador.llegada`, `caos.caida` y el guion de k6.
+- `fase8-accesibilidad` solo se corrió en Chromium; Firefox y WebKit quedan para T-057.
+- La prueba con 5 usuarios, el recorrido con lector de pantalla, la traza en Grafana, el despliegue y la PC limpia son manuales: hay guion y comprobación de la evidencia, nada más.
+- CA-RNF-MAN-03-1: no se ejecutó `mutmut` (lo hace la implementadora); solo se comprueba el informe.

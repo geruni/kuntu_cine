@@ -24,6 +24,7 @@ markers = [
     "fase5: criterios de la fase 5 de G01 (fila, preventa, proxy)",
     "fase6: criterios de la fase 6 de G01 (reventa, cancelaciones, cortesias, antifraude)",
     "fase7: criterios de la fase 7 de G01 (finanzas, auditoria, reclamos, privacidad, pronostico, panel)",
+    "fase8: criterios de la fase 8 de G01 (endurecimiento: seguridad, documentos, observabilidad, accesibilidad)",
     "lento: usa el reloj real (TOTP) o muchas peticiones",
     "demo: necesita un entorno levantado con KC_ENTORNO=demo",
 ]

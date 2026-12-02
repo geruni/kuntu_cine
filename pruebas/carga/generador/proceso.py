@@ -35,6 +35,7 @@ async def _principal(
     escala: float,
     tiempo_max_recorrido: float,
     fila: bool,
+    opciones: dict[str, Any] | None = None,
 ) -> None:
     random.seed(1000 + proceso)
     reg = Registro(carpeta, proceso)
@@ -54,7 +55,7 @@ async def _principal(
         espera = t0 + desfase - time.time()
         if espera > 0:
             await asyncio.sleep(espera)
-        u = Usuario(numero, sesion, reg, estado, tls, escala)
+        u = Usuario(numero, sesion, reg, estado, tls, escala, **(opciones or {}))
         tareas.append(asyncio.create_task(uno(u, time.time(), fase)))
     if tareas:
         await asyncio.gather(*tareas, return_exceptions=True)
@@ -71,8 +72,9 @@ def ejecutar(
     escala: float,
     tiempo_max_recorrido: float,
     fila: bool,
+    opciones: dict[str, Any] | None = None,
 ) -> None:
-    """Punto de entrada del proceso hijo."""
+    """Punto de entrada del proceso hijo. `opciones` va a cada `Usuario` (4.2: ambito y funciones)."""
     import uvloop
 
-    uvloop.run(_principal(proceso, llegadas, t0, Path(carpeta), escala, tiempo_max_recorrido, fila))
+    uvloop.run(_principal(proceso, llegadas, t0, Path(carpeta), escala, tiempo_max_recorrido, fila, opciones))

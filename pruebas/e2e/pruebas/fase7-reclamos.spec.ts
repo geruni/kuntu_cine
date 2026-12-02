@@ -111,9 +111,14 @@ test('T-051 un cliente presenta un reclamo y lo ve respondido por el supervisor 
   await expect(fila).toBeVisible({ timeout: 15_000 });
   await fila.getByRole('button', { name: /atender|ver|abrir/i }).or(fila.getByRole('link', { name: /atender|ver|abrir|LR-/i })).first().click();
   const atender = ps.getByRole('button', { name: /atender|en atenci[oó]n/i });
-  if (await atender.count()) await atender.first().click();
-  await expect.poll(async () => (await request.get(`${API}/reclamos/${numero}?codigo_seguimiento=${encodeURIComponent(codigo!)}`)
-    .then((r) => r.json())).estado, { timeout: 15_000 }).toMatch(/en_atencion|registrado/);
+  // Esperar al detalle antes de decidir: `count()` no espera, y con el detalle aun sin dibujar
+  // se saltaba "Atender" y se respondia un reclamo `registrado` (duda 359, sobre todo en Firefox).
+  await expect(atender.or(ps.getByLabel(/respuesta/i)).first()).toBeVisible({ timeout: 15_000 });
+  if (await atender.count()) {
+    await atender.first().click();
+    await expect.poll(async () => (await request.get(`${API}/reclamos/${numero}?codigo_seguimiento=${encodeURIComponent(codigo!)}`)
+      .then((r) => r.json())).estado, { timeout: 15_000 }).toBe('en_atencion');
+  }
   await ps.getByLabel(/respuesta/i).fill(RESPUESTA);
   await ps.getByRole('button', { name: /enviar|responder/i }).last().click();
   await expect.poll(async () => (await request.get(`${API}/reclamos/${numero}?codigo_seguimiento=${encodeURIComponent(codigo!)}`)
