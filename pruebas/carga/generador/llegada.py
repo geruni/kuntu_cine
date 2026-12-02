@@ -32,6 +32,7 @@ import multiprocessing as mp
 import random
 import threading
 import time
+import uuid
 from datetime import datetime
 from pathlib import Path
 from typing import Any
@@ -205,7 +206,7 @@ async def _monitores(datos: dict[str, Any], abre: float, carpeta: Path, a: argpa
                         ruta, (st, r) = "GET mapa", await c.pedir("GET", f"{config.API}/funciones/{fid}/mapa")
                     else:
                         ruta, (st, r) = "POST apartados", await c.pedir(
-                            "POST", f"{config.API}/apartados", json={"funcion_id": fid, "asiento_ids": []})
+                            "POST", f"{config.API}/apartados", json={"funcion_id": fid, "asiento_ids": [str(uuid.uuid4())]})
                     w.writerow([f"{time.time():.3f}", ruta, st, (r or {}).get("codigo") if isinstance(r, dict) else ""])
                     await asyncio.sleep(600 / max(a.sin_pase, 1))
 
