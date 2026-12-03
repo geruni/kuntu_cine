@@ -48,7 +48,7 @@ from kuntur.pagos.router import router as router_pagos
 from kuntur.parametros.router import router as router_parametros
 from kuntur.plataforma import errores, metricas, registros, salud, telemetria, vivo
 from kuntur.plataforma import redis as kc_redis
-from kuntur.plataforma.bd import BaseDatos
+from kuntur.plataforma.bd import BaseDatos, grupo_por_proceso
 from kuntur.plataforma.config import Config, obtener_config
 from kuntur.plataforma.cripto import Cifrador
 from kuntur.plataforma.descarte import MiddlewareDescarte
@@ -137,7 +137,8 @@ def crear_app(config: Config | None = None) -> FastAPI:
     telemetria.configurar(config.otel_endpoint, servicio="kuntur-api", proceso="api")
 
     # Crear el motor y el cliente no abre conexiones: eso ocurre en la primera consulta.
-    bd = BaseDatos(config.bd_url.get_secret_value())
+    tamano, desborde = grupo_por_proceso(config.procesos_api)
+    bd = BaseDatos(config.bd_url.get_secret_value(), tamano=tamano, desborde=desborde)
     cliente_redis = kc_redis.crear_cliente(config.redis_url)
     reloj = Reloj(con_desfase=config.es_entorno_de_prueba, lector=cliente_redis)
     fallas = PuntosDeFalla(

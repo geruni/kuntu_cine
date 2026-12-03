@@ -70,6 +70,11 @@ class Config(BaseSettings):
     postgres_usuario: str = Field("kuntur", validation_alias="POSTGRES_USER")
     postgres_clave: SecretStr | None = Field(None, validation_alias="POSTGRES_PASSWORD")
 
+    # Procesos Uvicorn de esta replica de la API. No es KC_*: es la variable que el propio Uvicorn
+    # lee para ``--workers`` (servidor/arrancar.sh). La API la usa para repartirse las conexiones
+    # de la base entre sus procesos (``bd.grupo_por_proceso``, T-053).
+    procesos_api: int = Field(2, ge=1, validation_alias="WEB_CONCURRENCY")
+
     @field_validator("clave_datos", "clave_indice", "clave_sesion")
     @classmethod
     def _llave_de_32_bytes(cls, valor: SecretStr, info: ValidationInfo) -> SecretStr:
