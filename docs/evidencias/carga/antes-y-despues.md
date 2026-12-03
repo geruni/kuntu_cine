@@ -15,7 +15,7 @@ sumar procesos (experimento abajo).
 
 ## Las dos configuraciones
 
-| | Antes (T-029, 2026-11-15, `87d4a8e`) | Después (T-053, `bf86007`) |
+| | Antes (T-029, 2026-11-15, `87d4a8e`) | Después (T-053, `5ef6c48`) |
 |---|---|---|
 | Réplicas de `api` | 1 (2 procesos uvicorn) | 2 × 2 procesos (`docker-compose.carga.yml`) |
 | Micro-caché del `proxy` | No existía | Sí (E11 §2.2), solo rutas `public` (`97d9cd9`) |
@@ -169,7 +169,7 @@ cacheado por versión) que no son de esta tarea.
 | Por OTLP solo salen registros `WARNING` o más | `fce7c89` | ≈ −5 % de CPU por petición con `obs` encendido |
 | Las rutas privadas saltan la micro-caché | `97d9cd9` | `proxy_cache_lock` serializaba entre usuarios `turnos/mio`, el mapa y `/yo/entradas`: `turnos/mio` 178/s → 738/s a igual CPU. En 4.2 esto **empeoró** los errores visibles (2 632 → 4 809), porque el candado frenaba sin querer la avalancha (ver `2026-12-03-llegada-masiva-2-sin-candado/analisis.md`) |
 | `/apartados*` se muestrea al 10 %, no al 100 % (duda 394) | `aa25f53` | Con `obs`, la CPU de un apartado perdedor era 8,6 ms (4,8 sin `obs`) por los ≈ 12 tramos de cada petición; ahora solo el 10 % los lleva. En la 4.1 con `obs` no se volvió a medir sin el cambio |
-| La API descarta con `503` lo que sobra (dudas 400) | `7f4ec0a`, `cf816db`, `bf86007` | 4.2 con 2 procesos: errores visibles 5 629 → 1 461, `no live upstreams` 76 441 → 30 454, tiempos agotados 11 752 → 5 586. El tope por cantidad solo (600 en curso) casi no actuó: la cola está antes de la app; el que sirve es el de espera (> 5 s desde que nginx la envió, `X-KC-Enviada`). En la 4.1 no actúa (0 `503`) |
+| La API descarta con `503` lo que sobra (dudas 400) | `7f4ec0a`, `2535d94`, `5ef6c48` | 4.2 con 2 procesos: errores visibles 5 629 → 1 461, `no live upstreams` 76 441 → 30 454, tiempos agotados 11 752 → 5 586. El tope por cantidad solo (600 en curso) casi no actuó: la cola está antes de la app; el que sirve es el de espera (> 5 s desde que nginx la envió, `X-KC-Enviada`). En la 4.1 no actúa (0 `503`) |
 | Procesos por `WEB_CONCURRENCY` y conexiones repartidas (experimento de las dudas 393 y 401) | `8eb81c8` | Ver abajo y `experimento-procesos.md`. Se queda en 2 |
 
 ## Costo del perfil `obs`

@@ -18,7 +18,7 @@ No se rediseña la ruta del turno.
 - PC de 12 hilos y 11 GB, **no dedicada** (escritorio y navegador abiertos). k6 (4.3) y el
   generador (4.2) corren en la misma PC y compiten por la CPU con el sistema.
 - Código: el de la rama con el muestreo al 10 % de `/apartados*` (`aa25f53`) y el descarte de carga
-  (`7f4ec0a`, tope 600 desde `cf816db`; descarte por espera desde `bf86007`, solo en la 4.2: en la
+  (`7f4ec0a`, tope 600 desde `2535d94`; descarte por espera desde `5ef6c48`, solo en la 4.2: en la
   4.3 ninguna petición espera 5 s). `obs` apagado.
 
 ## 4.3, mismo asiento (1 000 usuarios virtuales, 20 rondas + 3 de la variante)
@@ -41,11 +41,11 @@ de procesos el p99 baja solo ≈ 13 %, porque en la ráfaga la máquina ya no ti
 Los `5xx` de `9-procesos-2-b` y `10-procesos-2-c` fueron `503` del descarte con su primer tope (300
 en curso por proceso): los procesos de una réplica comparten el socket y el reparto entre ellos no es
 parejo. En `10-…-2-c` se confirmó en `estados.txt` (69 `503`, todos en `api-1`); en `9-…-2-b` los
-registros se perdieron al recrear los contenedores. Con el tope en 600 (`cf816db`): 0.
+registros se perdieron al recrear los contenedores. Con el tope en 600 (`2535d94`): 0.
 
 ## 4.2, llegada masiva (20 000 usuarios)
 
-Todas con el descarte por espera (`bf86007`), salvo la primera, que muestra por qué hizo falta.
+Todas con el descarte por espera (`5ef6c48`), salvo la primera, que muestra por qué hizo falta.
 
 | Procesos por réplica | Carpeta (`2026-12-03-llegada-masiva-…`) | Errores visibles (meta 0) | Sin `5xx` (meta 99,9 %) | `503` del descarte | `no live upstreams` | Tiempos agotados | RN-40 ρ | ESP-02 | Máquina (p95) | Generador (máx. por proceso) |
 |---|---|---|---|---|---|---|---|---|---|---|
@@ -76,3 +76,9 @@ se cumplen en esta PC con ninguna de las tres configuraciones. Medido: el costo 
 (≈ 5 ms un apartado perdedor o un turno, A04 suponía 1 a 3 ms) y que el generador y k6 compiten
 por la misma CPU. Para T-055: en una máquina con más núcleos libres (o sin el generador), probar 3
 procesos por réplica es lo primero que mejoraría ambos números.
+
+**Nota sobre los commits de `configuracion.txt`.** Las carpetas de esta sesión anotan los commits
+tal como estaban al correr. Después se reescribieron los commits de la sesión C para sacar un
+archivo ajeno a la tarea que había entrado por error (`guiones/datos_presentacion.py`); el código
+de cada commit es el mismo, pero cambiaron los hashes desde `1529990`: `1529990` → `8662370`,
+`54a8b13` → `eb300a1`, `cf816db` → `2535d94` y `bf86007` → `5ef6c48`.
