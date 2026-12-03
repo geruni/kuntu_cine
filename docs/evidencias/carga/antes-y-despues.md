@@ -209,8 +209,8 @@ queda debajo (el generador ocupa ≈ 4 núcleos al 87–98 %). Ninguna cumple la
 |---|---|---|
 | 4.3 mismo asiento | 1 ganador por ronda, 0 `5xx`, 0 interbloqueos; **p99 2,07–2,09 s** con la configuración elegida (meta < 1 s) | `2026-12-0x-mismo-asiento-*`, `experimento-procesos.md` |
 | 4.2 llegada masiva | **No cumple**: 1 461 errores visibles (meta 0), 98,56 % sin `5xx` (meta 99,9 %), RN-40 ρ 0,57; cumple ESP-02 y ESP-03; generador sobre 80 % | `2026-12-03-llegada-masiva-*` |
-| 4.5 caída y V01 §5 | Ver `avance/implementadora.md` (T-053, sesión C) | `2026-12-03-caida*`, `…-db`, `…-simulador-lento`, `…-mismo-asiento-caos` |
-| 4.6 estrés | `estres.md` | `2026-12-03-estres*` |
+| 4.5 caída y V01 §5 | **0 compras `completada` perdidas**, invariantes y cuadre correctos en todas; F20 4 de 4; cortacircuitos cerrado y 0 apartados vencidos con el simulador lento. **No cumplen**: ventana tras `kill api-2` 145 s (`api-1` sola no lleva la carga y vuelve la cascada), sonda 95,7–95,9 % (meta 99,5 %), y la 4.3 con `CAOS=1` (ganadores sucesivos, no simultáneos; invariantes sin filas). Las ventanas de `kill worker`, `restart db` y `simulador-lento` miden errores de fondo de la saturación (ver avance) | `2026-12-03-caida*`, `…-mismo-asiento-12-caos` |
+| 4.6 estrés | Quiebre en 750 llegadas/min (fila normal) y 1 000 (variante); capacidad sostenida ≈ 480 compras/min y 378 peticiones/s; margen × 0,97; primer componente saturado: `api` | `estres.md`, `2026-12-03-estres-*` |
 
 ## Cómo repetir
 
