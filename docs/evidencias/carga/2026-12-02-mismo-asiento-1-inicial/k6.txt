@@ -1,0 +1,599 @@
+
+         /\      Grafana   /‾‾/  
+    /\  /  \     |\  __   /  /   
+   /  \/    \    | |/ /  /   ‾‾\ 
+  /          \   |   (  |  (‾)  |
+ / __________ \  |_|\_\  \_____/ 
+
+
+     execution: local
+        script: /tmp/kc/guion/mismo_asiento.js
+        output: -
+
+     scenarios: (100.00%) 1 scenario, 1000 max VUs, 6m34s max duration (incl. graceful stop):
+              * mismo_asiento: 23 iterations for each of 1000 VUs (maxDuration: 6m4s, gracefulStop: 30s)
+
+
+running (0m00.9s), 1000/1000 VUs, 0 complete and 0 interrupted iterations
+mismo_asiento   [   0% ] 1000 VUs  0m00.6s/6m4s  00000/23000 iters, 23 per VU
+
+running (0m01.9s), 1000/1000 VUs, 0 complete and 0 interrupted iterations
+mismo_asiento   [   0% ] 1000 VUs  0m01.6s/6m4s  00000/23000 iters, 23 per VU
+
+running (0m02.9s), 1000/1000 VUs, 0 complete and 0 interrupted iterations
+mismo_asiento   [   0% ] 1000 VUs  0m02.6s/6m4s  00000/23000 iters, 23 per VU
+
+running (0m03.9s), 1000/1000 VUs, 0 complete and 0 interrupted iterations
+mismo_asiento   [   0% ] 1000 VUs  0m03.6s/6m4s  00000/23000 iters, 23 per VU
+
+running (0m04.9s), 1000/1000 VUs, 0 complete and 0 interrupted iterations
+mismo_asiento   [   0% ] 1000 VUs  0m04.6s/6m4s  00000/23000 iters, 23 per VU
+
+running (0m05.9s), 1000/1000 VUs, 0 complete and 0 interrupted iterations
+mismo_asiento   [   0% ] 1000 VUs  0m05.6s/6m4s  00000/23000 iters, 23 per VU
+
+running (0m06.9s), 1000/1000 VUs, 0 complete and 0 interrupted iterations
+mismo_asiento   [   0% ] 1000 VUs  0m06.6s/6m4s  00000/23000 iters, 23 per VU
+
+running (0m07.9s), 1000/1000 VUs, 0 complete and 0 interrupted iterations
+mismo_asiento   [   0% ] 1000 VUs  0m07.6s/6m4s  00000/23000 iters, 23 per VU
+
+running (0m08.9s), 1000/1000 VUs, 0 complete and 0 interrupted iterations
+mismo_asiento   [   0% ] 1000 VUs  0m08.6s/6m4s  00000/23000 iters, 23 per VU
+
+running (0m09.9s), 1000/1000 VUs, 0 complete and 0 interrupted iterations
+mismo_asiento   [   0% ] 1000 VUs  0m09.6s/6m4s  00000/23000 iters, 23 per VU
+
+running (0m10.9s), 1000/1000 VUs, 0 complete and 0 interrupted iterations
+mismo_asiento   [   0% ] 1000 VUs  0m10.6s/6m4s  00000/23000 iters, 23 per VU
+
+running (0m11.9s), 1000/1000 VUs, 0 complete and 0 interrupted iterations
+mismo_asiento   [   0% ] 1000 VUs  0m11.6s/6m4s  00000/23000 iters, 23 per VU
+
+running (0m12.9s), 1000/1000 VUs, 0 complete and 0 interrupted iterations
+mismo_asiento   [   0% ] 1000 VUs  0m12.6s/6m4s  00000/23000 iters, 23 per VU
+
+running (0m13.9s), 1000/1000 VUs, 0 complete and 0 interrupted iterations
+mismo_asiento   [   0% ] 1000 VUs  0m13.6s/6m4s  00000/23000 iters, 23 per VU
+
+running (0m14.9s), 1000/1000 VUs, 0 complete and 0 interrupted iterations
+mismo_asiento   [   0% ] 1000 VUs  0m14.6s/6m4s  00000/23000 iters, 23 per VU
+
+running (0m15.9s), 1000/1000 VUs, 0 complete and 0 interrupted iterations
+mismo_asiento   [   0% ] 1000 VUs  0m15.6s/6m4s  00000/23000 iters, 23 per VU
+
+running (0m16.9s), 1000/1000 VUs, 491 complete and 0 interrupted iterations
+mismo_asiento   [   2% ] 1000 VUs  0m16.6s/6m4s  00491/23000 iters, 23 per VU
+
+running (0m17.9s), 1000/1000 VUs, 999 complete and 0 interrupted iterations
+mismo_asiento   [   4% ] 1000 VUs  0m17.6s/6m4s  00999/23000 iters, 23 per VU
+
+running (0m18.9s), 1000/1000 VUs, 999 complete and 0 interrupted iterations
+mismo_asiento   [   4% ] 1000 VUs  0m18.6s/6m4s  00999/23000 iters, 23 per VU
+
+running (0m19.9s), 1000/1000 VUs, 1000 complete and 0 interrupted iterations
+mismo_asiento   [   4% ] 1000 VUs  0m19.6s/6m4s  01000/23000 iters, 23 per VU
+
+running (0m20.9s), 1000/1000 VUs, 1000 complete and 0 interrupted iterations
+mismo_asiento   [   4% ] 1000 VUs  0m20.6s/6m4s  01000/23000 iters, 23 per VU
+
+running (0m21.9s), 1000/1000 VUs, 1000 complete and 0 interrupted iterations
+mismo_asiento   [   4% ] 1000 VUs  0m21.6s/6m4s  01000/23000 iters, 23 per VU
+
+running (0m22.9s), 1000/1000 VUs, 1000 complete and 0 interrupted iterations
+mismo_asiento   [   4% ] 1000 VUs  0m22.6s/6m4s  01000/23000 iters, 23 per VU
+
+running (0m23.9s), 1000/1000 VUs, 1313 complete and 0 interrupted iterations
+mismo_asiento   [   6% ] 1000 VUs  0m23.6s/6m4s  01313/23000 iters, 23 per VU
+
+running (0m24.9s), 1000/1000 VUs, 1957 complete and 0 interrupted iterations
+mismo_asiento   [   9% ] 1000 VUs  0m24.6s/6m4s  01957/23000 iters, 23 per VU
+
+running (0m25.9s), 1000/1000 VUs, 1999 complete and 0 interrupted iterations
+mismo_asiento   [   9% ] 1000 VUs  0m25.6s/6m4s  01999/23000 iters, 23 per VU
+
+running (0m26.9s), 1000/1000 VUs, 1999 complete and 0 interrupted iterations
+mismo_asiento   [   9% ] 1000 VUs  0m26.6s/6m4s  01999/23000 iters, 23 per VU
+
+running (0m27.9s), 1000/1000 VUs, 2000 complete and 0 interrupted iterations
+mismo_asiento   [   9% ] 1000 VUs  0m27.6s/6m4s  02000/23000 iters, 23 per VU
+
+running (0m28.9s), 1000/1000 VUs, 2000 complete and 0 interrupted iterations
+mismo_asiento   [   9% ] 1000 VUs  0m28.6s/6m4s  02000/23000 iters, 23 per VU
+
+running (0m29.9s), 1000/1000 VUs, 2000 complete and 0 interrupted iterations
+mismo_asiento   [   9% ] 1000 VUs  0m29.6s/6m4s  02000/23000 iters, 23 per VU
+
+running (0m30.9s), 1000/1000 VUs, 2000 complete and 0 interrupted iterations
+mismo_asiento   [   9% ] 1000 VUs  0m30.6s/6m4s  02000/23000 iters, 23 per VU
+
+running (0m31.9s), 1000/1000 VUs, 2296 complete and 0 interrupted iterations
+mismo_asiento   [  10% ] 1000 VUs  0m31.6s/6m4s  02296/23000 iters, 23 per VU
+
+running (0m32.9s), 1000/1000 VUs, 2902 complete and 0 interrupted iterations
+mismo_asiento   [  13% ] 1000 VUs  0m32.6s/6m4s  02902/23000 iters, 23 per VU
+
+running (0m33.9s), 1000/1000 VUs, 2999 complete and 0 interrupted iterations
+mismo_asiento   [  13% ] 1000 VUs  0m33.6s/6m4s  02999/23000 iters, 23 per VU
+
+running (0m34.9s), 1000/1000 VUs, 2999 complete and 0 interrupted iterations
+mismo_asiento   [  13% ] 1000 VUs  0m34.6s/6m4s  02999/23000 iters, 23 per VU
+
+running (0m35.9s), 1000/1000 VUs, 3000 complete and 0 interrupted iterations
+mismo_asiento   [  13% ] 1000 VUs  0m35.6s/6m4s  03000/23000 iters, 23 per VU
+
+running (0m36.9s), 1000/1000 VUs, 3000 complete and 0 interrupted iterations
+mismo_asiento   [  13% ] 1000 VUs  0m36.6s/6m4s  03000/23000 iters, 23 per VU
+
+running (0m37.9s), 1000/1000 VUs, 3000 complete and 0 interrupted iterations
+mismo_asiento   [  13% ] 1000 VUs  0m37.6s/6m4s  03000/23000 iters, 23 per VU
+
+running (0m38.9s), 1000/1000 VUs, 3000 complete and 0 interrupted iterations
+mismo_asiento   [  13% ] 1000 VUs  0m38.6s/6m4s  03000/23000 iters, 23 per VU
+
+running (0m39.9s), 1000/1000 VUs, 3298 complete and 0 interrupted iterations
+mismo_asiento   [  14% ] 1000 VUs  0m39.6s/6m4s  03298/23000 iters, 23 per VU
+
+running (0m40.9s), 1000/1000 VUs, 3891 complete and 0 interrupted iterations
+mismo_asiento   [  17% ] 1000 VUs  0m40.6s/6m4s  03891/23000 iters, 23 per VU
+
+running (0m41.9s), 1000/1000 VUs, 3999 complete and 0 interrupted iterations
+mismo_asiento   [  17% ] 1000 VUs  0m41.6s/6m4s  03999/23000 iters, 23 per VU
+
+running (0m42.9s), 1000/1000 VUs, 3999 complete and 0 interrupted iterations
+mismo_asiento   [  17% ] 1000 VUs  0m42.6s/6m4s  03999/23000 iters, 23 per VU
+
+running (0m43.9s), 1000/1000 VUs, 4000 complete and 0 interrupted iterations
+mismo_asiento   [  17% ] 1000 VUs  0m43.6s/6m4s  04000/23000 iters, 23 per VU
+
+running (0m44.9s), 1000/1000 VUs, 4000 complete and 0 interrupted iterations
+mismo_asiento   [  17% ] 1000 VUs  0m44.6s/6m4s  04000/23000 iters, 23 per VU
+
+running (0m45.9s), 1000/1000 VUs, 4000 complete and 0 interrupted iterations
+mismo_asiento   [  17% ] 1000 VUs  0m45.6s/6m4s  04000/23000 iters, 23 per VU
+
+running (0m46.9s), 1000/1000 VUs, 4000 complete and 0 interrupted iterations
+mismo_asiento   [  17% ] 1000 VUs  0m46.6s/6m4s  04000/23000 iters, 23 per VU
+
+running (0m47.9s), 1000/1000 VUs, 4302 complete and 0 interrupted iterations
+mismo_asiento   [  19% ] 1000 VUs  0m47.6s/6m4s  04302/23000 iters, 23 per VU
+
+running (0m48.9s), 1000/1000 VUs, 4908 complete and 0 interrupted iterations
+mismo_asiento   [  21% ] 1000 VUs  0m48.6s/6m4s  04908/23000 iters, 23 per VU
+
+running (0m49.9s), 1000/1000 VUs, 4999 complete and 0 interrupted iterations
+mismo_asiento   [  22% ] 1000 VUs  0m49.6s/6m4s  04999/23000 iters, 23 per VU
+
+running (0m50.9s), 1000/1000 VUs, 4999 complete and 0 interrupted iterations
+mismo_asiento   [  22% ] 1000 VUs  0m50.6s/6m4s  04999/23000 iters, 23 per VU
+
+running (0m51.9s), 1000/1000 VUs, 5000 complete and 0 interrupted iterations
+mismo_asiento   [  22% ] 1000 VUs  0m51.6s/6m4s  05000/23000 iters, 23 per VU
+
+running (0m52.9s), 1000/1000 VUs, 5000 complete and 0 interrupted iterations
+mismo_asiento   [  22% ] 1000 VUs  0m52.6s/6m4s  05000/23000 iters, 23 per VU
+
+running (0m53.9s), 1000/1000 VUs, 5000 complete and 0 interrupted iterations
+mismo_asiento   [  22% ] 1000 VUs  0m53.6s/6m4s  05000/23000 iters, 23 per VU
+
+running (0m54.9s), 1000/1000 VUs, 5000 complete and 0 interrupted iterations
+mismo_asiento   [  22% ] 1000 VUs  0m54.6s/6m4s  05000/23000 iters, 23 per VU
+
+running (0m55.9s), 1000/1000 VUs, 5249 complete and 0 interrupted iterations
+mismo_asiento   [  23% ] 1000 VUs  0m55.6s/6m4s  05249/23000 iters, 23 per VU
+
+running (0m56.9s), 1000/1000 VUs, 5873 complete and 0 interrupted iterations
+mismo_asiento   [  26% ] 1000 VUs  0m56.6s/6m4s  05873/23000 iters, 23 per VU
+
+running (0m57.9s), 1000/1000 VUs, 5999 complete and 0 interrupted iterations
+mismo_asiento   [  26% ] 1000 VUs  0m57.6s/6m4s  05999/23000 iters, 23 per VU
+
+running (0m58.9s), 1000/1000 VUs, 5999 complete and 0 interrupted iterations
+mismo_asiento   [  26% ] 1000 VUs  0m58.6s/6m4s  05999/23000 iters, 23 per VU
+
+running (0m59.9s), 1000/1000 VUs, 6000 complete and 0 interrupted iterations
+mismo_asiento   [  26% ] 1000 VUs  0m59.6s/6m4s  06000/23000 iters, 23 per VU
+
+running (1m00.9s), 1000/1000 VUs, 6000 complete and 0 interrupted iterations
+mismo_asiento   [  26% ] 1000 VUs  1m00.6s/6m4s  06000/23000 iters, 23 per VU
+
+running (1m01.9s), 1000/1000 VUs, 6000 complete and 0 interrupted iterations
+mismo_asiento   [  26% ] 1000 VUs  1m01.6s/6m4s  06000/23000 iters, 23 per VU
+
+running (1m02.9s), 1000/1000 VUs, 6000 complete and 0 interrupted iterations
+mismo_asiento   [  26% ] 1000 VUs  1m02.6s/6m4s  06000/23000 iters, 23 per VU
+
+running (1m03.9s), 1000/1000 VUs, 6304 complete and 0 interrupted iterations
+mismo_asiento   [  27% ] 1000 VUs  1m03.6s/6m4s  06304/23000 iters, 23 per VU
+
+running (1m04.9s), 1000/1000 VUs, 6893 complete and 0 interrupted iterations
+mismo_asiento   [  30% ] 1000 VUs  1m04.6s/6m4s  06893/23000 iters, 23 per VU
+
+running (1m05.9s), 1000/1000 VUs, 6999 complete and 0 interrupted iterations
+mismo_asiento   [  30% ] 1000 VUs  1m05.6s/6m4s  06999/23000 iters, 23 per VU
+
+running (1m06.9s), 1000/1000 VUs, 6999 complete and 0 interrupted iterations
+mismo_asiento   [  30% ] 1000 VUs  1m06.6s/6m4s  06999/23000 iters, 23 per VU
+
+running (1m07.9s), 1000/1000 VUs, 7000 complete and 0 interrupted iterations
+mismo_asiento   [  30% ] 1000 VUs  1m07.6s/6m4s  07000/23000 iters, 23 per VU
+
+running (1m08.9s), 1000/1000 VUs, 7000 complete and 0 interrupted iterations
+mismo_asiento   [  30% ] 1000 VUs  1m08.6s/6m4s  07000/23000 iters, 23 per VU
+
+running (1m09.9s), 1000/1000 VUs, 7000 complete and 0 interrupted iterations
+mismo_asiento   [  30% ] 1000 VUs  1m09.6s/6m4s  07000/23000 iters, 23 per VU
+
+running (1m10.9s), 1000/1000 VUs, 7000 complete and 0 interrupted iterations
+mismo_asiento   [  30% ] 1000 VUs  1m10.6s/6m4s  07000/23000 iters, 23 per VU
+
+running (1m11.9s), 1000/1000 VUs, 7267 complete and 0 interrupted iterations
+mismo_asiento   [  32% ] 1000 VUs  1m11.6s/6m4s  07267/23000 iters, 23 per VU
+
+running (1m12.9s), 1000/1000 VUs, 7785 complete and 0 interrupted iterations
+mismo_asiento   [  34% ] 1000 VUs  1m12.6s/6m4s  07785/23000 iters, 23 per VU
+
+running (1m13.9s), 1000/1000 VUs, 7999 complete and 0 interrupted iterations
+mismo_asiento   [  35% ] 1000 VUs  1m13.6s/6m4s  07999/23000 iters, 23 per VU
+
+running (1m14.9s), 1000/1000 VUs, 7999 complete and 0 interrupted iterations
+mismo_asiento   [  35% ] 1000 VUs  1m14.6s/6m4s  07999/23000 iters, 23 per VU
+
+running (1m15.9s), 1000/1000 VUs, 8000 complete and 0 interrupted iterations
+mismo_asiento   [  35% ] 1000 VUs  1m15.6s/6m4s  08000/23000 iters, 23 per VU
+
+running (1m16.9s), 1000/1000 VUs, 8000 complete and 0 interrupted iterations
+mismo_asiento   [  35% ] 1000 VUs  1m16.6s/6m4s  08000/23000 iters, 23 per VU
+
+running (1m17.9s), 1000/1000 VUs, 8000 complete and 0 interrupted iterations
+mismo_asiento   [  35% ] 1000 VUs  1m17.6s/6m4s  08000/23000 iters, 23 per VU
+
+running (1m18.9s), 1000/1000 VUs, 8000 complete and 0 interrupted iterations
+mismo_asiento   [  35% ] 1000 VUs  1m18.6s/6m4s  08000/23000 iters, 23 per VU
+
+running (1m19.9s), 1000/1000 VUs, 8251 complete and 0 interrupted iterations
+mismo_asiento   [  36% ] 1000 VUs  1m19.6s/6m4s  08251/23000 iters, 23 per VU
+
+running (1m20.9s), 1000/1000 VUs, 8800 complete and 0 interrupted iterations
+mismo_asiento   [  38% ] 1000 VUs  1m20.6s/6m4s  08800/23000 iters, 23 per VU
+
+running (1m21.9s), 1000/1000 VUs, 8999 complete and 0 interrupted iterations
+mismo_asiento   [  39% ] 1000 VUs  1m21.6s/6m4s  08999/23000 iters, 23 per VU
+
+running (1m22.9s), 1000/1000 VUs, 8999 complete and 0 interrupted iterations
+mismo_asiento   [  39% ] 1000 VUs  1m22.6s/6m4s  08999/23000 iters, 23 per VU
+
+running (1m23.9s), 1000/1000 VUs, 9000 complete and 0 interrupted iterations
+mismo_asiento   [  39% ] 1000 VUs  1m23.6s/6m4s  09000/23000 iters, 23 per VU
+
+running (1m24.9s), 1000/1000 VUs, 9000 complete and 0 interrupted iterations
+mismo_asiento   [  39% ] 1000 VUs  1m24.6s/6m4s  09000/23000 iters, 23 per VU
+
+running (1m25.9s), 1000/1000 VUs, 9000 complete and 0 interrupted iterations
+mismo_asiento   [  39% ] 1000 VUs  1m25.6s/6m4s  09000/23000 iters, 23 per VU
+
+running (1m26.9s), 1000/1000 VUs, 9000 complete and 0 interrupted iterations
+mismo_asiento   [  39% ] 1000 VUs  1m26.6s/6m4s  09000/23000 iters, 23 per VU
+
+running (1m27.9s), 1000/1000 VUs, 9297 complete and 0 interrupted iterations
+mismo_asiento   [  40% ] 1000 VUs  1m27.6s/6m4s  09297/23000 iters, 23 per VU
+
+running (1m28.9s), 1000/1000 VUs, 9924 complete and 0 interrupted iterations
+mismo_asiento   [  43% ] 1000 VUs  1m28.6s/6m4s  09924/23000 iters, 23 per VU
+
+running (1m29.9s), 1000/1000 VUs, 9999 complete and 0 interrupted iterations
+mismo_asiento   [  43% ] 1000 VUs  1m29.6s/6m4s  09999/23000 iters, 23 per VU
+
+running (1m30.9s), 1000/1000 VUs, 9999 complete and 0 interrupted iterations
+mismo_asiento   [  43% ] 1000 VUs  1m30.6s/6m4s  09999/23000 iters, 23 per VU
+
+running (1m31.9s), 1000/1000 VUs, 10000 complete and 0 interrupted iterations
+mismo_asiento   [  43% ] 1000 VUs  1m31.6s/6m4s  10000/23000 iters, 23 per VU
+
+running (1m32.9s), 1000/1000 VUs, 10000 complete and 0 interrupted iterations
+mismo_asiento   [  43% ] 1000 VUs  1m32.6s/6m4s  10000/23000 iters, 23 per VU
+
+running (1m33.9s), 1000/1000 VUs, 10000 complete and 0 interrupted iterations
+mismo_asiento   [  43% ] 1000 VUs  1m33.6s/6m4s  10000/23000 iters, 23 per VU
+
+running (1m34.9s), 1000/1000 VUs, 10000 complete and 0 interrupted iterations
+mismo_asiento   [  43% ] 1000 VUs  1m34.6s/6m4s  10000/23000 iters, 23 per VU
+
+running (1m35.9s), 1000/1000 VUs, 10244 complete and 0 interrupted iterations
+mismo_asiento   [  45% ] 1000 VUs  1m35.6s/6m4s  10244/23000 iters, 23 per VU
+
+running (1m36.9s), 1000/1000 VUs, 10848 complete and 0 interrupted iterations
+mismo_asiento   [  47% ] 1000 VUs  1m36.6s/6m4s  10848/23000 iters, 23 per VU
+
+running (1m37.9s), 1000/1000 VUs, 10999 complete and 0 interrupted iterations
+mismo_asiento   [  48% ] 1000 VUs  1m37.6s/6m4s  10999/23000 iters, 23 per VU
+
+running (1m38.9s), 1000/1000 VUs, 10999 complete and 0 interrupted iterations
+mismo_asiento   [  48% ] 1000 VUs  1m38.6s/6m4s  10999/23000 iters, 23 per VU
+
+running (1m39.9s), 1000/1000 VUs, 11000 complete and 0 interrupted iterations
+mismo_asiento   [  48% ] 1000 VUs  1m39.6s/6m4s  11000/23000 iters, 23 per VU
+
+running (1m40.9s), 1000/1000 VUs, 11000 complete and 0 interrupted iterations
+mismo_asiento   [  48% ] 1000 VUs  1m40.6s/6m4s  11000/23000 iters, 23 per VU
+
+running (1m41.9s), 1000/1000 VUs, 11000 complete and 0 interrupted iterations
+mismo_asiento   [  48% ] 1000 VUs  1m41.6s/6m4s  11000/23000 iters, 23 per VU
+
+running (1m42.9s), 1000/1000 VUs, 11000 complete and 0 interrupted iterations
+mismo_asiento   [  48% ] 1000 VUs  1m42.6s/6m4s  11000/23000 iters, 23 per VU
+
+running (1m43.9s), 1000/1000 VUs, 11307 complete and 0 interrupted iterations
+mismo_asiento   [  49% ] 1000 VUs  1m43.6s/6m4s  11307/23000 iters, 23 per VU
+
+running (1m44.9s), 1000/1000 VUs, 11904 complete and 0 interrupted iterations
+mismo_asiento   [  52% ] 1000 VUs  1m44.6s/6m4s  11904/23000 iters, 23 per VU
+
+running (1m45.9s), 1000/1000 VUs, 11999 complete and 0 interrupted iterations
+mismo_asiento   [  52% ] 1000 VUs  1m45.6s/6m4s  11999/23000 iters, 23 per VU
+
+running (1m46.9s), 1000/1000 VUs, 11999 complete and 0 interrupted iterations
+mismo_asiento   [  52% ] 1000 VUs  1m46.6s/6m4s  11999/23000 iters, 23 per VU
+
+running (1m47.9s), 1000/1000 VUs, 12000 complete and 0 interrupted iterations
+mismo_asiento   [  52% ] 1000 VUs  1m47.6s/6m4s  12000/23000 iters, 23 per VU
+
+running (1m48.9s), 1000/1000 VUs, 12000 complete and 0 interrupted iterations
+mismo_asiento   [  52% ] 1000 VUs  1m48.6s/6m4s  12000/23000 iters, 23 per VU
+
+running (1m49.9s), 1000/1000 VUs, 12000 complete and 0 interrupted iterations
+mismo_asiento   [  52% ] 1000 VUs  1m49.6s/6m4s  12000/23000 iters, 23 per VU
+
+running (1m50.9s), 1000/1000 VUs, 12000 complete and 0 interrupted iterations
+mismo_asiento   [  52% ] 1000 VUs  1m50.6s/6m4s  12000/23000 iters, 23 per VU
+
+running (1m51.9s), 1000/1000 VUs, 12298 complete and 0 interrupted iterations
+mismo_asiento   [  53% ] 1000 VUs  1m51.6s/6m4s  12298/23000 iters, 23 per VU
+
+running (1m52.9s), 1000/1000 VUs, 12897 complete and 0 interrupted iterations
+mismo_asiento   [  56% ] 1000 VUs  1m52.6s/6m4s  12897/23000 iters, 23 per VU
+
+running (1m53.9s), 1000/1000 VUs, 12999 complete and 0 interrupted iterations
+mismo_asiento   [  57% ] 1000 VUs  1m53.6s/6m4s  12999/23000 iters, 23 per VU
+
+running (1m54.9s), 1000/1000 VUs, 12999 complete and 0 interrupted iterations
+mismo_asiento   [  57% ] 1000 VUs  1m54.6s/6m4s  12999/23000 iters, 23 per VU
+
+running (1m55.9s), 1000/1000 VUs, 13000 complete and 0 interrupted iterations
+mismo_asiento   [  57% ] 1000 VUs  1m55.6s/6m4s  13000/23000 iters, 23 per VU
+
+running (1m56.9s), 1000/1000 VUs, 13000 complete and 0 interrupted iterations
+mismo_asiento   [  57% ] 1000 VUs  1m56.6s/6m4s  13000/23000 iters, 23 per VU
+
+running (1m57.9s), 1000/1000 VUs, 13000 complete and 0 interrupted iterations
+mismo_asiento   [  57% ] 1000 VUs  1m57.6s/6m4s  13000/23000 iters, 23 per VU
+
+running (1m58.9s), 1000/1000 VUs, 13000 complete and 0 interrupted iterations
+mismo_asiento   [  57% ] 1000 VUs  1m58.6s/6m4s  13000/23000 iters, 23 per VU
+
+running (1m59.9s), 1000/1000 VUs, 13303 complete and 0 interrupted iterations
+mismo_asiento   [  58% ] 1000 VUs  1m59.6s/6m4s  13303/23000 iters, 23 per VU
+
+running (2m00.9s), 1000/1000 VUs, 13922 complete and 0 interrupted iterations
+mismo_asiento   [  61% ] 1000 VUs  2m00.6s/6m4s  13922/23000 iters, 23 per VU
+
+running (2m01.9s), 1000/1000 VUs, 13999 complete and 0 interrupted iterations
+mismo_asiento   [  61% ] 1000 VUs  2m01.6s/6m4s  13999/23000 iters, 23 per VU
+
+running (2m02.9s), 1000/1000 VUs, 13999 complete and 0 interrupted iterations
+mismo_asiento   [  61% ] 1000 VUs  2m02.6s/6m4s  13999/23000 iters, 23 per VU
+
+running (2m03.9s), 1000/1000 VUs, 14000 complete and 0 interrupted iterations
+mismo_asiento   [  61% ] 1000 VUs  2m03.6s/6m4s  14000/23000 iters, 23 per VU
+
+running (2m04.9s), 1000/1000 VUs, 14000 complete and 0 interrupted iterations
+mismo_asiento   [  61% ] 1000 VUs  2m04.6s/6m4s  14000/23000 iters, 23 per VU
+
+running (2m05.9s), 1000/1000 VUs, 14000 complete and 0 interrupted iterations
+mismo_asiento   [  61% ] 1000 VUs  2m05.6s/6m4s  14000/23000 iters, 23 per VU
+
+running (2m06.9s), 1000/1000 VUs, 14000 complete and 0 interrupted iterations
+mismo_asiento   [  61% ] 1000 VUs  2m06.6s/6m4s  14000/23000 iters, 23 per VU
+
+running (2m07.9s), 1000/1000 VUs, 14304 complete and 0 interrupted iterations
+mismo_asiento   [  62% ] 1000 VUs  2m07.6s/6m4s  14304/23000 iters, 23 per VU
+
+running (2m08.9s), 1000/1000 VUs, 14900 complete and 0 interrupted iterations
+mismo_asiento   [  65% ] 1000 VUs  2m08.6s/6m4s  14900/23000 iters, 23 per VU
+
+running (2m09.9s), 1000/1000 VUs, 14999 complete and 0 interrupted iterations
+mismo_asiento   [  65% ] 1000 VUs  2m09.6s/6m4s  14999/23000 iters, 23 per VU
+
+running (2m10.9s), 1000/1000 VUs, 14999 complete and 0 interrupted iterations
+mismo_asiento   [  65% ] 1000 VUs  2m10.6s/6m4s  14999/23000 iters, 23 per VU
+
+running (2m11.9s), 1000/1000 VUs, 15000 complete and 0 interrupted iterations
+mismo_asiento   [  65% ] 1000 VUs  2m11.6s/6m4s  15000/23000 iters, 23 per VU
+
+running (2m12.9s), 1000/1000 VUs, 15000 complete and 0 interrupted iterations
+mismo_asiento   [  65% ] 1000 VUs  2m12.6s/6m4s  15000/23000 iters, 23 per VU
+
+running (2m13.9s), 1000/1000 VUs, 15000 complete and 0 interrupted iterations
+mismo_asiento   [  65% ] 1000 VUs  2m13.6s/6m4s  15000/23000 iters, 23 per VU
+
+running (2m14.9s), 1000/1000 VUs, 15000 complete and 0 interrupted iterations
+mismo_asiento   [  65% ] 1000 VUs  2m14.6s/6m4s  15000/23000 iters, 23 per VU
+
+running (2m15.9s), 1000/1000 VUs, 15297 complete and 0 interrupted iterations
+mismo_asiento   [  67% ] 1000 VUs  2m15.6s/6m4s  15297/23000 iters, 23 per VU
+
+running (2m16.9s), 1000/1000 VUs, 15936 complete and 0 interrupted iterations
+mismo_asiento   [  69% ] 1000 VUs  2m16.6s/6m4s  15936/23000 iters, 23 per VU
+
+running (2m17.9s), 1000/1000 VUs, 15999 complete and 0 interrupted iterations
+mismo_asiento   [  70% ] 1000 VUs  2m17.6s/6m4s  15999/23000 iters, 23 per VU
+
+running (2m18.9s), 1000/1000 VUs, 15999 complete and 0 interrupted iterations
+mismo_asiento   [  70% ] 1000 VUs  2m18.6s/6m4s  15999/23000 iters, 23 per VU
+
+running (2m19.9s), 1000/1000 VUs, 16000 complete and 0 interrupted iterations
+mismo_asiento   [  70% ] 1000 VUs  2m19.6s/6m4s  16000/23000 iters, 23 per VU
+
+running (2m20.9s), 1000/1000 VUs, 16000 complete and 0 interrupted iterations
+mismo_asiento   [  70% ] 1000 VUs  2m20.6s/6m4s  16000/23000 iters, 23 per VU
+
+running (2m21.9s), 1000/1000 VUs, 16000 complete and 0 interrupted iterations
+mismo_asiento   [  70% ] 1000 VUs  2m21.6s/6m4s  16000/23000 iters, 23 per VU
+
+running (2m22.9s), 1000/1000 VUs, 16000 complete and 0 interrupted iterations
+mismo_asiento   [  70% ] 1000 VUs  2m22.6s/6m4s  16000/23000 iters, 23 per VU
+
+running (2m23.9s), 1000/1000 VUs, 16262 complete and 0 interrupted iterations
+mismo_asiento   [  71% ] 1000 VUs  2m23.6s/6m4s  16262/23000 iters, 23 per VU
+
+running (2m24.9s), 1000/1000 VUs, 16829 complete and 0 interrupted iterations
+mismo_asiento   [  73% ] 1000 VUs  2m24.6s/6m4s  16829/23000 iters, 23 per VU
+
+running (2m25.9s), 1000/1000 VUs, 16999 complete and 0 interrupted iterations
+mismo_asiento   [  74% ] 1000 VUs  2m25.6s/6m4s  16999/23000 iters, 23 per VU
+
+running (2m26.9s), 1000/1000 VUs, 16999 complete and 0 interrupted iterations
+mismo_asiento   [  74% ] 1000 VUs  2m26.6s/6m4s  16999/23000 iters, 23 per VU
+
+running (2m27.9s), 1000/1000 VUs, 17000 complete and 0 interrupted iterations
+mismo_asiento   [  74% ] 1000 VUs  2m27.6s/6m4s  17000/23000 iters, 23 per VU
+
+running (2m28.9s), 1000/1000 VUs, 17000 complete and 0 interrupted iterations
+mismo_asiento   [  74% ] 1000 VUs  2m28.6s/6m4s  17000/23000 iters, 23 per VU
+
+running (2m29.9s), 1000/1000 VUs, 17000 complete and 0 interrupted iterations
+mismo_asiento   [  74% ] 1000 VUs  2m29.6s/6m4s  17000/23000 iters, 23 per VU
+
+running (2m30.9s), 1000/1000 VUs, 17000 complete and 0 interrupted iterations
+mismo_asiento   [  74% ] 1000 VUs  2m30.6s/6m4s  17000/23000 iters, 23 per VU
+
+running (2m31.9s), 1000/1000 VUs, 17304 complete and 0 interrupted iterations
+mismo_asiento   [  75% ] 1000 VUs  2m31.6s/6m4s  17304/23000 iters, 23 per VU
+
+running (2m32.9s), 1000/1000 VUs, 17922 complete and 0 interrupted iterations
+mismo_asiento   [  78% ] 1000 VUs  2m32.6s/6m4s  17922/23000 iters, 23 per VU
+
+running (2m33.9s), 1000/1000 VUs, 17999 complete and 0 interrupted iterations
+mismo_asiento   [  78% ] 1000 VUs  2m33.6s/6m4s  17999/23000 iters, 23 per VU
+
+running (2m34.9s), 1000/1000 VUs, 17999 complete and 0 interrupted iterations
+mismo_asiento   [  78% ] 1000 VUs  2m34.6s/6m4s  17999/23000 iters, 23 per VU
+
+running (2m35.9s), 1000/1000 VUs, 18000 complete and 0 interrupted iterations
+mismo_asiento   [  78% ] 1000 VUs  2m35.6s/6m4s  18000/23000 iters, 23 per VU
+
+running (2m36.9s), 1000/1000 VUs, 18000 complete and 0 interrupted iterations
+mismo_asiento   [  78% ] 1000 VUs  2m36.6s/6m4s  18000/23000 iters, 23 per VU
+
+running (2m37.9s), 1000/1000 VUs, 18000 complete and 0 interrupted iterations
+mismo_asiento   [  78% ] 1000 VUs  2m37.6s/6m4s  18000/23000 iters, 23 per VU
+
+running (2m38.9s), 1000/1000 VUs, 18000 complete and 0 interrupted iterations
+mismo_asiento   [  78% ] 1000 VUs  2m38.6s/6m4s  18000/23000 iters, 23 per VU
+
+running (2m39.9s), 1000/1000 VUs, 18283 complete and 0 interrupted iterations
+mismo_asiento   [  79% ] 1000 VUs  2m39.6s/6m4s  18283/23000 iters, 23 per VU
+
+running (2m40.9s), 1000/1000 VUs, 18874 complete and 0 interrupted iterations
+mismo_asiento   [  82% ] 1000 VUs  2m40.6s/6m4s  18874/23000 iters, 23 per VU
+
+running (2m41.9s), 1000/1000 VUs, 18999 complete and 0 interrupted iterations
+mismo_asiento   [  83% ] 1000 VUs  2m41.6s/6m4s  18999/23000 iters, 23 per VU
+
+running (2m42.9s), 1000/1000 VUs, 18999 complete and 0 interrupted iterations
+mismo_asiento   [  83% ] 1000 VUs  2m42.6s/6m4s  18999/23000 iters, 23 per VU
+
+running (2m43.9s), 1000/1000 VUs, 19000 complete and 0 interrupted iterations
+mismo_asiento   [  83% ] 1000 VUs  2m43.6s/6m4s  19000/23000 iters, 23 per VU
+
+running (2m44.9s), 1000/1000 VUs, 19000 complete and 0 interrupted iterations
+mismo_asiento   [  83% ] 1000 VUs  2m44.6s/6m4s  19000/23000 iters, 23 per VU
+
+running (2m45.9s), 1000/1000 VUs, 19000 complete and 0 interrupted iterations
+mismo_asiento   [  83% ] 1000 VUs  2m45.6s/6m4s  19000/23000 iters, 23 per VU
+
+running (2m46.9s), 1000/1000 VUs, 19000 complete and 0 interrupted iterations
+mismo_asiento   [  83% ] 1000 VUs  2m46.6s/6m4s  19000/23000 iters, 23 per VU
+
+running (2m47.9s), 1000/1000 VUs, 19291 complete and 0 interrupted iterations
+mismo_asiento   [  84% ] 1000 VUs  2m47.6s/6m4s  19291/23000 iters, 23 per VU
+
+running (2m48.9s), 1000/1000 VUs, 19899 complete and 0 interrupted iterations
+mismo_asiento   [  87% ] 1000 VUs  2m48.6s/6m4s  19899/23000 iters, 23 per VU
+
+running (2m49.9s), 1000/1000 VUs, 19999 complete and 0 interrupted iterations
+mismo_asiento   [  87% ] 1000 VUs  2m49.6s/6m4s  19999/23000 iters, 23 per VU
+
+running (2m50.9s), 1000/1000 VUs, 19999 complete and 0 interrupted iterations
+mismo_asiento   [  87% ] 1000 VUs  2m50.6s/6m4s  19999/23000 iters, 23 per VU
+
+running (2m51.9s), 1000/1000 VUs, 20000 complete and 0 interrupted iterations
+mismo_asiento   [  87% ] 1000 VUs  2m51.6s/6m4s  20000/23000 iters, 23 per VU
+
+running (2m52.9s), 1000/1000 VUs, 20000 complete and 0 interrupted iterations
+mismo_asiento   [  87% ] 1000 VUs  2m52.6s/6m4s  20000/23000 iters, 23 per VU
+
+running (2m53.9s), 1000/1000 VUs, 20000 complete and 0 interrupted iterations
+mismo_asiento   [  87% ] 1000 VUs  2m53.6s/6m4s  20000/23000 iters, 23 per VU
+
+running (2m54.9s), 1000/1000 VUs, 20000 complete and 0 interrupted iterations
+mismo_asiento   [  87% ] 1000 VUs  2m54.6s/6m4s  20000/23000 iters, 23 per VU
+
+running (2m55.9s), 1000/1000 VUs, 20307 complete and 0 interrupted iterations
+mismo_asiento   [  88% ] 1000 VUs  2m55.6s/6m4s  20307/23000 iters, 23 per VU
+
+running (2m56.9s), 1000/1000 VUs, 20910 complete and 0 interrupted iterations
+mismo_asiento   [  91% ] 1000 VUs  2m56.6s/6m4s  20910/23000 iters, 23 per VU
+
+running (2m57.9s), 1000/1000 VUs, 21000 complete and 0 interrupted iterations
+mismo_asiento   [  91% ] 1000 VUs  2m57.6s/6m4s  21000/23000 iters, 23 per VU
+
+running (2m58.9s), 1000/1000 VUs, 21000 complete and 0 interrupted iterations
+mismo_asiento   [  91% ] 1000 VUs  2m58.6s/6m4s  21000/23000 iters, 23 per VU
+
+running (2m59.9s), 1000/1000 VUs, 21000 complete and 0 interrupted iterations
+mismo_asiento   [  91% ] 1000 VUs  2m59.6s/6m4s  21000/23000 iters, 23 per VU
+
+running (3m00.9s), 1000/1000 VUs, 21000 complete and 0 interrupted iterations
+mismo_asiento   [  91% ] 1000 VUs  3m00.6s/6m4s  21000/23000 iters, 23 per VU
+
+running (3m01.9s), 1000/1000 VUs, 21000 complete and 0 interrupted iterations
+mismo_asiento   [  91% ] 1000 VUs  3m01.6s/6m4s  21000/23000 iters, 23 per VU
+
+running (3m02.9s), 1000/1000 VUs, 21000 complete and 0 interrupted iterations
+mismo_asiento   [  91% ] 1000 VUs  3m02.6s/6m4s  21000/23000 iters, 23 per VU
+
+running (3m03.9s), 1000/1000 VUs, 21218 complete and 0 interrupted iterations
+mismo_asiento   [  92% ] 1000 VUs  3m03.6s/6m4s  21218/23000 iters, 23 per VU
+
+running (3m04.9s), 1000/1000 VUs, 21705 complete and 0 interrupted iterations
+mismo_asiento   [  94% ] 1000 VUs  3m04.6s/6m4s  21705/23000 iters, 23 per VU
+
+running (3m05.9s), 1000/1000 VUs, 22000 complete and 0 interrupted iterations
+mismo_asiento   [  96% ] 1000 VUs  3m05.6s/6m4s  22000/23000 iters, 23 per VU
+
+running (3m06.9s), 1000/1000 VUs, 22000 complete and 0 interrupted iterations
+mismo_asiento   [  96% ] 1000 VUs  3m06.6s/6m4s  22000/23000 iters, 23 per VU
+
+running (3m07.9s), 1000/1000 VUs, 22000 complete and 0 interrupted iterations
+mismo_asiento   [  96% ] 1000 VUs  3m07.6s/6m4s  22000/23000 iters, 23 per VU
+
+running (3m08.9s), 1000/1000 VUs, 22000 complete and 0 interrupted iterations
+mismo_asiento   [  96% ] 1000 VUs  3m08.6s/6m4s  22000/23000 iters, 23 per VU
+
+running (3m09.9s), 1000/1000 VUs, 22000 complete and 0 interrupted iterations
+mismo_asiento   [  96% ] 1000 VUs  3m09.6s/6m4s  22000/23000 iters, 23 per VU
+
+running (3m10.9s), 1000/1000 VUs, 22000 complete and 0 interrupted iterations
+mismo_asiento   [  96% ] 1000 VUs  3m10.6s/6m4s  22000/23000 iters, 23 per VU
+
+running (3m11.9s), 0727/1000 VUs, 22273 complete and 0 interrupted iterations
+mismo_asiento   [  97% ] 1000 VUs  3m11.6s/6m4s  22273/23000 iters, 23 per VU
+
+running (3m12.9s), 0145/1000 VUs, 22855 complete and 0 interrupted iterations
+mismo_asiento   [  99% ] 1000 VUs  3m12.6s/6m4s  22855/23000 iters, 23 per VU
+
+
+running (3m13.1s), 0000/1000 VUs, 23000 complete and 0 interrupted iterations
+mismo_asiento ✓ [ 100% ] 1000 VUs  3m12.8s/6m4s  23000/23000 iters, 23 per VU
+time="2026-12-03T04:15:25Z" level=error msg="thresholds on metrics 'apartar_ms, ganadores{ronda:20}, ganadores{ronda:21}, ganadores{ronda:22}, otras_respuestas' have been crossed"

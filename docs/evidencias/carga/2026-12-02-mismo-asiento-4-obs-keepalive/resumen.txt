@@ -1,0 +1,2 @@
+interbloqueos en el registro de db: 0
+k6 salio con 99 (0 = todos los umbrales cumplidos)
