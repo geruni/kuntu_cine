@@ -145,15 +145,21 @@ async def insertar_asientos(sesion: AsyncSession, filas: Sequence[dict[str, Any]
 
 
 async def asientos(
-    sesion: AsyncSession, sala_id: UUID, *, solo_activos: bool = True
+    sesion: AsyncSession,
+    sala_id: UUID,
+    *,
+    solo_activos: bool = True,
+    ids: Sequence[UUID] | None = None,
 ) -> list[Row[Any]]:
     filtro = "AND activo" if solo_activos else ""
+    if ids is not None:
+        filtro += " AND id = ANY(CAST(:ids AS uuid[]))"
     filas = await sesion.execute(
         text(
             "SELECT id, fila, numero, etiqueta, tipo, clase_precio, columna, pareja_asiento_id, "  # noqa: S608
             f"activo FROM asiento WHERE sala_id = :s {filtro} ORDER BY fila, numero"
         ),
-        {"s": sala_id},
+        {"s": sala_id} if ids is None else {"s": sala_id, "ids": list(ids)},
     )
     return list(filas)
 

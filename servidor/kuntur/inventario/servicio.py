@@ -187,7 +187,10 @@ async def apartar(
                 maximo=limites.max_por_cuenta,
                 ya_tiene=limites.ya,
             )
-    plano = _plano(await catalogo.plano_de_sala(sesion, funcion.sala_id))
+    # Antes de bloquear solo hacen falta los asientos pedidos (ajenos, restringidos; despues,
+    # precios y vista). La sala entera se lee tras el bloqueo y solo para el asiento aislado: en
+    # la prueba 4.3 (V01) cada perdedor armaba 150 asientos para recibir un 409 (T-053).
+    plano = _plano(await catalogo.plano_de_sala(sesion, funcion.sala_id, solo=pedidos))
     ajenos = [i for i in pedidos if i not in plano]
     if ajenos:
         raise _no_disponibles(ajenos)
@@ -211,7 +214,10 @@ async def apartar(
         raise _no_disponibles(faltan)
     estados = await repositorio.estados(sesion, funcion.id)
     no_libres = {e.asiento_id for e in estados if e.estado != "libre"}
-    solos = dominio.aislados(list(plano.values()), no_libres, pedidos) if reglas_de_venta else []
+    solos = []
+    if reglas_de_venta:
+        sala = await catalogo.plano_de_sala(sesion, funcion.sala_id)
+        solos = dominio.aislados(list(_plano(sala).values()), no_libres, pedidos)
     if solos:
         raise ErrorDeNegocio(
             "ASIENTO_AISLADO",
