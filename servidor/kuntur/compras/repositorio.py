@@ -13,6 +13,9 @@ from sqlalchemy import Row, text
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from kuntur.plataforma import metricas
+from kuntur.plataforma.bd import al_confirmar
+
 _COLUMNAS = (
     "id, codigo, canal, origen, cuenta_id, turno_caja_id, funcion_id, apartado_id, "
     "entrada_regularizada_id, oferta_reventa_id, estado, total_centimos, comprobante_tipo, "
@@ -62,6 +65,16 @@ async def insertar(sesion: AsyncSession, datos: dict[str, Any]) -> None:
         if "codigo" in texto:
             raise CodigoRepetido from exc
         raise
+    etiquetas = {
+        "estado": "iniciada",
+        "canal": str(datos["canal"]),
+        "origen": str(datos.get("origen", "venta")),
+    }
+
+    async def contar() -> None:
+        metricas.m().compras.add(1, etiquetas)
+
+    al_confirmar(sesion, contar)
 
 
 async def insertar_items(sesion: AsyncSession, filas: list[dict[str, Any]]) -> None:
@@ -147,7 +160,7 @@ async def pasar(
         text(
             "UPDATE compra SET estado = :destino, "  # noqa: S608
             f"motivo_fin = COALESCE(:motivo, motivo_fin){marcas} "
-            "WHERE id = :id AND estado = :origen"
+            "WHERE id = :id AND estado = :origen RETURNING canal, origen AS origen_compra"
         ),
         {
             "id": compra_id,
@@ -157,7 +170,31 @@ async def pasar(
             "motivo": motivo_fin,
         },
     )
-    return bool(getattr(r, "rowcount", 0))
+    fila = r.one_or_none()
+    if fila is None:
+        return False
+    etiquetas = {"estado": destino, "canal": fila.canal, "origen": fila.origen_compra}
+
+    async def contar() -> None:
+        metricas.m().compras.add(1, etiquetas)
+
+    # Despues del COMMIT: una transaccion revertida no cuenta (E11 §6.2).
+    al_confirmar(sesion, contar)
+    return True
+
+
+async def atascadas(sesion: AsyncSession, antes_de: datetime) -> dict[str, int]:
+    """``kc_compras_atascadas`` (E11 §6.2): ``iniciada`` cuyo apartado vencio y ``cobrada`` sin
+    emitir, ambas hace mas de lo que dice ``antes_de``. Usa ``compra_pendiente_idx``."""
+    filas = await sesion.execute(
+        text(
+            "SELECT estado, count(*) AS n FROM compra WHERE "
+            "(estado = 'iniciada' AND vence_en < :t) OR (estado = 'cobrada' AND cobrada_en < :t) "
+            "GROUP BY estado"
+        ),
+        {"t": antes_de},
+    )
+    return {f.estado: int(f.n) for f in filas}
 
 
 async def sumar_rechazo(sesion: AsyncSession, compra_id: UUID) -> int:

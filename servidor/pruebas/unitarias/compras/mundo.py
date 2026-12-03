@@ -124,6 +124,9 @@ class Pasarela:
 
 
 class Sesion:
+    def __init__(self) -> None:
+        self.info: dict[str, Any] = {}  # como AsyncSession: ahi guarda al_confirmar sus acciones
+
     @asynccontextmanager
     async def begin_nested(self) -> AsyncIterator["Sesion"]:
         yield self

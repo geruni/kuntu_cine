@@ -163,3 +163,18 @@ invariantes: ## Consultas de pruebas/invariantes: fallan si devuelven filas
 		filas=$$($(COMPOSE) exec -T db psql -U kuntur -d kuntur -At -v ON_ERROR_STOP=1 < "$$f"); \
 		if [[ -n "$$filas" ]]; then echo "FALLA $$f"; echo "$$filas" | head -20; fallo=1; else echo "ok    $$f"; fi; \
 	done; exit $$fallo
+
+# --- Observabilidad (T-052): perfil `obs` de docker-compose.yml (E11 §2.1) ------------------------
+# Grafana http://localhost:3000 (usuario admin, clave KC_GRAFANA_CLAVE de .env), Prometheus 9090 y
+# Tempo 3200, solo en 127.0.0.1. Sin este objetivo (make levantar) nada se exporta.
+.PHONY: levantar-obs bajar-obs
+
+levantar-obs: web-compilar ## Entorno local + Grafana, Prometheus, Tempo y Loki (perfil obs; mucha memoria)
+	./guiones/generar_llaves.sh
+	$(COMPOSE) build api-1 worker simulador
+	KC_OTEL_ENDPOINT_OBS=http://observabilidad:4318 $(COMPOSE) --profile obs up -d --wait
+	$(COMPOSE) restart proxy
+	@echo "Listo: $(URL)/api/v1/salud/vivo · Grafana http://localhost:3000 · Prometheus http://localhost:9090 · Tempo http://localhost:3200"
+
+bajar-obs: ## Apaga solo el perfil obs; make levantar deja api y worker sin exportar
+	$(COMPOSE) --profile obs stop observabilidad

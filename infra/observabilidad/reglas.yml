@@ -1,0 +1,96 @@
+# Alertas de E11 §6.5, con sus condiciones exactas. Prometheus las evalua y las manda al
+# Alertmanager de Grafana (prometheus.yaml). La anotacion `primer_paso` es la fila de la alerta en
+# E11 §9 ("Que hacer ante cada alerta"); `guia` apunta a esa seccion.
+#
+# Nombres: `estado` es el codigo HTTP (kc_http_peticiones_total); SLO-1 son los POST de pago (E11
+# §6.4: un rechazo de la pasarela o un 503 del cortacircuitos no cuentan; un 500 si).
+groups:
+  - name: kuntur-e11-6-5
+    interval: 15s
+    rules:
+      - alert: ErroresAltos
+        # Peticiones 5xx > 2 % durante 5 min (RNF-OPE-01).
+        expr: |
+          sum(rate(kc_http_peticiones_total{estado=~"5.."}[5m]))
+            / sum(rate(kc_http_peticiones_total[5m])) > 0.02
+        for: 5m
+        labels: { severidad: alta, destino: admin_ti }
+        annotations:
+          resumen: "Mas del 2 % de las peticiones responden 5xx desde hace 5 minutos"
+          primer_paso: >-
+            Tablero "Compra": ¿que ruta falla? Seguir una traza con error. Si es la pasarela,
+            revisar el cortacircuitos.
+          guia: "docs/diseno/especificacion/E11-despliegue-cicd-observabilidad.md, seccion 9, fila ErroresAltos"
+
+      - alert: QuemaRapidaSLO1
+        # Tasa de error de SLO-1 > 14,4 x el presupuesto (0,5 %) en 1 h y en 5 min. 14,4 x 0,005 =
+        # 0,072. El 503 del cortacircuitos no cuenta como error del sistema.
+        expr: |
+          (
+            sum(rate(kc_http_peticiones_total{ruta="/api/v1/compras/{compra_id}/pagos",metodo="POST",estado=~"5..",estado!="503"}[1h]))
+              / sum(rate(kc_http_peticiones_total{ruta="/api/v1/compras/{compra_id}/pagos",metodo="POST"}[1h])) > 14.4 * 0.005
+          ) and (
+            sum(rate(kc_http_peticiones_total{ruta="/api/v1/compras/{compra_id}/pagos",metodo="POST",estado=~"5..",estado!="503"}[5m]))
+              / sum(rate(kc_http_peticiones_total{ruta="/api/v1/compras/{compra_id}/pagos",metodo="POST"}[5m])) > 14.4 * 0.005
+          )
+        labels: { severidad: alta, destino: admin_ti }
+        annotations:
+          resumen: "SLO-1 (compra correcta) consume su presupuesto de errores 14,4 veces mas rapido de lo permitido"
+          # E11 §9 no tiene fila para esta alerta (duda 377): se usa la de ErroresAltos, que es la
+          # misma familia (respuestas 5xx).
+          primer_paso: >-
+            Tablero "Compra": ¿que ruta falla? Seguir una traza con error. Si es la pasarela,
+            revisar el cortacircuitos. Tablero "SLO": presupuesto consumido de SLO-1.
+          guia: "docs/diseno/especificacion/E11-despliegue-cicd-observabilidad.md, seccion 9, fila ErroresAltos"
+
+      - alert: ComprasAtascadas
+        expr: kc_compras_atascadas > 0
+        for: 5m
+        labels: { severidad: alta, destino: admin_ti }
+        annotations:
+          resumen: "Hay compras atascadas desde hace 5 minutos (posible violacion de RNF-FIA-06)"
+          primer_paso: >-
+            ¿El worker esta vivo? Revisar kc_trabajo_errores_total{trabajo="conciliar_pagos"}.
+            Ejecutar make invariantes.
+          guia: "docs/diseno/especificacion/E11-despliegue-cicd-observabilidad.md, seccion 9, fila ComprasAtascadas"
+
+      - alert: OutboxRetrasado
+        expr: kc_outbox_retraso_seg > 60
+        for: 2m
+        labels: { severidad: alta, destino: admin_ti }
+        annotations:
+          resumen: "La bandeja de salida lleva mas de 60 s de retraso desde hace 2 minutos"
+          primer_paso: "Revisar ultimo_error en outbox_evento; un suscriptor esta fallando."
+          guia: "docs/diseno/especificacion/E11-despliegue-cicd-observabilidad.md, seccion 9, fila OutboxRetrasado"
+
+      - alert: PasarelaAbierta
+        # 2 = abierto (0 cerrado, 1 semiabierto).
+        expr: kc_cortacircuitos_estado == 2
+        for: 2m
+        labels: { severidad: alta, destino: admin_ti }
+        annotations:
+          resumen: "El cortacircuitos de la pasarela lleva mas de 2 minutos abierto"
+          primer_paso: >-
+            Confirmar el estado del proveedor; los clientes ven un mensaje claro y conservan su
+            apartado.
+          guia: "docs/diseno/especificacion/E11-despliegue-cicd-observabilidad.md, seccion 9, fila PasarelaAbierta"
+
+      - alert: FirmasInvalidas
+        expr: sum(increase(kc_avisos_firma_invalida_total[5m])) > 5
+        labels: { severidad: alta, destino: admin_ti }
+        annotations:
+          resumen: "Mas de 5 avisos con firma invalida en 5 minutos (posible ataque)"
+          primer_paso: >-
+            Revisar el origen en los registros de proxy; rotar KC_PASARELA_SECRETO_WEBHOOK si hay
+            sospecha de filtracion.
+          guia: "docs/diseno/especificacion/E11-despliegue-cicd-observabilidad.md, seccion 9, fila FirmasInvalidas"
+
+      - alert: WorkerDetenido
+        # Sin muestras de kc_trabajo_duracion_seg{trabajo="despachar_outbox"} en 1 min. El conteo
+        # del histograma se exporta cada 10 s mientras el worker vive.
+        expr: absent_over_time(kc_trabajo_duracion_seg_count{trabajo="despachar_outbox"}[1m])
+        labels: { severidad: alta, destino: admin_ti }
+        annotations:
+          resumen: "El worker no reporta el trabajo despachar_outbox desde hace 1 minuto"
+          primer_paso: "Reiniciar el contenedor; todos los trabajos son idempotentes y retoman."
+          guia: "docs/diseno/especificacion/E11-despliegue-cicd-observabilidad.md, seccion 9, fila WorkerDetenido"

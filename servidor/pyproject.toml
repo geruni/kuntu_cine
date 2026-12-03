@@ -11,6 +11,10 @@ dependencies = [
     "httpx>=0.28.1",
     "opentelemetry-api>=1.45.2",
     "opentelemetry-exporter-otlp-proto-http>=1.45.2",
+    "opentelemetry-instrumentation-fastapi==0.66b2",
+    "opentelemetry-instrumentation-httpx==0.66b2",
+    "opentelemetry-instrumentation-redis==0.66b2",
+    "opentelemetry-instrumentation-sqlalchemy==0.66b2",
     "opentelemetry-sdk>=1.45.2",
     "pydantic-settings>=2.16.2",
     "redis>=8.1.0",
@@ -77,6 +81,8 @@ ignore = [
 "pruebas/**" = ["S101", "S105", "S106"]
 # Tablas de datos de la semilla (V03 §3): una fila por sede o pelicula se lee mejor.
 "semilla/catalogo.py" = ["E501"]
+# Consultas de PromQL (T-052): una consulta por linea se lee mejor que partida en trozos.
+"../guiones/tableros_grafana.py" = ["E501"]
 
 [tool.mypy]
 python_version = "3.13"

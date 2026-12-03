@@ -35,6 +35,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from kuntur.pagos import repositorio
 from kuntur.pagos.puertos import PasarelaPagos, ResultadoCargo, ResultadoReembolso
+from kuntur.plataforma import metricas, telemetria
 from kuntur.plataforma.cortacircuitos import Cortacircuitos
 from kuntur.plataforma.errores import ErrorDeNegocio, ErrorDeProveedor
 
@@ -96,6 +97,15 @@ class ServicioPagos:
         await self.cortacircuitos.permitir()
 
     async def _con_reintentos(self, operacion: str, llamada: Callable[[], Awaitable[T]]) -> T:
+        """Tramo ``pasarela.<operacion>`` y ``kc_pasarela_duracion_seg``: la llamada completa, con
+        sus reintentos (es lo que espera quien paga)."""
+        with (
+            telemetria.tramo(f"pasarela.{operacion}", operacion=operacion),
+            metricas.medir_pasarela(operacion),
+        ):
+            return await self._reintentar(operacion, llamada)
+
+    async def _reintentar(self, operacion: str, llamada: Callable[[], Awaitable[T]]) -> T:
         """Lanza ``SinRespuesta`` si se agotaron los reintentos o el presupuesto, y relanza
         ``ErrorDeProveedor(reintentable=False)``."""
         t = self.tiempos

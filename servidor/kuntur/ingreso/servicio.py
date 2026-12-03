@@ -29,7 +29,7 @@ from kuntur.entradas import fachada as entradas
 from kuntur.ingreso import dominio, repositorio
 from kuntur.parametros import fachada as parametros
 from kuntur.plataforma import bd as kc_bd
-from kuntur.plataforma import outbox
+from kuntur.plataforma import metricas, outbox
 from kuntur.plataforma.bd import BaseDatos
 from kuntur.plataforma.errores import ErrorDeNegocio
 from kuntur.plataforma.reloj import Reloj, en_lima
@@ -370,6 +370,11 @@ def _fila_validacion(
 
 
 async def validar(entorno: Entorno, usuario: Usuario, pedido: PedidoValidacion) -> dict[str, Any]:
+    with metricas.medir(metricas.m().validacion_duracion):  # SLO-3: respuesta <= 1 s
+        return await _validar(entorno, usuario, pedido)
+
+
+async def _validar(entorno: Entorno, usuario: Usuario, pedido: PedidoValidacion) -> dict[str, Any]:
     ahora = entorno.reloj.ahora()
     async with entorno.bd.transaccion() as sesion:
         puerta = await _dispositivo_de(sesion, usuario, pedido.dispositivo_id)

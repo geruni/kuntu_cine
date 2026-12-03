@@ -8,7 +8,18 @@ aleatorio_b64() { openssl rand -base64 32; }
 aleatorio_hex() { openssl rand -hex 24; }
 
 if [[ -f .env ]]; then
-  echo ".env ya existe; no se modifica."
+  # Variables que llegaron despues de generar el .env (p. ej. KC_GRAFANA_CLAVE, T-052): se agregan
+  # las que falten, con su valor aleatorio. Lo que ya esta no se toca.
+  agregadas=0
+  while IFS= read -r linea; do
+    nombre="${linea%%=*}"
+    if [[ "$linea" == *=__GENERAR__ ]] && ! grep -q "^${nombre}=" .env; then
+      umask 077
+      echo "${nombre}=$(aleatorio_hex)" >> .env
+      agregadas=$((agregadas + 1))
+    fi
+  done < .env.ejemplo
+  echo ".env ya existe; no se modifica (variables nuevas agregadas: ${agregadas})."
 else
   umask 077
   clave_bd="$(aleatorio_hex)"

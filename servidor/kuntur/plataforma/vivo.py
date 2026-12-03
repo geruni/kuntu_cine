@@ -36,6 +36,7 @@ import structlog
 from fastapi import APIRouter, Query, Request
 from fastapi.responses import StreamingResponse
 
+from kuntur.plataforma import metricas
 from kuntur.plataforma.errores import ErrorDeNegocio, ServicioNoDisponible
 
 PREFIJO_REDIS = "kc:vivo:"  # E02 §13
@@ -134,6 +135,7 @@ class Conexion:
 
     def perdio_mensajes(self) -> None:
         self.descartes += 1
+        metricas.m().vivo_resincronizaciones.add(1, {"tipo": "mensajes_perdidos"})
         self._vaciar()
         for canal in self.canales:
             self.cola.put_nowait(("resincronizar", {"canal": canal, "motivo": "mensajes_perdidos"}))
@@ -195,7 +197,11 @@ class Repartidor:
         self._difundir(canal, (tipo, {**datos, "canal": canal}))
 
     def _difundir(self, canal: str, mensaje: Mensaje) -> None:
-        for conexion in tuple(self._por_canal.get(canal, ())):
+        destino = tuple(self._por_canal.get(canal, ()))
+        if destino:
+            # Una sola suma por mensaje (no una por conexion): con miles de conexiones importa.
+            metricas.m().vivo_mensajes.add(len(destino), {"tipo": mensaje[0]})
+        for conexion in destino:
             conexion.entregar(mensaje)
 
     def _agrupar(self, canal: str, datos: Mapping[str, Any]) -> None:
@@ -333,6 +339,7 @@ async def flujo(
     proxima_verificacion = inicio + reverificacion_seg
     try:
         for canal in conexion.canales:
+            metricas.m().vivo_resincronizaciones.add(1, {"tipo": "conexion"})
             yield siguiente("resincronizar", {"canal": canal, "motivo": "conexion"})
         while True:
             ahora = time.monotonic()

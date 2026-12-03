@@ -10,6 +10,7 @@ Dos barreras, en este orden:
    campo por error o un mensaje de excepcion trae un dato, este no sale.
 """
 
+import json
 import logging
 import re
 import sys
@@ -69,6 +70,7 @@ CAMPOS_PROHIBIDOS: frozenset[str] = frozenset(
 )
 
 _permitidos_por_evento: dict[str, frozenset[str]] = {}
+_formateador: logging.Formatter | None = None
 
 _CORREO = re.compile(r"[\w.+-]+@[\w-]+(?:\.[\w-]+)+")
 _DIGITOS = re.compile(r"(?<!\d)\d{8,16}(?!\d)")
@@ -131,6 +133,11 @@ def _permitido(evento: str, campo: str) -> bool:
     )
 
 
+def campo_permitido(evento: str, campo: str) -> bool:
+    """Si ``campo`` pasa la lista de campos permitidos (los spans la comparten)."""
+    return _permitido(evento, campo)
+
+
 def filtrar_campos(evento: str, campos: Mapping[str, Any]) -> dict[str, Any]:
     """Aplica las dos barreras a un conjunto de campos (registros y atributos de spans)."""
     return {
@@ -179,6 +186,8 @@ def configurar(nivel: str = "INFO", **contexto: str) -> None:
         foreign_pre_chain=previos,
         processors=[structlog.stdlib.ProcessorFormatter.remove_processors_meta, *finales],
     )
+    global _formateador
+    _formateador = formateador
     manejador = logging.StreamHandler(sys.stdout)
     manejador.setFormatter(formateador)
     raiz = logging.getLogger()
@@ -186,3 +195,69 @@ def configurar(nivel: str = "INFO", **contexto: str) -> None:
     raiz.setLevel(nivel)
     # El registro de acceso de uvicorn duplica "peticion" y trae la consulta de la URL.
     logging.getLogger("uvicorn.access").disabled = True
+
+
+# --- exportacion por OTLP (E11 §6.1: de la traza a sus registros en Grafana) ---------------
+
+_SEVERIDAD = {
+    logging.DEBUG: 5, logging.INFO: 9, logging.WARNING: 13, logging.ERROR: 17, logging.CRITICAL: 21,
+}  # fmt: skip
+
+
+class ManejadorOtlp(logging.Handler):
+    """Envia a Loki (por el colector OTLP) lo **ya filtrado**.
+
+    Usa el mismo formateador que la salida estandar, asi que el cuerpo es la linea JSON que dejo el
+    procesador de privacidad: lista de campos permitidos y red de seguridad (E10 §7.3) corren
+    **antes** de exportar, nunca despues. Los campos se copian como atributos del registro (Loki los
+    guarda como metadatos) y ``trace_id`` sale de la traza activa o, en el ``worker``, del
+    ``traza_id`` del evento que se procesa.
+    """
+
+    def __init__(self, emisor: Any | None = None) -> None:
+        super().__init__()
+        self._emisor = emisor
+
+    def emit(self, record: logging.LogRecord) -> None:
+        if record.name.startswith("opentelemetry"):
+            return  # un fallo del propio exportador no debe generar mas registros que exportar
+        try:
+            from opentelemetry import trace
+            from opentelemetry._logs import LogRecord, SeverityNumber, get_logger
+
+            datos = json.loads(self.format(record))
+            contexto = trace.get_current_span().get_span_context()
+            trace_id, span_id, banderas = contexto.trace_id, contexto.span_id, contexto.trace_flags
+            if not contexto.is_valid and _HEX32.match(str(datos.get("traza_id", ""))):
+                trace_id, span_id = int(datos["traza_id"], 16), 0
+            atributos = {
+                str(k): v if isinstance(v, str | bool | int | float) else json.dumps(v)
+                for k, v in datos.items()
+                if k not in ("event", "level", "timestamp") and v is not None
+            }
+            if trace_id:
+                atributos["trace_id"] = format(trace_id, "032x")
+            emisor = self._emisor or get_logger("kuntur")
+            emisor.emit(
+                LogRecord(
+                    timestamp=int(record.created * 1e9),
+                    trace_id=trace_id or None,
+                    span_id=span_id or None,
+                    trace_flags=banderas if trace_id else None,
+                    severity_text=record.levelname,
+                    severity_number=SeverityNumber(_SEVERIDAD.get(record.levelno, 9)),
+                    body=str(datos.get("event", "")),
+                    attributes=atributos,
+                )
+            )
+        except Exception:  # un registro nunca debe tumbar a quien lo escribe
+            self.handleError(record)
+
+
+def exportar_por_otlp(emisor: Any | None = None) -> ManejadorOtlp:
+    """Agrega el manejador OTLP al registro raiz, con el formateador de ``configurar``."""
+    manejador = ManejadorOtlp(emisor)
+    if _formateador is not None:
+        manejador.setFormatter(_formateador)
+    logging.getLogger().addHandler(manejador)
+    return manejador

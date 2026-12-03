@@ -35,8 +35,8 @@ from kuntur.fila import fachada as fila
 from kuntur.inventario import fachada as inventario
 from kuntur.pagos import fachada as pagos
 from kuntur.parametros import fachada as parametros
-from kuntur.plataforma import outbox
-from kuntur.plataforma.bd import BaseDatos
+from kuntur.plataforma import metricas, outbox, telemetria
+from kuntur.plataforma.bd import BaseDatos, al_confirmar
 from kuntur.plataforma.cripto import Cifrador
 from kuntur.plataforma.dinero import a_texto, desde_texto
 from kuntur.plataforma.errores import ErrorDeNegocio
@@ -688,6 +688,29 @@ async def pagar(
     token: str | None,
     monto_recibido: str | None = None,
 ) -> Respuesta:
+    """E09 §5.1. Tramo ``compra.pagar`` y ``kc_compra_duracion_seg{tramo="pagar"}``."""
+    with telemetria.tramo("compra.pagar", medio=medio), metricas.medir_compra("pagar"):
+        return await _pagar(
+            entorno,
+            usuario,
+            compra_id,
+            clave=clave,
+            medio=medio,
+            token=token,
+            monto_recibido=monto_recibido,
+        )
+
+
+async def _pagar(
+    entorno: Entorno,
+    usuario: Usuario,
+    compra_id: UUID,
+    *,
+    clave: UUID,
+    medio: str,
+    token: str | None,
+    monto_recibido: str | None = None,
+) -> Respuesta:
     if medio == "efectivo":
         # Efectivo solo en taquilla (E07 §6.3, RN-22).
         if usuario.es_cliente:
@@ -786,6 +809,10 @@ async def pagar(
     # Sin respuesta o 'pendiente': el intento sigue en_proceso; lo resuelve el aviso o la
     # conciliacion (E09 §5.1). Nunca se marca rechazado por tiempo.
     desconocido = resultado is None or resultado.estado == "pendiente"
+    if desconocido:
+        metricas.m().pagos.add(
+            1, {"resultado": "en_proceso", "medio": medio, "resuelto_por": "ninguno"}
+        )
     return await _responder(entorno, compra.id, intento_id, desconocido=desconocido)
 
 
@@ -838,6 +865,7 @@ async def _pagar_en_efectivo(
             )
             if not await repositorio.pasar(sesion, compra.id, "iniciada", "cobrada", ahora):
                 raise RuntimeError("la compra dejo de estar iniciada con el bloqueo tomado")
+            _contar_pago(sesion, "aprobado", "efectivo", "caja")
             await outbox.publicar(
                 sesion, "compra.cobrada", compra.id, {"compra_id": str(compra.id)}, ahora=ahora
             )
@@ -854,6 +882,16 @@ async def _pagar_en_efectivo(
 
 
 # --- T2 (E09 §5.2) -------------------------------------------------------------------------
+
+
+def _contar_pago(sesion: AsyncSession, resultado: str, medio: str, resuelto_por: str) -> None:
+    """``kc_pagos_total`` despues del ``COMMIT`` del intento (un ``ROLLBACK`` no cuenta)."""
+    etiquetas = {"resultado": resultado, "medio": medio, "resuelto_por": resuelto_por}
+
+    async def contar() -> None:
+        metricas.m().pagos.add(1, etiquetas)
+
+    al_confirmar(sesion, contar)
 
 
 async def procesar_resultado_pago(
@@ -882,6 +920,7 @@ async def procesar_resultado_pago(
             return
         if not await pagos.aplicar_resultado(sesion, intento_id, resultado, origen, ahora):
             return
+        _contar_pago(sesion, resultado.estado, intento.medio, origen)
         if resultado.estado == "aprobado":
             # E05 §2.3 regla 1: con un intento en proceso la compra no salio de 'iniciada'.
             if await repositorio.pasar(sesion, compra.id, "iniciada", "cobrada", ahora):
@@ -984,7 +1023,12 @@ async def _registrar_rechazo(
 
 
 async def emitir(entorno: Entorno, compra_id: UUID) -> None:
-    """Idempotente: solo actua sobre una compra ``cobrada``."""
+    """Idempotente: solo actua sobre una compra ``cobrada``. Tramo ``compra.emitir``."""
+    with telemetria.tramo("compra.emitir"), metricas.medir_compra("emitir"):
+        await _emitir(entorno, compra_id)
+
+
+async def _emitir(entorno: Entorno, compra_id: UUID) -> None:
     ahora = entorno.reloj.ahora()
     avisos = Avisos()
     async with entorno.bd.transaccion() as sesion:

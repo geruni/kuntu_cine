@@ -24,6 +24,7 @@ from sqlalchemy import text
 from kuntur.pagos import reembolsos, repositorio
 from kuntur.pagos.puertos import AvisoPasarela, FirmaInvalida, ResultadoCargo
 from kuntur.pagos.servicio import ServicioPagos
+from kuntur.plataforma import metricas
 from kuntur.plataforma.bd import BaseDatos
 from kuntur.plataforma.errores import ErrorDeNegocio
 from kuntur.plataforma.fallas import PuntosDeFalla
@@ -67,7 +68,8 @@ async def recibir_aviso(
     try:
         aviso = servicio.pasarela.verificar_aviso(cabeceras=cabeceras, cuerpo=cuerpo)
     except FirmaInvalida:
-        # Se registra sin el cuerpo ni la firma (E10). La metrica llega con T-052 (duda 26).
+        # Se registra sin el cuerpo ni la firma (E10) y se cuenta (CS-37; alerta FirmasInvalidas).
+        metricas.m().avisos_firma_invalida.add(1, {"tipo": "webhook_pasarela"})
         _registro.warning("aviso_firma_invalida", pasarela=pasarela)
         raise ErrorDeNegocio("FIRMA_INVALIDA") from None
 

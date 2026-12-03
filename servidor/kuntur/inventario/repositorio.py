@@ -240,6 +240,18 @@ async def vencidos(sesion: AsyncSession, ahora: datetime, limite: int) -> list[U
     return list(filas.scalars())
 
 
+async def contar_activos(sesion: AsyncSession, ahora: datetime) -> int:
+    """``kc_apartados_activos`` (E11 §6.2): apartados que aun retienen asientos."""
+    return int(
+        (
+            await sesion.execute(
+                text("SELECT count(*) FROM apartado WHERE estado = 'activo' AND vence_en > :ahora"),
+                {"ahora": ahora},
+            )
+        ).scalar_one()
+    )
+
+
 async def activos_de_funcion(sesion: AsyncSession, funcion_id: UUID) -> list[UUID]:
     """Para la cancelacion de una funcion (E09 §8 (a)), sin bloqueo."""
     filas = await sesion.execute(

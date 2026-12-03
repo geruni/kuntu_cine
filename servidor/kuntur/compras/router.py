@@ -14,7 +14,7 @@ from kuntur.compras import cancelacion, flujo, manual, servicio
 from kuntur.compras.esquemas import PedidoApartado, PedidoCompra, PedidoEleccion, PedidoPago
 from kuntur.cuentas.fachada import Cliente, ConSesion, ConSesionAparte, Usuario, requiere
 from kuntur.fila import fachada as fila
-from kuntur.plataforma import bd
+from kuntur.plataforma import bd, metricas
 from kuntur.plataforma.bd import SesionBD
 from kuntur.plataforma.errores import ErrorDeNegocio
 from kuntur.plataforma.esquemas import EsquemaEntrada
@@ -57,14 +57,24 @@ def _despues(request: Request, sesion: Any, posterior: servicio.Posterior) -> No
 async def apartar(
     pedido: PedidoApartado, usuario: ConSesion, request: Request, sesion: SesionBD
 ) -> dict[str, Any]:
-    apartado, posterior = await servicio.apartar(
-        sesion,
-        request.app.state.redis,
-        usuario,
-        pedido.funcion_id,
-        pedido.asiento_ids,
-        request.app.state.reloj.ahora(),
-    )
+    try:
+        apartado, posterior = await servicio.apartar(
+            sesion,
+            request.app.state.redis,
+            usuario,
+            pedido.funcion_id,
+            pedido.asiento_ids,
+            request.app.state.reloj.ahora(),
+        )
+    except ErrorDeNegocio as exc:
+        # E11 §6.2: el resultado es el codigo de E02 §11 (no_disponible, aislado, limite...).
+        metricas.m().apartar.add(1, {"resultado": exc.codigo.lower()})
+        raise
+
+    async def contar() -> None:
+        metricas.m().apartar.add(1, {"resultado": "ok"})  # solo si la transaccion se confirmo
+
+    bd.al_confirmar(sesion, contar)
     _despues(request, sesion, posterior)
     return apartado
 

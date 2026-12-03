@@ -9,6 +9,9 @@ from uuid import UUID
 from sqlalchemy import Row, text
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from kuntur.plataforma import metricas
+from kuntur.plataforma.bd import al_confirmar
+
 
 async def insertar_aforos(
     sesion: AsyncSession,
@@ -101,7 +104,19 @@ async def insertar_validacion(sesion: AsyncSession, fila: dict[str, Any]) -> boo
         ),
         {"conflicto": "ninguno", "conflicto_con_id": None, **fila},
     )
-    return bool(getattr(r, "rowcount", 0))
+    if not getattr(r, "rowcount", 0):
+        return False
+    etiquetas = {
+        "modo": str(fila["modo"]),
+        "resultado": str(fila["resultado"]),
+        "conflicto": str(fila.get("conflicto", "ninguno")),
+    }
+
+    async def contar() -> None:
+        metricas.m().validaciones.add(1, etiquetas)  # solo si la transaccion se confirmo
+
+    al_confirmar(sesion, contar)
+    return True
 
 
 async def primera_validacion_de_ingreso(sesion: AsyncSession, entrada_id: UUID) -> UUID | None:

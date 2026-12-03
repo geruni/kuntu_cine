@@ -41,6 +41,7 @@ class Sesion:
 
     def __init__(self, respuestas: list[tuple[str, Callable[[dict[str, Any]], Resultado]]]):
         self.respuestas = respuestas
+        self.info: dict[str, Any] = {}
         self.sql: list[str] = []
 
     async def execute(self, sql: Any, parametros: dict[str, Any] | None = None) -> Resultado:

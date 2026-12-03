@@ -61,6 +61,7 @@ __all__ = [
     "bloquear_asientos_de_apartado",
     "bloquear_vendidos",
     "bloquear_vendidos_sin_espera",
+    "contar_apartados_activos",
     "crear_asientos_de_funciones",
     "desbloquear",
     "disponibilidad",
@@ -85,6 +86,11 @@ async def crear_asientos_de_funciones(
     """Una fila ``libre`` por asiento activo de la sala. ``funciones``: ``FuncionCreada``."""
     pares = [(f.funcion_id, a) for f in funciones for a in f.asiento_ids]
     await repositorio.insertar_libres(sesion, [p[0] for p in pares], [p[1] for p in pares], ahora)
+
+
+async def contar_apartados_activos(sesion: AsyncSession, ahora: datetime) -> int:
+    """``kc_apartados_activos`` (E11 §6.2)."""
+    return await repositorio.contar_activos(sesion, ahora)
 
 
 async def ocupaciones(sesion: AsyncSession, funcion_ids: Sequence[UUID]) -> dict[UUID, Decimal]:

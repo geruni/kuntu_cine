@@ -245,6 +245,7 @@ async def test_sin_pasarela_o_caida_al_recuperar(mundo: Any) -> None:
 class Sesion:
     def __init__(self, previos: int) -> None:
         self.previos = previos
+        self.info: dict[str, Any] = {}
         self.insertados: list[dict[str, Any]] = []
 
     async def execute(self, sql: Any, p: dict[str, Any] | None = None) -> Any:

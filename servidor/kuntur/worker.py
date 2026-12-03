@@ -24,6 +24,7 @@ import signal
 from collections.abc import Awaitable, Callable, Sequence
 from dataclasses import dataclass, field
 from datetime import datetime, time, timedelta
+from time import perf_counter
 from typing import Any
 from uuid import UUID
 from zoneinfo import ZoneInfo
@@ -46,10 +47,11 @@ from kuntur.cortesias import fachada as cortesias
 from kuntur.entradas import eventos as eventos_entradas
 from kuntur.entradas import fachada as entradas
 from kuntur.fila import fachada as fila
+from kuntur.inventario import fachada as inventario
 from kuntur.notificaciones import eventos as eventos_notificaciones
 from kuntur.notificaciones import fachada as notificaciones
 from kuntur.pagos import fachada as pagos
-from kuntur.plataforma import outbox, registros, telemetria, vivo
+from kuntur.plataforma import metricas, outbox, registros, telemetria, vivo
 from kuntur.plataforma import redis as kc_redis
 from kuntur.plataforma.bd import BaseDatos
 from kuntur.plataforma.config import Config, obtener_config
@@ -166,6 +168,7 @@ async def ejecutar_hora_fija(trabajo: Trabajo, ctx: ContextoTrabajo) -> bool:
     try:
         await trabajo.funcion(ctx)
     except Exception:
+        metricas.m().trabajo_errores.add(1, {"trabajo": trabajo.nombre})
         _registro.exception("trabajo_fallo", trabajo=trabajo.nombre)
         # No se avanza la hora cubierta: se reintenta en la siguiente revision. Si ya habia fila,
         # se deja constancia del error para la alerta.
@@ -191,24 +194,77 @@ async def _esperar(detener: asyncio.Event, segundos: float) -> None:
 
 
 async def _bucle(trabajo: Trabajo, ctx: ContextoTrabajo, detener: asyncio.Event) -> None:
+    etiqueta = {"trabajo": trabajo.nombre}
     with structlog.contextvars.bound_contextvars(trabajo=trabajo.nombre):
         while not detener.is_set():
             seguir = False
+            inicio = perf_counter()
             try:
                 await ctx.reloj.sincronizar()
                 if trabajo.programacion is not None:
-                    await ejecutar_hora_fija(trabajo, ctx)
+                    corrio = await ejecutar_hora_fija(trabajo, ctx)
+                    if corrio:  # solo cuenta la vez que de verdad corrio (no cada revision)
+                        metricas.m().trabajo_duracion.record(perf_counter() - inicio, etiqueta)
                     if trabajo.atender is not None:
                         await trabajo.atender(ctx)
                 else:
                     seguir = bool(await trabajo.funcion(ctx))
+                    metricas.m().trabajo_duracion.record(perf_counter() - inicio, etiqueta)
             except Exception:
+                metricas.m().trabajo_errores.add(1, etiqueta)
+                metricas.m().trabajo_duracion.record(perf_counter() - inicio, etiqueta)
                 _registro.exception("trabajo_fallo", trabajo=trabajo.nombre)
             if seguir:
                 await asyncio.sleep(0)  # cede el bucle a los demas trabajos
             else:
                 espera = trabajo.cada_seg or trabajo.revision_seg or REVISION_HORA_FIJA_SEG
                 await _esperar(detener, espera)
+
+
+# --- medidores que leen la base (E11 §6.2) -----------------------------------------------------
+
+MEDIDORES_CADA_SEG = 10.0  # igual que la exportacion: un valor nuevo por cada envio
+_ESTADO_CORTACIRCUITOS = {"cerrado": 0, "semiabierto": 1, "abierto": 2}
+
+
+async def actualizar_medidores(ctx: ContextoTrabajo) -> None:
+    """Calcula ``kc_apartados_activos``, ``kc_compras_atascadas``, ``kc_outbox_*``, ``kc_fila_*`` y
+    ``kc_cortacircuitos_estado``. Solo lee, con ``:ahora`` del reloj de negocio, y cada modulo lee
+    lo suyo por su ``fachada``: correrlo dos veces (o desde dos ``worker``) da lo mismo.
+
+    No es un trabajo de E02 §9 (no tiene nombre canonico ni ``ejecucion_trabajo``): es parte de la
+    exportacion de metricas. Una lectura que falla no borra las demas ni el ultimo valor."""
+    ahora = ctx.reloj.ahora()
+    instrumentos = metricas.m()
+    try:
+        async with ctx.bd.transaccion() as sesion:
+            activos = await inventario.contar_apartados_activos(sesion, ahora)
+            atascadas = await compras.medir_atascadas(sesion, ahora)
+            pendientes, retraso = await outbox.medidas(sesion, ahora)
+            en_fila = await fila.medidas(sesion, ctx.redis, ahora)
+        instrumentos.fijar("kc_apartados_activos", [(activos, {})])
+        instrumentos.fijar(
+            "kc_compras_atascadas", [(n, {"estado": e}) for e, n in atascadas.items()]
+        )
+        instrumentos.fijar("kc_outbox_pendientes", [(pendientes, {})])
+        instrumentos.fijar("kc_outbox_retraso_seg", [(retraso, {})])
+        instrumentos.fijar("kc_fila_en_espera", [(v[0], {"ambito": a}) for a, v in en_fila.items()])
+        instrumentos.fijar("kc_fila_activos", [(v[1], {"ambito": a}) for a, v in en_fila.items()])
+    except Exception:
+        _registro.exception("medidores_fallo")
+    servicio_pagos: pagos.ServicioPagos | None = ctx.extras.get("pagos")
+    if servicio_pagos is not None:
+        estado = await servicio_pagos.cortacircuitos.estado()
+        instrumentos.fijar(
+            "kc_cortacircuitos_estado",
+            [(_ESTADO_CORTACIRCUITOS[estado], {"nombre": servicio_pagos.cortacircuitos.nombre})],
+        )
+
+
+async def medidores(ctx: ContextoTrabajo, detener: asyncio.Event) -> None:
+    while not detener.is_set():
+        await actualizar_medidores(ctx)
+        await _esperar(detener, MEDIDORES_CADA_SEG)
 
 
 async def correr(trabajos: Sequence[Trabajo], ctx: ContextoTrabajo, detener: asyncio.Event) -> None:
@@ -317,6 +373,11 @@ def crear_contexto(config: Config) -> ContextoTrabajo:
         habilitado=config.es_entorno_de_prueba, variable=config.fallas, almacen=cliente_redis
     )
     ctx = ContextoTrabajo(bd=bd, reloj=reloj, fallas=fallas, redis=cliente_redis, config=config)
+    telemetria.instrumentar_motor(bd.motor)
+    metricas.m().fuente(
+        "kc_bd_conexiones_en_uso",
+        lambda: [(bd.motor.pool.checkedout(), {"proceso": "worker"})],  # type: ignore[attr-defined]
+    )
     ctx.extras["despachador"] = outbox.Despachador(bd, reloj, fallas)
     eventos_compras.registrar()
     eventos_entradas.registrar()
@@ -393,16 +454,19 @@ def crear_contexto(config: Config) -> ContextoTrabajo:
 async def principal() -> None:
     config = obtener_config()
     registros.configurar(proceso="worker", entorno=config.entorno)
-    telemetria.configurar(config.otel_endpoint, servicio="kuntur-worker")
+    telemetria.configurar(config.otel_endpoint, servicio="kuntur-worker", proceso="worker")
     ctx = crear_contexto(config)
     detener = asyncio.Event()
     bucle = asyncio.get_running_loop()
     for senal in (signal.SIGTERM, signal.SIGINT):
         bucle.add_signal_handler(senal, detener.set)
     _registro.info("worker_iniciado")
+    tarea_medidores = asyncio.create_task(medidores(ctx, detener), name="medidores")
     try:
         await correr(trabajos_del_sistema(), ctx, detener)
     finally:
+        tarea_medidores.cancel()
+        await asyncio.gather(tarea_medidores, return_exceptions=True)
         servicio_pagos = ctx.extras.get("pagos")
         if servicio_pagos is not None:
             await servicio_pagos.cerrar()

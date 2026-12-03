@@ -28,8 +28,8 @@ from kuntur.antifraude import dominio, repositorio
 from kuntur.antifraude.dominio import RAFAGA_CUENTA, VENTANAS, Cubeta
 from kuntur.antifraude.limites import ContadorRedis, Limitador
 from kuntur.parametros import fachada as parametros
-from kuntur.plataforma import outbox
-from kuntur.plataforma.bd import BaseDatos
+from kuntur.plataforma import metricas, outbox
+from kuntur.plataforma.bd import BaseDatos, al_confirmar
 from kuntur.plataforma.cripto import IndiceCiego
 from kuntur.plataforma.errores import ErrorDeNegocio
 from kuntur.plataforma.reloj import Reloj, en_lima
@@ -172,6 +172,11 @@ async def _bloquear(
         hasta=hasta,
         ahora=ahora,
     )
+
+    async def contar() -> None:
+        metricas.m().bloqueos.add(1, {"tipo": tipo})  # CS-37; tipo: acceso, pago, ...
+
+    al_confirmar(sesion, contar)
     # El sujeto de un bloqueo de acceso es un indice ciego: no se registra (E10 §7.3).
     _registro.warning("bloqueo_creado", tipo=tipo, regla=regla, minutos=minutos)
     return hasta
