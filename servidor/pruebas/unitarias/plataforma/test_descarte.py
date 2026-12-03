@@ -1,13 +1,14 @@
 """Descarte de carga (T-053, duda 400): pasado el tope de peticiones en curso, 503 al instante."""
 
 import asyncio
+import time
 from collections.abc import AsyncIterator
 
 import httpx
 import pytest
 from fastapi import FastAPI
 
-from kuntur.plataforma.descarte import MAX_EN_CURSO, MiddlewareDescarte
+from kuntur.plataforma.descarte import MAX_EN_CURSO, MAX_ESPERA_SEG, MiddlewareDescarte
 from kuntur.principal import crear_app
 
 
@@ -129,3 +130,24 @@ async def test_en_la_app_real_el_503_lleva_traza_id() -> None:
 def test_el_tope_deja_pasar_la_rafaga_de_la_4_3() -> None:
     # 1 000 apartados a la vez entre 4 procesos (2 replicas x 2, el minimo de E03 §9).
     assert MAX_EN_CURSO >= 1000 / 4
+
+
+@pytest.mark.parametrize(
+    ("enviada", "estado"),
+    [
+        (lambda: time.time() - MAX_ESPERA_SEG - 1, 503),  # espero de mas en la cola
+        (lambda: time.time() - 0.2, 200),
+        (lambda: "no-es-un-numero", 200),  # mal formada: no es motivo para rechazar
+    ],
+)
+async def test_se_descarta_lo_que_espero_demasiado_desde_el_proxy(enviada, estado: int) -> None:  # type: ignore[no-untyped-def]
+    app, soltar = _app_con_espera(100)
+    soltar.set()
+    transporte = httpx.ASGITransport(app=app)
+    async with httpx.AsyncClient(transport=transporte, base_url="http://prueba") as c:
+        r = await c.get("/api/v1/lenta", headers={"X-KC-Enviada": str(enviada())})
+        assert r.status_code == estado
+        # El SSE y la salud no se descartan ni por espera.
+        assert (
+            await c.get("/api/v1/salud/listo", headers={"X-KC-Enviada": "1"})
+        ).status_code == 200
