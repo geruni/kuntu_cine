@@ -9,9 +9,9 @@ Con destino:
 
 - **Trazas.** FastAPI, SQLAlchemy, Redis y ``httpx`` se instrumentan solos; los tramos de negocio
   (``compra.pagar``, ``compra.emitir``, ``pasarela.crear_cargo``, ``fila.tick``,
-  ``outbox.despachar``) se abren a mano. Muestreo: 100 % de ``/compras*``, ``/apartados*`` y
-  ``/webhooks/*``; 10 % del resto (``MuestreoKuntur``). El ``worker`` continua la traza de la
-  peticion que publico un evento (``continuar_traza``).
+  ``outbox.despachar``) se abren a mano. Muestreo: 100 % de ``/compras*`` y ``/webhooks/*``;
+  10 % del resto, ``/apartados*`` incluido (``MuestreoKuntur``, T-053). El ``worker`` continua
+  la traza de la peticion que publico un evento (``continuar_traza``).
 - **Atributos sin datos personales (E10 §7.3).** Todo span sale por ``ExportadorSeguro``: lista
   de atributos permitidos, URL sin consulta, texto pasado por la misma red de seguridad que los
   registros y eventos de excepcion sin mensaje. Asi lo que ponga una instrumentacion de terceros
@@ -68,8 +68,11 @@ def traza_actual() -> str:
 
 # --- muestreo (E11 §6.1) -------------------------------------------------------------------
 
-# Toda peticion a /compras*, /apartados* y /webhooks/*: lo unico que cuenta como "una compra".
-_RUTA_DE_COMPRA = re.compile(r"^(?:/api/v\d+)?/(?:compras|apartados|webhooks/)")
+# Toda peticion a /compras* y /webhooks/*: lo unico que cuenta como "una compra" (E11 §6.1).
+# /apartados* va al 10 % (T-053, duda 394): un apartado aun no es una compra, y al 100 % sus
+# ≈ 12 tramos subian la CPU de un apartado perdedor de 4,8 a 8,6 ms (4.3 con p99 de 3,2 s). V01 §4
+# mide "con observabilidad apagada o con muestreo al 10 %".
+_RUTA_DE_COMPRA = re.compile(r"^(?:/api/v\d+)?/(?:compras|webhooks/)")
 _ATRIBUTOS_DE_RUTA = ("url.path", "http.target", "http.route", "http.url")
 
 
@@ -127,8 +130,9 @@ def traza_muestreada(trace_id: int, tipo_de_evento: str) -> bool:
     """Si el ``worker`` debe guardar la continuacion de la traza que publico ``tipo_de_evento``.
 
     La bandeja de salida guarda solo el ``traza_id`` (E06 §11), no la decision de muestreo. Los
-    eventos que nacen de una compra (``/compras*``, ``/apartados*``, ``/webhooks/*``) se guardan
-    siempre; los demas con el mismo 10 % por ``trace_id`` que uso la API, de modo que coincide.
+    eventos que nacen de una compra (``/compras*``, ``/webhooks/*``) se guardan siempre; los demas,
+    ``apartado.*`` incluidos (duda 394), con el mismo 10 % por ``trace_id`` que uso la API, de modo
+    que coincide.
     """
     if tipo_de_evento.split(".", 1)[0] in _EVENTOS_DE_COMPRA:
         return True
@@ -137,7 +141,7 @@ def traza_muestreada(trace_id: int, tipo_de_evento: str) -> bool:
 
 
 _EVENTOS_DE_COMPRA = frozenset(
-    {"apartado", "compra", "reembolso", "entrada", "comprobante", "conciliacion", "oferta"}
+    {"compra", "reembolso", "entrada", "comprobante", "conciliacion", "oferta"}
 )
 
 
