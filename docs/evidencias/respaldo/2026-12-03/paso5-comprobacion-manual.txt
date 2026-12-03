@@ -1,0 +1,5 @@
+completadas en la foto de antes: 65
+completadas tras restaurar: 65
+de la foto que faltan: 0
+completadas que no estaban en la foto: 0
+ultima completada restaurada: 2026-12-03 16:02:04.876216+00

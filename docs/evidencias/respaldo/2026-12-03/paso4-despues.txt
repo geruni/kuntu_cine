@@ -1,0 +1,14 @@
+{
+  "t": "2026-12-03T16:02:05+00:00",
+  "inicio_destruccion": "2026-12-03T16:06:55+00:00",
+  "fin_verificacion": "2026-12-03T16:07:33.180495+00:00",
+  "salud_listo": 200,
+  "completadas_hasta_t_menos_5_min": 0,
+  "faltan": [],
+  "n_faltan": 0,
+  "perdida_min": 0.0,
+  "tiempo_total_min": 0.6,
+  "make_invariantes": true,
+  "invariantes_api": true,
+  "cumple": true
+}

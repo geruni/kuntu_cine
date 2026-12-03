@@ -1,0 +1,21 @@
+Respaldo base elegido: base-20261203T155427Z
+Recuperando hasta:     2026-12-03 16:02:05.000000 UTC
+waiting for server to start..... done
+server started
+--- registro de la recuperacion ---
+2026-12-03 16:07:02.693 GMT [30] LOG:  restored log file "000000010000005200000066" from archive
+2026-12-03 16:07:02.792 GMT [30] LOG:  restored log file "000000010000005200000067" from archive
+2026-12-03 16:07:02.807 GMT [27] LOG:  database system is ready to accept read-only connections
+2026-12-03 16:07:03.013 GMT [30] LOG:  restored log file "000000010000005200000068" from archive
+2026-12-03 16:07:03.198 GMT [30] LOG:  restored log file "000000010000005200000069" from archive
+2026-12-03 16:07:03.389 GMT [30] LOG:  restored log file "00000001000000520000006A" from archive
+2026-12-03 16:07:03.406 GMT [30] LOG:  recovery stopping before commit of transaction 1469979, time 2026-12-03 16:02:05.125375+00
+2026-12-03 16:07:03.406 GMT [30] LOG:  redo done at 52/6A108648 system usage: CPU: user: 0.23 s, system: 0.06 s, elapsed: 0.69 s
+2026-12-03 16:07:03.413 GMT [30] LOG:  selected new timeline ID: 2
+2026-12-03 16:07:03.442 GMT [30] LOG:  archive recovery complete
+2026-12-03 16:07:03.925 GMT [27] LOG:  database system is ready to accept connections
+waiting for server to shut down.... done
+server stopped
+Datos restaurados.
+Levantando db...
+Listo en 19 s.
