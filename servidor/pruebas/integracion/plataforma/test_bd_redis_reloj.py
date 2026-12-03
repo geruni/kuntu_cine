@@ -151,9 +151,9 @@ async def test_redis_aguanta_una_rafaga_mayor_que_el_grupo(url_redis: str) -> No
     cliente = kc_redis.crear_cliente(url_redis)
     try:
 
-        async def uno(i: int) -> bytes | None:
+        async def uno(i: int) -> bytes | str | None:
             await cliente.set(f"t053:{i}", b"1", ex=60)
-            valor: bytes | None = await cliente.get(f"t053:{i}")
+            valor: bytes | str | None = await cliente.get(f"t053:{i}")
             return valor
 
         resultados = await asyncio.gather(
