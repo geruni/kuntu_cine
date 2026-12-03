@@ -58,49 +58,54 @@ async def funciones_en_venta(
     despues_de: tuple[datetime, UUID] | None = None,
     limite: int | None = None,
 ) -> list[Row[Any]]:
-    """Funciones con venta web abierta (``en_venta``/``en_preventa`` y aun sin empezar)."""
+    """Funciones con venta web abierta (``en_venta``/``en_preventa`` y aun sin empezar).
+
+    Solo se escriben los filtros que llegan, en lugar de ``(:x IS NULL OR col = :x)``: asyncpg
+    prepara la sentencia y, tras 5 ejecuciones, PostgreSQL puede pasar a un plan generico que no
+    sabe si ``:sede`` es nulo, asi que no puede usar ``funcion_cartelera_idx (sede_id, inicia_en)``
+    (Q3 de E06 §13; medido en T-053). Cada combinacion de filtros es una sentencia distinta con su
+    propio plan. Los fragmentos son fijos; los valores siempre van como parametros.
+    """
+    condiciones = ["f.estado IN ('en_venta','en_preventa')", "f.inicia_en > :ahora", "p.activa"]
+    valores: dict[str, Any] = {"ahora": ahora, "limite": limite}
+    opcionales: list[tuple[object, str, dict[str, Any]]] = [
+        (sede_id, "f.sede_id = :sede", {"sede": sede_id}),
+        (pelicula_id, "f.pelicula_id = :pelicula", {"pelicula": pelicula_id}),
+        (desde, "f.inicia_en >= :desde", {"desde": desde}),
+        (hasta, "f.inicia_en < :hasta", {"hasta": hasta}),
+        (
+            hora_desde,
+            "(f.inicia_en AT TIME ZONE 'America/Lima')::time >= :hdesde",
+            {"hdesde": hora_desde},
+        ),
+        (
+            hora_hasta,
+            "(f.inicia_en AT TIME ZONE 'America/Lima')::time <= :hhasta",
+            {"hhasta": hora_hasta},
+        ),
+        (formato, "f.formato = :formato", {"formato": formato}),
+        (idioma, "f.idioma = :idioma", {"idioma": idioma}),
+        (q, f"{_PUNTAJE} >= :umbral", {"q": q, "umbral": UMBRAL_SIMILITUD}),
+    ]
+    if despues_de is not None:
+        opcionales.append(
+            (
+                despues_de,
+                "(f.inicia_en, f.id) > (:c_inicio, :c_id)",
+                {"c_inicio": despues_de[0], "c_id": despues_de[1]},
+            )
+        )
+    for valor, condicion, parametros in opcionales:
+        if valor is not None:
+            condiciones.append(condicion)
+            valores.update(parametros)
     sql = (
         _FUNCION
-        + """
- WHERE f.estado IN ('en_venta','en_preventa') AND f.inicia_en > :ahora
-   AND p.activa
-   AND (CAST(:sede AS uuid) IS NULL OR f.sede_id = :sede)
-   AND (CAST(:pelicula AS uuid) IS NULL OR f.pelicula_id = :pelicula)
-   AND (CAST(:desde AS timestamptz) IS NULL OR f.inicia_en >= :desde)
-   AND (CAST(:hasta AS timestamptz) IS NULL OR f.inicia_en < :hasta)
-   AND (CAST(:hdesde AS time) IS NULL
-        OR (f.inicia_en AT TIME ZONE 'America/Lima')::time >= :hdesde)
-   AND (CAST(:hhasta AS time) IS NULL
-        OR (f.inicia_en AT TIME ZONE 'America/Lima')::time <= :hhasta)
-   AND (CAST(:formato AS text) IS NULL OR f.formato = :formato)
-   AND (CAST(:idioma AS text) IS NULL OR f.idioma = :idioma)
-   AND (CAST(:q AS text) IS NULL OR """
-        + _PUNTAJE
-        + """ >= :umbral)
-   AND (CAST(:c_inicio AS timestamptz) IS NULL OR (f.inicia_en, f.id) > (:c_inicio, :c_id))
- ORDER BY f.inicia_en, f.id
- LIMIT :limite
-"""
+        + " WHERE "
+        + "\n   AND ".join(condiciones)
+        + "\n ORDER BY f.inicia_en, f.id\n LIMIT :limite"
     )
-    filas = await sesion.execute(
-        text(sql),
-        {
-            "ahora": ahora,
-            "sede": sede_id,
-            "pelicula": pelicula_id,
-            "desde": desde,
-            "hasta": hasta,
-            "hdesde": hora_desde,
-            "hhasta": hora_hasta,
-            "formato": formato,
-            "idioma": idioma,
-            "q": q,
-            "umbral": UMBRAL_SIMILITUD,
-            "c_inicio": None if despues_de is None else despues_de[0],
-            "c_id": None if despues_de is None else despues_de[1],
-            "limite": limite,
-        },
-    )
+    filas = await sesion.execute(text(sql), valores)
     return list(filas)
 
 
