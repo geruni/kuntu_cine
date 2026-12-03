@@ -13,6 +13,14 @@
 // repeticiones 0 a 9 usan el asiento 1 de las filas A a J y las 10 a 19 el asiento 12 (primero
 // del tercer segmento) de las mismas filas, que vuelven a estar vacias (duda 115).
 //
+// Variante: V01 §4.3 dice "las 3 primeras de una fila vacia", pero en la sala regular el primer
+// segmento tiene 4 butacas (V03 §3: 4 + 7 + 4) y apartar 1 a 3 deja la 4 aislada: quien bloquea
+// las tres recibe `422 ASIENTO_AISLADO` (regla 5, despues del bloqueo, E09 §4.1) y la ronda nunca
+// tiene ganador (duda 395). Se usan las 3 primeras del segmento central (5, 6 y 7), que dejan 4
+// libres a su derecha y el pasillo a su izquierda. El criterio de la variante es "a lo sumo 1
+// ganador por butaca" (V01 §4.3): con ordenes distintos dos transacciones pueden quedarse cada una
+// con parte de las butacas (SKIP LOCKED) y ninguna gana, lo que es correcto.
+//
 // La barrera es una hora comun: cada VU duerme hasta `t0 + ronda * PERIODO`. Cada VU manda su
 // propio `X-KC-Origen-Simulado`: hay que correrla con `docker-compose.carga.yml` (V01 §4), si no
 // el limite por origen (E11 §2.2) responde 429 a casi todos.
@@ -47,7 +55,7 @@ const umbrales = {
   errores_5xx: CAOS ? [] : ['count==0'],
 };
 for (let r = 0; r < REPETICIONES + VARIANTE; r++) {
-  umbrales[`ganadores{ronda:${r}}`] = [CAOS ? 'count<=1' : 'count==1'];
+  umbrales[`ganadores{ronda:${r}}`] = [CAOS || r >= REPETICIONES ? 'count<=1' : 'count==1'];
   if (!CAOS && r < REPETICIONES) umbrales[`no_disponible{ronda:${r}}`] = [`count==${VUS - 1}`];
 }
 
@@ -96,8 +104,10 @@ export function setup() {
   }
   const rondas = [];
   for (let r = 0; r < REPETICIONES; r++) rondas.push([ids[`${FILAS[r % 10]}-${r < 10 ? 1 : 12}`]]);
-  // Variante: las 3 primeras de una fila vacia (A, B, C), en un orden distinto por usuario.
-  for (let r = 0; r < VARIANTE; r++) rondas.push(['1', '2', '3'].map((n) => ids[`${FILAS[r]}-${n}`]));
+  // Variante: las 3 primeras del segmento central de una fila vacia (A, B, C), en un orden
+  // distinto por usuario (ver la cabecera: con 1 a 3 la 4 queda aislada).
+  for (let r = 0; r < VARIANTE; r++) rondas.push(['5', '6', '7'].map((n) => ids[`${FILAS[r]}-${n}`]));
+  if (rondas.some((ronda) => ronda.some((id) => !id))) throw new Error('fn_normal no tiene la sala regular de V03 §3');
   const t0 = Date.now() + 15000;
   return {
     fid, rondas, t0,
@@ -143,5 +153,11 @@ export default function (d) {
 
 export function handleSummary(datos) {
   const salida = __ENV.KC_SALIDA || '.';
+  // `setup_data` trae las cookies de sesion y el CSRF de las 1 000 cuentas: no se registran
+  // (CLAUDE.md, E10). Queda solo cuantas sesiones hubo (duda 397).
+  if (datos.setup_data) {
+    const n = (datos.setup_data.sesiones || []).length;
+    datos.setup_data = { fid: datos.setup_data.fid, rondas: datos.setup_data.rondas, sesiones: n };
+  }
   return { [`${salida}/k6-resumen.json`]: JSON.stringify(datos, null, 2), stdout: '\n' };
 }
