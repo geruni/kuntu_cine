@@ -211,9 +211,24 @@ class Emisor:
 def exportados() -> Iterator[Emisor]:
     registros.configurar(proceso="prueba", entorno="prueba")
     emisor = Emisor()
-    manejador = registros.exportar_por_otlp(emisor)
+    # INFO para probar el filtro con cualquier registro; por omision solo sale WARNING o mas.
+    manejador = registros.exportar_por_otlp(emisor, nivel=logging.INFO)
     yield emisor
     logging.getLogger().removeHandler(manejador)
+
+
+def test_por_omision_solo_se_exporta_warning_o_mas() -> None:
+    """Duda 388 (T-053): un registro por peticion por OTLP casi duplicaba la CPU de la peticion."""
+    registros.configurar(proceso="prueba", entorno="prueba")
+    emisor = Emisor()
+    manejador = registros.exportar_por_otlp(emisor)
+    try:
+        log = structlog.get_logger("kuntur.prueba")
+        log.info("peticion", estado=200)
+        log.warning("cache_sesion_no_disponible")
+        assert [r.body for r in emisor.registros] == ["cache_sesion_no_disponible"]
+    finally:
+        logging.getLogger().removeHandler(manejador)
 
 
 def test_lo_que_se_exporta_ya_paso_por_el_filtro_de_privacidad(exportados: Emisor) -> None:

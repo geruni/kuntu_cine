@@ -254,9 +254,18 @@ class ManejadorOtlp(logging.Handler):
             self.handleError(record)
 
 
-def exportar_por_otlp(emisor: Any | None = None) -> ManejadorOtlp:
-    """Agrega el manejador OTLP al registro raiz, con el formateador de ``configurar``."""
+NIVEL_OTLP = logging.WARNING
+
+
+def exportar_por_otlp(emisor: Any | None = None, nivel: int = NIVEL_OTLP) -> ManejadorOtlp:
+    """Agrega el manejador OTLP al registro raiz, con el formateador de ``configurar``.
+
+    Por OTLP solo sale ``nivel`` o mas (``WARNING``); la salida estandar sigue completa. T-053
+    midio que exportar un registro por peticion (``peticion``, ``error_de_negocio``) casi duplica
+    la CPU de una peticion corta (duda 388): lo de rutina ya esta en las metricas y las trazas.
+    """
     manejador = ManejadorOtlp(emisor)
+    manejador.setLevel(nivel)
     if _formateador is not None:
         manejador.setFormatter(_formateador)
     logging.getLogger().addHandler(manejador)
