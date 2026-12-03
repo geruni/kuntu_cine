@@ -22,6 +22,7 @@ if [[ ! -e "$SALIDA/pg_stat_activity.csv" ]]; then
 fi
 trap 'kill ${M1:-} ${M2:-} ${M3:-} 2>/dev/null' EXIT
 
+INICIO="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
 "$@"
 CODIGO=$?
 
@@ -43,4 +44,18 @@ if v:
     print(f"cpu_maquina: max {v[-1]:.1f} %, p95 {v[int(0.95 * (len(v) - 1))]:.1f} %, muestras {len(v)}")
 PY
 } | tee "$SALIDA/procesos.txt"
+# Conteos por replica: estado HTTP de cada peticion (registro "peticion" de la API) y tipo de error
+# del proxy. Solo conteos: nunca lineas del registro. Se guardan antes de que otra prueba recree
+# los contenedores y se pierda el registro.
+{
+  for r in api-1 api-2; do
+    echo "== $r (estado: cantidad)"
+    docker compose -f "$RAIZ/docker-compose.yml" logs --no-color --since "$INICIO" "$r" 2>/dev/null \
+      | grep '"event": "peticion"' | grep -o '"estado": [0-9]*' | sort | uniq -c | sed 's/"estado": //'
+  done
+  echo "== proxy (errores por tipo)"
+  docker compose -f "$RAIZ/docker-compose.yml" logs --no-color --since "$INICIO" proxy 2>/dev/null \
+    | grep -o '\[error\].*' | sed -E 's/^\[error\] [0-9#*]+ //; s/, client:.*//; s/[0-9]+\.[0-9.:]+/N/g' \
+    | sort | uniq -c | sort -rn | head -20
+} > "$SALIDA/estados.txt"
 exit $CODIGO
