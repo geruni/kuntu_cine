@@ -1,0 +1,12 @@
+== api-1 (estado: cantidad)
+     47 200
+     17 201
+     13 204
+  22842 409
+     69 503
+== api-2 (estado: cantidad)
+     45 200
+      6 201
+     10 204
+  22974 409
+== proxy (errores por tipo)

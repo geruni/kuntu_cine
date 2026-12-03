@@ -29,8 +29,8 @@ from kuntur.principal import crear_app
     [
         ("/api/v1/compras", True),
         ("/api/v1/compras/7f3a/pagos", True),
-        ("/api/v1/apartados", True),
-        ("/api/v1/apartados/9c1", True),
+        ("/api/v1/apartados", False),  # al 10 % (T-053, duda 394)
+        ("/api/v1/apartados/9c1", False),
         ("/api/v1/webhooks/pasarela/simulada", True),
         ("/api/v1/compras?x=1", True),
         ("/api/v1/yo/compras", False),
@@ -56,8 +56,10 @@ def test_una_compra_se_muestrea_siempre_y_el_resto_al_diez_por_ciento() -> None:
     m = telemetria.MuestreoKuntur()
     compra = {"http.target": "/api/v1/compras/abc/pagos"}
     assert _decision(m, NO, "POST", **compra) == Decision.RECORD_AND_SAMPLE
-    assert (
-        _decision(m, NO, "POST", **{"url.path": "/api/v1/apartados"}) == Decision.RECORD_AND_SAMPLE
+    # Un apartado aun no es una compra: va al 10 % como el resto (T-053, duda 394).
+    assert _decision(m, NO, "POST", **{"url.path": "/api/v1/apartados"}) == Decision.DROP
+    assert _decision(m, SI, "POST", **{"url.path": "/api/v1/apartados"}) == (
+        Decision.RECORD_AND_SAMPLE
     )
     assert _decision(m, NO, "POST", **{"http.url": "http://x/api/v1/webhooks/p"}) == (
         Decision.RECORD_AND_SAMPLE
@@ -194,6 +196,9 @@ def test_los_eventos_que_no_son_de_compra_siguen_el_diez_por_ciento() -> None:
     assert not telemetria.traza_muestreada(NO, "cuenta.eliminada")
     assert telemetria.traza_muestreada(NO, "compra.cobrada")
     assert telemetria.traza_muestreada(NO, "reembolso.completado")
+    # Como /apartados*, que lo publica: al 10 % (duda 394).
+    assert not telemetria.traza_muestreada(NO, "apartado.creado")
+    assert telemetria.traza_muestreada(SI, "apartado.creado")
 
 
 # --- registros por OTLP: el filtro corre antes de exportar (E10 §7.3) ---------------------------
@@ -211,9 +216,24 @@ class Emisor:
 def exportados() -> Iterator[Emisor]:
     registros.configurar(proceso="prueba", entorno="prueba")
     emisor = Emisor()
-    manejador = registros.exportar_por_otlp(emisor)
+    # INFO para probar el filtro con cualquier registro; por omision solo sale WARNING o mas.
+    manejador = registros.exportar_por_otlp(emisor, nivel=logging.INFO)
     yield emisor
     logging.getLogger().removeHandler(manejador)
+
+
+def test_por_omision_solo_se_exporta_warning_o_mas() -> None:
+    """Duda 388 (T-053): un registro por peticion por OTLP casi duplicaba la CPU de la peticion."""
+    registros.configurar(proceso="prueba", entorno="prueba")
+    emisor = Emisor()
+    manejador = registros.exportar_por_otlp(emisor)
+    try:
+        log = structlog.get_logger("kuntur.prueba")
+        log.info("peticion", estado=200)
+        log.warning("cache_sesion_no_disponible")
+        assert [r.body for r in emisor.registros] == ["cache_sesion_no_disponible"]
+    finally:
+        logging.getLogger().removeHandler(manejador)
 
 
 def test_lo_que_se_exporta_ya_paso_por_el_filtro_de_privacidad(exportados: Emisor) -> None:

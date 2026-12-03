@@ -1,0 +1,191 @@
+{
+  "REN-06 errores visibles (= 0)": {
+    "valor": 4809,
+    "cumple": false
+  },
+  "REN-06 activos maximos (<= 2000)": {
+    "valor": 2000,
+    "cumple": true
+  },
+  "ESP-02 admisiones por minuto (± 10 %)": {
+    "ventanas": [
+      {
+        "minuto": 0,
+        "esperado": 500.0,
+        "admitidos_por_min": 381.1,
+        "medible": true,
+        "cumple": false
+      },
+      {
+        "minuto": 1,
+        "esperado": 500.0,
+        "admitidos_por_min": 606.5,
+        "medible": true,
+        "cumple": false
+      },
+      {
+        "minuto": 2,
+        "esperado": 500.0,
+        "admitidos_por_min": 495.8,
+        "medible": true,
+        "cumple": true
+      },
+      {
+        "minuto": 3,
+        "esperado": 500.0,
+        "admitidos_por_min": 504.9,
+        "medible": true,
+        "cumple": true
+      },
+      {
+        "minuto": 4,
+        "esperado": 500.0,
+        "admitidos_por_min": 506.3,
+        "medible": true,
+        "cumple": true
+      },
+      {
+        "minuto": 6,
+        "esperado": 300.0,
+        "admitidos_por_min": 300.7,
+        "medible": true,
+        "cumple": true
+      },
+      {
+        "minuto": 7,
+        "esperado": 300.0,
+        "admitidos_por_min": 302.8,
+        "medible": true,
+        "cumple": true
+      },
+      {
+        "minuto": 8,
+        "esperado": 300.0,
+        "admitidos_por_min": 124.0,
+        "medible": true,
+        "cumple": false
+      },
+      {
+        "minuto": 9,
+        "esperado": 300.0,
+        "admitidos_por_min": 13.2,
+        "medible": true,
+        "cumple": false
+      },
+      {
+        "minuto": 10,
+        "esperado": 300.0,
+        "admitidos_por_min": 180.9,
+        "medible": true,
+        "cumple": false
+      },
+      {
+        "minuto": 11,
+        "esperado": 300.0,
+        "admitidos_por_min": 121.9,
+        "medible": true,
+        "cumple": false
+      },
+      {
+        "minuto": 12,
+        "esperado": 300.0,
+        "admitidos_por_min": 169.6,
+        "medible": true,
+        "cumple": false
+      },
+      {
+        "minuto": 13,
+        "esperado": 300.0,
+        "admitidos_por_min": 235.6,
+        "medible": true,
+        "cumple": false
+      },
+      {
+        "minuto": 14,
+        "esperado": 300.0,
+        "admitidos_por_min": 329.1,
+        "medible": true,
+        "cumple": true
+      },
+      {
+        "minuto": 15,
+        "esperado": 300.0,
+        "admitidos_por_min": 284.4,
+        "medible": true,
+        "cumple": true
+      },
+      {
+        "minuto": 16,
+        "esperado": 300.0,
+        "admitidos_por_min": 297.6,
+        "medible": true,
+        "cumple": true
+      },
+      {
+        "minuto": 17,
+        "esperado": 300.0,
+        "admitidos_por_min": 297.6,
+        "medible": true,
+        "cumple": true
+      },
+      {
+        "minuto": 18,
+        "esperado": 300.0,
+        "admitidos_por_min": 129.0,
+        "medible": true,
+        "cumple": false
+      },
+      {
+        "minuto": 19,
+        "esperado": 300.0,
+        "admitidos_por_min": 12.2,
+        "medible": true,
+        "cumple": false
+      },
+      {
+        "minuto": 20,
+        "esperado": 300.0,
+        "admitidos_por_min": 152.4,
+        "medible": true,
+        "cumple": false
+      },
+      {
+        "minuto": 21,
+        "esperado": 300.0,
+        "admitidos_por_min": 90.8,
+        "medible": true,
+        "cumple": false
+      }
+    ],
+    "cumple": false
+  },
+  "ESP-02 cambio de ritmo efectivo (<= 2 s)": {
+    "valor": 4.955,
+    "cumple": false
+  },
+  "RN-40 despues de abrir: el ordinal crece con la llegada (rho >= 0,99)": {
+    "valor": 0.8820741772930404,
+    "cumple": false
+  },
+  "RN-40 sala previa: orden aleatorio (|rho| < 0,05)": {
+    "valor": 0.017513469153224093,
+    "cumple": true
+  },
+  "ESP-03 estado nuevo cada <= 30 s": {
+    "valor": 145.9,
+    "cumple": false
+  },
+  "ESP-05 sin pase: 100 % PASE_REQUERIDO": {
+    "valor": "943/1000",
+    "cumple": false
+  },
+  "ESP-04 aviso de agotado (<= 10 s)": {
+    "agotada_en": null,
+    "max_s": null,
+    "cumple": null
+  },
+  "FIA-03-1 peticiones sin 5xx (>= 99,9 %)": {
+    "valor": 97.82945607126014,
+    "cumple": false
+  }
+}

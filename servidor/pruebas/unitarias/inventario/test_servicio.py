@@ -119,7 +119,7 @@ class Memoria:
             i for i, a in self.apartados.items() if a.estado == "activo" and a.vence_en <= ahora
         ]
 
-    async def _plano(self, *_: Any) -> list[Any]:
+    async def _plano(self, *_: Any, solo: Any = None) -> list[Any]:
         return [
             SimpleNamespace(
                 id=a.id, fila=a.fila, numero=a.numero, etiqueta=a.etiqueta, tipo=a.tipo,
@@ -127,6 +127,7 @@ class Memoria:
                 pareja_asiento_id=a.pareja_asiento_id,
             )
             for a in SALA.values()
+            if solo is None or a.id in solo
         ]  # fmt: skip
 
     async def _funcion(self, *_: Any) -> Any:

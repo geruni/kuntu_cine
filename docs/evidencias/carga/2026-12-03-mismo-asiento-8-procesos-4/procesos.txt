@@ -1,0 +1,4 @@
+WEB_CONCURRENCY (shell): 4
+api-1: WEB_CONCURRENCY=4 procesos_hijos=4
+api-2: WEB_CONCURRENCY=4 procesos_hijos=4
+cpu_maquina: max 99.8 %, p95 96.8 %, muestras 444

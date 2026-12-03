@@ -1,0 +1,20 @@
+# Perfil de carga CON observabilidad (T-053: medir con `obs` apagado y encendido, "Qué dejó T-052").
+#
+#   docker compose -f docker-compose.yml -f docker-compose.carga.yml -f docker-compose.carga-obs.yml \
+#     --profile obs up -d --wait
+#
+# docker-compose.carga.yml apaga la exportacion OTLP (KC_OTEL_ENDPOINT: ""); este archivo la vuelve a
+# encender hacia el contenedor `observabilidad` (perfil obs, E11 §2.1). El muestreo es el de
+# siempre (100 % de las compras, 10 % del resto).
+name: kuntur
+
+services:
+  api-1:
+    environment:
+      KC_OTEL_ENDPOINT: http://observabilidad:4318
+  api-2:
+    environment:
+      KC_OTEL_ENDPOINT: http://observabilidad:4318
+  worker:
+    environment:
+      KC_OTEL_ENDPOINT: http://observabilidad:4318

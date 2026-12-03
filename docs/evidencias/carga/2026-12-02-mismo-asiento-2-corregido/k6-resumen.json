@@ -1,0 +1,873 @@
+{
+  "metrics": {
+    "ganadores{ronda:7}": {
+      "contains": "default",
+      "values": {
+        "count": 1,
+        "rate": 0.005183668405216447
+      },
+      "thresholds": {
+        "count==1": {
+          "ok": true
+        }
+      },
+      "type": "counter"
+    },
+    "no_disponible{ronda:12}": {
+      "contains": "default",
+      "values": {
+        "count": 999,
+        "rate": 5.178484736811231
+      },
+      "thresholds": {
+        "count==999": {
+          "ok": true
+        }
+      },
+      "type": "counter"
+    },
+    "ganadores{ronda:11}": {
+      "thresholds": {
+        "count==1": {
+          "ok": true
+        }
+      },
+      "type": "counter",
+      "contains": "default",
+      "values": {
+        "count": 1,
+        "rate": 0.005183668405216447
+      }
+    },
+    "errores_5xx": {
+      "thresholds": {
+        "count==0": {
+          "ok": true
+        }
+      },
+      "type": "counter",
+      "contains": "default",
+      "values": {
+        "rate": 0,
+        "count": 0
+      }
+    },
+    "no_disponible{ronda:4}": {
+      "type": "counter",
+      "contains": "default",
+      "values": {
+        "count": 999,
+        "rate": 5.178484736811231
+      },
+      "thresholds": {
+        "count==999": {
+          "ok": true
+        }
+      }
+    },
+    "ganadores{ronda:0}": {
+      "values": {
+        "count": 1,
+        "rate": 0.005183668405216447
+      },
+      "thresholds": {
+        "count==1": {
+          "ok": true
+        }
+      },
+      "type": "counter",
+      "contains": "default"
+    },
+    "otras_respuestas": {
+      "type": "counter",
+      "contains": "default",
+      "values": {
+        "count": 180,
+        "rate": 0.9330603129389605
+      },
+      "thresholds": {
+        "count==0": {
+          "ok": false
+        }
+      }
+    },
+    "http_req_sending": {
+      "type": "trend",
+      "contains": "time",
+      "values": {
+        "p(50)": 0.053491,
+        "p(95)": 0.1717727999999999,
+        "p(99)": 6.284934479999989,
+        "max": 47.228151
+      }
+    },
+    "no_disponible{ronda:2}": {
+      "values": {
+        "rate": 5.178484736811231,
+        "count": 999
+      },
+      "thresholds": {
+        "count==999": {
+          "ok": true
+        }
+      },
+      "type": "counter",
+      "contains": "default"
+    },
+    "http_reqs": {
+      "type": "counter",
+      "contains": "default",
+      "values": {
+        "count": 23025,
+        "rate": 119.3539650301087
+      }
+    },
+    "http_req_blocked": {
+      "type": "trend",
+      "contains": "time",
+      "values": {
+        "p(50)": 0.0003,
+        "p(95)": 0.0007917999999999992,
+        "p(99)": 369.3465741599983,
+        "max": 536.659288
+      }
+    },
+    "ganadores{ronda:12}": {
+      "type": "counter",
+      "contains": "default",
+      "values": {
+        "count": 1,
+        "rate": 0.005183668405216447
+      },
+      "thresholds": {
+        "count==1": {
+          "ok": true
+        }
+      }
+    },
+    "ganadores{ronda:3}": {
+      "type": "counter",
+      "contains": "default",
+      "values": {
+        "rate": 0.005183668405216447,
+        "count": 1
+      },
+      "thresholds": {
+        "count==1": {
+          "ok": true
+        }
+      }
+    },
+    "ganadores{ronda:13}": {
+      "thresholds": {
+        "count==1": {
+          "ok": true
+        }
+      },
+      "type": "counter",
+      "contains": "default",
+      "values": {
+        "count": 1,
+        "rate": 0.005183668405216447
+      }
+    },
+    "ganadores{ronda:4}": {
+      "thresholds": {
+        "count==1": {
+          "ok": true
+        }
+      },
+      "type": "counter",
+      "contains": "default",
+      "values": {
+        "count": 1,
+        "rate": 0.005183668405216447
+      }
+    },
+    "ganadores{ronda:6}": {
+      "contains": "default",
+      "values": {
+        "count": 1,
+        "rate": 0.005183668405216447
+      },
+      "thresholds": {
+        "count==1": {
+          "ok": true
+        }
+      },
+      "type": "counter"
+    },
+    "no_disponible{ronda:3}": {
+      "values": {
+        "rate": 5.178484736811231,
+        "count": 999
+      },
+      "thresholds": {
+        "count==999": {
+          "ok": true
+        }
+      },
+      "type": "counter",
+      "contains": "default"
+    },
+    "ganadores{ronda:18}": {
+      "type": "counter",
+      "contains": "default",
+      "values": {
+        "count": 1,
+        "rate": 0.005183668405216447
+      },
+      "thresholds": {
+        "count==1": {
+          "ok": true
+        }
+      }
+    },
+    "data_sent": {
+      "type": "counter",
+      "contains": "data",
+      "values": {
+        "count": 6445334,
+        "rate": 33410.47421686735
+      }
+    },
+    "ganadores": {
+      "type": "counter",
+      "contains": "default",
+      "values": {
+        "count": 20,
+        "rate": 0.10367336810432895
+      }
+    },
+    "iterations": {
+      "type": "counter",
+      "contains": "default",
+      "values": {
+        "count": 23000,
+        "rate": 119.22437331997828
+      }
+    },
+    "ganadores{ronda:1}": {
+      "type": "counter",
+      "contains": "default",
+      "values": {
+        "count": 1,
+        "rate": 0.005183668405216447
+      },
+      "thresholds": {
+        "count==1": {
+          "ok": true
+        }
+      }
+    },
+    "ganadores{ronda:9}": {
+      "type": "counter",
+      "contains": "default",
+      "values": {
+        "count": 1,
+        "rate": 0.005183668405216447
+      },
+      "thresholds": {
+        "count==1": {
+          "ok": true
+        }
+      }
+    },
+    "data_received": {
+      "contains": "data",
+      "values": {
+        "count": 25128236,
+        "rate": 130256.44303202252
+      },
+      "type": "counter"
+    },
+    "ganadores{ronda:20}": {
+      "contains": "default",
+      "values": {
+        "count": 0,
+        "rate": 0
+      },
+      "thresholds": {
+        "count==1": {
+          "ok": false
+        }
+      },
+      "type": "counter"
+    },
+    "http_req_receiving": {
+      "values": {
+        "p(99)": 0.16770999999999978,
+        "max": 9.7927,
+        "p(50)": 0.050015,
+        "p(95)": 0.10445119999999998
+      },
+      "type": "trend",
+      "contains": "time"
+    },
+    "no_disponible{ronda:10}": {
+      "thresholds": {
+        "count==999": {
+          "ok": true
+        }
+      },
+      "type": "counter",
+      "contains": "default",
+      "values": {
+        "count": 999,
+        "rate": 5.178484736811231
+      }
+    },
+    "no_disponible{ronda:19}": {
+      "type": "counter",
+      "contains": "default",
+      "values": {
+        "count": 999,
+        "rate": 5.178484736811231
+      },
+      "thresholds": {
+        "count==999": {
+          "ok": true
+        }
+      }
+    },
+    "no_disponible{ronda:11}": {
+      "type": "counter",
+      "contains": "default",
+      "values": {
+        "count": 999,
+        "rate": 5.178484736811231
+      },
+      "thresholds": {
+        "count==999": {
+          "ok": true
+        }
+      }
+    },
+    "no_disponible{ronda:9}": {
+      "type": "counter",
+      "contains": "default",
+      "values": {
+        "count": 999,
+        "rate": 5.178484736811231
+      },
+      "thresholds": {
+        "count==999": {
+          "ok": true
+        }
+      }
+    },
+    "ganadores{ronda:8}": {
+      "type": "counter",
+      "contains": "default",
+      "values": {
+        "count": 1,
+        "rate": 0.005183668405216447
+      },
+      "thresholds": {
+        "count==1": {
+          "ok": true
+        }
+      }
+    },
+    "ganadores{ronda:19}": {
+      "type": "counter",
+      "contains": "default",
+      "values": {
+        "count": 1,
+        "rate": 0.005183668405216447
+      },
+      "thresholds": {
+        "count==1": {
+          "ok": true
+        }
+      }
+    },
+    "no_disponible{ronda:15}": {
+      "values": {
+        "rate": 5.178484736811231,
+        "count": 999
+      },
+      "thresholds": {
+        "count==999": {
+          "ok": true
+        }
+      },
+      "type": "counter",
+      "contains": "default"
+    },
+    "ganadores{ronda:15}": {
+      "type": "counter",
+      "contains": "default",
+      "values": {
+        "count": 1,
+        "rate": 0.005183668405216447
+      },
+      "thresholds": {
+        "count==1": {
+          "ok": true
+        }
+      }
+    },
+    "no_disponible{ronda:1}": {
+      "values": {
+        "count": 999,
+        "rate": 5.178484736811231
+      },
+      "thresholds": {
+        "count==999": {
+          "ok": true
+        }
+      },
+      "type": "counter",
+      "contains": "default"
+    },
+    "no_disponible{ronda:17}": {
+      "values": {
+        "count": 999,
+        "rate": 5.178484736811231
+      },
+      "thresholds": {
+        "count==999": {
+          "ok": true
+        }
+      },
+      "type": "counter",
+      "contains": "default"
+    },
+    "no_disponible{ronda:0}": {
+      "type": "counter",
+      "contains": "default",
+      "values": {
+        "count": 999,
+        "rate": 5.178484736811231
+      },
+      "thresholds": {
+        "count==999": {
+          "ok": true
+        }
+      }
+    },
+    "no_disponible{ronda:5}": {
+      "type": "counter",
+      "contains": "default",
+      "values": {
+        "count": 999,
+        "rate": 5.178484736811231
+      },
+      "thresholds": {
+        "count==999": {
+          "ok": true
+        }
+      }
+    },
+    "ganadores{ronda:21}": {
+      "contains": "default",
+      "values": {
+        "count": 0,
+        "rate": 0
+      },
+      "thresholds": {
+        "count==1": {
+          "ok": false
+        }
+      },
+      "type": "counter"
+    },
+    "http_req_tls_handshaking": {
+      "type": "trend",
+      "contains": "time",
+      "values": {
+        "p(50)": 0,
+        "p(95)": 0,
+        "p(99)": 290.0392161599983,
+        "max": 406.547537
+      }
+    },
+    "no_disponible{ronda:14}": {
+      "type": "counter",
+      "contains": "default",
+      "values": {
+        "rate": 5.178484736811231,
+        "count": 999
+      },
+      "thresholds": {
+        "count==999": {
+          "ok": true
+        }
+      }
+    },
+    "ganadores{ronda:16}": {
+      "type": "counter",
+      "contains": "default",
+      "values": {
+        "count": 1,
+        "rate": 0.005183668405216447
+      },
+      "thresholds": {
+        "count==1": {
+          "ok": true
+        }
+      }
+    },
+    "http_req_connecting": {
+      "type": "trend",
+      "contains": "time",
+      "values": {
+        "p(99)": 80.2422068399996,
+        "max": 185.318113,
+        "p(50)": 0,
+        "p(95)": 0
+      }
+    },
+    "ganadores{ronda:2}": {
+      "contains": "default",
+      "values": {
+        "count": 1,
+        "rate": 0.005183668405216447
+      },
+      "thresholds": {
+        "count==1": {
+          "ok": true
+        }
+      },
+      "type": "counter"
+    },
+    "vus_max": {
+      "type": "gauge",
+      "contains": "default",
+      "values": {
+        "value": 1000,
+        "min": 1000,
+        "max": 1000
+      }
+    },
+    "http_req_failed": {
+      "type": "rate",
+      "contains": "default",
+      "values": {
+        "fails": 45,
+        "rate": 0.9980456026058632,
+        "passes": 22980
+      }
+    },
+    "no_disponible": {
+      "type": "counter",
+      "contains": "default",
+      "values": {
+        "count": 22800,
+        "rate": 118.187639638935
+      }
+    },
+    "vus": {
+      "type": "gauge",
+      "contains": "default",
+      "values": {
+        "value": 42,
+        "min": 42,
+        "max": 1000
+      }
+    },
+    "no_disponible{ronda:13}": {
+      "type": "counter",
+      "contains": "default",
+      "values": {
+        "count": 999,
+        "rate": 5.178484736811231
+      },
+      "thresholds": {
+        "count==999": {
+          "ok": true
+        }
+      }
+    },
+    "no_disponible{ronda:6}": {
+      "type": "counter",
+      "contains": "default",
+      "values": {
+        "count": 999,
+        "rate": 5.178484736811231
+      },
+      "thresholds": {
+        "count==999": {
+          "ok": true
+        }
+      }
+    },
+    "ganadores{ronda:22}": {
+      "values": {
+        "rate": 0,
+        "count": 0
+      },
+      "thresholds": {
+        "count==1": {
+          "ok": false
+        }
+      },
+      "type": "counter",
+      "contains": "default"
+    },
+    "http_req_duration{expected_response:true}": {
+      "type": "trend",
+      "contains": "time",
+      "values": {
+        "p(99)": 604.5110764000008,
+        "max": 763.268495,
+        "p(50)": 31.861451,
+        "p(95)": 397.09886359999996
+      }
+    },
+    "http_req_waiting": {
+      "contains": "time",
+      "values": {
+        "max": 2282.639659,
+        "p(50)": 952.182291,
+        "p(95)": 1658.2419995999996,
+        "p(99)": 1960.8036241599993
+      },
+      "type": "trend"
+    },
+    "apartar_ms": {
+      "type": "trend",
+      "contains": "time",
+      "values": {
+        "p(50)": 953.7686905,
+        "p(95)": 1659.31654165,
+        "p(99)": 1961.7929412299995,
+        "max": 2282.763994
+      },
+      "thresholds": {
+        "p(99)<1000": {
+          "ok": false
+        }
+      }
+    },
+    "no_disponible{ronda:7}": {
+      "type": "counter",
+      "contains": "default",
+      "values": {
+        "count": 999,
+        "rate": 5.178484736811231
+      },
+      "thresholds": {
+        "count==999": {
+          "ok": true
+        }
+      }
+    },
+    "http_req_duration": {
+      "type": "trend",
+      "contains": "time",
+      "values": {
+        "p(50)": 952.902792,
+        "p(95)": 1659.1427394,
+        "p(99)": 1961.6860324799993,
+        "max": 2282.763994
+      }
+    },
+    "iteration_duration": {
+      "type": "trend",
+      "contains": "time",
+      "values": {
+        "p(50)": 8010.1373015,
+        "p(95)": 9471.907211749998,
+        "p(99)": 16824.9461037,
+        "max": 18765.373661
+      }
+    },
+    "no_disponible{ronda:16}": {
+      "thresholds": {
+        "count==999": {
+          "ok": true
+        }
+      },
+      "type": "counter",
+      "contains": "default",
+      "values": {
+        "rate": 5.178484736811231,
+        "count": 999
+      }
+    },
+    "ganadores{ronda:10}": {
+      "values": {
+        "rate": 0.005183668405216447,
+        "count": 1
+      },
+      "thresholds": {
+        "count==1": {
+          "ok": true
+        }
+      },
+      "type": "counter",
+      "contains": "default"
+    },
+    "ganadores{ronda:5}": {
+      "thresholds": {
+        "count==1": {
+          "ok": true
+        }
+      },
+      "type": "counter",
+      "contains": "default",
+      "values": {
+        "count": 1,
+        "rate": 0.005183668405216447
+      }
+    },
+    "no_disponible{ronda:8}": {
+      "type": "counter",
+      "contains": "default",
+      "values": {
+        "count": 999,
+        "rate": 5.178484736811231
+      },
+      "thresholds": {
+        "count==999": {
+          "ok": true
+        }
+      }
+    },
+    "no_disponible{ronda:18}": {
+      "type": "counter",
+      "contains": "default",
+      "values": {
+        "count": 999,
+        "rate": 5.178484736811231
+      },
+      "thresholds": {
+        "count==999": {
+          "ok": true
+        }
+      }
+    },
+    "ganadores{ronda:14}": {
+      "type": "counter",
+      "contains": "default",
+      "values": {
+        "count": 1,
+        "rate": 0.005183668405216447
+      },
+      "thresholds": {
+        "count==1": {
+          "ok": true
+        }
+      }
+    },
+    "ganadores{ronda:17}": {
+      "type": "counter",
+      "contains": "default",
+      "values": {
+        "count": 1,
+        "rate": 0.005183668405216447
+      },
+      "thresholds": {
+        "count==1": {
+          "ok": true
+        }
+      }
+    }
+  },
+  "setup_data": {
+    "fid": "01a23a37-5e59-7543-8d89-4abb0317f500",
+    "rondas": [
+      [
+        "01a23a37-4580-75d8-b2a2-963b3851c0d3"
+      ],
+      [
+        "01a23a37-458f-7910-aebb-cfbb4646896c"
+      ],
+      [
+        "01a23a37-459e-7c92-91ee-62d8d79126e8"
+      ],
+      [
+        "01a23a37-45ad-7dc7-a629-420ad85d2d69"
+      ],
+      [
+        "01a23a37-45bc-748d-afc0-980117be036b"
+      ],
+      [
+        "01a23a37-45cb-7ca1-bd6e-6386dff8e073"
+      ],
+      [
+        "01a23a37-45da-7bef-bc1f-6d6cfc0fdde8"
+      ],
+      [
+        "01a23a37-45e9-7994-91cd-05c00ae3ff9d"
+      ],
+      [
+        "01a23a37-45f8-7dc3-b9e3-7678996d1112"
+      ],
+      [
+        "01a23a37-4607-7205-a736-aba6f97dd2c8"
+      ],
+      [
+        "01a23a37-458b-75c4-b7aa-1e29402cbf58"
+      ],
+      [
+        "01a23a37-459a-7c69-b160-a9410f3108b5"
+      ],
+      [
+        "01a23a37-45a9-7d5d-89d6-834e97aa2653"
+      ],
+      [
+        "01a23a37-45b8-78d0-ae89-a7c7b9ccf855"
+      ],
+      [
+        "01a23a37-45c7-7f80-833f-e9b9e4128649"
+      ],
+      [
+        "01a23a37-45d6-748a-8aab-3a0ede3f4988"
+      ],
+      [
+        "01a23a37-45e5-7de1-9336-9aa7565ff022"
+      ],
+      [
+        "01a23a37-45f4-7a1a-ad6d-f6c1c80c5440"
+      ],
+      [
+        "01a23a37-4603-705a-8a9e-f16a51f5772e"
+      ],
+      [
+        "01a23a37-4612-73c0-96c7-2bb71c9da9c7"
+      ],
+      [
+        "01a23a37-4580-75d8-b2a2-963b3851c0d3",
+        "01a23a37-4581-7940-9cdc-b4d33dbc7763",
+        "01a23a37-4582-7c4e-b9c1-cf4aa0faa5d8"
+      ],
+      [
+        "01a23a37-458f-7910-aebb-cfbb4646896c",
+        "01a23a37-4590-74dd-93e8-d7f5136a06d0",
+        "01a23a37-4591-7e61-aa9e-59f72669fb89"
+      ],
+      [
+        "01a23a37-459e-7c92-91ee-62d8d79126e8",
+        "01a23a37-459f-78c4-b9d1-4146382d9c4b",
+        "01a23a37-45a0-704d-9793-0f2af89d0b11"
+      ]
+    ],
+    "sesiones": "[1000 sesiones quitadas: eran cookies y CSRF de cuentas de prueba (T-053)]",
+    "t0": 1796273069246
+  },
+  "root_group": {
+    "id": "d41d8cd98f00b204e9800998ecf8427e",
+    "groups": [],
+    "checks": [],
+    "name": "",
+    "path": ""
+  },
+  "options": {
+    "summaryTrendStats": [
+      "p(50)",
+      "p(95)",
+      "p(99)",
+      "max"
+    ],
+    "summaryTimeUnit": "",
+    "noColor": false
+  },
+  "state": {
+    "isStdOutTTY": false,
+    "isStdErrTTY": false,
+    "testRunDurationMs": 192913.574293
+  }
+}

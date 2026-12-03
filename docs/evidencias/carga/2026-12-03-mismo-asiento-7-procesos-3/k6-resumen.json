@@ -1,0 +1,872 @@
+{
+  "root_group": {
+    "name": "",
+    "path": "",
+    "id": "d41d8cd98f00b204e9800998ecf8427e",
+    "groups": [],
+    "checks": []
+  },
+  "options": {
+    "summaryTrendStats": [
+      "p(50)",
+      "p(95)",
+      "p(99)",
+      "max"
+    ],
+    "summaryTimeUnit": "",
+    "noColor": false
+  },
+  "state": {
+    "isStdOutTTY": false,
+    "isStdErrTTY": false,
+    "testRunDurationMs": 195354.383953
+  },
+  "metrics": {
+    "ganadores{ronda:13}": {
+      "type": "counter",
+      "contains": "default",
+      "values": {
+        "count": 1,
+        "rate": 0.005118902272705528
+      },
+      "thresholds": {
+        "count==1": {
+          "ok": true
+        }
+      }
+    },
+    "no_disponible{ronda:4}": {
+      "type": "counter",
+      "contains": "default",
+      "values": {
+        "rate": 5.113783370432823,
+        "count": 999
+      },
+      "thresholds": {
+        "count==999": {
+          "ok": true
+        }
+      }
+    },
+    "otras_respuestas": {
+      "values": {
+        "rate": 0,
+        "count": 0
+      },
+      "thresholds": {
+        "count==0": {
+          "ok": true
+        }
+      },
+      "type": "counter",
+      "contains": "default"
+    },
+    "ganadores{ronda:7}": {
+      "thresholds": {
+        "count==1": {
+          "ok": true
+        }
+      },
+      "type": "counter",
+      "contains": "default",
+      "values": {
+        "count": 1,
+        "rate": 0.005118902272705528
+      }
+    },
+    "no_disponible{ronda:10}": {
+      "type": "counter",
+      "contains": "default",
+      "values": {
+        "count": 999,
+        "rate": 5.113783370432823
+      },
+      "thresholds": {
+        "count==999": {
+          "ok": true
+        }
+      }
+    },
+    "ganadores{ronda:21}": {
+      "contains": "default",
+      "values": {
+        "rate": 0.005118902272705528,
+        "count": 1
+      },
+      "thresholds": {
+        "count<=1": {
+          "ok": true
+        }
+      },
+      "type": "counter"
+    },
+    "no_disponible{ronda:0}": {
+      "type": "counter",
+      "contains": "default",
+      "values": {
+        "rate": 5.113783370432823,
+        "count": 999
+      },
+      "thresholds": {
+        "count==999": {
+          "ok": true
+        }
+      }
+    },
+    "http_req_failed": {
+      "contains": "default",
+      "values": {
+        "rate": 0.9977853048462741,
+        "passes": 22977,
+        "fails": 51
+      },
+      "type": "rate"
+    },
+    "no_disponible{ronda:19}": {
+      "type": "counter",
+      "contains": "default",
+      "values": {
+        "count": 999,
+        "rate": 5.113783370432823
+      },
+      "thresholds": {
+        "count==999": {
+          "ok": true
+        }
+      }
+    },
+    "ganadores": {
+      "type": "counter",
+      "contains": "default",
+      "values": {
+        "rate": 0.11773475227222714,
+        "count": 23
+      }
+    },
+    "vus_max": {
+      "values": {
+        "value": 1000,
+        "min": 1000,
+        "max": 1000
+      },
+      "type": "gauge",
+      "contains": "default"
+    },
+    "no_disponible{ronda:13}": {
+      "type": "counter",
+      "contains": "default",
+      "values": {
+        "count": 999,
+        "rate": 5.113783370432823
+      },
+      "thresholds": {
+        "count==999": {
+          "ok": true
+        }
+      }
+    },
+    "ganadores{ronda:15}": {
+      "values": {
+        "count": 1,
+        "rate": 0.005118902272705528
+      },
+      "thresholds": {
+        "count==1": {
+          "ok": true
+        }
+      },
+      "type": "counter",
+      "contains": "default"
+    },
+    "iteration_duration": {
+      "type": "trend",
+      "contains": "time",
+      "values": {
+        "p(50)": 7999.9444525,
+        "p(95)": 9150.23280205,
+        "p(99)": 16982.515796469997,
+        "max": 18799.877857
+      }
+    },
+    "http_req_duration{expected_response:true}": {
+      "type": "trend",
+      "contains": "time",
+      "values": {
+        "p(50)": 25.752706,
+        "p(95)": 758.9984865,
+        "p(99)": 952.8927395000001,
+        "max": 970.376255
+      }
+    },
+    "ganadores{ronda:22}": {
+      "type": "counter",
+      "contains": "default",
+      "values": {
+        "count": 1,
+        "rate": 0.005118902272705528
+      },
+      "thresholds": {
+        "count<=1": {
+          "ok": true
+        }
+      }
+    },
+    "iterations": {
+      "type": "counter",
+      "contains": "default",
+      "values": {
+        "count": 23000,
+        "rate": 117.73475227222714
+      }
+    },
+    "vus": {
+      "type": "gauge",
+      "contains": "default",
+      "values": {
+        "min": 1,
+        "max": 1000,
+        "value": 1
+      }
+    },
+    "ganadores{ronda:19}": {
+      "type": "counter",
+      "contains": "default",
+      "values": {
+        "count": 1,
+        "rate": 0.005118902272705528
+      },
+      "thresholds": {
+        "count==1": {
+          "ok": true
+        }
+      }
+    },
+    "ganadores{ronda:0}": {
+      "values": {
+        "count": 1,
+        "rate": 0.005118902272705528
+      },
+      "thresholds": {
+        "count==1": {
+          "ok": true
+        }
+      },
+      "type": "counter",
+      "contains": "default"
+    },
+    "no_disponible{ronda:16}": {
+      "type": "counter",
+      "contains": "default",
+      "values": {
+        "count": 999,
+        "rate": 5.113783370432823
+      },
+      "thresholds": {
+        "count==999": {
+          "ok": true
+        }
+      }
+    },
+    "http_req_receiving": {
+      "type": "trend",
+      "contains": "time",
+      "values": {
+        "p(50)": 0.060239,
+        "p(95)": 0.17803379999999996,
+        "p(99)": 0.54656153,
+        "max": 4.629983
+      }
+    },
+    "http_reqs": {
+      "type": "counter",
+      "contains": "default",
+      "values": {
+        "count": 23028,
+        "rate": 117.8780815358629
+      }
+    },
+    "no_disponible{ronda:14}": {
+      "contains": "default",
+      "values": {
+        "count": 999,
+        "rate": 5.113783370432823
+      },
+      "thresholds": {
+        "count==999": {
+          "ok": true
+        }
+      },
+      "type": "counter"
+    },
+    "http_req_sending": {
+      "type": "trend",
+      "contains": "time",
+      "values": {
+        "p(50)": 0.05273,
+        "p(95)": 0.32003774999999507,
+        "p(99)": 10.621008939999989,
+        "max": 58.373001
+      }
+    },
+    "no_disponible{ronda:9}": {
+      "type": "counter",
+      "contains": "default",
+      "values": {
+        "count": 999,
+        "rate": 5.113783370432823
+      },
+      "thresholds": {
+        "count==999": {
+          "ok": true
+        }
+      }
+    },
+    "ganadores{ronda:4}": {
+      "type": "counter",
+      "contains": "default",
+      "values": {
+        "count": 1,
+        "rate": 0.005118902272705528
+      },
+      "thresholds": {
+        "count==1": {
+          "ok": true
+        }
+      }
+    },
+    "no_disponible{ronda:8}": {
+      "type": "counter",
+      "contains": "default",
+      "values": {
+        "count": 999,
+        "rate": 5.113783370432823
+      },
+      "thresholds": {
+        "count==999": {
+          "ok": true
+        }
+      }
+    },
+    "no_disponible": {
+      "values": {
+        "count": 22977,
+        "rate": 117.61701751995491
+      },
+      "type": "counter",
+      "contains": "default"
+    },
+    "ganadores{ronda:14}": {
+      "type": "counter",
+      "contains": "default",
+      "values": {
+        "count": 1,
+        "rate": 0.005118902272705528
+      },
+      "thresholds": {
+        "count==1": {
+          "ok": true
+        }
+      }
+    },
+    "ganadores{ronda:10}": {
+      "type": "counter",
+      "contains": "default",
+      "values": {
+        "count": 1,
+        "rate": 0.005118902272705528
+      },
+      "thresholds": {
+        "count==1": {
+          "ok": true
+        }
+      }
+    },
+    "ganadores{ronda:11}": {
+      "type": "counter",
+      "contains": "default",
+      "values": {
+        "count": 1,
+        "rate": 0.005118902272705528
+      },
+      "thresholds": {
+        "count==1": {
+          "ok": true
+        }
+      }
+    },
+    "http_req_tls_handshaking": {
+      "contains": "time",
+      "values": {
+        "p(50)": 0,
+        "p(95)": 0,
+        "p(99)": 361.85028600999976,
+        "max": 1197.431642
+      },
+      "type": "trend"
+    },
+    "ganadores{ronda:16}": {
+      "type": "counter",
+      "contains": "default",
+      "values": {
+        "count": 1,
+        "rate": 0.005118902272705528
+      },
+      "thresholds": {
+        "count==1": {
+          "ok": true
+        }
+      }
+    },
+    "no_disponible{ronda:17}": {
+      "type": "counter",
+      "contains": "default",
+      "values": {
+        "count": 999,
+        "rate": 5.113783370432823
+      },
+      "thresholds": {
+        "count==999": {
+          "ok": true
+        }
+      }
+    },
+    "no_disponible{ronda:12}": {
+      "contains": "default",
+      "values": {
+        "rate": 5.113783370432823,
+        "count": 999
+      },
+      "thresholds": {
+        "count==999": {
+          "ok": true
+        }
+      },
+      "type": "counter"
+    },
+    "ganadores{ronda:12}": {
+      "values": {
+        "count": 1,
+        "rate": 0.005118902272705528
+      },
+      "thresholds": {
+        "count==1": {
+          "ok": true
+        }
+      },
+      "type": "counter",
+      "contains": "default"
+    },
+    "ganadores{ronda:9}": {
+      "type": "counter",
+      "contains": "default",
+      "values": {
+        "count": 1,
+        "rate": 0.005118902272705528
+      },
+      "thresholds": {
+        "count==1": {
+          "ok": true
+        }
+      }
+    },
+    "data_received": {
+      "type": "counter",
+      "contains": "data",
+      "values": {
+        "rate": 128770.90593499162,
+        "count": 25155961
+      }
+    },
+    "ganadores{ronda:20}": {
+      "type": "counter",
+      "contains": "default",
+      "values": {
+        "rate": 0.005118902272705528,
+        "count": 1
+      },
+      "thresholds": {
+        "count<=1": {
+          "ok": true
+        }
+      }
+    },
+    "no_disponible{ronda:6}": {
+      "type": "counter",
+      "contains": "default",
+      "values": {
+        "count": 999,
+        "rate": 5.113783370432823
+      },
+      "thresholds": {
+        "count==999": {
+          "ok": true
+        }
+      }
+    },
+    "http_req_blocked": {
+      "contains": "time",
+      "values": {
+        "p(50)": 0.0003,
+        "p(95)": 0.000712,
+        "p(99)": 444.21118601999973,
+        "max": 1270.031101
+      },
+      "type": "trend"
+    },
+    "no_disponible{ronda:1}": {
+      "type": "counter",
+      "contains": "default",
+      "values": {
+        "count": 999,
+        "rate": 5.113783370432823
+      },
+      "thresholds": {
+        "count==999": {
+          "ok": true
+        }
+      }
+    },
+    "ganadores{ronda:6}": {
+      "type": "counter",
+      "contains": "default",
+      "values": {
+        "count": 1,
+        "rate": 0.005118902272705528
+      },
+      "thresholds": {
+        "count==1": {
+          "ok": true
+        }
+      }
+    },
+    "no_disponible{ronda:18}": {
+      "values": {
+        "count": 999,
+        "rate": 5.113783370432823
+      },
+      "thresholds": {
+        "count==999": {
+          "ok": true
+        }
+      },
+      "type": "counter",
+      "contains": "default"
+    },
+    "ganadores{ronda:1}": {
+      "values": {
+        "count": 1,
+        "rate": 0.005118902272705528
+      },
+      "thresholds": {
+        "count==1": {
+          "ok": true
+        }
+      },
+      "type": "counter",
+      "contains": "default"
+    },
+    "http_req_waiting": {
+      "values": {
+        "p(50)": 1088.8803094999998,
+        "p(95)": 1653.0466222999999,
+        "p(99)": 1884.2805138999997,
+        "max": 2382.136796
+      },
+      "type": "trend",
+      "contains": "time"
+    },
+    "no_disponible{ronda:7}": {
+      "values": {
+        "count": 999,
+        "rate": 5.113783370432823
+      },
+      "thresholds": {
+        "count==999": {
+          "ok": true
+        }
+      },
+      "type": "counter",
+      "contains": "default"
+    },
+    "no_disponible{ronda:11}": {
+      "type": "counter",
+      "contains": "default",
+      "values": {
+        "count": 999,
+        "rate": 5.113783370432823
+      },
+      "thresholds": {
+        "count==999": {
+          "ok": true
+        }
+      }
+    },
+    "data_sent": {
+      "type": "counter",
+      "contains": "data",
+      "values": {
+        "count": 6445981,
+        "rate": 32996.34679071665
+      }
+    },
+    "ganadores{ronda:18}": {
+      "type": "counter",
+      "contains": "default",
+      "values": {
+        "count": 1,
+        "rate": 0.005118902272705528
+      },
+      "thresholds": {
+        "count==1": {
+          "ok": true
+        }
+      }
+    },
+    "no_disponible{ronda:5}": {
+      "type": "counter",
+      "contains": "default",
+      "values": {
+        "count": 999,
+        "rate": 5.113783370432823
+      },
+      "thresholds": {
+        "count==999": {
+          "ok": true
+        }
+      }
+    },
+    "ganadores{ronda:2}": {
+      "type": "counter",
+      "contains": "default",
+      "values": {
+        "count": 1,
+        "rate": 0.005118902272705528
+      },
+      "thresholds": {
+        "count==1": {
+          "ok": true
+        }
+      }
+    },
+    "ganadores{ronda:8}": {
+      "contains": "default",
+      "values": {
+        "count": 1,
+        "rate": 0.005118902272705528
+      },
+      "thresholds": {
+        "count==1": {
+          "ok": true
+        }
+      },
+      "type": "counter"
+    },
+    "http_req_duration": {
+      "values": {
+        "p(99)": 1884.4897921499999,
+        "max": 2382.326115,
+        "p(50)": 1089.354038,
+        "p(95)": 1653.791734199999
+      },
+      "type": "trend",
+      "contains": "time"
+    },
+    "ganadores{ronda:17}": {
+      "type": "counter",
+      "contains": "default",
+      "values": {
+        "count": 1,
+        "rate": 0.005118902272705528
+      },
+      "thresholds": {
+        "count==1": {
+          "ok": true
+        }
+      }
+    },
+    "ganadores{ronda:5}": {
+      "type": "counter",
+      "contains": "default",
+      "values": {
+        "count": 1,
+        "rate": 0.005118902272705528
+      },
+      "thresholds": {
+        "count==1": {
+          "ok": true
+        }
+      }
+    },
+    "no_disponible{ronda:2}": {
+      "type": "counter",
+      "contains": "default",
+      "values": {
+        "count": 999,
+        "rate": 5.113783370432823
+      },
+      "thresholds": {
+        "count==999": {
+          "ok": true
+        }
+      }
+    },
+    "http_req_connecting": {
+      "type": "trend",
+      "contains": "time",
+      "values": {
+        "max": 123.851645,
+        "p(50)": 0,
+        "p(95)": 0,
+        "p(99)": 72.56881416999998
+      }
+    },
+    "errores_5xx": {
+      "type": "counter",
+      "contains": "default",
+      "values": {
+        "count": 0,
+        "rate": 0
+      },
+      "thresholds": {
+        "count==0": {
+          "ok": true
+        }
+      }
+    },
+    "no_disponible{ronda:3}": {
+      "type": "counter",
+      "contains": "default",
+      "values": {
+        "count": 999,
+        "rate": 5.113783370432823
+      },
+      "thresholds": {
+        "count==999": {
+          "ok": true
+        }
+      }
+    },
+    "no_disponible{ronda:15}": {
+      "type": "counter",
+      "contains": "default",
+      "values": {
+        "count": 999,
+        "rate": 5.113783370432823
+      },
+      "thresholds": {
+        "count==999": {
+          "ok": true
+        }
+      }
+    },
+    "ganadores{ronda:3}": {
+      "type": "counter",
+      "contains": "default",
+      "values": {
+        "count": 1,
+        "rate": 0.005118902272705528
+      },
+      "thresholds": {
+        "count==1": {
+          "ok": true
+        }
+      }
+    },
+    "apartar_ms": {
+      "thresholds": {
+        "p(99)<1000": {
+          "ok": false
+        }
+      },
+      "type": "trend",
+      "contains": "time",
+      "values": {
+        "p(99)": 1884.5954232699992,
+        "max": 2382.326115,
+        "p(50)": 1090.0838255,
+        "p(95)": 1654.02872175
+      }
+    }
+  },
+  "setup_data": {
+    "sesiones": 1000,
+    "fid": "01a23b08-77aa-771b-bb49-b846c981ac1d",
+    "rondas": [
+      [
+        "01a23b08-5ed1-7158-b03e-b17a048d61d3"
+      ],
+      [
+        "01a23b08-5ee0-76fb-b6dc-7164e9d8f864"
+      ],
+      [
+        "01a23b08-5eef-798c-9b77-bdeeefcf9929"
+      ],
+      [
+        "01a23b08-5efe-7c70-8981-d956c40c07d3"
+      ],
+      [
+        "01a23b08-5f0d-7965-b48e-8856c4d0db90"
+      ],
+      [
+        "01a23b08-5f1c-7cff-9615-1aee1c475f86"
+      ],
+      [
+        "01a23b08-5f2b-74a1-bcf2-bd05f591ce18"
+      ],
+      [
+        "01a23b08-5f3a-7fa1-b1ab-dde6e0b941eb"
+      ],
+      [
+        "01a23b08-5f49-7091-9687-65a09ae55527"
+      ],
+      [
+        "01a23b08-5f58-7a18-87c8-acebce1a036f"
+      ],
+      [
+        "01a23b08-5edc-7e28-98c4-7dfdd4a826de"
+      ],
+      [
+        "01a23b08-5eeb-754d-a005-b78e3dafa1ea"
+      ],
+      [
+        "01a23b08-5efa-7fb2-a9ea-86c570d22f00"
+      ],
+      [
+        "01a23b08-5f09-7e2a-8339-5e05c46799e1"
+      ],
+      [
+        "01a23b08-5f18-73ef-8cbc-ae0885ebed28"
+      ],
+      [
+        "01a23b08-5f27-7b2f-a3bb-71bba843b450"
+      ],
+      [
+        "01a23b08-5f36-70bb-9f4d-82429befeb9e"
+      ],
+      [
+        "01a23b08-5f45-79fe-ad22-cf4e96e6b276"
+      ],
+      [
+        "01a23b08-5f54-711e-912c-0b4b616eb5a6"
+      ],
+      [
+        "01a23b08-5f63-789e-8d49-e3b465203cb5"
+      ],
+      [
+        "01a23b08-5ed5-7e40-b6eb-6484473501df",
+        "01a23b08-5ed6-7b49-a722-7793a099e768",
+        "01a23b08-5ed7-74fc-959f-3c563aa798a2"
+      ],
+      [
+        "01a23b08-5ee4-7df2-8f20-48ddddd3a84a",
+        "01a23b08-5ee5-794a-b244-1f84afd9163d",
+        "01a23b08-5ee6-7124-aae6-7d0461a5aef1"
+      ],
+      [
+        "01a23b08-5ef3-7d8a-9376-d386fbc739cf",
+        "01a23b08-5ef4-79a7-bc1a-504e519b9f27",
+        "01a23b08-5ef5-7e92-9757-398e3b8d1360"
+      ]
+    ]
+  }
+}

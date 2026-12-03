@@ -1,0 +1,212 @@
+{
+  "REN-06 errores visibles (= 0)": {
+    "valor": 1461,
+    "cumple": false
+  },
+  "REN-06 activos maximos (<= 2000)": {
+    "valor": 2000,
+    "cumple": true
+  },
+  "ESP-02 admisiones por minuto (± 10 %)": {
+    "ventanas": [
+      {
+        "minuto": 0,
+        "esperado": 500.0,
+        "admitidos_por_min": 491.9,
+        "medible": true,
+        "con_cupo": true,
+        "cumple": true
+      },
+      {
+        "minuto": 1,
+        "esperado": 500.0,
+        "admitidos_por_min": 494.3,
+        "medible": true,
+        "con_cupo": true,
+        "cumple": true
+      },
+      {
+        "minuto": 2,
+        "esperado": 500.0,
+        "admitidos_por_min": 499.8,
+        "medible": true,
+        "con_cupo": true,
+        "cumple": true
+      },
+      {
+        "minuto": 3,
+        "esperado": 500.0,
+        "admitidos_por_min": 512.1,
+        "medible": true,
+        "con_cupo": true,
+        "cumple": true
+      },
+      {
+        "minuto": 4,
+        "esperado": 500.0,
+        "admitidos_por_min": 489.4,
+        "medible": true,
+        "con_cupo": true,
+        "cumple": true
+      },
+      {
+        "minuto": 6,
+        "esperado": 300.0,
+        "admitidos_por_min": 295.5,
+        "medible": true,
+        "con_cupo": true,
+        "cumple": true
+      },
+      {
+        "minuto": 7,
+        "esperado": 300.0,
+        "admitidos_por_min": 50.8,
+        "medible": false,
+        "con_cupo": false,
+        "cumple": null
+      },
+      {
+        "minuto": 8,
+        "esperado": 300.0,
+        "admitidos_por_min": 1.0,
+        "medible": false,
+        "con_cupo": false,
+        "cumple": null
+      },
+      {
+        "minuto": 9,
+        "esperado": 300.0,
+        "admitidos_por_min": 0.0,
+        "medible": false,
+        "con_cupo": false,
+        "cumple": null
+      },
+      {
+        "minuto": 10,
+        "esperado": 300.0,
+        "admitidos_por_min": 79.2,
+        "medible": false,
+        "con_cupo": false,
+        "cumple": null
+      },
+      {
+        "minuto": 11,
+        "esperado": 300.0,
+        "admitidos_por_min": 95.5,
+        "medible": false,
+        "con_cupo": false,
+        "cumple": null
+      },
+      {
+        "minuto": 12,
+        "esperado": 300.0,
+        "admitidos_por_min": 196.1,
+        "medible": false,
+        "con_cupo": false,
+        "cumple": null
+      },
+      {
+        "minuto": 13,
+        "esperado": 300.0,
+        "admitidos_por_min": 334.2,
+        "medible": false,
+        "con_cupo": false,
+        "cumple": null
+      },
+      {
+        "minuto": 14,
+        "esperado": 300.0,
+        "admitidos_por_min": 302.7,
+        "medible": true,
+        "con_cupo": true,
+        "cumple": true
+      },
+      {
+        "minuto": 15,
+        "esperado": 300.0,
+        "admitidos_por_min": 300.7,
+        "medible": true,
+        "con_cupo": true,
+        "cumple": true
+      },
+      {
+        "minuto": 16,
+        "esperado": 300.0,
+        "admitidos_por_min": 299.7,
+        "medible": true,
+        "con_cupo": true,
+        "cumple": true
+      },
+      {
+        "minuto": 17,
+        "esperado": 300.0,
+        "admitidos_por_min": 298.6,
+        "medible": true,
+        "con_cupo": true,
+        "cumple": true
+      },
+      {
+        "minuto": 18,
+        "esperado": 300.0,
+        "admitidos_por_min": 238.7,
+        "medible": false,
+        "con_cupo": false,
+        "cumple": null
+      },
+      {
+        "minuto": 19,
+        "esperado": 300.0,
+        "admitidos_por_min": 0.0,
+        "medible": false,
+        "con_cupo": false,
+        "cumple": null
+      },
+      {
+        "minuto": 20,
+        "esperado": 300.0,
+        "admitidos_por_min": 21.3,
+        "medible": false,
+        "con_cupo": false,
+        "cumple": null
+      },
+      {
+        "minuto": 21,
+        "esperado": 300.0,
+        "admitidos_por_min": 15.5,
+        "medible": false,
+        "con_cupo": false,
+        "cumple": null
+      }
+    ],
+    "cumple": true
+  },
+  "ESP-02 cambio de ritmo efectivo (<= 2 s)": {
+    "valor": 9.77,
+    "cumple": false
+  },
+  "RN-40 despues de abrir: el ordinal crece con la llegada (rho >= 0,99)": {
+    "valor": 0.5687687007145745,
+    "cumple": false
+  },
+  "RN-40 sala previa: orden aleatorio (|rho| < 0,05)": {
+    "valor": 0.0011188974870391072,
+    "cumple": true
+  },
+  "ESP-03 estado nuevo cada <= 30 s": {
+    "valor": 29.6,
+    "cumple": true
+  },
+  "ESP-05 sin pase: 100 % PASE_REQUERIDO": {
+    "valor": "955/1000",
+    "cumple": false
+  },
+  "ESP-04 aviso de agotado (<= 10 s)": {
+    "agotada_en": null,
+    "max_s": null,
+    "cumple": null
+  },
+  "FIA-03-1 peticiones sin 5xx (>= 99,9 %)": {
+    "valor": 98.56346397466473,
+    "cumple": false
+  }
+}

@@ -1,0 +1,73 @@
+#!/usr/bin/env bash
+# Envoltorio de k6 por Docker (T-053). k6 no esta en los repositorios oficiales de pacman y no se
+# usa el AUR; en su lugar se corre la imagen oficial con una version fija.
+#
+#   PATH="$PWD/guiones/k6:$PATH" pruebas/carga/mismo_asiento.sh docs/evidencias/carga/<fecha>-mismo-asiento
+#   guiones/k6/k6 run -e KC_SALIDA=/tmp/x guion.js
+#
+# Por que asi:
+# - En esta maquina el demonio de Docker no ve las rutas del anfitrion (`-v` monta carpetas
+#   vacias), asi que el guion se copia al contenedor con `docker create` + `docker cp`, y lo que
+#   el guion escriba en `KC_SALIDA` se saca al terminar con `docker cp`.
+# - Se copia la carpeta del guion entera (los modulos que importe con rutas relativas dentro de
+#   ella viajan con el); un `import` que salga de esa carpeta (`../`) no funcionaria.
+# - `--network host` para llegar a https://localhost:8443 como lo haria k6 instalado.
+# - La CA raiz de mkcert se agrega como un directorio extra de certificados (SSL_CERT_DIR, que Go
+#   lee ademas del paquete del sistema): asi k6 confia en el certificado local sin desactivar la
+#   verificacion.
+set -euo pipefail
+
+IMAGEN="${KC_K6_IMAGEN:-grafana/k6:2.3.0}"
+DENTRO=/tmp/kc          # /tmp es escribible por el usuario `k6` de la imagen
+NOMBRE="kc-k6-$$"
+
+# Reescribe los argumentos: el guion (.js que exista) y KC_SALIDA apuntan a rutas del contenedor.
+args=()
+guion_dir=""
+salida_host=""
+for a in "$@"; do
+  if [[ "$a" == KC_SALIDA=* ]]; then
+    salida_host="${a#KC_SALIDA=}"
+    args+=("KC_SALIDA=$DENTRO/salida")
+  elif [[ -z "$guion_dir" && "$a" == *.js && -f "$a" ]]; then
+    guion_dir="$(cd "$(dirname "$a")" && pwd)"
+    args+=("$DENTRO/guion/$(basename "$a")")
+  else
+    args+=("$a")
+  fi
+done
+
+limpiar() { docker rm -f "$NOMBRE" >/dev/null 2>&1 || true; }
+trap limpiar EXIT
+trap 'docker kill "$NOMBRE" >/dev/null 2>&1 || true; exit 130' INT TERM
+
+docker create --name "$NOMBRE" --network host \
+  -e SSL_CERT_DIR="/etc/ssl/certs:$DENTRO/ca" \
+  --entrypoint k6 "$IMAGEN" "${args[@]}" >/dev/null
+
+# docker cp necesita que exista la carpeta padre: se copia un arbol ya armado en /tmp.
+preparado="$(mktemp -d)"
+trap 'rm -rf "$preparado"; limpiar' EXIT
+mkdir -p "$preparado/kc/ca"
+if [[ -n "$guion_dir" ]]; then cp -r "$guion_dir" "$preparado/kc/guion"; fi
+CAROOT="$(mkcert -CAROOT 2>/dev/null || true)"
+if [[ -n "$CAROOT" && -f "$CAROOT/rootCA.pem" ]]; then
+  cp "$CAROOT/rootCA.pem" "$preparado/kc/ca/mkcert-raiz.pem"   # solo el certificado, nunca la llave
+else
+  echo "aviso: no se encontro la CA de mkcert; k6 solo confiara en las CA publicas" >&2
+fi
+mkdir -p "$preparado/kc/salida"
+chmod -R a+rX "$preparado/kc"
+chmod a+rwx "$preparado/kc/salida"   # docker cp deja los archivos como root; k6 corre como uid 12345
+docker cp -q "$preparado/kc" "$NOMBRE:/tmp/"
+
+set +e
+docker start -a "$NOMBRE"
+estado=$?
+set -e
+
+if [[ -n "$salida_host" ]]; then
+  mkdir -p "$salida_host"
+  docker cp -q "$NOMBRE:$DENTRO/salida/." "$salida_host/" || echo "aviso: no se pudo sacar $DENTRO/salida" >&2
+fi
+exit "$estado"

@@ -1,0 +1,87 @@
+Q7 (busqueda), E06 §13. Indice esperado: pelicula_titulo_trgm. Meta: < 50 ms.
+Escenario: `carga` (V03 §3.7), reiniciado por la API de apoyo, mas el volumen de una prueba de
+carga sostenida sembrado en una transaccion que se deshace (guiones/planes_consultas.sh).
+Fecha: 2026-12-02. Commit: bd3e2a9. PostgreSQL 17.12 (Debian 17.12-1.pgdg13+1).
+
+Volumen al medir:
+funcion 290
+asiento_funcion 43500
+apartado 20000 (activos 1000)
+entrada 19000
+outbox_evento 60300 (pendientes 300)
+pelicula 8
+
+Parametros:
+funcion_id = 01a23a18-94e5-71df-be4e-724635df8d7f
+sede_id = 3c3303fb-59da-53cf-813c-8c22843250fb
+dia (America/Lima) = 2026-12-03 00:00:00
+asientos = {01a23a18-8b12-73b6-8b89-cbe065aa9642,01a23a18-8b13-7ada-81bd-4fb3544c0bd2,01a23a18-8b14-79d4-912a-c8dbc19ddf06,01a23a18-8b15-7be7-97e6-16c6fe08ac62,01a23a18-8b16-7676-9ac0-fb7f64deb769,01a23a18-8b17-707e-a680-f02f8db646d7,01a23a18-8b18-7d80-b466-0bcf741e0331,01a23a18-8b19-7969-bc63-c93e353c677f,01a23a18-8b1a-7287-ae79-ff18ed3dcd55,01a23a18-8b1b-7744-ac46-fc018cbe232e}
+entrada_id = 80579690-3335-481b-b475-e9000a4c8e40
+ahora = 2026-12-03 04:10:19.543989+00
+
+===== Q7, forma E06 =====
+--personalizado--
+Limit  (cost=1.11..1.12 rows=1 width=37) (actual time=0.033..0.034 rows=0 loops=1)
+  Buffers: shared hit=4
+  ->  Sort  (cost=1.11..1.12 rows=1 width=37) (actual time=0.033..0.033 rows=0 loops=1)
+        Sort Key: (similarity(titulo_busqueda, 'andez'::text)) DESC
+        Sort Method: quicksort  Memory: 25kB
+        Buffers: shared hit=4
+        ->  Seq Scan on pelicula  (cost=0.00..1.10 rows=1 width=37) (actual time=0.025..0.025 rows=0 loops=1)
+              Filter: (titulo_busqueda % 'andez'::text)
+              Rows Removed by Filter: 8
+              Buffers: shared hit=1
+Planning:
+  Buffers: shared hit=26
+Planning Time: 0.526 ms
+Execution Time: 0.049 ms
+--generico--
+Limit  (cost=1.11..1.12 rows=1 width=37) (actual time=0.022..0.022 rows=0 loops=1)
+  Buffers: shared hit=1
+  ->  Sort  (cost=1.11..1.12 rows=1 width=37) (actual time=0.022..0.022 rows=0 loops=1)
+        Sort Key: (similarity(titulo_busqueda, $1)) DESC
+        Sort Method: quicksort  Memory: 25kB
+        Buffers: shared hit=1
+        ->  Seq Scan on pelicula  (cost=0.00..1.10 rows=1 width=37) (actual time=0.021..0.021 rows=0 loops=1)
+              Filter: (titulo_busqueda % $1)
+              Rows Removed by Filter: 8
+              Buffers: shared hit=1
+Planning:
+  Buffers: shared hit=1
+Planning Time: 0.037 ms
+Execution Time: 0.029 ms
+--personalizado, con el recorrido secuencial apagado (para ver que el indice sirve)--
+Limit  (cost=38.97..38.97 rows=1 width=37) (actual time=0.024..0.025 rows=0 loops=1)
+  Buffers: shared hit=9
+  ->  Sort  (cost=38.97..38.97 rows=1 width=37) (actual time=0.024..0.024 rows=0 loops=1)
+        Sort Key: (similarity(titulo_busqueda, 'andez'::text)) DESC
+        Sort Method: quicksort  Memory: 25kB
+        Buffers: shared hit=9
+        ->  Bitmap Heap Scan on pelicula  (cost=34.94..38.96 rows=1 width=37) (actual time=0.023..0.023 rows=0 loops=1)
+              Recheck Cond: (titulo_busqueda % 'andez'::text)
+              Rows Removed by Index Recheck: 1
+              Heap Blocks: exact=1
+              Buffers: shared hit=9
+              ->  Bitmap Index Scan on pelicula_titulo_trgm  (cost=0.00..34.94 rows=1 width=0) (actual time=0.017..0.017 rows=1 loops=1)
+                    Index Cond: (titulo_busqueda % 'andez'::text)
+                    Buffers: shared hit=8
+Planning:
+  Buffers: shared hit=1
+Planning Time: 0.039 ms
+Execution Time: 0.071 ms
+
+===== Q7, forma codigo =====
+-- cartelera/repositorio.py::peliculas con q (umbral UMBRAL_SIMILITUD)
+--personalizado--
+Sort  (cost=1.21..1.21 rows=3 width=37) (actual time=0.058..0.058 rows=1 loops=1)
+  Sort Key: (GREATEST(similarity(titulo_busqueda, 'andez'::text), word_similarity('andez'::text, titulo_busqueda))) DESC, titulo
+  Sort Method: quicksort  Memory: 25kB
+  Buffers: shared hit=1
+  ->  Seq Scan on pelicula p  (cost=0.00..1.18 rows=3 width=37) (actual time=0.019..0.055 rows=1 loops=1)
+        Filter: (activa AND (GREATEST(similarity(titulo_busqueda, 'andez'::text), word_similarity('andez'::text, titulo_busqueda)) >= '0.3'::real))
+        Rows Removed by Filter: 7
+        Buffers: shared hit=1
+Planning:
+  Buffers: shared hit=3
+Planning Time: 0.061 ms
+Execution Time: 0.082 ms

@@ -1,0 +1,78 @@
+instante,estado,tipo_espera,evento_espera,conexiones,mas_antigua_ms
+2026-12-03T08:36:15,idle,Client,ClientRead,41,0
+2026-12-03T08:36:20,idle,Client,ClientRead,5,0
+2026-12-03T08:36:25,active,,,1,157
+2026-12-03T08:36:25,idle,Client,ClientRead,5,0
+2026-12-03T08:36:30,active,,,1,225
+2026-12-03T08:36:30,idle,Client,ClientRead,5,0
+2026-12-03T08:36:36,active,,,1,20
+2026-12-03T08:36:36,idle,Client,ClientRead,5,0
+2026-12-03T08:36:41,idle,Client,ClientRead,7,0
+2026-12-03T08:36:46,idle,Client,ClientRead,7,0
+2026-12-03T08:36:51,idle,Client,ClientRead,7,0
+2026-12-03T08:36:57,active,,,1,1
+2026-12-03T08:36:57,active,Client,ClientRead,6,9
+2026-12-03T08:36:57,idle,Client,ClientRead,14,0
+2026-12-03T08:36:57,idle in transaction,,,1,0
+2026-12-03T08:36:57,idle in transaction,Client,ClientRead,39,0
+2026-12-03T08:37:02,idle,Client,ClientRead,37,0
+2026-12-03T08:37:07,idle,Client,ClientRead,37,0
+2026-12-03T08:37:13,idle,Client,ClientRead,18,0
+2026-12-03T08:37:13,idle in transaction,Client,ClientRead,40,0
+2026-12-03T08:37:18,idle,Client,ClientRead,37,0
+2026-12-03T08:37:23,idle,Client,ClientRead,37,0
+2026-12-03T08:37:29,active,Client,ClientRead,1,3
+2026-12-03T08:37:29,idle,Client,ClientRead,20,0
+2026-12-03T08:37:29,idle in transaction,,,1,0
+2026-12-03T08:37:29,idle in transaction,Client,ClientRead,36,0
+2026-12-03T08:37:34,idle,Client,ClientRead,37,0
+2026-12-03T08:37:39,idle,Client,ClientRead,37,0
+2026-12-03T08:37:45,active,,,2,15
+2026-12-03T08:37:45,active,Client,ClientRead,1,12
+2026-12-03T08:37:45,idle,,,1,0
+2026-12-03T08:37:45,idle,Client,ClientRead,13,0
+2026-12-03T08:37:45,idle in transaction,,,1,0
+2026-12-03T08:37:45,idle in transaction,Client,ClientRead,43,0
+2026-12-03T08:37:50,idle,Client,ClientRead,37,0
+2026-12-03T08:37:55,idle,Client,ClientRead,37,0
+2026-12-03T08:38:01,active,Client,ClientRead,1,1
+2026-12-03T08:38:01,idle,Client,ClientRead,15,0
+2026-12-03T08:38:01,idle in transaction,,,2,0
+2026-12-03T08:38:01,idle in transaction,Client,ClientRead,43,0
+2026-12-03T08:38:06,idle,Client,ClientRead,37,0
+2026-12-03T08:38:11,idle,Client,ClientRead,37,0
+2026-12-03T08:38:17,idle,Client,ClientRead,15,0
+2026-12-03T08:38:17,idle in transaction,Client,ClientRead,46,0
+2026-12-03T08:38:22,idle,Client,ClientRead,37,0
+2026-12-03T08:38:27,idle,Client,ClientRead,37,0
+2026-12-03T08:38:33,idle,,,1,0
+2026-12-03T08:38:33,idle,Client,ClientRead,16,0
+2026-12-03T08:38:33,idle in transaction,,,1,0
+2026-12-03T08:38:33,idle in transaction,Client,ClientRead,40,0
+2026-12-03T08:38:38,idle,Client,ClientRead,37,0
+2026-12-03T08:38:43,idle,Client,ClientRead,37,0
+2026-12-03T08:38:49,idle,Client,ClientRead,16,0
+2026-12-03T08:38:49,idle in transaction,Client,ClientRead,42,0
+2026-12-03T08:38:54,idle,Client,ClientRead,37,0
+2026-12-03T08:38:59,idle,Client,ClientRead,37,0
+2026-12-03T08:39:05,active,Client,ClientRead,1,1
+2026-12-03T08:39:05,idle,Client,ClientRead,16,0
+2026-12-03T08:39:05,idle in transaction,Client,ClientRead,44,0
+2026-12-03T08:39:10,idle,Client,ClientRead,37,0
+2026-12-03T08:39:15,idle,Client,ClientRead,37,0
+2026-12-03T08:39:21,active,Client,ClientRead,4,6
+2026-12-03T08:39:21,idle,,,1,0
+2026-12-03T08:39:21,idle,Client,ClientRead,18,0
+2026-12-03T08:39:21,idle in transaction,Client,ClientRead,35,0
+2026-12-03T08:39:26,idle,Client,ClientRead,37,0
+2026-12-03T08:39:31,idle,Client,ClientRead,37,0
+2026-12-03T08:39:37,idle,Client,ClientRead,11,0
+2026-12-03T08:39:37,idle in transaction,,,1,0
+2026-12-03T08:39:37,idle in transaction,Client,ClientRead,49,0
+2026-12-03T08:39:42,idle,Client,ClientRead,37,0
+2026-12-03T08:39:47,idle,Client,ClientRead,37,0
+2026-12-03T08:39:53,active,Client,ClientRead,2,1
+2026-12-03T08:39:53,idle,,,1,0
+2026-12-03T08:39:53,idle,Client,ClientRead,11,0
+2026-12-03T08:39:53,idle in transaction,Client,ClientRead,47,0
+2026-12-03T08:39:58,idle,Client,ClientRead,37,0

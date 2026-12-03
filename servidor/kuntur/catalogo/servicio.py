@@ -972,10 +972,13 @@ async def obtener_funcion(sesion: AsyncSession, funcion_id: UUID) -> Any:
     return await repositorio.funcion(sesion, funcion_id)
 
 
-async def plano_de_sala(sesion: AsyncSession, sala_id: UUID) -> list[Any]:
+async def plano_de_sala(
+    sesion: AsyncSession, sala_id: UUID, solo: Sequence[UUID] | None = None
+) -> list[Any]:
     """Asientos activos: ``id, fila, numero, etiqueta, tipo, clase_precio, columna,
-    pareja_asiento_id``."""
-    return await repositorio.asientos(sesion, sala_id)
+    pareja_asiento_id``. Con ``solo``, unicamente esos (los que no sean de la sala o no esten
+    activos no vuelven)."""
+    return await repositorio.asientos(sesion, sala_id, ids=solo)
 
 
 # --- para las preventas (T-037; E09 §6.3, E05 §2.4) ------------------------------------------

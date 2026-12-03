@@ -1,0 +1,16 @@
+commit: 2c66d4325e1868977aadda2b65347d4d32b971a4
+inicio: 2026-12-03T12:46:12Z
+obs: 0
+compose: -f docker-compose.yml -f docker-compose.carga.yml
+api-1 KC_OTEL_ENDPOINT=
+api-1 cmd: /app/.venv/bin/python /app/.venv/bin/uvicorn --factory kuntur.principal:crear_app --host 0.0.0.0 --port 8000 --workers 2 --loop uvloop --http httptools --proxy-headers --forwarded-allow-ips=* --no-access-log --timeout-keep-alive 65 
+NAME                 IMAGE                    COMMAND                  SERVICE     CREATED             STATUS                        PORTS
+kuntur-api-1-1       kuntur-servidor:local    "arrancar"               api-1       About an hour ago   Up 4 minutes (healthy)        8000/tcp
+kuntur-api-2-1       kuntur-servidor:local    "arrancar"               api-2       About an hour ago   Up About an hour (healthy)    8000/tcp
+kuntur-correo-1      axllent/mailpit:latest   "/mailpit"               correo      2 weeks ago         Up 16 hours (healthy)         1025/tcp, 1110/tcp, 127.0.0.1:8025->8025/tcp
+kuntur-db-1          postgres:17              "docker-entrypoint.s…"   db          2 weeks ago         Up About a minute (healthy)   127.0.0.1:5432->5432/tcp
+kuntur-proxy-1       nginx:1.30.7             "/docker-entrypoint.…"   proxy       6 hours ago         Up 3 seconds                  0.0.0.0:8080->8080/tcp, [::]:8080->8080/tcp, 80/tcp, 0.0.0.0:8443->8443/tcp, [::]:8443->8443/tcp
+kuntur-redis-1       redis:7                  "docker-entrypoint.s…"   redis       2 weeks ago         Up 16 hours (healthy)         127.0.0.1:6379->6379/tcp
+kuntur-simulador-1   kuntur-simulador:local   "uvicorn --factory s…"   simulador   11 hours ago        Up 11 hours (healthy)         127.0.0.1:9000->9000/tcp
+kuntur-worker-1      kuntur-worker:local      "arrancar"               worker      About an hour ago   Up About an hour              8000/tcp
+worker en reposo (ultima CPU 1.25 %)

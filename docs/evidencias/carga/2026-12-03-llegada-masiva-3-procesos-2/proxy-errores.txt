@@ -1,0 +1,4 @@
+  76441 no live upstreams
+  11752 upstream timed out (110: Connection timed out)
+    107 limiting requests by zone por_origen
+      2 recv() failed (104: Connection reset by peer)

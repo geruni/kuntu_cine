@@ -139,3 +139,30 @@ async def test_reloj_lee_el_desfase_compartido_en_cada_peticion(
     await app.state.redis.set(CLAVE_DESFASE, "7200")
     despues = datetime.fromisoformat((await cliente.get("/api/v1/ahora")).json()["ahora"])
     assert 7200 <= (despues - antes).total_seconds() < 7260
+
+
+async def test_redis_aguanta_una_rafaga_mayor_que_el_grupo(url_redis: str) -> None:
+    """T-053: con 250 comandos a la vez (una ronda de la prueba 4.3 en un proceso) ninguno falla
+    por ``MaxConnectionsError``: el grupo espera una conexion libre y nunca abre mas del tope."""
+    import asyncio
+
+    from kuntur.plataforma import redis as kc_redis
+
+    cliente = kc_redis.crear_cliente(url_redis)
+    try:
+
+        async def uno(i: int) -> bytes | str | None:
+            await cliente.set(f"t053:{i}", b"1", ex=60)
+            valor: bytes | str | None = await cliente.get(f"t053:{i}")
+            return valor
+
+        resultados = await asyncio.gather(
+            *(uno(i) for i in range(kc_redis.MAX_CONEXIONES * 5 // 2)), return_exceptions=True
+        )
+        assert [r for r in resultados if isinstance(r, BaseException)] == []
+        assert all(r == b"1" for r in resultados)
+        grupo = cliente.connection_pool
+        abiertas = len(grupo._available_connections) + len(grupo._in_use_connections)
+        assert 0 < abiertas <= kc_redis.MAX_CONEXIONES
+    finally:
+        await cliente.aclose()

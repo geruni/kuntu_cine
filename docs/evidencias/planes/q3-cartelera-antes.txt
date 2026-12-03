@@ -1,0 +1,182 @@
+Q3 (cartelera), E06 §13. Indice esperado: funcion_cartelera_idx. Meta: < 50 ms.
+Escenario: `carga` (V03 §3.7), reiniciado por la API de apoyo, mas el volumen de una prueba de
+carga sostenida sembrado en una transaccion que se deshace (guiones/planes_consultas.sh).
+Fecha: 2026-12-02. Commit: bbe0125. PostgreSQL 17.12 (Debian 17.12-1.pgdg13+1).
+
+Volumen al medir:
+funcion 290
+asiento_funcion 43500
+apartado 20000 (activos 1000)
+entrada 19000
+outbox_evento 60300 (pendientes 300)
+pelicula 8
+
+Parametros:
+funcion_id = 01a23a14-227d-7184-8d96-04cbb144052a
+sede_id = 3c3303fb-59da-53cf-813c-8c22843250fb
+dia (America/Lima) = 2026-12-03 00:00:00
+asientos = {01a23a14-18aa-7c49-925c-be9af781403b,01a23a14-18ab-7d3d-87f0-e32e00c2b7c8,01a23a14-18ac-7084-a8bc-13d1abf0fa31,01a23a14-18ad-7bb9-8ab0-11cb68437908,01a23a14-18ae-7b7d-ab00-d20a467b50ea,01a23a14-18af-7824-8bd9-2b8d57fffcf4,01a23a14-18b0-7f97-b944-a4bddc5af5e0,01a23a14-18b1-79de-ba6c-ac4e8791b662,01a23a14-18b2-742e-8eec-ae2583c09b97,01a23a14-18b3-7b8c-af85-3a305c47457e}
+entrada_id = 817afbfe-99b2-48d3-852a-badc1c734dd0
+ahora = 2026-12-03 04:05:28.154115+00
+
+===== Q3, forma E06 =====
+--personalizado--
+Sort  (cost=15.23..15.28 rows=20 width=65) (actual time=0.040..0.043 rows=35 loops=1)
+  Sort Key: inicia_en
+  Sort Method: quicksort  Memory: 28kB
+  Buffers: shared hit=3
+  ->  Bitmap Heap Scan on funcion  (cost=4.40..14.80 rows=20 width=65) (actual time=0.018..0.028 rows=35 loops=1)
+        Recheck Cond: ((sede_id = '3c3303fb-59da-53cf-813c-8c22843250fb'::uuid) AND (inicia_en >= '2026-12-03 05:00:00+00'::timestamp with time zone) AND (inicia_en < '2026-12-04 05:00:00+00'::timestamp with time zone) AND (estado = ANY ('{en_venta,en_preventa}'::text[])))
+        Heap Blocks: exact=2
+        Buffers: shared hit=3
+        ->  Bitmap Index Scan on funcion_cartelera_idx  (cost=0.00..4.39 rows=20 width=0) (actual time=0.010..0.011 rows=35 loops=1)
+              Index Cond: ((sede_id = '3c3303fb-59da-53cf-813c-8c22843250fb'::uuid) AND (inicia_en >= '2026-12-03 05:00:00+00'::timestamp with time zone) AND (inicia_en < '2026-12-04 05:00:00+00'::timestamp with time zone))
+              Buffers: shared hit=1
+Planning:
+  Buffers: shared hit=25
+Planning Time: 0.263 ms
+Execution Time: 0.054 ms
+--generico--
+Index Scan using funcion_cartelera_idx on funcion  (cost=0.14..8.17 rows=1 width=65) (actual time=0.012..0.026 rows=35 loops=1)
+  Index Cond: ((sede_id = $1) AND (inicia_en >= $2) AND (inicia_en < $3))
+  Buffers: shared hit=3
+Planning Time: 0.245 ms
+Execution Time: 0.037 ms
+
+===== Q3, forma codigo =====
+-- cartelera/repositorio.py::funciones_en_venta con sede y dia (GET /funciones?sede_id=…&fecha=…)
+--personalizado--
+Limit  (cost=6.01..14665.81 rows=20 width=220) (actual time=0.206..2.975 rows=35 loops=1)
+  Buffers: shared hit=728
+  ->  Result  (cost=6.01..14665.81 rows=20 width=220) (actual time=0.205..2.970 rows=35 loops=1)
+        Buffers: shared hit=728
+        ->  Incremental Sort  (cost=6.01..78.76 rows=20 width=196) (actual time=0.118..0.121 rows=35 loops=1)
+              Sort Key: f.inicia_en, f.id
+              Presorted Key: f.inicia_en
+              Full-sort Groups: 1  Sort Method: quicksort  Average Memory: 34kB  Peak Memory: 34kB
+              Buffers: shared hit=20
+              ->  Nested Loop  (cost=0.46..78.07 rows=20 width=196) (actual time=0.033..0.100 rows=35 loops=1)
+                    Buffers: shared hit=20
+                    ->  Nested Loop  (cost=0.29..50.59 rows=20 width=185) (actual time=0.028..0.072 rows=35 loops=1)
+                          Buffers: shared hit=6
+                          ->  Nested Loop  (cost=0.14..42.17 rows=20 width=166) (actual time=0.016..0.048 rows=35 loops=1)
+                                Join Filter: (p.id = f.pelicula_id)
+                                Rows Removed by Join Filter: 105
+                                Buffers: shared hit=4
+                                ->  Index Scan using funcion_cartelera_idx on funcion f  (cost=0.14..38.86 rows=20 width=120) (actual time=0.006..0.012 rows=35 loops=1)
+                                      Index Cond: ((sede_id = '3c3303fb-59da-53cf-813c-8c22843250fb'::uuid) AND (inicia_en > '2026-12-03 04:05:28.154115+00'::timestamp with time zone) AND (inicia_en >= '2026-12-03 05:00:00+00'::timestamp with time zone) AND (inicia_en < '2026-12-04 05:00:00+00'::timestamp with time zone))
+                                      Buffers: shared hit=3
+                                ->  Materialize  (cost=0.00..1.12 rows=8 width=62) (actual time=0.000..0.000 rows=4 loops=35)
+                                      Buffers: shared hit=1
+                                      ->  Seq Scan on pelicula p  (cost=0.00..1.08 rows=8 width=62) (actual time=0.005..0.007 rows=7 loops=1)
+                                            Filter: activa
+                                            Buffers: shared hit=1
+                          ->  Materialize  (cost=0.15..8.17 rows=1 width=35) (actual time=0.000..0.000 rows=1 loops=35)
+                                Buffers: shared hit=2
+                                ->  Index Scan using sede_pkey on sede d  (cost=0.15..8.17 rows=1 width=35) (actual time=0.010..0.011 rows=1 loops=1)
+                                      Index Cond: (id = '3c3303fb-59da-53cf-813c-8c22843250fb'::uuid)
+                                      Buffers: shared hit=2
+                    ->  Memoize  (cost=0.16..2.58 rows=1 width=27) (actual time=0.000..0.000 rows=1 loops=35)
+                          Cache Key: f.sala_id
+                          Cache Mode: logical
+                          Hits: 28  Misses: 7  Evictions: 0  Overflows: 0  Memory Usage: 1kB
+                          Buffers: shared hit=14
+                          ->  Index Scan using sala_pkey on sala s  (cost=0.15..2.57 rows=1 width=27) (actual time=0.001..0.001 rows=1 loops=7)
+                                Index Cond: (id = f.sala_id)
+                                Buffers: shared hit=14
+        SubPlan 1
+          ->  Aggregate  (cost=243.35..243.36 rows=1 width=8) (actual time=0.038..0.038 rows=1 loops=35)
+                Buffers: shared hit=236
+                ->  Index Scan using asiento_funcion_pkey on asiento_funcion af  (cost=0.41..242.98 rows=150 width=0) (actual time=0.004..0.030 rows=150 loops=35)
+                      Index Cond: (funcion_id = f.id)
+                      Filter: (estado = 'libre'::text)
+                      Buffers: shared hit=236
+        SubPlan 2
+          ->  Aggregate  (cost=242.98..242.99 rows=1 width=8) (actual time=0.024..0.024 rows=1 loops=35)
+                Buffers: shared hit=236
+                ->  Index Scan using asiento_funcion_pkey on asiento_funcion af_1  (cost=0.41..242.98 rows=1 width=0) (actual time=0.024..0.024 rows=0 loops=35)
+                      Index Cond: (funcion_id = f.id)
+                      Filter: (estado = ANY ('{apartado,vendido}'::text[]))
+                      Rows Removed by Filter: 150
+                      Buffers: shared hit=236
+        SubPlan 3
+          ->  Aggregate  (cost=242.98..242.99 rows=1 width=8) (actual time=0.018..0.018 rows=1 loops=35)
+                Buffers: shared hit=236
+                ->  Index Scan using asiento_funcion_pkey on asiento_funcion af_2  (cost=0.41..242.98 rows=1 width=0) (actual time=0.018..0.018 rows=0 loops=35)
+                      Index Cond: (funcion_id = f.id)
+                      Filter: (estado = 'bloqueado'::text)
+                      Rows Removed by Filter: 150
+                      Buffers: shared hit=236
+Planning:
+  Buffers: shared hit=115
+Planning Time: 0.955 ms
+Execution Time: 3.028 ms
+--generico--
+Limit  (cost=53.88..783.24 rows=1 width=220) (actual time=0.303..3.072 rows=35 loops=1)
+  Buffers: shared hit=786
+  ->  Result  (cost=53.88..2241.95 rows=3 width=220) (actual time=0.302..3.067 rows=35 loops=1)
+        Buffers: shared hit=786
+        ->  Sort  (cost=53.88..53.89 rows=3 width=196) (actual time=0.212..0.215 rows=35 loops=1)
+              Sort Key: f.inicia_en, f.id
+              Sort Method: quicksort  Memory: 34kB
+              Buffers: shared hit=78
+              ->  Nested Loop  (cost=4.99..53.86 rows=3 width=196) (actual time=0.056..0.191 rows=35 loops=1)
+                    Buffers: shared hit=78
+                    ->  Nested Loop  (cost=4.84..33.33 rows=3 width=185) (actual time=0.053..0.155 rows=35 loops=1)
+                          Buffers: shared hit=8
+                          ->  Nested Loop  (cost=4.68..17.32 rows=3 width=166) (actual time=0.046..0.133 rows=35 loops=1)
+                                Join Filter: (p.id = f.pelicula_id)
+                                Rows Removed by Join Filter: 245
+                                Buffers: shared hit=6
+                                ->  Seq Scan on pelicula p  (cost=0.00..1.08 rows=8 width=62) (actual time=0.004..0.006 rows=8 loops=1)
+                                      Filter: activa
+                                      Buffers: shared hit=1
+                                ->  Materialize  (cost=4.68..15.89 rows=3 width=120) (actual time=0.004..0.012 rows=35 loops=8)
+                                      Buffers: shared hit=5
+                                      ->  Bitmap Heap Scan on funcion f  (cost=4.68..15.87 rows=3 width=120) (actual time=0.032..0.067 rows=35 loops=1)
+                                            Recheck Cond: ((estado = ANY ('{en_venta,en_preventa}'::text[])) AND (inicia_en > $1))
+                                            Filter: ((($2 IS NULL) OR (sede_id = $2)) AND (($3 IS NULL) OR (inicia_en >= $3)) AND (($4 IS NULL) OR (inicia_en < $4)))
+                                            Rows Removed by Filter: 125
+                                            Heap Blocks: exact=4
+                                            Buffers: shared hit=5
+                                            ->  Bitmap Index Scan on funcion_reloj_idx  (cost=0.00..4.68 rows=53 width=0) (actual time=0.023..0.023 rows=160 loops=1)
+                                                  Index Cond: ((estado = ANY ('{en_venta,en_preventa}'::text[])) AND (inicia_en > $1))
+                                                  Buffers: shared hit=1
+                          ->  Memoize  (cost=0.16..6.84 rows=1 width=35) (actual time=0.000..0.000 rows=1 loops=35)
+                                Cache Key: f.sede_id
+                                Cache Mode: logical
+                                Hits: 34  Misses: 1  Evictions: 0  Overflows: 0  Memory Usage: 1kB
+                                Buffers: shared hit=2
+                                ->  Index Scan using sede_pkey on sede d  (cost=0.15..6.83 rows=1 width=35) (actual time=0.004..0.004 rows=1 loops=1)
+                                      Index Cond: (id = f.sede_id)
+                                      Buffers: shared hit=2
+                    ->  Index Scan using sala_pkey on sala s  (cost=0.15..6.84 rows=1 width=27) (actual time=0.001..0.001 rows=1 loops=35)
+                          Index Cond: (id = f.sala_id)
+                          Buffers: shared hit=70
+        SubPlan 1
+          ->  Aggregate  (cost=243.35..243.36 rows=1 width=8) (actual time=0.037..0.037 rows=1 loops=35)
+                Buffers: shared hit=236
+                ->  Index Scan using asiento_funcion_pkey on asiento_funcion af  (cost=0.41..242.98 rows=150 width=0) (actual time=0.003..0.029 rows=150 loops=35)
+                      Index Cond: (funcion_id = f.id)
+                      Filter: (estado = 'libre'::text)
+                      Buffers: shared hit=236
+        SubPlan 2
+          ->  Aggregate  (cost=242.98..242.99 rows=1 width=8) (actual time=0.025..0.025 rows=1 loops=35)
+                Buffers: shared hit=236
+                ->  Index Scan using asiento_funcion_pkey on asiento_funcion af_1  (cost=0.41..242.98 rows=1 width=0) (actual time=0.024..0.024 rows=0 loops=35)
+                      Index Cond: (funcion_id = f.id)
+                      Filter: (estado = ANY ('{apartado,vendido}'::text[]))
+                      Rows Removed by Filter: 150
+                      Buffers: shared hit=236
+        SubPlan 3
+          ->  Aggregate  (cost=242.98..242.99 rows=1 width=8) (actual time=0.019..0.019 rows=1 loops=35)
+                Buffers: shared hit=236
+                ->  Index Scan using asiento_funcion_pkey on asiento_funcion af_2  (cost=0.41..242.98 rows=1 width=0) (actual time=0.018..0.018 rows=0 loops=35)
+                      Index Cond: (funcion_id = f.id)
+                      Filter: (estado = 'bloqueado'::text)
+                      Rows Removed by Filter: 150
+                      Buffers: shared hit=236
+Planning:
+  Buffers: shared hit=15
+Planning Time: 0.660 ms
+Execution Time: 3.126 ms

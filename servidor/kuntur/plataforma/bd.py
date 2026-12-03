@@ -29,6 +29,19 @@ _registro = structlog.get_logger("kuntur.bd")
 AccionPosterior = Callable[[], Awaitable[None]]
 
 
+# Conexiones de la API por replica (E11 §2.1: ``max_connections`` 100 = 4 procesos x 15 + worker 5 +
+# margen). Si una replica corre mas procesos (T-053, experimento de las dudas 393 y 401), se las
+# reparten: el total no crece y la base no rechaza conexiones en una rafaga.
+CONEXIONES_API_POR_REPLICA = 30
+
+
+def grupo_por_proceso(procesos: int) -> tuple[int, int]:
+    """``(tamano, desborde)`` de cada proceso de la API: 2/3 fijas y el resto de desborde."""
+    parte = CONEXIONES_API_POR_REPLICA // max(procesos, 1)
+    tamano = max(parte * 2 // 3, 1)
+    return tamano, max(parte - tamano, 0)
+
+
 class BaseDatos:
     def __init__(self, url: str, *, tamano: int = 10, desborde: int = 5) -> None:
         self.motor: AsyncEngine = create_async_engine(

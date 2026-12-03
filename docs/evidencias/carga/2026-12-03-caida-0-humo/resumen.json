@@ -1,0 +1,676 @@
+{
+  "ventana": {
+    "t0": 1796297299.512,
+    "rampa_s": 0.0,
+    "regimen_s": 60.0,
+    "fin_corrida_s": 80.3
+  },
+  "peticiones_por_s_regimen": 8.2,
+  "errores_regimen": {
+    "peticiones": 489,
+    "errores": 7,
+    "errores_pct": 1.431,
+    "clases": {
+      "ok": 482,
+      "tiempo_agotado": 5,
+      "5xx": 2
+    },
+    "4xx_inesperados": 0
+  },
+  "errores_total": {
+    "peticiones": 533,
+    "errores": 7,
+    "errores_pct": 1.313,
+    "clases": {
+      "ok": 526,
+      "tiempo_agotado": 5,
+      "5xx": 2
+    },
+    "4xx_inesperados": 0
+  },
+  "umbrales": {
+    "Cartelera y funciones": {
+      "rutas": [
+        "GET /sedes",
+        "GET /cartelera",
+        "GET /peliculas/{id}",
+        "GET /funciones/{id}"
+      ],
+      "n": 284,
+      "p50_ms": 2.1,
+      "p95_ms": 13.6,
+      "p99_ms": 18.6,
+      "umbral_p95_ms": 200,
+      "umbral_p99_ms": 500,
+      "cumple": true
+    },
+    "Mapa de asientos": {
+      "rutas": [
+        "GET /funciones/{id}/mapa"
+      ],
+      "n": 75,
+      "p50_ms": 12.4,
+      "p95_ms": 20.8,
+      "p99_ms": 62.0,
+      "umbral_p95_ms": 300,
+      "umbral_p99_ms": 800,
+      "cumple": true
+    },
+    "Apartar": {
+      "rutas": [
+        "POST /apartados"
+      ],
+      "n": 15,
+      "p50_ms": 19.8,
+      "p95_ms": 27.6,
+      "p99_ms": 31.4,
+      "umbral_p95_ms": 300,
+      "umbral_p99_ms": 1000,
+      "cumple": true
+    },
+    "Confirmar compra (POST …/pagos completo, incluye la pasarela)": {
+      "rutas": [
+        "POST /compras/{id}/pagos"
+      ],
+      "n": 12,
+      "p50_ms": 52.0,
+      "p95_ms": 83.9,
+      "p99_ms": 88.2,
+      "umbral_p95_ms": 1000,
+      "umbral_p99_ms": 2000,
+      "cumple": true
+    }
+  },
+  "rutas_regimen": {
+    "GET /cartelera": {
+      "n": 142,
+      "p50_ms": 1.0,
+      "p95_ms": 14.0,
+      "p99_ms": 17.9,
+      "max_ms": 71.7,
+      "errores": 1,
+      "errores_pct": 0.704,
+      "clases": {
+        "ok": 141,
+        "tiempo_agotado": 1
+      },
+      "respuestas_no_ok": {
+        "0": 1
+      }
+    },
+    "GET /compras/{id}": {
+      "n": 12,
+      "p50_ms": 13.9,
+      "p95_ms": 21.0,
+      "p99_ms": 22.8,
+      "max_ms": 23.3,
+      "errores": 0,
+      "errores_pct": 0.0,
+      "clases": {
+        "ok": 12
+      },
+      "respuestas_no_ok": {}
+    },
+    "GET /eventos": {
+      "n": 17,
+      "p50_ms": 4.4,
+      "p95_ms": 43.3,
+      "p99_ms": 43.5,
+      "max_ms": 43.5,
+      "errores": 0,
+      "errores_pct": 0.0,
+      "clases": {
+        "ok": 17
+      },
+      "respuestas_no_ok": {}
+    },
+    "GET /funciones/{id}": {
+      "n": 63,
+      "p50_ms": 8.7,
+      "p95_ms": 11.7,
+      "p99_ms": 18.6,
+      "max_ms": 25.8,
+      "errores": 2,
+      "errores_pct": 3.175,
+      "clases": {
+        "ok": 61,
+        "tiempo_agotado": 2
+      },
+      "respuestas_no_ok": {
+        "0": 2
+      }
+    },
+    "GET /funciones/{id}/mapa": {
+      "n": 77,
+      "p50_ms": 12.4,
+      "p95_ms": 20.8,
+      "p99_ms": 62.0,
+      "max_ms": 99.3,
+      "errores": 2,
+      "errores_pct": 2.597,
+      "clases": {
+        "ok": 75,
+        "tiempo_agotado": 1,
+        "5xx": 1
+      },
+      "respuestas_no_ok": {
+        "0": 1,
+        "502": 1
+      }
+    },
+    "GET /peliculas/{id}": {
+      "n": 63,
+      "p50_ms": 9.3,
+      "p95_ms": 13.9,
+      "p99_ms": 15.9,
+      "max_ms": 16.4,
+      "errores": 0,
+      "errores_pct": 0.0,
+      "clases": {
+        "ok": 63
+      },
+      "respuestas_no_ok": {}
+    },
+    "GET /sedes": {
+      "n": 19,
+      "p50_ms": 4.8,
+      "p95_ms": 9.6,
+      "p99_ms": 18.0,
+      "max_ms": 20.1,
+      "errores": 0,
+      "errores_pct": 0.0,
+      "clases": {
+        "ok": 19
+      },
+      "respuestas_no_ok": {}
+    },
+    "GET /yo/entradas": {
+      "n": 12,
+      "p50_ms": 11.8,
+      "p95_ms": 16.2,
+      "p99_ms": 18.7,
+      "max_ms": 19.3,
+      "errores": 0,
+      "errores_pct": 0.0,
+      "clases": {
+        "ok": 12
+      },
+      "respuestas_no_ok": {}
+    },
+    "POST /apartados": {
+      "n": 15,
+      "p50_ms": 19.8,
+      "p95_ms": 27.6,
+      "p99_ms": 31.4,
+      "max_ms": 32.4,
+      "errores": 0,
+      "errores_pct": 0.0,
+      "clases": {
+        "ok": 15
+      },
+      "respuestas_no_ok": {}
+    },
+    "POST /compras": {
+      "n": 14,
+      "p50_ms": 21.5,
+      "p95_ms": 38.2,
+      "p99_ms": 41.9,
+      "max_ms": 42.8,
+      "errores": 2,
+      "errores_pct": 14.286,
+      "clases": {
+        "ok": 12,
+        "tiempo_agotado": 1,
+        "5xx": 1
+      },
+      "respuestas_no_ok": {
+        "0": 1,
+        "502": 1
+      }
+    },
+    "POST /compras/{id}/pagos": {
+      "n": 12,
+      "p50_ms": 52.0,
+      "p95_ms": 83.9,
+      "p99_ms": 88.2,
+      "max_ms": 89.3,
+      "errores": 0,
+      "errores_pct": 0.0,
+      "clases": {
+        "ok": 12
+      },
+      "respuestas_no_ok": {}
+    },
+    "POST /filas/{ambito}/turnos": {
+      "n": 16,
+      "p50_ms": 7.4,
+      "p95_ms": 10.0,
+      "p99_ms": 11.4,
+      "max_ms": 11.8,
+      "errores": 0,
+      "errores_pct": 0.0,
+      "clases": {
+        "ok": 16
+      },
+      "respuestas_no_ok": {}
+    },
+    "POST /funciones/{id}/sugerencias": {
+      "n": 15,
+      "p50_ms": 11.8,
+      "p95_ms": 42.6,
+      "p99_ms": 90.7,
+      "max_ms": 102.7,
+      "errores": 0,
+      "errores_pct": 0.0,
+      "clases": {
+        "ok": 15
+      },
+      "respuestas_no_ok": {}
+    },
+    "POST simulador /pasarela/v1/tokens": {
+      "n": 12,
+      "p50_ms": 3.5,
+      "p95_ms": 5.4,
+      "p99_ms": 6.8,
+      "max_ms": 7.1,
+      "errores": 0,
+      "errores_pct": 0.0,
+      "clases": {
+        "ok": 12
+      },
+      "respuestas_no_ok": {}
+    }
+  },
+  "rutas_total": {
+    "GET /cartelera": {
+      "n": 150,
+      "p50_ms": 1.0,
+      "p95_ms": 13.2,
+      "p99_ms": 17.9,
+      "max_ms": 71.7,
+      "errores": 1,
+      "errores_pct": 0.667,
+      "clases": {
+        "ok": 149,
+        "tiempo_agotado": 1
+      },
+      "respuestas_no_ok": {
+        "0": 1
+      }
+    },
+    "GET /compras/{id}": {
+      "n": 15,
+      "p50_ms": 13.9,
+      "p95_ms": 20.4,
+      "p99_ms": 22.7,
+      "max_ms": 23.3,
+      "errores": 0,
+      "errores_pct": 0.0,
+      "clases": {
+        "ok": 15
+      },
+      "respuestas_no_ok": {}
+    },
+    "GET /eventos": {
+      "n": 18,
+      "p50_ms": 4.3,
+      "p95_ms": 43.2,
+      "p99_ms": 43.4,
+      "max_ms": 43.5,
+      "errores": 0,
+      "errores_pct": 0.0,
+      "clases": {
+        "ok": 18
+      },
+      "respuestas_no_ok": {}
+    },
+    "GET /funciones/{id}": {
+      "n": 64,
+      "p50_ms": 8.7,
+      "p95_ms": 11.7,
+      "p99_ms": 18.5,
+      "max_ms": 25.8,
+      "errores": 2,
+      "errores_pct": 3.125,
+      "clases": {
+        "ok": 62,
+        "tiempo_agotado": 2
+      },
+      "respuestas_no_ok": {
+        "0": 2
+      }
+    },
+    "GET /funciones/{id}/mapa": {
+      "n": 89,
+      "p50_ms": 12.4,
+      "p95_ms": 18.6,
+      "p99_ms": 56.0,
+      "max_ms": 99.3,
+      "errores": 2,
+      "errores_pct": 2.247,
+      "clases": {
+        "ok": 87,
+        "tiempo_agotado": 1,
+        "5xx": 1
+      },
+      "respuestas_no_ok": {
+        "0": 1,
+        "502": 1
+      }
+    },
+    "GET /peliculas/{id}": {
+      "n": 64,
+      "p50_ms": 9.2,
+      "p95_ms": 13.9,
+      "p99_ms": 15.9,
+      "max_ms": 16.4,
+      "errores": 0,
+      "errores_pct": 0.0,
+      "clases": {
+        "ok": 64
+      },
+      "respuestas_no_ok": {}
+    },
+    "GET /sedes": {
+      "n": 20,
+      "p50_ms": 4.8,
+      "p95_ms": 9.0,
+      "p99_ms": 17.9,
+      "max_ms": 20.1,
+      "errores": 0,
+      "errores_pct": 0.0,
+      "clases": {
+        "ok": 20
+      },
+      "respuestas_no_ok": {}
+    },
+    "GET /yo/entradas": {
+      "n": 15,
+      "p50_ms": 11.6,
+      "p95_ms": 15.3,
+      "p99_ms": 18.5,
+      "max_ms": 19.3,
+      "errores": 0,
+      "errores_pct": 0.0,
+      "clases": {
+        "ok": 15
+      },
+      "respuestas_no_ok": {}
+    },
+    "POST /apartados": {
+      "n": 17,
+      "p50_ms": 19.5,
+      "p95_ms": 27.0,
+      "p99_ms": 31.3,
+      "max_ms": 32.4,
+      "errores": 0,
+      "errores_pct": 0.0,
+      "clases": {
+        "ok": 17
+      },
+      "respuestas_no_ok": {}
+    },
+    "POST /compras": {
+      "n": 17,
+      "p50_ms": 20.9,
+      "p95_ms": 36.9,
+      "p99_ms": 41.6,
+      "max_ms": 42.8,
+      "errores": 2,
+      "errores_pct": 11.765,
+      "clases": {
+        "ok": 15,
+        "tiempo_agotado": 1,
+        "5xx": 1
+      },
+      "respuestas_no_ok": {
+        "0": 1,
+        "502": 1
+      }
+    },
+    "POST /compras/{id}/pagos": {
+      "n": 15,
+      "p50_ms": 51.0,
+      "p95_ms": 82.4,
+      "p99_ms": 87.9,
+      "max_ms": 89.3,
+      "errores": 0,
+      "errores_pct": 0.0,
+      "clases": {
+        "ok": 15
+      },
+      "respuestas_no_ok": {}
+    },
+    "POST /filas/{ambito}/turnos": {
+      "n": 17,
+      "p50_ms": 7.3,
+      "p95_ms": 9.9,
+      "p99_ms": 11.4,
+      "max_ms": 11.8,
+      "errores": 0,
+      "errores_pct": 0.0,
+      "clases": {
+        "ok": 17
+      },
+      "respuestas_no_ok": {}
+    },
+    "POST /funciones/{id}/sugerencias": {
+      "n": 17,
+      "p50_ms": 11.8,
+      "p95_ms": 34.1,
+      "p99_ms": 89.0,
+      "max_ms": 102.7,
+      "errores": 0,
+      "errores_pct": 0.0,
+      "clases": {
+        "ok": 17
+      },
+      "respuestas_no_ok": {}
+    },
+    "POST simulador /pasarela/v1/tokens": {
+      "n": 15,
+      "p50_ms": 3.6,
+      "p95_ms": 5.6,
+      "p99_ms": 6.8,
+      "max_ms": 7.1,
+      "errores": 0,
+      "errores_pct": 0.0,
+      "clases": {
+        "ok": 15
+      },
+      "respuestas_no_ok": {}
+    }
+  },
+  "recorridos": {
+    "llegadas": 20,
+    "por_resultado": {
+      "completada": 15,
+      "error": 5
+    },
+    "detalle_no_completadas": {
+      "error:GET /funciones/{id}": 2,
+      "error:POST /compras": 2,
+      "error:GET /cartelera": 1
+    },
+    "llegaron_a_pagar": 15,
+    "completadas": 15,
+    "completadas_pct_de_los_que_pagaron": 100.0,
+    "completadas_terminadas_en_los_15_min": 12,
+    "compras_por_estado_final": {
+      "completada": 15
+    },
+    "peticiones_por_recorrido_media": 26.9,
+    "duracion_recorrido_completado_s": {
+      "p50": 21.1,
+      "p95": 24.8
+    },
+    "medios": {
+      "yape": 4,
+      "tarjeta": 11
+    }
+  },
+  "sse": {
+    "simultaneas_max": 7,
+    "simultaneas_regimen_p50": 4.0,
+    "simultaneas_regimen_min": 0,
+    "simultaneas_regimen_max": 7,
+    "usuarios_activos_regimen_p50": 7.0,
+    "usuarios_activos_max": 9,
+    "conexiones_abiertas_total": 18,
+    "cierres_por_motivo": {
+      "cliente": 15,
+      "servidor_cerro": 3
+    },
+    "reconexiones_por_motivo": {
+      "conexion_ClientPayloadError": 3
+    },
+    "resincronizar_por_motivo": {
+      "conexion": 18
+    },
+    "fin_por_motivo": {},
+    "serie_por_10s": [
+      [
+        0,
+        0,
+        0
+      ],
+      [
+        10,
+        2,
+        3
+      ],
+      [
+        20,
+        6,
+        6
+      ],
+      [
+        30,
+        7,
+        8
+      ],
+      [
+        40,
+        3,
+        7
+      ],
+      [
+        50,
+        4,
+        7
+      ],
+      [
+        60,
+        4,
+        8
+      ],
+      [
+        70,
+        5,
+        7
+      ]
+    ]
+  },
+  "eventos": {
+    "asientos_apartados": 44,
+    "entregas_medidas": 0,
+    "desde_respuesta_ms": {
+      "p50": null,
+      "p95": null,
+      "p99": null,
+      "max": null
+    },
+    "desde_envio_ms": {
+      "p50": null,
+      "p95": null,
+      "p99": null,
+      "max": null
+    },
+    "receptores_esperados": 0,
+    "recibidos_en_2s_pct": null,
+    "p99_contando_no_recibidos_ms": null,
+    "cambios_por_mensaje": {
+      "max": 3,
+      "pct_mensajes_con_mas_de_3": 0.0
+    }
+  },
+  "cpu_generador": {
+    "por_proceso_pct_de_un_nucleo": {
+      "0": {
+        "p50": 0.0,
+        "p95": 1.0,
+        "max": 2.0
+      },
+      "1": {
+        "p50": 0.0,
+        "p95": 1.0,
+        "max": 2.0
+      }
+    },
+    "segundos_con_algun_proceso_sobre_80": 0,
+    "pc_entera_pct": {
+      "p50": 5.8,
+      "p95": 12.0,
+      "max": 18.2
+    },
+    "supera_80": false
+  },
+  "docker": {
+    "kuntur-api-1-1": {
+      "cpu_pct_media": 3.3,
+      "cpu_pct_p95": 8.7,
+      "cpu_pct_max": 9.8,
+      "memoria_mib_max": 153.3,
+      "muestras": 12
+    },
+    "kuntur-api-2-1": {
+      "cpu_pct_media": 4.1,
+      "cpu_pct_p95": 7.6,
+      "cpu_pct_max": 8.6,
+      "memoria_mib_max": 88.2,
+      "muestras": 7
+    },
+    "kuntur-correo-1": {
+      "cpu_pct_media": 0.2,
+      "cpu_pct_p95": 0.5,
+      "cpu_pct_max": 0.7,
+      "memoria_mib_max": 30.7,
+      "muestras": 12
+    },
+    "kuntur-db-1": {
+      "cpu_pct_media": 8.2,
+      "cpu_pct_p95": 26.0,
+      "cpu_pct_max": 46.9,
+      "memoria_mib_max": 137.8,
+      "muestras": 12
+    },
+    "kuntur-proxy-1": {
+      "cpu_pct_media": 0.5,
+      "cpu_pct_p95": 0.8,
+      "cpu_pct_max": 1.0,
+      "memoria_mib_max": 98.5,
+      "muestras": 12
+    },
+    "kuntur-redis-1": {
+      "cpu_pct_media": 1.7,
+      "cpu_pct_p95": 3.8,
+      "cpu_pct_max": 3.9,
+      "memoria_mib_max": 14.9,
+      "muestras": 12
+    },
+    "kuntur-simulador-1": {
+      "cpu_pct_media": 2.8,
+      "cpu_pct_p95": 9.8,
+      "cpu_pct_max": 9.9,
+      "memoria_mib_max": 29.9,
+      "muestras": 12
+    },
+    "kuntur-worker-1": {
+      "cpu_pct_media": 1.7,
+      "cpu_pct_p95": 3.2,
+      "cpu_pct_max": 3.5,
+      "memoria_mib_max": 43.0,
+      "muestras": 12
+    }
+  }
+}

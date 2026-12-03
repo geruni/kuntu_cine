@@ -1,0 +1,6 @@
+   3486 no live upstreams
+    892 upstream prematurely closed connection
+    378 upstream timed out (110: Connection timed out)
+    211 connect() failed (113: No route to host)
+     31 connect() failed (111: Connection refused)
+      2 recv() failed (104: Connection reset by peer)

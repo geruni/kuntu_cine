@@ -1,0 +1,14 @@
+commit: 21ac59a6689feb92162462426b4f8e591698f817
+inicio: 2026-12-03T04:54:54Z
+obs: encendida (OTLP a observabilidad:4318)
+api-1 KC_OTEL_ENDPOINT=http://observabilidad:4318
+NAME                      IMAGE                      COMMAND                  SERVICE          CREATED          STATUS                   PORTS
+kuntur-api-1-1            kuntur-servidor:local      "arrancar"               api-1            10 seconds ago   Up 7 seconds (healthy)   8000/tcp
+kuntur-api-2-1            kuntur-servidor:local      "arrancar"               api-2            10 seconds ago   Up 7 seconds (healthy)   8000/tcp
+kuntur-correo-1           axllent/mailpit:latest     "/mailpit"               correo           2 weeks ago      Up 8 hours (healthy)     1025/tcp, 1110/tcp, 127.0.0.1:8025->8025/tcp
+kuntur-db-1               postgres:17                "docker-entrypoint.s…"   db               2 weeks ago      Up 8 hours (healthy)     127.0.0.1:5432->5432/tcp
+kuntur-observabilidad-1   grafana/otel-lgtm:0.41.0   "/otel-lgtm/entrypoi…"   observabilidad   2 hours ago      Up 9 seconds (healthy)   127.0.0.1:3000->3000/tcp, 4040/tcp, 127.0.0.1:3200->3200/tcp, 127.0.0.1:9090->9090/tcp, 4317-4318/tcp
+kuntur-proxy-1            nginx:1.30.7               "/docker-entrypoint.…"   proxy            7 hours ago      Up Less than a second    0.0.0.0:8080->8080/tcp, [::]:8080->8080/tcp, 80/tcp, 0.0.0.0:8443->8443/tcp, [::]:8443->8443/tcp
+kuntur-redis-1            redis:7                    "docker-entrypoint.s…"   redis            2 weeks ago      Up 8 hours (healthy)     127.0.0.1:6379->6379/tcp
+kuntur-simulador-1        kuntur-simulador:local     "uvicorn --factory s…"   simulador        3 hours ago      Up 3 hours (healthy)     127.0.0.1:9000->9000/tcp
+kuntur-worker-1           kuntur-worker:local        "arrancar"               worker           10 seconds ago   Up 7 seconds             8000/tcp

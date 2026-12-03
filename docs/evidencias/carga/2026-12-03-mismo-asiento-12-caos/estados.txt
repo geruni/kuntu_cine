@@ -1,0 +1,33 @@
+== api-1 (estado: cantidad)
+     45 200
+      5 201
+      4 204
+   3991 409
+== api-2 (estado: cantidad)
+     50 200
+    114 201
+    114 204
+  17065 409
+    822 429
+      2 503
+== proxy (errores por tipo)
+      3 [error] 22#22: *125 connect() failed (113: No route to host) while connecting to upstream
+      2 [error] 33#33: *176 connect() failed (113: No route to host) while connecting to upstream
+      2 [error] 33#33: *1704 connect() failed (113: No route to host) while connecting to upstream
+      2 [error] 32#32: *558 connect() failed (113: No route to host) while connecting to upstream
+      2 [error] 31#31: *155 connect() failed (113: No route to host) while connecting to upstream
+      2 [error] 30#30: *708 connect() failed (113: No route to host) while connecting to upstream
+      2 [error] 30#30: *1378 connect() failed (113: No route to host) while connecting to upstream
+      2 [error] 28#28: *1538 connect() failed (113: No route to host) while connecting to upstream
+      2 [error] 28#28: *1374 connect() failed (113: No route to host) while connecting to upstream
+      2 [error] 27#27: *524 connect() failed (113: No route to host) while connecting to upstream
+      2 [error] 25#25: *70 connect() failed (113: No route to host) while connecting to upstream
+      2 [error] 24#24: *281 connect() failed (113: No route to host) while connecting to upstream
+      2 [error] 24#24: *275 connect() failed (113: No route to host) while connecting to upstream
+      2 [error] 23#23: *356 connect() failed (113: No route to host) while connecting to upstream
+      2 [error] 22#22: *1291 connect() failed (113: No route to host) while connecting to upstream
+      1 [error] 33#33: *871 connect() failed (113: No route to host) while connecting to upstream
+      1 [error] 33#33: *679 connect() failed (113: No route to host) while connecting to upstream
+      1 [error] 33#33: *677 connect() failed (113: No route to host) while connecting to upstream
+      1 [error] 33#33: *675 connect() failed (113: No route to host) while connecting to upstream
+      1 [error] 33#33: *618 connect() failed (113: No route to host) while connecting to upstream

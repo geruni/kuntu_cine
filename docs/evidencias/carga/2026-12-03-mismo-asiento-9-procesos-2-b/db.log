@@ -1,0 +1,2 @@
+db-1  | 2026-12-03 08:41:30.102 UTC [27] LOG:  checkpoint complete: wrote 9936 buffers (60.6%); 0 WAL file(s) added, 0 removed, 21 recycled; write=269.380 s, sync=0.003 s, total=269.448 s; sync files=412, longest=0.001 s, average=0.001 s; distance=349762 kB, estimate=349762 kB; lsn=4E/453B80F0, redo lsn=4E/3A7F7FF0
+db-1  | 2026-12-03 08:42:00.133 UTC [27] LOG:  checkpoint starting: time

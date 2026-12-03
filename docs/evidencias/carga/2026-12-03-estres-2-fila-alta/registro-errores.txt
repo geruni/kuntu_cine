@@ -1,0 +1,15 @@
+# api-1: eventos de nivel error o warning (2026-12-03T13:22:40Z a 2026-12-03T13:58:14Z), por evento
+       1 error Exception terminating connection <AdaptedConnection <asyncpg.connection.Connection object at 0x7fd6cec9ee50>> 
+       1 error Exception terminating connection <AdaptedConnection <asyncpg.connection.Connection object at 0x7fd6cf1d1050>> 
+       1 error Exception terminating connection <AdaptedConnection <asyncpg.connection.Connection object at 0x7fd6ceaeaa50>> 
+       1 error Exception terminating connection <AdaptedConnection <asyncpg.connection.Connection object at 0x7fd6cf7b8250>> 
+       1 error Exception terminating connection <AdaptedConnection <asyncpg.connection.Connection object at 0x7ff8b86ec550>> 
+       1 error Exception terminating connection <AdaptedConnection <asyncpg.connection.Connection object at 0x7ff8b96bdf50>> 
+# api-2: eventos de nivel error o warning (2026-12-03T13:22:40Z a 2026-12-03T13:58:14Z), por evento
+       1 error Exception terminating connection <AdaptedConnection <asyncpg.connection.Connection object at 0x7f9bec2fd950>> 
+       1 error Exception terminating connection <AdaptedConnection <asyncpg.connection.Connection object at 0x7f9bed04f950>> 
+       1 error Exception terminating connection <AdaptedConnection <asyncpg.connection.Connection object at 0x7f295a1c8450>> 
+       1 error Exception terminating connection <AdaptedConnection <asyncpg.connection.Connection object at 0x7f295a265650>> 
+# worker: eventos de nivel error o warning (2026-12-03T13:22:40Z a 2026-12-03T13:58:14Z), por evento
+# db: deadlock detected
+0
