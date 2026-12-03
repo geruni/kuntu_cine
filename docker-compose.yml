@@ -27,6 +27,10 @@ x-api: &api
 services:
   db:
     image: postgres:17
+    # El envoltorio prepara /respaldos y programa el respaldo base (infra/postgres/entrada.sh);
+    # la configuracion de archivado del WAL esta en infra/postgres/postgresql.conf (E11 §2.3, §7).
+    entrypoint: ["bash", "/infra/postgres/entrada.sh"]
+    command: ["postgres", "-c", "config_file=/infra/postgres/postgresql.conf"]
     environment:
       POSTGRES_USER: kuntur
       POSTGRES_DB: kuntur
@@ -35,6 +39,7 @@ services:
     volumes:
       - datos:/var/lib/postgresql/data
       - respaldos:/respaldos
+      - ./infra/postgres:/infra/postgres:ro
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U kuntur -d kuntur"]
       interval: 3s
