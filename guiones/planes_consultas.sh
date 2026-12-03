@@ -153,10 +153,13 @@ SELECT f.id, f.formato, f.idioma, f.inicia_en, f.termina_en, f.estado, f.capacid
        p.id AS pelicula_id, p.titulo, p.clasificacion, p.duracion_min, p.poster_url,
        d.id AS sede_id, d.codigo AS sede_codigo, d.nombre AS sede_nombre, d.zona_precio,
        s.id AS sala_id, s.numero AS sala_numero, s.tipo AS sala_tipo,
-       (SELECT count(*) FROM asiento_funcion af WHERE af.funcion_id = f.id AND af.estado = 'libre') AS libres,
-       (SELECT count(*) FROM asiento_funcion af WHERE af.funcion_id = f.id AND af.estado IN ('apartado','vendido')) AS ocupados,
-       (SELECT count(*) FROM asiento_funcion af WHERE af.funcion_id = f.id AND af.estado = 'bloqueado') AS bloqueados
+       c.libres, c.ocupados, c.bloqueados
   FROM funcion f JOIN pelicula p ON p.id = f.pelicula_id JOIN sede d ON d.id = f.sede_id JOIN sala s ON s.id = f.sala_id
+  CROSS JOIN LATERAL (
+    SELECT count(*) FILTER (WHERE af.estado = 'libre') AS libres,
+           count(*) FILTER (WHERE af.estado IN ('apartado','vendido')) AS ocupados,
+           count(*) FILTER (WHERE af.estado = 'bloqueado') AS bloqueados
+      FROM asiento_funcion af WHERE af.funcion_id = f.id) c
  WHERE f.estado IN ('en_venta','en_preventa') AND f.inicia_en > $1 AND p.activa
    AND f.sede_id = $2 AND f.inicia_en >= $3 AND f.inicia_en < $4
  ORDER BY f.inicia_en, f.id LIMIT $5;
