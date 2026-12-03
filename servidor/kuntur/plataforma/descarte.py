@@ -28,10 +28,11 @@ from starlette.types import ASGIApp, Receive, Scope, Send
 
 from kuntur.plataforma import errores
 
-# Peticiones en curso por proceso. Debe dejar pasar la rafaga de la 4.3 (1 000 apartados a la vez,
-# ≈ 125 a 250 por proceso segun cuantos haya) y cortar mucho antes de los 15 s: con ≈ 5 ms de CPU
-# por peticion, 300 en un proceso son ≈ 1,5 s de cola. Medido en T-053 (ver antes-y-despues.md).
-MAX_EN_CURSO = 300
+# Peticiones en curso por proceso. Debe dejar pasar la rafaga de la 4.3 (1 000 apartados a la vez)
+# y cortar mucho antes de los 15 s. Con 300 (≈ 250 por proceso con 2 x 2) se descartaron 69 en la
+# 4.3: los procesos de una replica comparten el socket y el reparto no es parejo. Con ≈ 5 ms de CPU
+# por peticion, 600 en un proceso son ≈ 3 s de cola. Medido en T-053 (ver antes-y-despues.md).
+MAX_EN_CURSO = 600
 REINTENTAR_SEG = 1
 
 # Lo que no es trabajo corto de un cliente: el SSE vive minutos, la salud debe decir la verdad
