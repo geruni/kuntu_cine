@@ -1,0 +1,41 @@
+Q5 (validar), E06 §13. Indice esperado: entrada_pkey. Meta: < 50 ms.
+Escenario: `carga` (V03 §3.7), reiniciado por la API de apoyo, mas el volumen de una prueba de
+carga sostenida sembrado en una transaccion que se deshace (guiones/planes_consultas.sh).
+Fecha: 2026-12-02. Commit: bd3e2a9. PostgreSQL 17.12 (Debian 17.12-1.pgdg13+1).
+
+Volumen al medir:
+funcion 290
+asiento_funcion 43500
+apartado 20000 (activos 1000)
+entrada 19000
+outbox_evento 60300 (pendientes 300)
+pelicula 8
+
+Parametros:
+funcion_id = 01a23a18-94e5-71df-be4e-724635df8d7f
+sede_id = 3c3303fb-59da-53cf-813c-8c22843250fb
+dia (America/Lima) = 2026-12-03 00:00:00
+asientos = {01a23a18-8b12-73b6-8b89-cbe065aa9642,01a23a18-8b13-7ada-81bd-4fb3544c0bd2,01a23a18-8b14-79d4-912a-c8dbc19ddf06,01a23a18-8b15-7be7-97e6-16c6fe08ac62,01a23a18-8b16-7676-9ac0-fb7f64deb769,01a23a18-8b17-707e-a680-f02f8db646d7,01a23a18-8b18-7d80-b466-0bcf741e0331,01a23a18-8b19-7969-bc63-c93e353c677f,01a23a18-8b1a-7287-ae79-ff18ed3dcd55,01a23a18-8b1b-7744-ac46-fc018cbe232e}
+entrada_id = 80579690-3335-481b-b475-e9000a4c8e40
+ahora = 2026-12-03 04:10:19.543989+00
+
+===== Q5, forma E06 =====
+-- igual en entradas/repositorio.py::obtener(bloquear=True)
+--personalizado--
+LockRows  (cost=0.29..8.31 rows=1 width=231) (actual time=0.007..0.008 rows=1 loops=1)
+  Buffers: shared hit=4
+  ->  Index Scan using entrada_pkey on entrada  (cost=0.29..8.30 rows=1 width=231) (actual time=0.006..0.006 rows=1 loops=1)
+        Index Cond: (id = '80579690-3335-481b-b475-e9000a4c8e40'::uuid)
+        Buffers: shared hit=3
+Planning:
+  Buffers: shared hit=50
+Planning Time: 0.118 ms
+Execution Time: 0.019 ms
+--generico--
+LockRows  (cost=0.29..8.31 rows=1 width=231) (actual time=0.006..0.007 rows=1 loops=1)
+  Buffers: shared hit=4
+  ->  Index Scan using entrada_pkey on entrada  (cost=0.29..8.30 rows=1 width=231) (actual time=0.005..0.006 rows=1 loops=1)
+        Index Cond: (id = $1)
+        Buffers: shared hit=3
+Planning Time: 0.053 ms
+Execution Time: 0.018 ms
