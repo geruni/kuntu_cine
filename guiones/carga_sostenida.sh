@@ -76,6 +76,7 @@ apoyo GET /invariantes > "$SALIDA/api-invariantes-al-terminar.json"
 apoyo GET /cuadre-dinero > "$SALIDA/cuadre-al-terminar.json"
 INV=0
 make invariantes > "$SALIDA/invariantes-al-terminar.txt" 2>&1 || INV=1
+"$RAIZ/guiones/resumen_al_terminar.sh" "$SALIDA" || true
 python3 - "$SIM" > "$SALIDA/simulador-al-terminar.txt" <<'PY'
 import collections, json, sys, urllib.request
 base = sys.argv[1]

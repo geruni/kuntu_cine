@@ -1,0 +1,11 @@
+NAME                      IMAGE                      COMMAND                  SERVICE          CREATED             STATUS                      PORTS
+kuntur-api-1-1            kuntur-servidor:local      "arrancar"               api-1            16 seconds ago      Up 11 seconds (healthy)     8000/tcp
+kuntur-api-2-1            kuntur-servidor:local      "arrancar"               api-2            16 seconds ago      Up 10 seconds (healthy)     8000/tcp
+kuntur-correo-1           axllent/mailpit:latest     "/mailpit"               correo           2 weeks ago         Up 13 hours (healthy)       1025/tcp, 1110/tcp, 127.0.0.1:8025->8025/tcp
+kuntur-db-1               postgres:17                "docker-entrypoint.s…"   db               2 weeks ago         Up 13 hours (healthy)       127.0.0.1:5432->5432/tcp
+kuntur-migrar-1           kuntur-servidor:local      "alembic upgrade head"   migrar           24 minutes ago      Exited (0) 11 seconds ago   
+kuntur-observabilidad-1   grafana/otel-lgtm:0.41.0   "/otel-lgtm/entrypoi…"   observabilidad   7 hours ago         Exited (0) 5 hours ago      
+kuntur-proxy-1            nginx:1.30.7               "/docker-entrypoint.…"   proxy            3 hours ago         Up 3 seconds                0.0.0.0:8080->8080/tcp, [::]:8080->8080/tcp, 80/tcp, 0.0.0.0:8443->8443/tcp, [::]:8443->8443/tcp
+kuntur-redis-1            redis:7                    "docker-entrypoint.s…"   redis            2 weeks ago         Up 13 hours (healthy)       127.0.0.1:6379->6379/tcp
+kuntur-simulador-1        kuntur-simulador:local     "uvicorn --factory s…"   simulador        8 hours ago         Up 8 hours (healthy)        127.0.0.1:9000->9000/tcp
+kuntur-worker-1           kuntur-worker:local        "arrancar"               worker           About an hour ago   Up About an hour            8000/tcp

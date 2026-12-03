@@ -1,0 +1,29 @@
+{
+  "argumentos": {
+    "salida": "/home/condor/Documentos/cine/kuntu_cine/docs/evidencias/carga/2026-12-03-llegada-masiva-4-procesos-2-espera",
+    "analizar": null,
+    "usuarios": 20000,
+    "previos": 5000,
+    "previa": 60.0,
+    "procesos": 4,
+    "escala": 1.0,
+    "ritmo_inicial": 500,
+    "cambio_ritmo_s": 300.0,
+    "ritmo_nuevo": 300,
+    "sin_pase": 1000,
+    "sin_pase_cuentas": 50,
+    "duracion_max": 1200.0,
+    "primera_cuenta": 1,
+    "sin_reiniciar": false,
+    "humo": false
+  },
+  "llegadas_programadas": 20000,
+  "commit": "bf860074a034e124559e5a08e4249ade402eb47e",
+  "rama": "t-053-rendimiento",
+  "inicio_local": "2026-12-03 04:23:28 -0500",
+  "base": "https://localhost:8443",
+  "simulador": "http://localhost:9000",
+  "nucleos_pc": 12,
+  "memoria_pc_gb": 11.1,
+  "python": "3.13.18 (main, Nov 11 2026, 00:17:48) [Clang 23.1.3 ]"
+}

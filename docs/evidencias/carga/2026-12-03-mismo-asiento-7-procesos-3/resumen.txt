@@ -1,0 +1,3 @@
+interbloqueos en el registro de db: 0
+INV-01, INV-03, INV-11: sin filas
+k6 salio con 99 (0 = todos los umbrales cumplidos)

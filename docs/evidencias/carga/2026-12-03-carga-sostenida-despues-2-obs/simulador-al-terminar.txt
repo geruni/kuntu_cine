@@ -1,0 +1,3 @@
+cargos en el simulador: 3967 {'aprobado': 3967}
+reembolsos en el simulador: 0 {}
+claves de idempotencia distintas: 3967

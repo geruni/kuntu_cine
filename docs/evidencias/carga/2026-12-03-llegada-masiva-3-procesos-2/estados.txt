@@ -1,0 +1,35 @@
+== api-1 (estado: cantidad)
+  33147 200
+   1463 201
+    539 403
+      6 409
+    639 500
+     15 503
+== api-2 (estado: cantidad)
+  30080 200
+   1261 201
+    414 403
+     11 409
+    477 500
+    616 503
+== proxy (errores por tipo)
+    107 [error] 22#22: *1 limiting requests, excess: N by zone "por_origen"
+     68 [error] 28#28: *9 no live upstreams while connecting to upstream
+     53 [error] 25#25: *6449 no live upstreams while connecting to upstream
+     10 [error] 29#29: *7576 no live upstreams while connecting to upstream
+     10 [error] 23#23: *5729 no live upstreams while connecting to upstream
+      9 [error] 31#31: *4582 no live upstreams while connecting to upstream
+      9 [error] 30#30: *8265 no live upstreams while connecting to upstream
+      9 [error] 29#29: *7016 no live upstreams while connecting to upstream
+      9 [error] 29#29: *6396 no live upstreams while connecting to upstream
+      9 [error] 29#29: *4279 no live upstreams while connecting to upstream
+      9 [error] 26#26: *19298 no live upstreams while connecting to upstream
+      9 [error] 23#23: *4891 no live upstreams while connecting to upstream
+      9 [error] 23#23: *16100 no live upstreams while connecting to upstream
+      9 [error] 22#22: *22451 no live upstreams while connecting to upstream
+      8 [error] 33#33: *8049 no live upstreams while connecting to upstream
+      8 [error] 33#33: *20707 no live upstreams while connecting to upstream
+      8 [error] 33#33: *14542 no live upstreams while connecting to upstream
+      8 [error] 33#33: *14088 no live upstreams while connecting to upstream
+      8 [error] 32#32: *7813 no live upstreams while connecting to upstream
+      8 [error] 32#32: *20093 no live upstreams while connecting to upstream
