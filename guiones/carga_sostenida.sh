@@ -52,17 +52,26 @@ for _ in $(seq 1 60); do
 done
 echo "worker en reposo (ultima CPU ${cpu} %)" | tee -a "$SALIDA/configuracion.txt"
 
+# Variante de estres (V01 §4.6): `fila_max_activos` elevado SOLO para esta prueba. Se cambia despues
+# del reinicio (que lo devuelve al de la semilla) y se devuelve a su valor al terminar, pase lo que pase.
+if [[ -n "${FILA_MAX_ACTIVOS:-}" ]]; then
+  FILA_ORIGINAL="$(cd pruebas && uv run python ../guiones/parametro_fila.py)"
+  (cd pruebas && uv run python ../guiones/parametro_fila.py "$FILA_MAX_ACTIVOS") | tee -a "$SALIDA/configuracion.txt"
+  devolver_fila() { (cd "$RAIZ/pruebas" && uv run python ../guiones/parametro_fila.py "$FILA_ORIGINAL") | tee -a "$SALIDA/configuracion.txt"; }
+fi
+
 echo "== generador"
 EXTRA=()
 [[ "${HUMO:-0}" == 1 ]] && EXTRA=(--humo)
 guiones/muestrear_pg.sh "$SALIDA/pg_stat_activity.csv" 5 &
 PG=$!
-trap 'kill $PG 2>/dev/null || true' EXIT
+trap 'kill $PG 2>/dev/null || true; if declare -F devolver_fila >/dev/null; then devolver_fila || true; fi' EXIT
 set +e
 (cd pruebas/carga && uv run python -m generador --salida "$SALIDA" "${EXTRA[@]}" "$@") 2>&1 | tee "$SALIDA/generador.log"
 GEN=${PIPESTATUS[0]}
 set -e
 kill $PG 2>/dev/null || true
+if declare -F devolver_fila >/dev/null; then devolver_fila; unset -f devolver_fila; fi
 FIN="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
 
 echo "== al terminar: invariantes, cuadre, outbox, simulador"
