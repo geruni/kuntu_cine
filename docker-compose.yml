@@ -1,5 +1,6 @@
 # Entorno local (E11 §2.1). db, redis, correo, simulador, migrar, api-1, api-2, worker, proxy.
-# observabilidad (T-052) se agrega en su tarea.
+# `observabilidad` (T-052) es opcional: perfil `obs` (make levantar-obs). Sin el perfil no arranca y
+# KC_OTEL_ENDPOINT queda vacio: nada se exporta.
 name: kuntur
 
 x-api: &api
@@ -8,6 +9,8 @@ x-api: &api
   env_file: .env
   environment:
     KC_PROCESO: api
+    # Vacio sin el perfil `obs`; make levantar-obs lo apunta al colector (E11 §6.1).
+    KC_OTEL_ENDPOINT: ${KC_OTEL_ENDPOINT_OBS:-${KC_OTEL_ENDPOINT:-}}
   ulimits:
     nofile: { soft: 65536, hard: 65536 }
   restart: unless-stopped
@@ -93,6 +96,7 @@ services:
     env_file: .env
     environment:
       KC_PROCESO: worker
+      KC_OTEL_ENDPOINT: ${KC_OTEL_ENDPOINT_OBS:-${KC_OTEL_ENDPOINT:-}}
     restart: unless-stopped
     depends_on:
       db: { condition: service_healthy }
@@ -128,6 +132,48 @@ services:
       simulador: { condition: service_healthy }
     restart: unless-stopped
 
+  observabilidad:
+    # Grafana + Prometheus + Tempo + Loki + colector OTLP en una imagen (E11 §2.1). Version fija:
+    # la configuracion de infra/observabilidad/prometheus.yaml es copia de la de esta version.
+    # Consume mucha memoria (T-053 mide con ella apagada y encendida): por eso es opcional.
+    image: grafana/otel-lgtm:0.41.0
+    profiles: ["obs"]
+    # Solo en 127.0.0.1: Grafana (3000), Prometheus (9090) y Tempo (3200). Las pruebas leen los dos
+    # ultimos (KC_URL_PROMETHEUS, KC_URL_TEMPO). El colector OTLP (4318) solo se ve en la red interna.
+    ports:
+      - "127.0.0.1:3000:3000"
+      - "127.0.0.1:9090:9090"
+      - "127.0.0.1:3200:3200"
+    environment:
+      GF_SECURITY_ADMIN_USER: admin
+      # La clave sale de .env (make preparar) y nunca esta en el repositorio.
+      GF_SECURITY_ADMIN_PASSWORD: ${KC_GRAFANA_CLAVE:-}
+      # La imagen trae acceso anonimo como administrador: aqui no.
+      GF_AUTH_ANONYMOUS_ENABLED: "false"
+      GF_USERS_ALLOW_SIGN_UP: "false"
+      # Correo de las alertas (E11 §6.5): a mailpit.
+      GF_SMTP_ENABLED: "true"
+      GF_SMTP_HOST: correo:1025
+      GF_SMTP_FROM_ADDRESS: alertas@kuntur.local
+      GF_SMTP_FROM_NAME: Kuntur Cines
+    volumes:
+      - observabilidad:/data
+      - ./infra/observabilidad/prometheus.yaml:/otel-lgtm/prometheus.yaml:ro
+      - ./infra/observabilidad/reglas.yml:/otel-lgtm/reglas-kuntur.yml:ro
+      - ./infra/observabilidad/tableros:/var/lib/kuntur/tableros:ro
+      - ./infra/observabilidad/grafana/tableros.yaml:/otel-lgtm/grafana/conf/provisioning/dashboards/kuntur.yaml:ro
+      - ./infra/observabilidad/grafana/alertas.yaml:/otel-lgtm/grafana/conf/provisioning/alerting/kuntur-contacto.yaml:ro
+      - ./infra/observabilidad/grafana/reglas.yaml:/otel-lgtm/grafana/conf/provisioning/alerting/kuntur-reglas.yaml:ro
+    depends_on:
+      correo: { condition: service_healthy }
+    healthcheck:
+      test: ["CMD-SHELL", "curl -sf http://127.0.0.1:3000/api/health && curl -sf http://127.0.0.1:9090/-/ready && curl -sf http://127.0.0.1:3200/ready"]
+      interval: 5s
+      timeout: 5s
+      retries: 40
+    restart: unless-stopped
+
 volumes:
   datos:
   respaldos:
+  observabilidad:

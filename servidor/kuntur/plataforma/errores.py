@@ -14,7 +14,7 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
-from kuntur.plataforma import telemetria
+from kuntur.plataforma import metricas, telemetria
 
 TIPO_BASE = "https://kuntur.example/errores/"
 MEDIO_PROBLEMA = "application/problem+json"
@@ -169,9 +169,15 @@ def _campo(ubicacion: tuple[int | str, ...]) -> str:
     return texto
 
 
+# CS-37 (E10 §11): los 401 y 403 se cuentan por codigo (no_autenticado, sin_permiso...).
+_ESTADOS_DE_ACCESO_DENEGADO = frozenset({401, 403})
+
+
 async def _manejar_negocio(_: Request, exc: Exception) -> JSONResponse:
     assert isinstance(exc, ErrorDeNegocio)  # noqa: S101  (garantizado por el registro)
     _registro.info("error_de_negocio", codigo=exc.codigo, estado=exc.estado)
+    if exc.estado in _ESTADOS_DE_ACCESO_DENEGADO:
+        metricas.m().accesos_denegados.add(1, {"tipo": exc.codigo.lower()})
     return respuesta_problema(exc.codigo, exc.detalle, exc.datos, exc.cabeceras)
 
 
@@ -201,6 +207,8 @@ async def _manejar_validacion(_: Request, exc: Exception) -> JSONResponse:
 async def _manejar_http(_: Request, exc: Exception) -> JSONResponse:
     assert isinstance(exc, StarletteHTTPException)  # noqa: S101
     codigo = _CODIGO_POR_ESTADO.get(exc.status_code, "ERROR_INTERNO")
+    if exc.status_code in _ESTADOS_DE_ACCESO_DENEGADO:
+        metricas.m().accesos_denegados.add(1, {"tipo": codigo.lower()})
     return respuesta_problema(codigo, cabeceras=exc.headers)
 
 

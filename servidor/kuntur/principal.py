@@ -46,7 +46,7 @@ from kuntur.notificaciones.router import router as router_notificaciones
 from kuntur.pagos import fachada as pagos
 from kuntur.pagos.router import router as router_pagos
 from kuntur.parametros.router import router as router_parametros
-from kuntur.plataforma import errores, registros, salud, telemetria, vivo
+from kuntur.plataforma import errores, metricas, registros, salud, telemetria, vivo
 from kuntur.plataforma import redis as kc_redis
 from kuntur.plataforma.bd import BaseDatos
 from kuntur.plataforma.config import Config, obtener_config
@@ -133,7 +133,7 @@ def _registrar_titular(
 def crear_app(config: Config | None = None) -> FastAPI:
     config = config or obtener_config()
     registros.configurar(proceso=config.proceso, entorno=config.entorno)
-    telemetria.configurar(config.otel_endpoint, servicio="kuntur-api")
+    telemetria.configurar(config.otel_endpoint, servicio="kuntur-api", proceso="api")
 
     # Crear el motor y el cliente no abre conexiones: eso ocurre en la primera consulta.
     bd = BaseDatos(config.bd_url.get_secret_value())
@@ -283,6 +283,16 @@ def crear_app(config: Config | None = None) -> FastAPI:
     if config.es_entorno_de_prueba:
         app.add_middleware(MiddlewareReloj, reloj=reloj)
     app.add_middleware(telemetria.MiddlewareTraza)
+    # Despues de todos los middleware: la instrumentacion de FastAPI debe ser la mas externa.
+    telemetria.instrumentar_app(app)
+    telemetria.instrumentar_motor(bd.motor)
+    metricas.m().fuente(
+        "kc_vivo_conexiones", lambda: [(canal_vivo.repartidor.conexiones, {"proceso": "api"})]
+    )
+    metricas.m().fuente(
+        "kc_bd_conexiones_en_uso",
+        lambda: [(bd.motor.pool.checkedout(), {"proceso": "api"})],  # type: ignore[attr-defined]
+    )
 
     app.include_router(salud.router, prefix=PREFIJO_API)
     app.include_router(vivo.router, prefix=PREFIJO_API)

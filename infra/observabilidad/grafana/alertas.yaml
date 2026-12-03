@@ -1,0 +1,30 @@
+# Aprovisionamiento de alertas de Grafana (E11 §6.5): el contacto "admin_ti" y que toda alerta le
+# llegue. En local el correo sale por SMTP a `mailpit` (servicio `correo`) y la direccion es la de la
+# semilla (V03 §3), nunca una real.
+apiVersion: 1
+
+contactPoints:
+  - orgId: 1
+    name: admin_ti
+    receivers:
+      - uid: correo-admin-ti
+        type: email
+        settings:
+          addresses: admin@prueba.kuntur
+          singleEmail: true
+          subject: '[Kuntur] {{ .Status | toUpper }}: {{ .CommonLabels.alertname }}'
+          message: |
+            {{ range .Alerts }}
+            {{ .Annotations.resumen }}
+
+            Primer paso: {{ .Annotations.primer_paso }}
+            Guia: {{ .Annotations.guia }}
+            {{ end }}
+
+policies:
+  - orgId: 1
+    receiver: admin_ti
+    group_by: ["alertname"]
+    group_wait: 10s
+    group_interval: 1m
+    repeat_interval: 4h

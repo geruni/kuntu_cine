@@ -52,6 +52,7 @@ from kuntur.compras.titular import parte_datos as parte_datos_titular
 from kuntur.compras.trabajos import (
     conciliar_pagos,
     expirar_apartados,
+    medir_atascadas,
     resolver_opciones_cancelacion,
 )
 from kuntur.cuentas.fachada import Usuario
@@ -100,6 +101,7 @@ __all__ = [
     "expirar_apartados",
     "impide_borrar_cuenta",
     "limpiar_cuenta_borrada",
+    "medir_atascadas",
     "parte_datos_titular",
     "procesar_resultado_pago",
     "puede_cambiarse_a",

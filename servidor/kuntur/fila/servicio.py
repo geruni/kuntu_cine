@@ -28,6 +28,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from kuntur.fila import repositorio, scripts
 from kuntur.parametros import fachada as parametros
+from kuntur.plataforma import metricas, telemetria
 from kuntur.plataforma.errores import ErrorDeNegocio, ServicioNoDisponible
 from kuntur.plataforma.reloj import en_lima
 
@@ -391,14 +392,19 @@ async def tick(
     obligatorio. ``retener``: no admitir en este ciclo (PostgreSQL aun no confirmo la apertura)."""
     if ambito != GENERAL and ritmo_por_min is None:
         raise ValueError("en una preventa el ritmo es obligatorio")
-    respuesta = await redis.register_script(scripts.TICK)(
-        keys=_claves(ambito, vivos),
-        args=[
-            *_argumentos(ambito, cfg, ahora, ritmo_por_min, "1" if en_pausa else "0"),
-            "1" if retener else "0",
-        ],
-    )
-    return int(_texto(respuesta[1]))
+    etiqueta = "general" if ambito == GENERAL else "preventa"  # el id no puede ser etiqueta
+    with telemetria.tramo("fila.tick", ambito=etiqueta):
+        respuesta = await redis.register_script(scripts.TICK)(
+            keys=_claves(ambito, vivos),
+            args=[
+                *_argumentos(ambito, cfg, ahora, ritmo_por_min, "1" if en_pausa else "0"),
+                "1" if retener else "0",
+            ],
+        )
+    admitidos = int(_texto(respuesta[1]))
+    if admitidos:
+        metricas.m().fila_admitidos.add(admitidos, {"ambito": etiqueta})
+    return admitidos
 
 
 # --- pase y cupo (E09 §6.6) ------------------------------------------------------------------
@@ -469,3 +475,19 @@ async def interno(sesion: AsyncSession, redis: Any, ambito: str, ahora: datetime
         "admitidos_hasta": _entero(est.get("admitidos_hasta")),
         "seq": int(_texto(crudo[4])),
     }
+
+
+async def medidas(sesion: AsyncSession, redis: Any, ahora: datetime) -> dict[str, tuple[int, int]]:
+    """``kc_fila_en_espera`` y ``kc_fila_activos`` (E11 §6.2) por ``ambito``: ``general`` o
+    ``preventa`` (las preventas vivas, sumadas: el id de una preventa no puede ser una etiqueta).
+    Devuelve ``{ambito: (en_espera, activos)}``. Un ambito sin estado en Redis cuenta cero."""
+    totales = {"general": (0, 0), "preventa": (0, 0)}
+    ambitos = [(GENERAL, "general")]
+    ambitos += [(ambito_de_preventa(p.id), "preventa") for p in await repositorio.vivas(sesion)]
+    for ambito, etiqueta in ambitos:
+        crudo = await redis.register_script(scripts.INTERNO)(
+            keys=_claves(ambito), args=[str(_ms(ahora))]
+        )
+        espera, activos = totales[etiqueta]
+        totales[etiqueta] = (espera + int(_texto(crudo[1])), activos + int(_texto(crudo[2])))
+    return totales

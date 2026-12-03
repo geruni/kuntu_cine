@@ -35,8 +35,8 @@ from kuntur.auditoria import fachada as auditoria
 from kuntur.pagos import reembolsos
 from kuntur.pagos.puertos import ResultadoCargo, ResultadoReembolso
 from kuntur.pagos.servicio import ServicioPagos, SinRespuesta
-from kuntur.plataforma import outbox
-from kuntur.plataforma.bd import BaseDatos
+from kuntur.plataforma import metricas, outbox
+from kuntur.plataforma.bd import BaseDatos, al_confirmar
 from kuntur.plataforma.dinero import a_texto
 from kuntur.plataforma.errores import ErrorDeNegocio, ErrorDeProveedor
 from kuntur.plataforma.reloj import ZONA_LIMA, Reloj, en_lima
@@ -125,6 +125,12 @@ async def registrar(
         {"diferencia_id": str(diferencia_id), "tipo": d.tipo},
         ahora=ahora,
     )
+    tipo_de_diferencia = d.tipo
+
+    async def contar() -> None:
+        metricas.m().conciliacion_diferencias.add(1, {"tipo": tipo_de_diferencia})
+
+    al_confirmar(sesion, contar)
     _registro.warning("diferencia_conciliacion", tipo=d.tipo, diferencia_id=str(diferencia_id))
     return UUID(str(diferencia_id))
 

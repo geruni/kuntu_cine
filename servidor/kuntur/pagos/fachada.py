@@ -28,6 +28,7 @@ from kuntur.pagos.puertos import (
 from kuntur.pagos.reembolsos import (
     Reembolso,
     ReembolsoExcedido,
+    compras_con_reembolso_atascado,
     pagar_en_taquilla,
     registrar_pago_sin_compra,
     solicitar_reembolso,
@@ -63,6 +64,7 @@ __all__ = [
     "Tiempos",
     "aplicar_cargo",
     "aplicar_resultado",
+    "compras_con_reembolso_atascado",
     "conciliacion",
     "conciliar_dia",
     "conciliar_dia_o_503",

@@ -32,8 +32,27 @@ INTENTO_SIN_CARGO_SEG = 180  # E09 §5.7 A
 COBRADA_ATASCADA_SEG = 30  # E09 §5.7 B, E05 §2.3 regla 2
 VENTANA_CARGOS_SEG = 15 * 60  # E09 §5.7 C
 MOTIVO_SIN_CARGO = "sin_cargo"
+ATASCADA_SEG = 5 * 60  # E11 §6.2: "con mas de 5 min"
 
 _registro = structlog.get_logger("kuntur.compras")
+
+
+async def medir_atascadas(sesion: Any, ahora: Any) -> dict[str, int]:
+    """``kc_compras_atascadas{estado}`` (E11 §6.2; alerta ``ComprasAtascadas``, RNF-FIA-06).
+
+    - ``iniciada``: el apartado vencio hace mas de 5 min y nadie la expiro (una compra en curso,
+      con su apartado vigente, no esta atascada);
+    - ``cobrada``: cobrada hace mas de 5 min sin emitirse;
+    - ``reembolsando``: con un reembolso sin completar hace mas de 5 min (los que esperan a una
+      persona en taquilla no cuentan).
+    """
+    limite = ahora - timedelta(seconds=ATASCADA_SEG)
+    cuenta = await repositorio.atascadas(sesion, limite)
+    return {
+        "iniciada": cuenta.get("iniciada", 0),
+        "cobrada": cuenta.get("cobrada", 0),
+        "reembolsando": await pagos.compras_con_reembolso_atascado(sesion, limite),
+    }
 
 
 def entorno_de(ctx: Any) -> flujo.Entorno:

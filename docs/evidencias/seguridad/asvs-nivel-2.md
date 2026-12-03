@@ -1,6 +1,6 @@
 # Lista de verificación OWASP ASVS 4.0.3, nivel 2 (RNF-SEG-02, CA-RNF-SEG-02-1)
 
-Revisada en T-054 (2026-12-02) contra el código de `main` de ese día. E10 §12 fija la versión 4.0.3; la 5.0 reorganiza los capítulos y queda pendiente de confirmar con el docente (DT-14 de A10).
+Revisada en T-054 (2026-12-02) contra el código de `main` de ese día. T-052 (2026-12-02) actualizó V1.7.2 y V11.1.8. E10 §12 fija la versión 4.0.3; la 5.0 reorganiza los capítulos y queda pendiente de confirmar con el docente (DT-14 de A10).
 
 **Estados:** `cumple` (se cita el archivo o la prueba que lo demuestra) · `parcial` (se dice qué falta) · `no cumple` (con la razón; si es una decisión de diseño, se cita) · `no aplica` (con la razón) · `pendiente` (no se pudo comprobar o depende de otra tarea).
 
@@ -35,7 +35,7 @@ Se incluyen todos los requisitos de nivel 1 y 2 de cada capítulo (los de solo n
 | V1.6.3 | Llaves y contraseñas reemplazables | parcial | Rotación por `kid` del QR (E09 §9); byte de versión en los valores cifrados (E10 §6). Sin procedimiento escrito para rotar `KC_CLAVE_DATOS` |
 | V1.6.4 | Los secretos del cliente se tratan como inseguros | cumple | El navegador no tiene secretos: solo la llave pública del QR (`ac/test_fase4_ingreso.py`) |
 | V1.7.1 | Formato común de registros | cumple | JSON con `structlog` (`k/plataforma/registros.py`) |
-| V1.7.2 | Registros enviados a un sistema remoto de forma segura | pendiente | Perfil de observabilidad y envío de registros llegan con T-052 |
+| V1.7.2 | Registros enviados a un sistema remoto de forma segura | parcial | Con el perfil `obs`, `k/plataforma/registros.py` (`ManejadorOtlp`) los envía a Loki por OTLP **después** del filtro de privacidad (`su/plataforma/test_observabilidad.py::test_lo_que_se_exporta_ya_paso_por_el_filtro_de_privacidad`). Dentro de compose va por HTTP sin TLS (igual que V1.2.2; decisión de E10) y sin el perfil no se envía nada; el envío cifrado a Grafana Cloud llega con T-055 |
 | V1.8.1 | Datos sensibles identificados y clasificados | cumple | E10 §7.1 (inventario) |
 | V1.8.2 | Niveles de protección por clase de dato | cumple | E10 §7.1 (columna "Protección") |
 | V1.9.1 | Comunicación cifrada entre componentes | parcial | Exterior por TLS (`ac/test_fase5_proxy.py`). Dentro de la red de compose, HTTP y PostgreSQL sin TLS (una sola máquina, E11 §2) |
@@ -267,7 +267,7 @@ Se incluyen todos los requisitos de nivel 1 y 2 de cada capítulo (los de solo n
 | V11.1.5 | Límites de negocio documentados | cumple | E09 §3 y §13, E02 (parámetros) |
 | V11.1.6 | Sin carreras (TOCTOU) | cumple | `ac/test_fase2_apartados.py` (CA-RNF-FIA-01-1); `ac/test_fase3_pagos.py` (CA-RF-SIS-01-1) |
 | V11.1.7 | Se vigilan eventos inusuales | cumple | Alertas antifraude (`ac/test_fase6_antifraude.py`) |
-| V11.1.8 | Alertas configurables ante ataques automatizados | parcial | Reglas antifraude con parámetros (E02); las alertas de métricas llegan con T-052 |
+| V11.1.8 | Alertas configurables ante ataques automatizados | parcial | Reglas antifraude con parámetros (E02) y, con T-052, la alerta `FirmasInvalidas` y las métricas `kc_bloqueos_total` y `kc_accesos_denegados_total` (`infra/observabilidad/reglas.yml`; `ac/test_fase8_observabilidad.py::test_E11_6_5_las_alertas_estan_cargadas`). Falta una alerta sobre bloqueos y `403`: E11 §6.5 no la define (duda 378) |
 
 ## V12 Archivos y recursos (E10 §12: no aplica, no hay subida de archivos)
 
@@ -339,7 +339,7 @@ Se incluyen todos los requisitos de nivel 1 y 2 de cada capítulo (los de solo n
 
 | Capítulo | cumple | parcial | no cumple | no aplica | pendiente | Total |
 |---|---|---|---|---|---|---|
-| V1 | 28 | 8 | 0 | 1 | 1 | 38 |
+| V1 | 28 | 9 | 0 | 1 | 0 | 38 |
 | V2 | 33 | 7 | 4 | 6 | 2 | 52 |
 | V3 | 14 | 1 | 1 | 2 | 0 | 18 |
 | V4 | 9 | 0 | 0 | 0 | 0 | 9 |
@@ -353,6 +353,6 @@ Se incluyen todos los requisitos de nivel 1 y 2 de cada capítulo (los de solo n
 | V12 | 1 | 1 | 0 | 13 | 0 | 15 |
 | V13 | 9 | 0 | 0 | 4 | 0 | 13 |
 | V14 | 16 | 5 | 0 | 2 | 0 | 23 |
-| **Total** | **176** | **32** | **7** | **38** | **4** | **257** |
+| **Total** | **176** | **33** | **7** | **38** | **3** | **257** |
 
-Los `no cumple` son decisiones de diseño de E10 (correo como factor principal del cliente, sin pimienta, sin HSM, sin TLS dentro de compose, nombre de la cookie) o mejoras de interfaz que E12 no pide (medidor de fortaleza, ver la contraseña). Los `pendiente` dependen de T-052 (registros remotos) y T-055 (dominio de `demo`), o de un aviso al usuario que E10 no especifica (duda 375).
+Los `no cumple` son decisiones de diseño de E10 (correo como factor principal del cliente, sin pimienta, sin HSM, sin TLS dentro de compose, nombre de la cookie) o mejoras de interfaz que E12 no pide (medidor de fortaleza, ver la contraseña). Los `pendiente` dependen de T-055 (dominio de `demo`) o de un aviso al usuario que E10 no especifica (duda 375).

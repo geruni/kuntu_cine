@@ -159,6 +159,24 @@ async def resumen(sesion: AsyncSession) -> dict[str, int]:
     return {"pendientes": int(fila.pendientes), "con_error": int(fila.con_error)}
 
 
+async def medidas(sesion: AsyncSession, ahora: datetime) -> tuple[int, float]:
+    """``kc_outbox_pendientes`` y ``kc_outbox_retraso_seg`` (E11 §6.2): cuantos eventos esperan y
+    cuanto lleva esperando el mas antiguo. Un evento agotado (10 intentos) sigue pendiente y su
+    retraso crece: asi ``OutboxRetrasado`` avisa de un suscriptor roto. Lee con ``:ahora`` del reloj
+    de negocio, como todo plazo."""
+    fila = (
+        await sesion.execute(
+            text(
+                "SELECT count(*) AS pendientes, "
+                "COALESCE(EXTRACT(EPOCH FROM (CAST(:ahora AS timestamptz) - min(creado_en))), 0) "
+                "AS retraso FROM outbox_evento WHERE procesado_en IS NULL"
+            ),
+            {"ahora": ahora},
+        )
+    ).one()
+    return int(fila.pendientes), max(0.0, float(fila.retraso))
+
+
 def _texto_error(exc: BaseException) -> str:
     # El mensaje de una excepcion puede traer datos personales: pasa por la misma red que los
     # registros (E10 §7.3).
@@ -241,9 +259,15 @@ class Despachador:
                 creado_en=fila.creado_en,
                 intentos=fila.intentos,
             )
-            # Une los registros del worker con la traza de la peticion que publico el evento.
-            with structlog.contextvars.bound_contextvars(
-                traza_id=evento.traza_id, evento_id=str(evento.id)
+            # Une los registros y la traza del worker con los de la peticion que publico el evento
+            # (E11 §6.1): el tramo cuelga de esa traza, no abre otra.
+            with (
+                structlog.contextvars.bound_contextvars(
+                    traza_id=evento.traza_id, evento_id=str(evento.id)
+                ),
+                telemetria.continuar_traza(
+                    evento.traza_id, "outbox.despachar", evento.tipo, tipo=evento.tipo
+                ),
             ):
                 for suscriptor in self._registro.de(evento.tipo):
                     await suscriptor(sesion, evento)

@@ -22,7 +22,8 @@ from kuntur.auditoria import fachada as auditoria
 from kuntur.notificaciones import fachada as notificaciones
 from kuntur.pagos import repositorio as repositorio_intentos
 from kuntur.pagos.puertos import ResultadoCargo
-from kuntur.plataforma import outbox
+from kuntur.plataforma import metricas, outbox
+from kuntur.plataforma.bd import al_confirmar
 from kuntur.plataforma.dinero import a_texto
 from kuntur.plataforma.errores import ErrorDeNegocio
 from kuntur.plataforma.reloj import en_lima
@@ -159,6 +160,7 @@ async def registrar_pago_sin_compra(
     ).scalar_one_or_none()
     if reembolso_id is None:
         return None
+    _contar(sesion, "pendiente", MOTIVO_SIN_COMPRA)
     await auditoria.registrar(
         sesion,
         auditoria.SISTEMA,
@@ -199,6 +201,16 @@ async def registrar_pago_sin_compra(
 # --- completar (E09 §5.8) -----------------------------------------------------------------
 
 
+def _contar(sesion: AsyncSession, estado: str, motivo: str) -> None:
+    """``kc_reembolsos_total`` despues del ``COMMIT`` (un ``ROLLBACK`` no cuenta)."""
+    etiquetas = {"estado": estado, "motivo": motivo}
+
+    async def contar() -> None:
+        metricas.m().reembolsos.add(1, etiquetas)
+
+    al_confirmar(sesion, contar)
+
+
 async def completar(
     sesion: AsyncSession,
     reembolso_id: UUID,
@@ -223,6 +235,7 @@ async def completar(
     ).first()
     if fila is None:
         return False
+    _contar(sesion, "completado", fila.motivo)
     if fila.motivo == MOTIVO_SIN_COMPRA and fila.diferencia_conciliacion_id is not None:
         await sesion.execute(
             text(
@@ -398,6 +411,7 @@ async def solicitar_reembolso(
         assert otro is not None  # noqa: S101
         return otro.id
     nuevo = UUID(str(reembolso_id))
+    _contar(sesion, "pendiente", motivo)
     if entrada_ids:
         await sesion.execute(
             text(
@@ -553,11 +567,14 @@ async def a_revision(sesion: AsyncSession, reembolso_id: UUID, error: str, ahora
     r = await sesion.execute(
         text(
             "UPDATE reembolso SET estado = 'requiere_revision', ultimo_error = :e "
-            "WHERE id = :id AND estado = 'en_proceso'"
+            "WHERE id = :id AND estado = 'en_proceso' RETURNING motivo"
         ),
         {"id": reembolso_id, "e": error},
     )
-    paso = bool(getattr(r, "rowcount", 0))
+    revisado = r.first()
+    paso = revisado is not None
+    if revisado is not None:
+        _contar(sesion, "requiere_revision", revisado.motivo)
     if paso:
         await notificaciones.avisar_finanzas(
             sesion,
@@ -567,6 +584,24 @@ async def a_revision(sesion: AsyncSession, reembolso_id: UUID, error: str, ahora
             ahora,
         )
     return paso
+
+
+async def compras_con_reembolso_atascado(sesion: AsyncSession, antes_de: datetime) -> int:
+    """Compras con un reembolso que sigue sin completarse desde antes de ``antes_de``
+    (``kc_compras_atascadas{estado="reembolsando"}``). ``pendiente_en_taquilla`` espera a una
+    persona y no es una falla del sistema."""
+    return int(
+        (
+            await sesion.execute(
+                text(
+                    "SELECT count(DISTINCT compra_id) FROM reembolso "
+                    "WHERE compra_id IS NOT NULL AND creado_en < :t "
+                    "AND estado IN ('pendiente','en_proceso','requiere_revision')"
+                ),
+                {"t": antes_de},
+            )
+        ).scalar_one()
+    )
 
 
 async def entradas_de(sesion: AsyncSession, reembolso_id: UUID) -> set[UUID]:
