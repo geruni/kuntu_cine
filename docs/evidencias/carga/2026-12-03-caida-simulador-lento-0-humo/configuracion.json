@@ -1,0 +1,29 @@
+{
+  "argumentos": {
+    "salida": "/home/condor/Documentos/cine/kuntu_cine/docs/evidencias/carga/2026-12-03-caida-simulador-lento-0-humo",
+    "tasa": 20,
+    "duracion": 60,
+    "rampa": 0,
+    "rafaga_cada": 0,
+    "rafaga_dur": 30,
+    "procesos": 2,
+    "escala": 0.1,
+    "primera_cuenta": 1,
+    "docker_cada": 5.0,
+    "tiempo_max_recorrido": 600.0,
+    "humo": true,
+    "escalon_cada": 0.0,
+    "escalon_paso": 250.0,
+    "estres": false
+  },
+  "llegadas_programadas": 20,
+  "commit": "0180bf08f1701fb1980936bbfe159eff24fee5fb",
+  "rama": "t-053-rendimiento",
+  "inicio_local": "2026-12-03 07:13:56 -0500",
+  "base": "https://localhost:8443",
+  "simulador": "http://localhost:9000",
+  "nucleos_pc": 12,
+  "memoria_pc_gb": 11.1,
+  "python": "3.13.18 (main, Nov 11 2026, 00:17:48) [Clang 23.1.3 ]",
+  "fila_general_existe": true
+}

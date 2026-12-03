@@ -1,0 +1,4 @@
+WEB_CONCURRENCY (shell): sin definir (2)
+api-1: WEB_CONCURRENCY=2 procesos_hijos=2
+api-2: WEB_CONCURRENCY=2 procesos_hijos=2
+cpu_maquina: max 96.8 %, p95 61.4 %, muestras 467

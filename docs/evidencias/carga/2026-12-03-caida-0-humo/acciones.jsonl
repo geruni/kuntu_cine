@@ -1,0 +1,2 @@
+{"t": 1796297339.5121274, "minuto": 4, "accion": "kill api-2", "salida": ["Container kuntur-api-2-1 Killing \n Container kuntur-api-2-1 Killed"]}
+{"t": 1796297369.5124552, "minuto": 7, "accion": "start api-2", "salida": ["Container kuntur-redis-1 Waiting \n Container kuntur-db-1 Waiting \n Container kuntur-db-1 Healthy \n Container kuntur-migrar-1 Starting \n Container kuntur-redis-1 Healthy \n Container kuntur-migrar-1 Started \n Container kuntur-migrar-1 Waiting \n Container kuntur-migrar-1 Exited \n Container kuntur-api-2-1 Starting \n Container kuntur-api-2-1 Started"]}
