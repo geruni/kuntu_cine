@@ -9,10 +9,14 @@ services:
     environment:
       KC_PROCESO: api
       KC_OTEL_ENDPOINT: ""
+      # Procesos Uvicorn por réplica (servidor/arrancar.sh). T-053 midió 2, 3 y 4 (dudas 393 y 401).
+      WEB_CONCURRENCY: ${WEB_CONCURRENCY:-2}
   api-2:
     environment:
       KC_PROCESO: api
       KC_OTEL_ENDPOINT: ""
+      # Procesos Uvicorn por réplica (servidor/arrancar.sh). T-053 midió 2, 3 y 4 (dudas 393 y 401).
+      WEB_CONCURRENCY: ${WEB_CONCURRENCY:-2}
   worker:
     environment:
       KC_PROCESO: worker
