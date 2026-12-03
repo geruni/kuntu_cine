@@ -185,7 +185,16 @@ class Usuario:
         assert self.http is not None
         pendientes_429: list[list[Any]] = []
         for intento in range(4):
-            h = self._cabeceras(metodo, cabeceras) if con_sesion else dict(cabeceras or {})
+            if con_sesion:
+                h = self._cabeceras(metodo, cabeceras)
+            else:
+                h = dict(cabeceras or {})
+                # Sin sesion el usuario sigue siendo un origen distinto: sin esto los
+                # 2 000 usuarios comparten el origen del generador en las rutas publicas
+                # y el limite por origen (E10 §4, E11 §2.2) los frena a todos (duda 398).
+                # Al simulador no: va directo, sin el proxy de Kuntur (V03 §1).
+                if not url.startswith(config.SIMULADOR):
+                    h.setdefault("X-KC-Origen-Simulado", self.id)
             t = time.time()
             m = time.perf_counter()
             self.peticiones += 1
@@ -531,6 +540,11 @@ class Usuario:
                     r = await self._fila("GET", "GET /filas/{ambito}/turnos/mio", f"{base}/turnos/mio", t)
                     turno = r.datos or {}
                     t["ordinal"] = turno.get("ordinal") or t["ordinal"]
+                    # ESP-03 mide la antiguedad de la posicion mostrada (G04, RNF-ESP-03) y en
+                    # `antes_de_apertura` no hay posicion (`ordinal` null, E07 §5): el cliente
+                    # solo muestra `abre_en`, que no envejece. El hueco empieza al conocer el
+                    # ordinal, no al pedir el turno (duda 399).
+                    t_ultimo = time.time()
                     continue
                 # reglas 2 y 3: estado publico cada `sondeo_seg` ± 1 s; turnos/mio al llegar el turno
                 await asyncio.sleep(float(fila.get("sondeo_seg") or 6) + random.uniform(-1, 1))

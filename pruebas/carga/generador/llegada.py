@@ -41,7 +41,7 @@ import aiohttp
 
 from generador import config
 from generador.analisis import leer
-from generador.__main__ import _guardar_configuracion, _muestrear_docker, pedir_sesiones
+from generador.__main__ import _guardar_configuracion, _muestrear_cpu, _muestrear_docker, pedir_sesiones
 from generador.proceso import ejecutar
 
 
@@ -242,14 +242,18 @@ def correr(a: argparse.Namespace) -> Path:
     parar = threading.Event()
     mon = threading.Thread(target=lambda: asyncio.run(_monitores(datos, abre, carpeta, a, sin_pase, parar)), daemon=True)
     dock = threading.Thread(target=_muestrear_docker, args=(carpeta / "bruto", parar, 5.0), daemon=True)
+    # V01 §4.2: se registra la CPU del generador (si pasa de 80 % se repite en otra maquina; duda 402)
+    cpu = threading.Thread(target=_muestrear_cpu, args=(hijos, carpeta / "bruto", parar), daemon=True)
     mon.start()
     dock.start()
+    cpu.start()
     print(f"llegadas desde {time.strftime('%H:%M:%S', time.localtime(inicio))}; abre {time.strftime('%H:%M:%S', time.localtime(abre))}", flush=True)
     for h in hijos:
         h.join()
     parar.set()
     mon.join(timeout=30)
     dock.join(timeout=40)
+    cpu.join(timeout=10)
     return carpeta
 
 
@@ -303,6 +307,15 @@ def analizar(carpeta: Path) -> dict[str, Any]:
         v = m["admitidos_hasta"] or m["publico_admitidos_hasta"]
         return int(float(v)) if v not in ("", "None") else None
 
+    # "mientras hay espera y cupo" (V01 §4.2): con los activos en `max_activos` solo se admite lo
+    # que se libera, y esa ventana no mide el ritmo (duda 403).
+    pv_json = carpeta / "preventa.json"
+    pv = json.loads(pv_json.read_text()).get("preventa", {}) if pv_json.exists() else {}
+    max_activos = int(pv.get("max_activos") or 2000)  # E02 §12 `fila_max_activos`
+
+    def con_cupo(m: dict[str, str]) -> bool:
+        return m["activos"] in ("", "None") or int(m["activos"]) < max_activos
+
     ventanas = []
     t_cambio = abre + cambio_s
     cambio = json.loads((carpeta / "cambio_ritmo.json").read_text()) if (carpeta / "cambio_ritmo.json").exists() else {}
@@ -322,9 +335,10 @@ def analizar(carpeta: Path) -> dict[str, Any]:
         esperado = ritmo_nuevo if a >= t_cambio else ritmo_inicial
         delta = (admitidos(fs[-1]) or 0) - (admitidos(fs[0]) or 0)
         por_min = delta * 60 / max(float(fs[-1]["t"]) - float(fs[0]["t"]), 1)
-        medible = con_espera and sin_pausa
+        cupo = all(con_cupo(m) for m in fs)
+        medible = con_espera and sin_pausa and cupo
         ventanas.append({"minuto": k, "esperado": esperado, "admitidos_por_min": round(por_min, 1), "medible": medible,
-                         "cumple": (abs(por_min - esperado) <= 0.1 * esperado) if medible else None})
+                         "con_cupo": cupo, "cumple": (abs(por_min - esperado) <= 0.1 * esperado) if medible else None})
         k += 1
     medibles = [v for v in ventanas if v["medible"]]
     r["ESP-02 admisiones por minuto (± 10 %)"] = {"ventanas": ventanas,
@@ -370,8 +384,25 @@ def analizar(carpeta: Path) -> dict[str, Any]:
     lineas = ["# Llegada masiva (V01 §4.2)", "", "| Criterio | Valor | Cumple |", "|---|---|---|"]
     for nombre, v in r.items():
         valor = v.get("valor", v.get("max_s", ""))
-        lineas.append(f"| {nombre} | {valor if not isinstance(valor, float) else round(valor, 4)} | "
+        if "ventanas" in v:  # una celda con todas las ventanas (antes quedaba vacia; duda 403)
+            valor = "; ".join(
+                f"min {w['minuto']}: {w['admitidos_por_min']}/{w['esperado']:g} "
+                + ("cumple" if w["cumple"] else "no" if w["medible"] else ("sin cupo" if not w["con_cupo"] else "no medible"))
+                for w in v["ventanas"]) or "sin ventanas"
+        lineas.append(f"| {nombre.replace('|', chr(92) + '|')} | {valor if not isinstance(valor, float) else round(valor, 4)} | "
                       f"{'si' if v['cumple'] else ('no' if v['cumple'] is False else 'sin dato')} |")
+    cpu_f = carpeta / "bruto" / "cpu_generador.csv"
+    if cpu_f.exists():
+        por_proceso: dict[str, float] = {}
+        for muestra in csv.DictReader(open(cpu_f, newline="")):
+            proceso = muestra["proceso"]
+            por_proceso[proceso] = max(por_proceso.get(proceso, 0.0), float(muestra["cpu_pct_de_un_nucleo"]))
+        supera = any(v > 80 for v in por_proceso.values())
+        lineas += ["", f"CPU del generador (máximo por proceso, % de un núcleo): "
+                   f"{', '.join(f'{k}: {v:.0f}' for k, v in sorted(por_proceso.items())) or 'sin muestras'}."
+                   + (" **Pasa de 80 %: repetir con el generador en otra máquina (V01 §4.2).**" if supera else "")]
+    else:
+        lineas += ["", "CPU del generador: sin `bruto/cpu_generador.csv`."]
     lineas += ["", "Faltan a mano: invariantes y cuadre (`make invariantes`, `GET /api/prueba/cuadre-dinero`) y que"
                " las entradas vendidas sean los asientos de la preventa (todas sus funciones con `libres = 0`)."]
     (carpeta / "llegada.md").write_text("\n".join(lineas) + "\n")
