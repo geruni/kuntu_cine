@@ -51,6 +51,7 @@ from kuntur.plataforma import redis as kc_redis
 from kuntur.plataforma.bd import BaseDatos
 from kuntur.plataforma.config import Config, obtener_config
 from kuntur.plataforma.cripto import Cifrador
+from kuntur.plataforma.descarte import MiddlewareDescarte
 from kuntur.plataforma.fallas import PuntosDeFalla
 from kuntur.plataforma.limites import MiddlewareLimiteCuerpo
 from kuntur.plataforma.reloj import Reloj
@@ -282,6 +283,9 @@ def crear_app(config: Config | None = None) -> FastAPI:
     app.add_middleware(MiddlewareLimiteCuerpo)
     if config.es_entorno_de_prueba:
         app.add_middleware(MiddlewareReloj, reloj=reloj)
+    # Dentro de la traza (el 503 lleva traza_id y cuenta en kc_http_*) y fuera del reloj, para que
+    # una peticion descartada no cueste ni una ida a Redis (T-053, duda 400).
+    app.add_middleware(MiddlewareDescarte)
     app.add_middleware(telemetria.MiddlewareTraza)
     # Despues de todos los middleware: la instrumentacion de FastAPI debe ser la mas externa.
     telemetria.instrumentar_app(app)
