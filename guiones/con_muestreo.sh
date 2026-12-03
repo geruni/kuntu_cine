@@ -16,7 +16,7 @@ mkdir -p "$SALIDA"
 SALIDA="$(cd "$SALIDA" && pwd)"
 
 "$RAIZ/guiones/muestrear_cpu.sh" "$SALIDA/cpu.csv" & M1=$!
-"$RAIZ/guiones/muestrear_cpu_maquina.sh" "$SALIDA/cpu_maquina.csv" 2 & M2=$!
+"$RAIZ/guiones/muestrear_cpu_maquina.sh" "$SALIDA/cpu_maquina.csv" "${PASO_MAQUINA:-0.5}" & M2=$!
 if [[ ! -e "$SALIDA/pg_stat_activity.csv" ]]; then
   "$RAIZ/guiones/muestrear_pg.sh" "$SALIDA/pg_stat_activity.csv" 5 & M3=$!
 fi

@@ -16,7 +16,7 @@ read -r t0 l0 < <(leer)
 while true; do
   sleep "$PASO"
   read -r t1 l1 < <(leer)
-  awk -v t="$(date -u +%H:%M:%S)" -v dt=$((t1 - t0)) -v dl=$((l1 - l0)) \
+  awk -v t="$(date -u +%H:%M:%S.%3N)" -v dt=$((t1 - t0)) -v dl=$((l1 - l0)) \
     'BEGIN { printf "%s,%.1f\n", t, (dt > 0 ? 100 * (dt - dl) / dt : 0) }' >> "$SALIDA"
   t0=$t1; l0=$l1
 done
