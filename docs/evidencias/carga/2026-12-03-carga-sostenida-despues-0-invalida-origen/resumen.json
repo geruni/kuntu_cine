@@ -1,0 +1,1212 @@
+{
+  "ventana": {
+    "t0": 1796277294.451,
+    "rampa_s": 120.0,
+    "regimen_s": 900.0,
+    "fin_corrida_s": 1258.2
+  },
+  "peticiones_por_s_regimen": 54.1,
+  "errores_regimen": {
+    "peticiones": 48657,
+    "errores": 34942,
+    "errores_pct": 71.813,
+    "clases": {
+      "ok": 9042,
+      "429": 34942,
+      "429_reintentado": 4673
+    },
+    "4xx_inesperados": 0
+  },
+  "errores_total": {
+    "peticiones": 52923,
+    "errores": 36920,
+    "errores_pct": 69.762,
+    "clases": {
+      "ok": 10653,
+      "429_reintentado": 5350,
+      "429": 36920
+    },
+    "4xx_inesperados": 0
+  },
+  "umbrales": {
+    "Cartelera y funciones": {
+      "rutas": [
+        "GET /sedes",
+        "GET /cartelera",
+        "GET /peliculas/{id}",
+        "GET /funciones/{id}"
+      ],
+      "n": 9000,
+      "p50_ms": 3.6,
+      "p95_ms": 9.9,
+      "p99_ms": 13.3,
+      "umbral_p95_ms": 200,
+      "umbral_p99_ms": 500,
+      "cumple": true
+    },
+    "Mapa de asientos": {
+      "rutas": [
+        "GET /funciones/{id}/mapa"
+      ],
+      "n": 18,
+      "p50_ms": 16.1,
+      "p95_ms": 18.5,
+      "p99_ms": 18.8,
+      "umbral_p95_ms": 300,
+      "umbral_p99_ms": 800,
+      "cumple": true
+    },
+    "Apartar": {
+      "rutas": [
+        "POST /apartados"
+      ],
+      "n": 0,
+      "p50_ms": null,
+      "p95_ms": null,
+      "p99_ms": null,
+      "umbral_p95_ms": 300,
+      "umbral_p99_ms": 1000,
+      "cumple": null
+    },
+    "Confirmar compra (POST …/pagos completo, incluye la pasarela)": {
+      "rutas": [
+        "POST /compras/{id}/pagos"
+      ],
+      "n": 5,
+      "p50_ms": 56.6,
+      "p95_ms": 58.5,
+      "p99_ms": 58.8,
+      "umbral_p95_ms": 1000,
+      "umbral_p99_ms": 2000,
+      "cumple": true
+    }
+  },
+  "rutas_regimen": {
+    "GET /cartelera": {
+      "n": 19505,
+      "p50_ms": 0.9,
+      "p95_ms": 9.6,
+      "p99_ms": 15.4,
+      "max_ms": 18.8,
+      "errores": 13733,
+      "errores_pct": 70.408,
+      "clases": {
+        "ok": 3363,
+        "429": 13733,
+        "429_reintentado": 2409
+      },
+      "respuestas_no_ok": {
+        "429 LIMITE_DE_PETICIONES": 16142
+      }
+    },
+    "GET /compras/{id}": {
+      "n": 5,
+      "p50_ms": 16.6,
+      "p95_ms": 17.4,
+      "p99_ms": 17.5,
+      "max_ms": 17.5,
+      "errores": 0,
+      "errores_pct": 0.0,
+      "clases": {
+        "ok": 5
+      },
+      "respuestas_no_ok": {}
+    },
+    "GET /funciones/{id}": {
+      "n": 2097,
+      "p50_ms": 9.1,
+      "p95_ms": 11.1,
+      "p99_ms": 12.0,
+      "max_ms": 13.2,
+      "errores": 1497,
+      "errores_pct": 71.388,
+      "clases": {
+        "ok": 350,
+        "429": 1497,
+        "429_reintentado": 250
+      },
+      "respuestas_no_ok": {
+        "429 LIMITE_DE_PETICIONES": 1747
+      }
+    },
+    "GET /funciones/{id}/mapa": {
+      "n": 18,
+      "p50_ms": 16.1,
+      "p95_ms": 18.5,
+      "p99_ms": 18.8,
+      "max_ms": 18.9,
+      "errores": 0,
+      "errores_pct": 0.0,
+      "clases": {
+        "ok": 18
+      },
+      "respuestas_no_ok": {}
+    },
+    "GET /peliculas/{id}": {
+      "n": 4210,
+      "p50_ms": 8.7,
+      "p95_ms": 11.6,
+      "p99_ms": 13.2,
+      "max_ms": 16.9,
+      "errores": 3023,
+      "errores_pct": 71.805,
+      "clases": {
+        "ok": 724,
+        "429_reintentado": 463,
+        "429": 3023
+      },
+      "respuestas_no_ok": {
+        "429 LIMITE_DE_PETICIONES": 3486
+      }
+    },
+    "GET /sedes": {
+      "n": 22803,
+      "p50_ms": 4.4,
+      "p95_ms": 5.8,
+      "p99_ms": 6.8,
+      "max_ms": 8.5,
+      "errores": 16689,
+      "errores_pct": 73.188,
+      "clases": {
+        "ok": 4563,
+        "429": 16689,
+        "429_reintentado": 1551
+      },
+      "respuestas_no_ok": {
+        "429 LIMITE_DE_PETICIONES": 18240
+      }
+    },
+    "GET /yo/entradas": {
+      "n": 5,
+      "p50_ms": 13.7,
+      "p95_ms": 15.4,
+      "p99_ms": 15.6,
+      "max_ms": 15.6,
+      "errores": 0,
+      "errores_pct": 0.0,
+      "clases": {
+        "ok": 5
+      },
+      "respuestas_no_ok": {}
+    },
+    "POST /compras": {
+      "n": 4,
+      "p50_ms": 31.6,
+      "p95_ms": 35.9,
+      "p99_ms": 36.3,
+      "max_ms": 36.4,
+      "errores": 0,
+      "errores_pct": 0.0,
+      "clases": {
+        "ok": 4
+      },
+      "respuestas_no_ok": {}
+    },
+    "POST /compras/{id}/pagos": {
+      "n": 5,
+      "p50_ms": 56.6,
+      "p95_ms": 58.5,
+      "p99_ms": 58.8,
+      "max_ms": 58.9,
+      "errores": 0,
+      "errores_pct": 0.0,
+      "clases": {
+        "ok": 5
+      },
+      "respuestas_no_ok": {}
+    },
+    "POST simulador /pasarela/v1/tokens": {
+      "n": 5,
+      "p50_ms": 3.5,
+      "p95_ms": 10.7,
+      "p99_ms": 12.1,
+      "max_ms": 12.4,
+      "errores": 0,
+      "errores_pct": 0.0,
+      "clases": {
+        "ok": 5
+      },
+      "respuestas_no_ok": {}
+    }
+  },
+  "rutas_total": {
+    "GET /cartelera": {
+      "n": 21362,
+      "p50_ms": 0.9,
+      "p95_ms": 9.9,
+      "p99_ms": 15.7,
+      "max_ms": 20.4,
+      "errores": 14624,
+      "errores_pct": 68.458,
+      "clases": {
+        "ok": 3992,
+        "429_reintentado": 2746,
+        "429": 14624
+      },
+      "respuestas_no_ok": {
+        "429 LIMITE_DE_PETICIONES": 17370
+      }
+    },
+    "GET /compras/{id}": {
+      "n": 20,
+      "p50_ms": 15.3,
+      "p95_ms": 17.1,
+      "p99_ms": 17.4,
+      "max_ms": 17.5,
+      "errores": 0,
+      "errores_pct": 0.0,
+      "clases": {
+        "ok": 20
+      },
+      "respuestas_no_ok": {}
+    },
+    "GET /eventos": {
+      "n": 20,
+      "p50_ms": 4.2,
+      "p95_ms": 5.4,
+      "p99_ms": 5.9,
+      "max_ms": 6.0,
+      "errores": 0,
+      "errores_pct": 0.0,
+      "clases": {
+        "ok": 20
+      },
+      "respuestas_no_ok": {}
+    },
+    "GET /funciones/{id}": {
+      "n": 2468,
+      "p50_ms": 8.9,
+      "p95_ms": 11.1,
+      "p99_ms": 13.1,
+      "max_ms": 14.7,
+      "errores": 1636,
+      "errores_pct": 66.288,
+      "clases": {
+        "ok": 522,
+        "429_reintentado": 310,
+        "429": 1636
+      },
+      "respuestas_no_ok": {
+        "429 LIMITE_DE_PETICIONES": 1946
+      }
+    },
+    "GET /funciones/{id}/mapa": {
+      "n": 128,
+      "p50_ms": 15.0,
+      "p95_ms": 17.9,
+      "p99_ms": 18.8,
+      "max_ms": 19.4,
+      "errores": 0,
+      "errores_pct": 0.0,
+      "clases": {
+        "ok": 128
+      },
+      "respuestas_no_ok": {}
+    },
+    "GET /peliculas/{id}": {
+      "n": 4765,
+      "p50_ms": 8.6,
+      "p95_ms": 11.8,
+      "p99_ms": 14.0,
+      "max_ms": 16.9,
+      "errores": 3260,
+      "errores_pct": 68.416,
+      "clases": {
+        "ok": 931,
+        "429_reintentado": 574,
+        "429": 3260
+      },
+      "respuestas_no_ok": {
+        "429 LIMITE_DE_PETICIONES": 3834
+      }
+    },
+    "GET /sedes": {
+      "n": 24020,
+      "p50_ms": 4.4,
+      "p95_ms": 5.8,
+      "p99_ms": 6.9,
+      "max_ms": 15.0,
+      "errores": 17400,
+      "errores_pct": 72.44,
+      "clases": {
+        "ok": 4900,
+        "429_reintentado": 1720,
+        "429": 17400
+      },
+      "respuestas_no_ok": {
+        "429 LIMITE_DE_PETICIONES": 19120
+      }
+    },
+    "GET /yo/entradas": {
+      "n": 20,
+      "p50_ms": 13.7,
+      "p95_ms": 15.2,
+      "p99_ms": 15.5,
+      "max_ms": 15.6,
+      "errores": 0,
+      "errores_pct": 0.0,
+      "clases": {
+        "ok": 20
+      },
+      "respuestas_no_ok": {}
+    },
+    "POST /apartados": {
+      "n": 20,
+      "p50_ms": 21.0,
+      "p95_ms": 22.6,
+      "p99_ms": 22.7,
+      "max_ms": 22.7,
+      "errores": 0,
+      "errores_pct": 0.0,
+      "clases": {
+        "ok": 20
+      },
+      "respuestas_no_ok": {}
+    },
+    "POST /compras": {
+      "n": 20,
+      "p50_ms": 30.7,
+      "p95_ms": 36.4,
+      "p99_ms": 36.4,
+      "max_ms": 36.4,
+      "errores": 0,
+      "errores_pct": 0.0,
+      "clases": {
+        "ok": 20
+      },
+      "respuestas_no_ok": {}
+    },
+    "POST /compras/{id}/pagos": {
+      "n": 20,
+      "p50_ms": 61.0,
+      "p95_ms": 74.5,
+      "p99_ms": 100.2,
+      "max_ms": 106.6,
+      "errores": 0,
+      "errores_pct": 0.0,
+      "clases": {
+        "ok": 20
+      },
+      "respuestas_no_ok": {}
+    },
+    "POST /filas/{ambito}/turnos": {
+      "n": 20,
+      "p50_ms": 7.5,
+      "p95_ms": 10.3,
+      "p99_ms": 10.9,
+      "max_ms": 11.1,
+      "errores": 0,
+      "errores_pct": 0.0,
+      "clases": {
+        "ok": 20
+      },
+      "respuestas_no_ok": {}
+    },
+    "POST /funciones/{id}/sugerencias": {
+      "n": 20,
+      "p50_ms": 15.6,
+      "p95_ms": 17.6,
+      "p99_ms": 17.6,
+      "max_ms": 17.6,
+      "errores": 0,
+      "errores_pct": 0.0,
+      "clases": {
+        "ok": 20
+      },
+      "respuestas_no_ok": {}
+    },
+    "POST simulador /pasarela/v1/tokens": {
+      "n": 20,
+      "p50_ms": 3.4,
+      "p95_ms": 5.8,
+      "p99_ms": 11.1,
+      "max_ms": 12.4,
+      "errores": 0,
+      "errores_pct": 0.0,
+      "clases": {
+        "ok": 20
+      },
+      "respuestas_no_ok": {}
+    }
+  },
+  "recorridos": {
+    "llegadas": 9250,
+    "por_resultado": {
+      "error": 9230,
+      "completada": 20
+    },
+    "detalle_no_completadas": {
+      "error:GET /sedes": 4350,
+      "error:GET /cartelera": 3656,
+      "error:GET /peliculas/{id}": 815,
+      "error:GET /funciones/{id}": 409
+    },
+    "llegaron_a_pagar": 20,
+    "completadas": 20,
+    "completadas_pct_de_los_que_pagaron": 100.0,
+    "completadas_terminadas_en_los_15_min": 5,
+    "compras_por_estado_final": {
+      "completada": 20
+    },
+    "peticiones_por_recorrido_media": 5.7,
+    "duracion_recorrido_completado_s": {
+      "p50": 212.7,
+      "p95": 234.2
+    },
+    "medios": {
+      "yape": 9,
+      "tarjeta": 11
+    }
+  },
+  "sse": {
+    "simultaneas_max": 15,
+    "simultaneas_regimen_p50": 0.0,
+    "simultaneas_regimen_min": 0,
+    "simultaneas_regimen_max": 5,
+    "usuarios_activos_regimen_p50": 44.0,
+    "usuarios_activos_max": 75,
+    "conexiones_abiertas_total": 20,
+    "cierres_por_motivo": {
+      "cliente": 20
+    },
+    "reconexiones_por_motivo": {},
+    "resincronizar_por_motivo": {
+      "conexion": 20
+    },
+    "fin_por_motivo": {},
+    "serie_por_10s": [
+      [
+        0,
+        0,
+        0
+      ],
+      [
+        10,
+        0,
+        3
+      ],
+      [
+        20,
+        0,
+        14
+      ],
+      [
+        30,
+        2,
+        28
+      ],
+      [
+        40,
+        2,
+        29
+      ],
+      [
+        50,
+        3,
+        30
+      ],
+      [
+        60,
+        4,
+        37
+      ],
+      [
+        70,
+        5,
+        36
+      ],
+      [
+        80,
+        5,
+        41
+      ],
+      [
+        90,
+        5,
+        41
+      ],
+      [
+        100,
+        5,
+        43
+      ],
+      [
+        110,
+        5,
+        47
+      ],
+      [
+        120,
+        5,
+        47
+      ],
+      [
+        130,
+        5,
+        49
+      ],
+      [
+        140,
+        5,
+        47
+      ],
+      [
+        150,
+        5,
+        45
+      ],
+      [
+        160,
+        5,
+        48
+      ],
+      [
+        170,
+        5,
+        51
+      ],
+      [
+        180,
+        5,
+        51
+      ],
+      [
+        190,
+        5,
+        49
+      ],
+      [
+        200,
+        5,
+        48
+      ],
+      [
+        210,
+        4,
+        47
+      ],
+      [
+        220,
+        4,
+        48
+      ],
+      [
+        230,
+        2,
+        46
+      ],
+      [
+        240,
+        2,
+        46
+      ],
+      [
+        250,
+        1,
+        45
+      ],
+      [
+        260,
+        0,
+        44
+      ],
+      [
+        270,
+        0,
+        47
+      ],
+      [
+        280,
+        0,
+        69
+      ],
+      [
+        290,
+        0,
+        66
+      ],
+      [
+        300,
+        0,
+        62
+      ],
+      [
+        310,
+        0,
+        45
+      ],
+      [
+        320,
+        0,
+        42
+      ],
+      [
+        330,
+        0,
+        39
+      ],
+      [
+        340,
+        0,
+        40
+      ],
+      [
+        350,
+        0,
+        45
+      ],
+      [
+        360,
+        0,
+        44
+      ],
+      [
+        370,
+        0,
+        45
+      ],
+      [
+        380,
+        0,
+        44
+      ],
+      [
+        390,
+        0,
+        40
+      ],
+      [
+        400,
+        0,
+        44
+      ],
+      [
+        410,
+        0,
+        44
+      ],
+      [
+        420,
+        0,
+        39
+      ],
+      [
+        430,
+        0,
+        42
+      ],
+      [
+        440,
+        0,
+        40
+      ],
+      [
+        450,
+        0,
+        45
+      ],
+      [
+        460,
+        0,
+        65
+      ],
+      [
+        470,
+        0,
+        66
+      ],
+      [
+        480,
+        0,
+        64
+      ],
+      [
+        490,
+        0,
+        42
+      ],
+      [
+        500,
+        0,
+        42
+      ],
+      [
+        510,
+        0,
+        45
+      ],
+      [
+        520,
+        0,
+        46
+      ],
+      [
+        530,
+        0,
+        45
+      ],
+      [
+        540,
+        0,
+        39
+      ],
+      [
+        550,
+        0,
+        42
+      ],
+      [
+        560,
+        0,
+        41
+      ],
+      [
+        570,
+        0,
+        44
+      ],
+      [
+        580,
+        0,
+        46
+      ],
+      [
+        590,
+        0,
+        42
+      ],
+      [
+        600,
+        0,
+        43
+      ],
+      [
+        610,
+        0,
+        41
+      ],
+      [
+        620,
+        0,
+        42
+      ],
+      [
+        630,
+        0,
+        44
+      ],
+      [
+        640,
+        0,
+        65
+      ],
+      [
+        650,
+        0,
+        68
+      ],
+      [
+        660,
+        0,
+        62
+      ],
+      [
+        670,
+        0,
+        44
+      ],
+      [
+        680,
+        0,
+        42
+      ],
+      [
+        690,
+        0,
+        42
+      ],
+      [
+        700,
+        0,
+        41
+      ],
+      [
+        710,
+        0,
+        45
+      ],
+      [
+        720,
+        0,
+        45
+      ],
+      [
+        730,
+        0,
+        43
+      ],
+      [
+        740,
+        0,
+        40
+      ],
+      [
+        750,
+        0,
+        39
+      ],
+      [
+        760,
+        0,
+        45
+      ],
+      [
+        770,
+        0,
+        42
+      ],
+      [
+        780,
+        0,
+        47
+      ],
+      [
+        790,
+        0,
+        43
+      ],
+      [
+        800,
+        0,
+        41
+      ],
+      [
+        810,
+        0,
+        43
+      ],
+      [
+        820,
+        0,
+        67
+      ],
+      [
+        830,
+        0,
+        69
+      ],
+      [
+        840,
+        0,
+        65
+      ],
+      [
+        850,
+        0,
+        43
+      ],
+      [
+        860,
+        0,
+        46
+      ],
+      [
+        870,
+        0,
+        43
+      ],
+      [
+        880,
+        0,
+        41
+      ],
+      [
+        890,
+        0,
+        42
+      ],
+      [
+        900,
+        0,
+        41
+      ],
+      [
+        910,
+        0,
+        39
+      ],
+      [
+        920,
+        0,
+        44
+      ],
+      [
+        930,
+        0,
+        47
+      ],
+      [
+        940,
+        0,
+        45
+      ],
+      [
+        950,
+        0,
+        42
+      ],
+      [
+        960,
+        0,
+        42
+      ],
+      [
+        970,
+        0,
+        43
+      ],
+      [
+        980,
+        0,
+        45
+      ],
+      [
+        990,
+        0,
+        51
+      ],
+      [
+        1000,
+        0,
+        67
+      ],
+      [
+        1010,
+        0,
+        64
+      ],
+      [
+        1020,
+        0,
+        64
+      ],
+      [
+        1030,
+        0,
+        16
+      ],
+      [
+        1040,
+        4,
+        15
+      ],
+      [
+        1050,
+        14,
+        15
+      ],
+      [
+        1060,
+        15,
+        15
+      ],
+      [
+        1070,
+        15,
+        15
+      ],
+      [
+        1080,
+        15,
+        15
+      ],
+      [
+        1090,
+        15,
+        15
+      ],
+      [
+        1100,
+        15,
+        15
+      ],
+      [
+        1110,
+        15,
+        15
+      ],
+      [
+        1120,
+        15,
+        15
+      ],
+      [
+        1130,
+        15,
+        15
+      ],
+      [
+        1140,
+        15,
+        15
+      ],
+      [
+        1150,
+        15,
+        15
+      ],
+      [
+        1160,
+        15,
+        15
+      ],
+      [
+        1170,
+        15,
+        15
+      ],
+      [
+        1180,
+        15,
+        15
+      ],
+      [
+        1190,
+        15,
+        15
+      ],
+      [
+        1200,
+        13,
+        15
+      ],
+      [
+        1210,
+        11,
+        12
+      ],
+      [
+        1220,
+        7,
+        11
+      ],
+      [
+        1230,
+        4,
+        7
+      ]
+    ]
+  },
+  "eventos": {
+    "asientos_apartados": 48,
+    "entregas_medidas": 0,
+    "desde_respuesta_ms": {
+      "p50": null,
+      "p95": null,
+      "p99": null,
+      "max": null
+    },
+    "desde_envio_ms": {
+      "p50": null,
+      "p95": null,
+      "p99": null,
+      "max": null
+    },
+    "receptores_esperados": 0,
+    "recibidos_en_2s_pct": null,
+    "p99_contando_no_recibidos_ms": null,
+    "cambios_por_mensaje": {
+      "max": 3,
+      "pct_mensajes_con_mas_de_3": 0.0
+    }
+  },
+  "cpu_generador": {
+    "por_proceso_pct_de_un_nucleo": {
+      "0": {
+        "p50": 1.0,
+        "p95": 3.0,
+        "max": 4.0
+      },
+      "1": {
+        "p50": 1.0,
+        "p95": 2.0,
+        "max": 4.0
+      },
+      "2": {
+        "p50": 1.0,
+        "p95": 2.0,
+        "max": 3.0
+      },
+      "3": {
+        "p50": 1.0,
+        "p95": 2.0,
+        "max": 4.0
+      }
+    },
+    "segundos_con_algun_proceso_sobre_80": 0,
+    "pc_entera_pct": {
+      "p50": 6.0,
+      "p95": 11.1,
+      "max": 23.2
+    },
+    "supera_80": false
+  },
+  "docker": {
+    "kuntur-api-1-1": {
+      "cpu_pct_media": 2.9,
+      "cpu_pct_p95": 10.9,
+      "cpu_pct_max": 12.1,
+      "memoria_mib_max": 227.4,
+      "muestras": 180
+    },
+    "kuntur-api-2-1": {
+      "cpu_pct_media": 3.0,
+      "cpu_pct_p95": 10.9,
+      "cpu_pct_max": 12.7,
+      "memoria_mib_max": 114.0,
+      "muestras": 180
+    },
+    "kuntur-correo-1": {
+      "cpu_pct_media": 0.2,
+      "cpu_pct_p95": 0.2,
+      "cpu_pct_max": 4.3,
+      "memoria_mib_max": 36.6,
+      "muestras": 180
+    },
+    "kuntur-db-1": {
+      "cpu_pct_media": 4.0,
+      "cpu_pct_p95": 12.6,
+      "cpu_pct_max": 13.8,
+      "memoria_mib_max": 343.4,
+      "muestras": 180
+    },
+    "kuntur-proxy-1": {
+      "cpu_pct_media": 2.6,
+      "cpu_pct_p95": 4.4,
+      "cpu_pct_max": 4.5,
+      "memoria_mib_max": 106.0,
+      "muestras": 180
+    },
+    "kuntur-redis-1": {
+      "cpu_pct_media": 1.5,
+      "cpu_pct_p95": 3.5,
+      "cpu_pct_max": 3.8,
+      "memoria_mib_max": 15.1,
+      "muestras": 180
+    },
+    "kuntur-simulador-1": {
+      "cpu_pct_media": 3.2,
+      "cpu_pct_p95": 10.2,
+      "cpu_pct_max": 11.1,
+      "memoria_mib_max": 34.9,
+      "muestras": 180
+    },
+    "kuntur-worker-1": {
+      "cpu_pct_media": 1.6,
+      "cpu_pct_p95": 2.0,
+      "cpu_pct_max": 3.5,
+      "memoria_mib_max": 46.6,
+      "muestras": 180
+    }
+  }
+}

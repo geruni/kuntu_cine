@@ -1,0 +1,15 @@
+commit: 97d9cd963e73a0b9c2784a79e3df5eb39469b6ec (97d9cd9: las rutas privadas saltan la micro-cache)
+inicio: 2026-12-03T06:59:41Z
+compose: -f docker-compose.yml -f docker-compose.carga.yml (obs apagado)
+proxy con la correccion (lineas): 3
+NAME                 IMAGE                    COMMAND                  SERVICE     CREATED         STATUS                  PORTS
+kuntur-api-1-1       kuntur-servidor:local    "arrancar"               api-1       2 hours ago     Up 2 hours (healthy)    8000/tcp
+kuntur-api-2-1       kuntur-servidor:local    "arrancar"               api-2       2 hours ago     Up 2 hours (healthy)    8000/tcp
+kuntur-correo-1      axllent/mailpit:latest   "/mailpit"               correo      2 weeks ago     Up 10 hours (healthy)   1025/tcp, 1110/tcp, 127.0.0.1:8025->8025/tcp
+kuntur-db-1          postgres:17              "docker-entrypoint.s…"   db          2 weeks ago     Up 10 hours (healthy)   127.0.0.1:5432->5432/tcp
+kuntur-proxy-1       nginx:1.30.7             "/docker-entrypoint.…"   proxy       9 minutes ago   Up 9 minutes            0.0.0.0:8080->8080/tcp, [::]:8080->8080/tcp, 80/tcp, 0.0.0.0:8443->8443/tcp, [::]:8443->8443/tcp
+kuntur-redis-1       redis:7                  "docker-entrypoint.s…"   redis       2 weeks ago     Up 10 hours (healthy)   127.0.0.1:6379->6379/tcp
+kuntur-simulador-1   kuntur-simulador:local   "uvicorn --factory s…"   simulador   5 hours ago     Up 5 hours (healthy)    127.0.0.1:9000->9000/tcp
+kuntur-worker-1      kuntur-worker:local      "arrancar"               worker      2 hours ago     Up 2 hours              8000/tcp
+generador salio con 0; fin 2026-12-03T07:23:38Z
+make invariantes: 0

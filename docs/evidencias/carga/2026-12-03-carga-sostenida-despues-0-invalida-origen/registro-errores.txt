@@ -1,0 +1,5 @@
+# api-1: eventos de nivel error o warning (2026-12-03T05:54:36Z a 2026-12-03T06:15:53Z), por evento
+# api-2: eventos de nivel error o warning (2026-12-03T05:54:36Z a 2026-12-03T06:15:53Z), por evento
+# worker: eventos de nivel error o warning (2026-12-03T05:54:36Z a 2026-12-03T06:15:53Z), por evento
+# db: deadlock detected
+0

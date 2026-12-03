@@ -1,0 +1,10 @@
+  60664 no live upstreams while connecting to upstream
+  13203 upstream timed out (110: Connection timed out) while reading response header from upstream
+      2 limiting requests, excess: 20.830 by zone "por_origen"
+      2 limiting requests, excess: 20.820 by zone "por_origen"
+      2 limiting requests, excess: 20.800 by zone "por_origen"
+      2 limiting requests, excess: 20.790 by zone "por_origen"
+      2 limiting requests, excess: 20.780 by zone "por_origen"
+      2 limiting requests, excess: 20.770 by zone "por_origen"
+      2 limiting requests, excess: 20.750 by zone "por_origen"
+      2 limiting requests, excess: 20.720 by zone "por_origen"
