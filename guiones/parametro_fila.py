@@ -1,7 +1,7 @@
 """Lee o cambia `fila_max_activos` como gerente (variante de la prueba de estres, V01 §4.6). T-053.
 
     cd pruebas && uv run python ../guiones/parametro_fila.py            # imprime el valor
-    cd pruebas && uv run python ../guiones/parametro_fila.py 20000      # lo cambia e imprime el anterior
+    cd pruebas && uv run python ../guiones/parametro_fila.py 20000      # lo cambia
 
 Usa `PUT /admin/parametros/fila_max_activos` (la ruta real, con su auditoria) con una sesion de
 personal de la API de apoyo. Despues de cambiarlo espera 11 s: la cache de parametros de `api`
