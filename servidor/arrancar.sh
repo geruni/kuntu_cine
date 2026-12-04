@@ -22,6 +22,9 @@ case "${KC_PROCESO:-api}" in
     # el punto de acceso directo (migraciones/env.py). Se quitan del entorno ANTES de arrancar la
     # API: el superusuario no debe llegar a la aplicacion (duda 19).
     alembic upgrade head
+    # Semilla de demo (semilla/demo.py): idempotente; si falla, la API arranca igual y el siguiente
+    # arranque la reintenta (un fallo aqui no debe tumbar el servicio).
+    python -m semilla.demo || echo "semilla de demo fallo; se reintenta al reiniciar" >&2
     unset POSTGRES_USER POSTGRES_PASSWORD
     # Un solo proceso: con 0,1 de CPU y 512 MB no caben mas, y cada uno traeria su propio worker.
     export WEB_CONCURRENCY=1

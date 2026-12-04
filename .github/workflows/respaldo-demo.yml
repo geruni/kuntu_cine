@@ -1,0 +1,35 @@
+# Respaldo semanal de la base de demo (E11 §7, fila "Nube"; RNF-FIA-04): `pg_dump` como artefacto.
+# La restauracion a un instante de las ultimas 6 h es de Neon (panel, Backup & Restore); este
+# volcado cubre lo mas viejo (perdida maxima: 7 dias, aceptable para una demo sin datos reales).
+# Secreto: NEON_URL_DIRECTA (cadena de conexion del punto de acceso directo, sin "-pooler").
+# Restaurar: descargar el artefacto, descomprimirlo y `pg_restore --no-owner -d <base> volcado.dump`.
+name: respaldo-demo
+
+on:
+  schedule:
+    - cron: "0 8 * * 0" # domingo 08:00 UTC (03:00 en Lima)
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  volcado:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Instalar el cliente de PostgreSQL 17
+        run: |
+          sudo install -d /usr/share/postgresql-common/pgdg
+          sudo curl -sSfo /usr/share/postgresql-common/pgdg/apt.postgresql.org.asc https://www.postgresql.org/media/keys/ACCC4CF8.asc
+          echo "deb [signed-by=/usr/share/postgresql-common/pgdg/apt.postgresql.org.asc] https://apt.postgresql.org/pub/repos/apt $(lsb_release -cs)-pgdg main" | sudo tee /etc/apt/sources.list.d/pgdg.list
+          sudo apt-get update -qq && sudo apt-get install -y -qq postgresql-client-17
+      - name: pg_dump
+        env:
+          NEON_URL_DIRECTA: ${{ secrets.NEON_URL_DIRECTA }}
+        run: pg_dump --format=custom --no-owner --file=volcado.dump "$NEON_URL_DIRECTA"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: volcado-demo-${{ github.run_id }}
+          path: volcado.dump
+          retention-days: 30
