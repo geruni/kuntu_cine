@@ -1,0 +1,169 @@
+# Despliegue a `demo` (E11 §5.3, RNF-OPE-02; T-055). Corre solo despues de `ci` en verde sobre
+# main: 1) imagenes a GHCR, 2) Render, 3) Cloudflare Pages, 4) prueba de humo contra la URL real.
+# Si la prueba de humo falla, el flujo queda en rojo y se revierte desde el panel de Render
+# (Deploys -> el anterior -> Rollback).
+# Sin probar en GitHub hasta la primera corrida de T-055 (dudas 367 y 370).
+#
+# Secretos (Settings -> Secrets and variables -> Actions): RENDER_API_KEY, CLOUDFLARE_API_TOKEN,
+# CLOUDFLARE_ACCOUNT_ID, KC_PASARELA_CLAVE_PUBLICA, KC_DEMO_SESION, KC_DEMO_CSRF.
+# Variables (mismo lugar, pestana Variables): RENDER_SERVICIO_API, RENDER_SERVICIO_SIMULADOR (ids
+# `srv-...`), URL_API (https://kuntur-api.onrender.com), URL_SIMULADOR, URL_DEMO (https://<proyecto>.pages.dev)
+# y PAGES_PROYECTO. Ninguno es un valor secreto salvo los de la primera lista.
+name: despliegue
+
+on:
+  workflow_run:
+    workflows: [ci]
+    types: [completed]
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: despliegue
+  cancel-in-progress: false
+
+env:
+  UV_VERSION: "0.13.8"
+  PNPM_VERSION: "11.18.0"
+  NODE_VERSION: "26"
+
+jobs:
+  imagenes:
+    # `ci` en verde (el disparo manual no espera a ci).
+    if: github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      packages: write
+    outputs:
+      sha: ${{ steps.v.outputs.sha }}
+      dueno: ${{ steps.v.outputs.dueno }}
+    steps:
+      - uses: actions/checkout@v4
+        with: { ref: "${{ github.event.workflow_run.head_sha || github.sha }}" }
+      - id: v
+        run: |
+          echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+          # GHCR exige minusculas.
+          echo "dueno=${GITHUB_REPOSITORY_OWNER,,}" >> "$GITHUB_OUTPUT"
+      - uses: docker/login-action@v3
+        with: { registry: ghcr.io, username: "${{ github.actor }}", password: "${{ secrets.GITHUB_TOKEN }}" }
+      - uses: docker/setup-buildx-action@v3
+      # La imagen de la API es la misma de local, sin el extra `pronostico` (duda 343).
+      - uses: docker/build-push-action@v6
+        with:
+          context: ./servidor
+          push: true
+          tags: |
+            ghcr.io/${{ steps.v.outputs.dueno }}/kuntur-servidor:${{ steps.v.outputs.sha }}
+            ghcr.io/${{ steps.v.outputs.dueno }}/kuntur-servidor:latest
+          cache-from: type=gha,scope=servidor
+          cache-to: type=gha,scope=servidor,mode=max
+      - uses: docker/build-push-action@v6
+        with:
+          context: ./simulador
+          push: true
+          tags: |
+            ghcr.io/${{ steps.v.outputs.dueno }}/kuntur-simulador:${{ steps.v.outputs.sha }}
+            ghcr.io/${{ steps.v.outputs.dueno }}/kuntur-simulador:latest
+          cache-from: type=gha,scope=simulador
+          cache-to: type=gha,scope=simulador,mode=max
+
+  render:
+    needs: imagenes
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - name: Desplegar kuntur-api y kuntur-simulador en Render
+        env:
+          RENDER_API_KEY: ${{ secrets.RENDER_API_KEY }}
+          SHA: ${{ needs.imagenes.outputs.sha }}
+          DUENO: ${{ needs.imagenes.outputs.dueno }}
+        run: |
+          set -euo pipefail
+          desplegar() { # servicio_id imagen -> id del despliegue
+            curl -sS --fail-with-body -X POST "https://api.render.com/v1/services/$1/deploys" \
+              -H "Authorization: Bearer $RENDER_API_KEY" -H "Content-Type: application/json" \
+              -d "{\"imageUrl\":\"ghcr.io/$DUENO/$2:$SHA\"}" | jq -r '.id'
+          }
+          esperar() { # servicio_id despliegue_id
+            for i in $(seq 1 90); do
+              estado=$(curl -sS --fail-with-body "https://api.render.com/v1/services/$1/deploys/$2" \
+                -H "Authorization: Bearer $RENDER_API_KEY" | jq -r '.status')
+              echo "$1 $2: $estado"
+              case "$estado" in
+                live) return 0 ;;
+                build_failed|update_failed|canceled|pre_deploy_failed|deactivated) return 1 ;;
+              esac
+              sleep 20
+            done
+            return 1
+          }
+          d_api=$(desplegar "${{ vars.RENDER_SERVICIO_API }}" kuntur-servidor)
+          d_sim=$(desplegar "${{ vars.RENDER_SERVICIO_SIMULADOR }}" kuntur-simulador)
+          esperar "${{ vars.RENDER_SERVICIO_API }}" "$d_api"
+          esperar "${{ vars.RENDER_SERVICIO_SIMULADOR }}" "$d_sim"
+
+  pages:
+    needs: render
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with: { ref: "${{ github.event.workflow_run.head_sha || github.sha }}" }
+      - uses: pnpm/action-setup@v4
+        with: { version: "${{ env.PNPM_VERSION }}" }
+      - uses: actions/setup-node@v4
+        with: { node-version: "${{ env.NODE_VERSION }}", cache: pnpm, cache-dependency-path: web/pnpm-lock.yaml }
+      - run: cd web && pnpm install --frozen-lockfile
+      - name: Compilar la web
+        env:
+          # Clave PUBLICA de tokenizacion (vite.config.ts; la secreta nunca entra al paquete).
+          KC_PASARELA_CLAVE_PUBLICA: ${{ secrets.KC_PASARELA_CLAVE_PUBLICA }}
+        run: cd web && pnpm build
+      - name: Configurar la Pages Function (origenes de Render)
+        # Los origenes no son secretos: van en wrangler.toml, generado solo aqui.
+        run: |
+          cat > web/wrangler.toml <<TOML
+          name = "${{ vars.PAGES_PROYECTO }}"
+          pages_build_output_dir = "dist"
+          compatibility_date = "2026-11-01"
+          [vars]
+          ORIGEN_API = "${{ vars.URL_API }}"
+          ORIGEN_SIMULADOR = "${{ vars.URL_SIMULADOR }}"
+          TOML
+      - name: Publicar en Cloudflare Pages
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          cd web
+          # La primera vez el proyecto no existe; despues el error "ya existe" se ignora.
+          pnpm exec wrangler pages project create "${{ vars.PAGES_PROYECTO }}" --production-branch main || true
+          pnpm exec wrangler pages deploy dist --project-name "${{ vars.PAGES_PROYECTO }}" --branch main
+
+  humo:
+    needs: pages
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with: { ref: "${{ github.event.workflow_run.head_sha || github.sha }}" }
+      - uses: pnpm/action-setup@v4
+        with: { version: "${{ env.PNPM_VERSION }}" }
+      - uses: actions/setup-node@v4
+        with: { node-version: "${{ env.NODE_VERSION }}", cache: pnpm, cache-dependency-path: pruebas/e2e/pnpm-lock.yaml }
+      - run: cd pruebas/e2e && pnpm install --frozen-lockfile && pnpm exec playwright install --with-deps chromium
+      - name: Prueba de humo contra demo (pruebas/e2e/pruebas/fase8-humo-demo.spec.ts)
+        env:
+          KC_URL_DEMO: ${{ vars.URL_DEMO }}
+          KC_DEMO_SESION: ${{ secrets.KC_DEMO_SESION }}
+          KC_DEMO_CSRF: ${{ secrets.KC_DEMO_CSRF }}
+        run: cd pruebas/e2e && pnpm exec playwright test fase8-humo-demo --project=chromium
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with: { name: humo-trazas, path: pruebas/e2e/test-results, retention-days: 7 }

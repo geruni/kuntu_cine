@@ -26,6 +26,8 @@ from sqlalchemy import text
 from sqlalchemy.engine import URL, Connection, make_url
 from sqlalchemy.ext.asyncio import create_async_engine
 
+from kuntur.plataforma.bd import argumentos_de_motor, url_directa
+
 DUENO = "kuntur_migraciones"
 APP = "kuntur_app"
 LECTURA = "kuntur_lectura"
@@ -43,7 +45,9 @@ def _url_admin(app: URL) -> URL | None:
     clave = os.environ.get("POSTGRES_PASSWORD")
     if not clave:
         return None
-    return app.set(username=os.environ.get("POSTGRES_USER", "kuntur"), password=clave)
+    # Con Neon, KC_BD_URL es la del agrupador: las migraciones van por el punto de acceso directo
+    # (E11 §3). En local no hay "-pooler" y la URL queda igual.
+    return url_directa(app).set(username=os.environ.get("POSTGRES_USER", "kuntur"), password=clave)
 
 
 def _literal(texto: str) -> str:
@@ -54,11 +58,15 @@ def _literal(texto: str) -> str:
 async def _preparar_roles(admin: URL, app: URL) -> None:
     if app.username != APP:
         raise RuntimeError(f"KC_BD_URL debe usar el usuario {APP} (E06 §1.6)")
-    motor = create_async_engine(admin, isolation_level="AUTOCOMMIT")
+    url_motor, argumentos = argumentos_de_motor(admin)
+    motor = create_async_engine(url_motor, connect_args=argumentos, isolation_level="AUTOCOMMIT")
     async with motor.connect() as c:
         roles = set((await c.execute(text("SELECT rolname FROM pg_roles"))).scalars())
         if DUENO not in roles:
             await c.execute(text(f"CREATE ROLE {DUENO} NOLOGIN"))
+        # En una base administrada (Neon) el creador de un rol no puede hacer SET ROLE a el sin
+        # pertenecerle: sin esta concesion, la migracion falla con "permission denied to set role".
+        await c.execute(text(f"GRANT {DUENO} TO CURRENT_USER"))
         if APP not in roles:
             await c.execute(text(f"CREATE ROLE {APP} LOGIN"))
         await c.execute(
@@ -105,7 +113,8 @@ async def _en_linea() -> None:
     admin = _url_admin(app)
     if admin is not None:
         await _preparar_roles(admin, app)
-    motor = create_async_engine(admin or app)
+    url_motor, argumentos = argumentos_de_motor(admin or app)
+    motor = create_async_engine(url_motor, connect_args=argumentos)
     async with motor.connect() as conexion:
         await conexion.run_sync(_migrar, admin is not None)
         await conexion.commit()

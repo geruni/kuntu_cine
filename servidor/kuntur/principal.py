@@ -1,5 +1,6 @@
 """Crea la aplicacion FastAPI y conecta los routers de cada modulo (E04 §1)."""
 
+import asyncio
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 from typing import Any
@@ -64,6 +65,7 @@ from kuntur.reclamos.router import router as router_reclamos
 from kuntur.reportes.router import router as router_reportes
 from kuntur.reventa import fachada as reventa
 from kuntur.reventa.router import router as router_reventa
+from kuntur.worker import ejecutar as ejecutar_worker
 
 PREFIJO_API = "/api/v1"  # E07 §1
 
@@ -134,7 +136,12 @@ def _registrar_titular(
 def crear_app(config: Config | None = None) -> FastAPI:
     config = config or obtener_config()
     registros.configurar(proceso=config.proceso, entorno=config.entorno)
-    telemetria.configurar(config.otel_endpoint, servicio="kuntur-api", proceso="api")
+    telemetria.configurar(
+        config.otel_endpoint,
+        servicio="kuntur-api",
+        proceso="api",
+        compras_siempre=config.entorno != "demo",
+    )
 
     # Crear el motor y el cliente no abre conexiones: eso ocurre en la primera consulta.
     tamano, desborde = grupo_por_proceso(config.procesos_api)
@@ -238,7 +245,19 @@ def crear_app(config: Config | None = None) -> FastAPI:
     @asynccontextmanager
     async def ciclo_de_vida(_: FastAPI) -> AsyncIterator[None]:
         await canal_vivo.repartidor.iniciar()
+        # KC_PROCESO=todo (nube gratuita, E11 §3): Render no ofrece procesos de fondo gratuitos, asi
+        # que el worker corre como una tarea de este mismo proceso. Los trabajos son idempotentes
+        # (E03 §9 regla 2): si hubiera mas de un proceso, el resultado seguiria siendo correcto.
+        detener_worker = asyncio.Event()
+        tarea_worker = (
+            asyncio.create_task(ejecutar_worker(config, detener_worker), name="worker")
+            if config.proceso == "todo"
+            else None
+        )
         yield
+        if tarea_worker is not None:
+            detener_worker.set()
+            await asyncio.gather(tarea_worker, return_exceptions=True)
         # Cierra las conexiones SSE: los clientes reconectan a otra replica (E08 §3.4).
         await canal_vivo.repartidor.detener()
         if servicio_pagos is not None:
