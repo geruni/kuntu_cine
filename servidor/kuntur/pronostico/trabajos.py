@@ -21,6 +21,11 @@ async def pronostico_semanal(ctx: Any) -> None:
     ``vacio`` y ``carga``, y el de la base a medio reiniciar (el reinicio vacia
     ``ejecucion_trabajo`` y el ``worker`` revisa este trabajo enseguida; el escenario ``base`` trae
     su propia corrida y marca la semana como cubierta, ver ``soporte_pruebas``)."""
+    if not servicio.puede_entrenar():
+        # `demo` (T-055, duda 343): la imagen ligera no lleva pandas ni scikit-learn y no se entrena
+        # en la nube gratuita; el pronostico queda "no disponible en demo" (desviacion de E11 §3).
+        _registro.info("pronostico_semanal_sin_extra")
+        return
     if not await servicio.hay_historial(ctx.bd):
         _registro.info("pronostico_semanal_sin_historial")
         return

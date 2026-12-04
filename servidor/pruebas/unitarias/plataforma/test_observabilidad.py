@@ -456,3 +456,23 @@ async def test_un_403_se_cuenta_como_acceso_denegado(
 ) -> None:
     assert (await cliente.get("/api/v1/prohibido")).status_code == 403
     assert {"tipo": "sin_permiso"} in _series(lector)["kc_accesos_denegados_total"]
+
+
+def test_en_demo_las_compras_tambien_se_muestrean_al_diez_por_ciento() -> None:
+    """T-055: ``compras_siempre=False`` (``KC_ENTORNO=demo``) iguala todo al 10 % (E11 §6.1)."""
+    from opentelemetry.sdk.trace.sampling import Decision
+
+    from kuntur.plataforma import telemetria
+
+    atributos = {"url.path": "/api/v1/compras"}
+    for siempre, esperado in ((True, 1.0), (False, 0.1)):
+        muestreo = telemetria.MuestreoKuntur(compras_siempre=siempre)
+        n = 4000
+        aceptadas = sum(
+            muestreo.should_sample(
+                None, (i * 0x9E3779B97F4A7C15) % (1 << 64), "POST", attributes=atributos
+            ).decision
+            == Decision.RECORD_AND_SAMPLE
+            for i in range(n)
+        )
+        assert abs(aceptadas / n - esperado) < 0.03

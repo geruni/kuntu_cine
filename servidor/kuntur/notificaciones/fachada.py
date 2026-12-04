@@ -13,6 +13,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from kuntur.cuentas import fachada as cuentas
 from kuntur.notificaciones import plantillas, repositorio, servicio
+from kuntur.notificaciones.adaptadores.http import CorreoHttp
 from kuntur.notificaciones.adaptadores.smtp import CorreoSmtp
 from kuntur.notificaciones.puertos import Adjunto, ServicioCorreo
 from kuntur.notificaciones.servicio import (
@@ -54,10 +55,12 @@ EnviadorCodigo = Callable[[str, str, int, str], Awaitable[None]]
 def crear_servicio_correo(config: Config) -> ServicioCorreo | None:
     """El adaptador de ``KC_CORREO``. ``None`` si no hay correo configurado.
 
-    ``CorreoHttp`` (nube, AV-18) llega con el despliegue en la nube (T-055).
+    ``CorreoHttp`` es el de la nube (``demo``, AV-18).
     """
     if config.correo == "smtp" and config.correo_smtp_url:
         return CorreoSmtp(config.correo_smtp_url, config.correo_remitente)
+    if config.correo == "http" and config.correo_http_token.get_secret_value():
+        return CorreoHttp(config.correo_http_token.get_secret_value(), config.correo_remitente)
     return None
 
 

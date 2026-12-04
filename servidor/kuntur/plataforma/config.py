@@ -62,6 +62,7 @@ class Config(BaseSettings):
     # Correo (E02 §4, §12). Vacio = sin envio (pruebas de caja blanca).
     correo: Literal["smtp", "http"] = "smtp"
     correo_smtp_url: str = ""
+    correo_http_token: SecretStr = SecretStr("")
     correo_remitente: str = "no-responder@kuntur.local"
 
     # Superusuario de la imagen de PostgreSQL. Solo lo usan migrar (para crear los roles) y, en
