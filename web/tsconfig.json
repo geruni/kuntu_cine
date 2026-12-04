@@ -9,6 +9,9 @@
     },
     {
       "path": "./tsconfig.pruebas.json"
+    },
+    {
+      "path": "./functions"
     }
   ]
 }
