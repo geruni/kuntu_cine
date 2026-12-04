@@ -1,6 +1,6 @@
 # Imagen para api y worker (E11 §2.1); KC_PROCESO elige que arranca. El worker se construye con
 # KC_EXTRAS=pronostico (pandas y scikit-learn, E03 §2): la API no las lleva.
-FROM python:3.13-slim AS base
+FROM python:3.15-slim AS base
 ARG KC_EXTRAS=""
 COPY --from=ghcr.io/astral-sh/uv:0.13.8 /uv /usr/local/bin/uv
 # T-054 (trivy, E11 §5.2): la imagen base trae parches de Debian sin aplicar (zlib, libzstd) y un
