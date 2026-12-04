@@ -39,7 +39,7 @@ jobs:
             | sudo tar -xz -C /usr/local/bin gitleaks
       - name: gitleaks sobre todo el historial
         run: make seguridad-secretos
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with: { name: seguridad-secretos, path: docs/evidencias/seguridad/gitleaks.json }
 
   sast:
@@ -54,7 +54,7 @@ jobs:
       # dependencias del servidor); bandit, en el grupo `seguridad` de servidor/pyproject.toml.
       - name: semgrep (p/python, p/typescript, p/owasp-top-ten, p/react) y bandit
         run: make seguridad-sast
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: seguridad-sast
           path: |
@@ -76,7 +76,7 @@ jobs:
       - run: cd web && pnpm install --frozen-lockfile
       - name: pip-audit (servidor, simulador) y pnpm audit (web)
         run: make seguridad-sca
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: seguridad-sca
           path: |
@@ -92,7 +92,7 @@ jobs:
       - run: docker compose build api-1 worker simulador
       - name: trivy image sobre servidor, worker y simulador
         run: make seguridad-imagenes
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with: { name: seguridad-imagenes, path: docs/evidencias/seguridad/trivy-*.json }
 
   dast:
@@ -111,7 +111,7 @@ jobs:
       - run: make levantar
       - name: OWASP ZAP baseline contra https://localhost:8443
         run: make seguridad-dast
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: seguridad-dast
           path: |
@@ -133,7 +133,7 @@ jobs:
         with: { pattern: seguridad-*, path: docs/evidencias/seguridad, merge-multiple: true }
       # Falla con un hallazgo alto o critico sin excepcion, o si falta el informe de un trabajo.
       - run: make seguridad-umbral
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: always()
         with: { name: seguridad, path: docs/evidencias/seguridad/ }
 
@@ -150,6 +150,6 @@ jobs:
       - run: cd servidor && uv sync --frozen
       - run: make probar-mutacion
       # El informe se sube aunque el puntaje falle: es lo que se necesita para ver que sobrevivio.
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: always()
         with: { name: mutacion, path: docs/evidencias/mutacion/ }
