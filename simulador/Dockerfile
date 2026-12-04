@@ -1,5 +1,5 @@
 # Unidad `simulador` (E02 §3, E11 §2.1): pasarela y proveedor de comprobantes de mentira.
-FROM python:3.13-slim
+FROM python:3.15-slim
 COPY --from=ghcr.io/astral-sh/uv:0.13.8 /uv /usr/local/bin/uv
 # T-054 (trivy): parches de Debian pendientes y fuera `pip` (vende librerias vulnerables y aqui
 # instala `uv`). Igual que en servidor/Dockerfile.
