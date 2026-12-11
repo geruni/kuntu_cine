@@ -1,3 +1,7 @@
 allowBuilds:
   esbuild: true
   workerd: true
+# GHSA-37g9-w4hg-h9qr: miniflare (dependencia de wrangler) fija ws 8.21.0, con un DoS ya corregido.
+# Solo se usa al desplegar y en las pruebas locales de las Pages Functions; el parche es de la misma rama 8.
+overrides:
+  ws: ">=8.23.0 <9"
