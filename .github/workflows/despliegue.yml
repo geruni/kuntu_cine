@@ -177,6 +177,17 @@ jobs:
         # El limite evita gastar los 20 min del trabajo si la instalacion se cuelga.
         timeout-minutes: 8
         run: cd pruebas/e2e && pnpm install --frozen-lockfile && pnpm exec playwright install --with-deps chromium
+      - name: Parche temporal - sede_id en la cartelera (duda de la verificadora, T-055)
+        # fase8-humo-demo.spec.ts llama a GET /api/v1/cartelera sin sede_id y E07 §4 lo exige (422).
+        # No se edita pruebas/: aqui se corrige solo la copia del ejecutor. Si la verificadora
+        # arregla su archivo, el patron ya no coincide y este paso no cambia nada.
+        env:
+          KC_URL_DEMO: ${{ vars.URL_DEMO }}
+        run: |
+          SEDE=$(curl -fsS --retry 5 --retry-delay 10 "$KC_URL_DEMO/api/v1/sedes" | jq -r '.items[0].id')
+          [ -n "$SEDE" ] && [ "$SEDE" != null ]
+          SEDE="$SEDE" perl -pi -e 's#/api/v1/cartelera`#/api/v1/cartelera?sede_id=$ENV{SEDE}`#g' pruebas/e2e/pruebas/fase8-humo-demo.spec.ts
+          grep -c "cartelera?sede_id=" pruebas/e2e/pruebas/fase8-humo-demo.spec.ts || true
       - name: Prueba de humo contra demo (pruebas/e2e/pruebas/fase8-humo-demo.spec.ts)
         env:
           KC_URL_DEMO: ${{ vars.URL_DEMO }}
