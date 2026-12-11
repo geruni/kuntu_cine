@@ -166,7 +166,7 @@ wheels = [
 
 [[package]]
 name = "fastapi"
-version = "0.162.5"
+version = "0.165.2"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "annotated-doc" },
@@ -177,9 +177,9 @@ dependencies = [
     { name = "typing-extensions" },
     { name = "typing-inspection" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/4e/7b/ae546e10f153fcf9a6afd8b9fe4730bdfeb8fdcb93178d54122973ef3f4c/fastapi-0.162.5.tar.gz", hash = "sha256:1ca37f64f61c99cebd38636e67525fb721c5e8c1169f07f2a35d73b0a63265d4", size = 531785, upload-time = "2026-11-11T22:29:53.177Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/a4/c9/de721ad29209ed50c8a364d119462c02ff49e53c9116f31586f2b8443766/fastapi-0.165.2.tar.gz", hash = "sha256:ffafd88c235d7b710f37f4192ad1cb66ec893ca58dc4af7df7d40914ea703f16", size = 558982, upload-time = "2026-12-05T12:53:15.935Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/10/19/5b9abfa67a29b862e509911eef40f4901f78aa48de32ad1f939b5c2b165e/fastapi-0.162.5-py3-none-any.whl", hash = "sha256:5303c67415fde762889ca337db79d27b755b8bd09cef314fa7a4340bb30bfd2b", size = 151782, upload-time = "2026-11-11T22:29:51.47Z" },
+    { url = "https://files.pythonhosted.org/packages/47/8b/384714796410f3b953ecd5487ba70d0df8ee5dd9021dd9165e598f962e16/fastapi-0.165.2-py3-none-any.whl", hash = "sha256:152bb705f68001b485d84082cd542b33629515ec6c17038e4bc868581de8a8c1", size = 160295, upload-time = "2026-12-05T12:53:14.663Z" },
 ]
 
 [[package]]
