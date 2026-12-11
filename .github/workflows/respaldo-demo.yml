@@ -28,7 +28,7 @@ jobs:
         env:
           NEON_URL_DIRECTA: ${{ secrets.NEON_URL_DIRECTA }}
         run: pg_dump --format=custom --no-owner --file=volcado.dump "$NEON_URL_DIRECTA"
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: volcado-demo-${{ github.run_id }}
           path: volcado.dump
