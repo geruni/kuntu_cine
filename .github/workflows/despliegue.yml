@@ -170,14 +170,12 @@ jobs:
       - uses: pnpm/action-setup@v4
         with: { version: "${{ env.PNPM_VERSION }}" }
       - uses: actions/setup-node@v4
-        with: { node-version: "${{ env.NODE_VERSION }}", cache: pnpm, cache-dependency-path: pruebas/e2e/pnpm-lock.yaml }
+        # Node 22 y no 26: con Playwright 1.49 sobre Node 26 el paso de instalar Chromium se cuelga justo
+        # despues de descargar (primera corrida de T-055).
+        with: { node-version: "22", cache: pnpm, cache-dependency-path: pruebas/e2e/pnpm-lock.yaml }
       - name: Instalar Chromium de Playwright
-        # Playwright 1.49 baja de azureedge.net, que Microsoft retiro: en la primera corrida la
-        # descarga llego al 100 % y el paso quedo colgado 20 min. cdn.playwright.dev tiene las mismas
-        # compilaciones; el limite de tiempo evita volver a gastar el trabajo entero.
+        # El limite evita gastar los 20 min del trabajo si la instalacion se cuelga.
         timeout-minutes: 8
-        env:
-          PLAYWRIGHT_DOWNLOAD_HOST: https://cdn.playwright.dev
         run: cd pruebas/e2e && pnpm install --frozen-lockfile && pnpm exec playwright install --with-deps chromium
       - name: Prueba de humo contra demo (pruebas/e2e/pruebas/fase8-humo-demo.spec.ts)
         env:
