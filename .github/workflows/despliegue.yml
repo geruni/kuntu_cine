@@ -86,9 +86,18 @@ jobs:
         run: |
           set -euo pipefail
           desplegar() { # servicio_id imagen -> id del despliegue
-            curl -sS --fail-with-body -X POST "https://api.render.com/v1/services/$1/deploys" \
+            # El cuerpo del error de Render va al registro (no lleva secretos); sin esto el
+            # `$(...)` de quien llama se lo traga y solo se ve "error 400".
+            local resp codigo
+            resp=$(curl -sS -X POST "https://api.render.com/v1/services/$1/deploys" \
               -H "Authorization: Bearer $RENDER_API_KEY" -H "Content-Type: application/json" \
-              -d "{\"imageUrl\":\"ghcr.io/$DUENO/$2:$SHA\"}" | jq -r '.id'
+              -d "{\"imageUrl\":\"ghcr.io/$DUENO/$2:$SHA\"}" -w $'\n%{http_code}')
+            codigo=${resp##*$'\n'}
+            if [ "$codigo" -ge 300 ]; then
+              echo "Render respondio $codigo al desplegar $2: ${resp%$'\n'*}" >&2
+              return 1
+            fi
+            echo "${resp%$'\n'*}" | jq -r '.id'
           }
           esperar() { # servicio_id despliegue_id
             for i in $(seq 1 90); do
