@@ -42,6 +42,6 @@ guiones/demo_acceso_personal.sh gerencia_comercial        # globales: gerencia_c
 guiones/demo_acceso_personal.sh supervisor_sede LOL       # de sede: supervisor_sede, operaciones (LOL o CUS)
 ```
 
-El guion lee `~/.config/kuntur-demo/llaves.env`, pide el host de Neon con `-pooler` y muestra el correo,
+El guion cifra con `~/.config/kuntur-demo/llaves.env`, lee del portapapeles la cadena de Neon (Connect) y muestra el correo,
 la contraseña y la clave TOTP (para una app de autenticación). No guarda nada. Si la cuenta ya existe se
 detiene: no cambia credenciales. Cada rol y sede es una cuenta distinta (`<rol>.<sede>@demo.kuntur`).
