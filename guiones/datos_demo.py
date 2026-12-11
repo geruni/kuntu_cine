@@ -1,3 +1,5 @@
+# ruff: noqa: S311
+# S311: el azar solo elige funciones y butacas de ejemplo.
 """Llena `demo` (la nube) con ventas de taquilla para la presentacion (T-055).
 
 `datos_presentacion.py` no sirve en la nube: usa `/api/prueba/*`, que en `demo` no existe (CS-35).
@@ -10,8 +12,8 @@ Uso (desde la raiz del repositorio; el correo es el de una cuenta `cajero` de de
 
     cd pruebas && uv run python ../guiones/datos_demo.py [--ventas 24]
 
-Pide la contrasena (oculta) y el codigo TOTP de 6 digitos de tu app. No guarda nada. La clave publica de
-la pasarela se lee de ``~/.config/kuntur-demo/llaves.env``.
+Pide la contrasena (oculta) y el codigo TOTP de 6 digitos de tu app. No guarda nada. La clave
+publica de la pasarela se lee de ``~/.config/kuntur-demo/llaves.env``.
 """
 
 from __future__ import annotations
@@ -22,9 +24,10 @@ import os
 import random
 import sys
 import time
-from datetime import date, timedelta
+from datetime import datetime, timedelta
 from pathlib import Path
 from typing import Any
+from zoneinfo import ZoneInfo
 
 RAIZ = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(RAIZ / "pruebas"))
@@ -32,7 +35,9 @@ sys.path.insert(0, str(RAIZ / "pruebas"))
 # Antes de importar `kc`: sus direcciones se leen del entorno al importarlo.
 os.environ.setdefault("KC_URL_PUBLICA", "https://kuntur-demo.pages.dev")
 os.environ.setdefault("KC_URL_SIMULADOR", os.environ["KC_URL_PUBLICA"].rstrip("/") + "/simulador")
-os.environ.setdefault("KC_CA_RAIZ", "/etc/ssl/certs/ca-certificates.crt")  # certificado real, no mkcert
+os.environ.setdefault(
+    "KC_CA_RAIZ", "/etc/ssl/certs/ca-certificates.crt"
+)  # certificado real, no mkcert
 
 
 def _clave_publica() -> None:
@@ -58,11 +63,18 @@ MEDIOS = ["efectivo"] * 6 + ["yape"] * 2 + ["tarjeta"] * 2
 def entrar(correo: str, contrasena: str, codigo: str) -> Usuario:
     u = Usuario(etiqueta=correo, ritmo=False)
     cuerpo = esperar_estado(
-        u.post("/autenticacion/personal/sesiones", json={"correo": correo, "contrasena": contrasena}), 200
+        u.post(
+            "/autenticacion/personal/sesiones", json={"correo": correo, "contrasena": contrasena}
+        ),
+        200,
     )
     if cuerpo.get("mfa") != "verificar":
-        sys.exit(f"La cuenta pide '{cuerpo.get('mfa')}': este guion espera una cuenta con TOTP ya enrolado.")
-    esperar_estado(u.post("/autenticacion/personal/totp/verificacion", json={"codigo": codigo}), 200)
+        sys.exit(
+            f"La cuenta pide '{cuerpo.get('mfa')}': se espera una cuenta con TOTP ya enrolado."
+        )
+    esperar_estado(
+        u.post("/autenticacion/personal/totp/verificacion", json={"codigo": codigo}), 200
+    )
     return u
 
 
@@ -73,7 +85,7 @@ def funciones_de_la_sede(u: Usuario, codigo_sede: str) -> list[dict[str, Any]]:
         sys.exit(f"No hay una sede {codigo_sede} en demo.")
     encontradas: list[dict[str, Any]] = []
     for dias in range(0, 7):
-        fecha = (date.today() + timedelta(days=dias)).isoformat()
+        fecha = (datetime.now(ZoneInfo("America/Lima")).date() + timedelta(days=dias)).isoformat()
         r = u.get("/cartelera", params={"sede_id": sede, "fecha": fecha})
         if r.status_code != 200:
             continue
@@ -83,7 +95,7 @@ def funciones_de_la_sede(u: Usuario, codigo_sede: str) -> list[dict[str, Any]]:
 
 
 def butacas(u: Usuario, funcion_id: str, cuantas: int) -> list[str]:
-    """`cuantas` butacas libres seguidas de una fila, desde el borde izquierdo (evita asientos aislados)."""
+    """`cuantas` butacas libres seguidas de una fila, desde el borde izquierdo (sin aislar)."""
     mapa = esperar_estado(u.get(f"/funciones/{funcion_id}/mapa"), 200)
     libres = [a for a in mapa["asientos"] if a.get("estado") == "libre"]
     por_fila: dict[str, list[dict[str, Any]]] = {}
