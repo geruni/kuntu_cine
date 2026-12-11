@@ -15,6 +15,8 @@ TOTP salen **solo por la pantalla**, una vez: no se guardan ni se registran. No 
 import asyncio
 import base64
 import secrets
+import shutil
+import subprocess
 import sys
 from urllib.parse import quote
 
@@ -83,6 +85,11 @@ async def crear(rol: str, codigo_sede: str | None) -> int:
     print(f"  Contrasena: {contrasena}")
     print(f"  Clave TOTP: {base32}   (en la app de autenticacion: anadir cuenta con clave manual)")
     print(f"  URI otpauth (para generar un QR si lo prefieres): {uri}")
+    # Con `qrencode` instalado (pacman) el QR se dibuja en la terminal, para escanearlo con el celular.
+    qrencode = shutil.which("qrencode")
+    if qrencode is not None:
+        print("\nQR para la app de autenticacion:\n")
+        subprocess.run([qrencode, "-t", "ANSIUTF8", uri], check=False)  # noqa: S603
     print("\nAnotalo ahora: no se vuelve a mostrar.")
     return 0
 
