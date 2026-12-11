@@ -164,6 +164,6 @@ jobs:
           KC_DEMO_SESION: ${{ secrets.KC_DEMO_SESION }}
           KC_DEMO_CSRF: ${{ secrets.KC_DEMO_CSRF }}
         run: cd pruebas/e2e && pnpm exec playwright test fase8-humo-demo --project=chromium
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: failure()
         with: { name: humo-trazas, path: pruebas/e2e/test-results, retention-days: 7 }
