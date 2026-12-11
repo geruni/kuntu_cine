@@ -131,7 +131,7 @@ jobs:
         with: { ref: "${{ github.event.workflow_run.head_sha || github.sha }}" }
       - uses: pnpm/action-setup@v4
         with: { version: "${{ env.PNPM_VERSION }}" }
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with: { node-version: "${{ env.NODE_VERSION }}", cache: pnpm, cache-dependency-path: web/pnpm-lock.yaml }
       - run: cd web && pnpm install --frozen-lockfile
       - name: Compilar la web
@@ -169,7 +169,7 @@ jobs:
         with: { ref: "${{ github.event.workflow_run.head_sha || github.sha }}" }
       - uses: pnpm/action-setup@v4
         with: { version: "${{ env.PNPM_VERSION }}" }
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         # Node 22 y no 26: con Playwright 1.49 sobre Node 26 el paso de instalar Chromium se cuelga justo
         # despues de descargar (primera corrida de T-055).
         with: { node-version: "22", cache: pnpm, cache-dependency-path: pruebas/e2e/pnpm-lock.yaml }
