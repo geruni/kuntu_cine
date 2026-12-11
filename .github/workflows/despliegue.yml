@@ -85,6 +85,11 @@ jobs:
           DUENO: ${{ needs.imagenes.outputs.dueno }}
         run: |
           set -euo pipefail
+          # Un secreto vacio da "Bearer " y Render responde 400 sin cuerpo: se avisa con claridad.
+          if [ -z "$RENDER_API_KEY" ]; then
+            echo "::error::El secreto RENDER_API_KEY esta vacio (volver a cargarlo con gh secret set)."
+            exit 1
+          fi
           desplegar() { # servicio_id imagen -> id del despliegue
             # El cuerpo del error de Render va al registro (no lleva secretos); sin esto el
             # `$(...)` de quien llama se lo traga y solo se ve "error 400".
