@@ -14,6 +14,7 @@ TOTP salen **solo por la pantalla**, una vez: no se guardan ni se registran. No 
 
 import asyncio
 import base64
+import re
 import secrets
 import shutil
 import subprocess
@@ -32,7 +33,8 @@ ROLES_DE_SEDE = ("supervisor_sede", "operaciones", "cajero", "personal_ingreso")
 
 def _uso() -> int:
     print(
-        "Uso: acceso_demo <rol> [sede]\n"
+        "Uso: acceso_demo <rol> [sede] [vN]\n"
+        "  vN (v2, v3...) crea otra cuenta del mismo rol si perdiste las claves de la anterior\n"
         f"  globales: {', '.join(ROLES_GLOBALES)}\n"
         f"  de sede (piden LOL o CUS): {', '.join(ROLES_DE_SEDE)}",
         file=sys.stderr,
@@ -40,12 +42,12 @@ def _uso() -> int:
     return 64
 
 
-async def crear(rol: str, codigo_sede: str | None) -> int:
+async def crear(rol: str, codigo_sede: str | None, variante: str = "") -> int:
     config = obtener_config()
     if config.entorno != "demo":
         print("acceso_demo solo corre con KC_ENTORNO=demo.", file=sys.stderr)
         return 1
-    correo = f"{rol}.{(codigo_sede or 'todas').lower()}@demo.kuntur"
+    correo = f"{rol}.{(codigo_sede or 'todas').lower()}{variante}@demo.kuntur"
     app = crear_app(config)
     bd, entorno = app.state.bd, app.state.cuentas
     contrasena = secrets.token_urlsafe(18)
@@ -55,7 +57,7 @@ async def crear(rol: str, codigo_sede: str | None) -> int:
             if (await cuentas.ids_de_cuentas(sesion, [correo])).get(correo) is not None:
                 print(
                     f"{correo} ya existe: este guion no cambia credenciales; "
-                    "prueba otro rol u otra sede.",
+                    "prueba otro rol, otra sede o una variante (v2).",
                     file=sys.stderr,
                 )
                 return 2
@@ -96,14 +98,17 @@ async def crear(rol: str, codigo_sede: str | None) -> int:
 
 def main() -> int:
     argumentos = sys.argv[1:]
+    variante = ""
+    if argumentos and re.fullmatch(r"v\d+", argumentos[-1].lower()):
+        variante = "." + argumentos.pop().lower()
     if not 1 <= len(argumentos) <= 2:
         return _uso()
     rol = argumentos[0]
     sede = argumentos[1].upper() if len(argumentos) == 2 else None
     if rol in ROLES_GLOBALES and sede is None:
-        return asyncio.run(crear(rol, None))
+        return asyncio.run(crear(rol, None, variante))
     if rol in ROLES_DE_SEDE and sede in ("LOL", "CUS"):
-        return asyncio.run(crear(rol, sede))
+        return asyncio.run(crear(rol, sede, variante))
     return _uso()
 
 
