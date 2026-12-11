@@ -85,11 +85,11 @@ async def crear(rol: str, codigo_sede: str | None) -> int:
     print(f"  Contrasena: {contrasena}")
     print(f"  Clave TOTP: {base32}   (en la app de autenticacion: anadir cuenta con clave manual)")
     print(f"  URI otpauth (para generar un QR si lo prefieres): {uri}")
-    # Con `qrencode` instalado (pacman) el QR se dibuja en la terminal, para escanearlo con el celular.
+    # Con `qrencode` instalado (pacman) el QR se dibuja en la terminal y se escanea con el celular.
     qrencode = shutil.which("qrencode")
     if qrencode is not None:
         print("\nQR para la app de autenticacion:\n")
-        subprocess.run([qrencode, "-t", "ANSIUTF8", uri], check=False)  # noqa: S603
+        await asyncio.to_thread(subprocess.run, [qrencode, "-t", "ANSIUTF8", uri], check=False)
     print("\nAnotalo ahora: no se vuelve a mostrar.")
     return 0
 
