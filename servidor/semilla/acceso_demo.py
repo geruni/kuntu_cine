@@ -25,7 +25,7 @@ from kuntur.principal import crear_app
 
 # Roles que sirven para recorrer gestion; los de sede piden el codigo de la sede (LOL o CUS).
 ROLES_GLOBALES = ("gerencia_comercial", "finanzas", "admin_ti")
-ROLES_DE_SEDE = ("supervisor_sede", "operaciones")
+ROLES_DE_SEDE = ("supervisor_sede", "operaciones", "cajero", "personal_ingreso")
 
 
 def _uso() -> int:
