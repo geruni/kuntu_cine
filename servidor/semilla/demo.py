@@ -4,7 +4,7 @@ Diferencias con el escenario ``base`` de V03 §3.6 (todas por la nube gratuita y
 
 - **Personal sin contrasenas conocidas** (ASVS V2.5.4): cada cuenta recibe una contrasena y un
   secreto TOTP aleatorios que no se guardan en ningun lado. Nadie entra al personal de ``demo``
-  hasta que se le asigne una credencial (``guiones/demo_acceso_personal.py``).
+  hasta que se le asigne una credencial (``guiones/demo_acceso_personal.sh``).
 - **Sin clientes, sin alias de prueba, sin preventas y sin historial de ventas.** Los clientes se
   crean al ingresar con un correo real (el codigo llega por el proveedor de correo). El historial
   alimenta solo el pronostico, que no se entrena en la nube (duda 343).

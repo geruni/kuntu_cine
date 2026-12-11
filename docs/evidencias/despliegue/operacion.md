@@ -30,3 +30,18 @@ no se puede entrar a taquilla, puerta ni gestión hasta asignar una credencial (
 `kuntur-api` también es alcanzable directo en `onrender.com`, sin pasar por la Pages Function, y
 quien lo haga puede escribir `X-KC-Origen` y `X-KC-Enviada` (evadiría el límite por origen). En
 `demo` no hay dinero ni datos reales.
+
+## Entrar a gestión, taquilla o puerta en `demo`
+
+La semilla de `demo` crea al personal con contraseña y TOTP aleatorios que no se guardan (ASVS
+V2.5.4), así que nadie entra con esas cuentas. Para recorrer un área del personal se crea **una cuenta
+nueva** con credenciales que se ven una sola vez:
+
+```bash
+guiones/demo_acceso_personal.sh gerencia_comercial        # globales: gerencia_comercial, finanzas, admin_ti
+guiones/demo_acceso_personal.sh supervisor_sede LOL       # de sede: supervisor_sede, operaciones (LOL o CUS)
+```
+
+El guion lee `~/.config/kuntur-demo/llaves.env`, pide el host de Neon con `-pooler` y muestra el correo,
+la contraseña y la clave TOTP (para una app de autenticación). No guarda nada. Si la cuenta ya existe se
+detiene: no cambia credenciales. Cada rol y sede es una cuenta distinta (`<rol>.<sede>@demo.kuntur`).
