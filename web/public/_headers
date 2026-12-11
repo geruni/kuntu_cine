@@ -1,0 +1,19 @@
+# Cabeceras de los archivos estaticos en Cloudflare Pages (T-055, E10 §8, E11 §8). Son las de
+# infra/nginx/kc/seguridad.conf; las respuestas de /api y /simulador las pone web/functions/_proxy.ts.
+# La CSP es 'self': la tokenizacion de la pasarela va por /simulador/ en el mismo origen.
+/*
+  Strict-Transport-Security: max-age=31536000; includeSubDomains
+  Content-Security-Policy: default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self'; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'
+  X-Content-Type-Options: nosniff
+  X-Frame-Options: DENY
+  Referrer-Policy: strict-origin-when-cross-origin
+  Permissions-Policy: camera=(self), microphone=(), geolocation=()
+  Cross-Origin-Opener-Policy: same-origin
+  Cache-Control: no-cache
+
+# Archivos con hash en el nombre (E11 §8).
+/assets/*
+  Cache-Control: public, max-age=31536000, immutable
+
+/posters/*
+  Cache-Control: public, max-age=604800

@@ -1,0 +1,70 @@
+# Blueprint de Render para `demo` (T-055, E11 §3): infraestructura declarada, plan gratuito.
+# Los valores SECRETOS no estan aqui: las claves con `sync: false` las pega la persona a cargo en el
+# panel de Render al crear el Blueprint (docs/evidencias/despliegue/secretos.md lista cada una).
+# Las imagenes las publica .github/workflows/despliegue.yml en GHCR (paquetes publicos) y lo mismo
+# dispara el despliegue por la API de Render; `autoDeployTrigger` no aplica a imagenes.
+services:
+  - type: keyvalue
+    name: kuntur-clave-valor
+    plan: free
+    region: virginia
+    maxmemoryPolicy: allkeys-lru
+    ipAllowList: [] # solo conexiones internas de Render (no hay datos que exponer)
+
+  - type: web
+    runtime: image
+    name: kuntur-api
+    plan: free
+    region: virginia
+    healthCheckPath: /api/v1/salud/listo
+    image:
+      url: ghcr.io/geruni/kuntur-servidor:latest
+    envVars:
+      - { key: KC_ENTORNO, value: demo }
+      # api y worker en un solo proceso; migra y siembra al arrancar (servidor/arrancar.sh).
+      - { key: KC_PROCESO, value: todo }
+      - { key: WEB_CONCURRENCY, value: "1" }
+      - { key: KC_URL_PUBLICA, sync: false } # https://<proyecto>.pages.dev
+      # Neon. KC_BD_URL: punto de acceso CON agrupador ("-pooler"), usuario kuntur_app y la clave
+      # nueva que se elija. POSTGRES_*: el propietario de Neon; solo lo usan las migraciones y
+      # arrancar.sh lo quita del entorno antes de arrancar la API (duda 19).
+      - { key: KC_BD_URL, sync: false }
+      - { key: POSTGRES_USER, sync: false }
+      - { key: POSTGRES_PASSWORD, sync: false }
+      - key: KC_REDIS_URL
+        fromService: { type: keyvalue, name: kuntur-clave-valor, property: connectionString }
+      - { key: KC_CLAVE_DATOS, sync: false }
+      - { key: KC_CLAVE_INDICE, sync: false }
+      - { key: KC_CLAVE_SESION, sync: false }
+      - { key: KC_PASARELA, value: simulada }
+      - { key: KC_PASARELA_URL, sync: false } # https://<kuntur-simulador>.onrender.com/pasarela/v1
+      - { key: KC_PASARELA_CLAVE_SECRETA, sync: false }
+      - { key: KC_PASARELA_CLAVE_PUBLICA, sync: false }
+      - { key: KC_PASARELA_SECRETO_WEBHOOK, sync: false }
+      - { key: KC_COMPROBANTES_URL, sync: false } # https://<kuntur-simulador>.onrender.com/comprobantes/v1
+      - { key: KC_COMPROBANTES_TOKEN, sync: false }
+      - { key: KC_CORREO, value: http }
+      - { key: KC_CORREO_HTTP_TOKEN, sync: false }
+      - { key: KC_CORREO_REMITENTE, sync: false }
+      - { key: KC_OTEL_ENDPOINT, sync: false }
+      - { key: OTEL_EXPORTER_OTLP_HEADERS, sync: false }
+      - { key: OTEL_EXPORTER_OTLP_PROTOCOL, value: http/protobuf }
+
+  - type: web
+    runtime: image
+    name: kuntur-simulador
+    plan: free
+    region: virginia
+    healthCheckPath: /salud
+    image:
+      url: ghcr.io/geruni/kuntur-simulador:latest
+    envVars:
+      - { key: PORT, value: "9000" } # el simulador escucha en 9000 (simulador/Dockerfile)
+      # Estado en la base 1 del mismo Key Value: URL interna + "/1" (el servidor usa la 0).
+      - { key: KC_REDIS_URL, sync: false }
+      - { key: KC_PASARELA_CLAVE_SECRETA, sync: false }
+      - { key: KC_PASARELA_CLAVE_PUBLICA, sync: false }
+      - { key: KC_PASARELA_SECRETO_WEBHOOK, sync: false }
+      - { key: KC_COMPROBANTES_TOKEN, sync: false }
+      # Los avisos van directo al servicio de la API, no por Pages (no gasta invocaciones).
+      - { key: KC_URL_PUBLICA, sync: false } # https://<kuntur-api>.onrender.com

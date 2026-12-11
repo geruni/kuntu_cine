@@ -451,15 +451,13 @@ def crear_contexto(config: Config) -> ContextoTrabajo:
     return ctx
 
 
-async def principal() -> None:
-    config = obtener_config()
-    registros.configurar(proceso="worker", entorno=config.entorno)
-    telemetria.configurar(config.otel_endpoint, servicio="kuntur-worker", proceso="worker")
+async def ejecutar(config: Config, detener: asyncio.Event) -> None:
+    """Crea el contexto y corre los trabajos hasta que ``detener`` se active.
+
+    Lo usan el proceso ``worker`` (``principal``) y la API en modo ``todo`` (nube gratuita, E11 §3),
+    donde el ``worker`` es una tarea dentro del proceso de la API.
+    """
     ctx = crear_contexto(config)
-    detener = asyncio.Event()
-    bucle = asyncio.get_running_loop()
-    for senal in (signal.SIGTERM, signal.SIGINT):
-        bucle.add_signal_handler(senal, detener.set)
     _registro.info("worker_iniciado")
     tarea_medidores = asyncio.create_task(medidores(ctx, detener), name="medidores")
     try:
@@ -476,6 +474,22 @@ async def principal() -> None:
         await ctx.bd.cerrar()
         await ctx.redis.aclose()
         _registro.info("worker_detenido")
+
+
+async def principal() -> None:
+    config = obtener_config()
+    registros.configurar(proceso="worker", entorno=config.entorno)
+    telemetria.configurar(
+        config.otel_endpoint,
+        servicio="kuntur-worker",
+        proceso="worker",
+        compras_siempre=config.entorno != "demo",
+    )
+    detener = asyncio.Event()
+    bucle = asyncio.get_running_loop()
+    for senal in (signal.SIGTERM, signal.SIGINT):
+        bucle.add_signal_handler(senal, detener.set)
+    await ejecutar(config, detener)
 
 
 if __name__ == "__main__":

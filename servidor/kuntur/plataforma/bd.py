@@ -9,13 +9,16 @@
   Si la transaccion se revierte no se ejecutan.
 """
 
+import ssl
 from collections.abc import AsyncIterator, Awaitable, Callable
 from contextlib import asynccontextmanager
 from typing import Annotated, Any
+from uuid import uuid4
 
 import structlog
 from fastapi import Depends, Request
 from sqlalchemy import text
+from sqlalchemy.engine import URL, make_url
 from sqlalchemy.ext.asyncio import (
     AsyncEngine,
     AsyncSession,
@@ -42,10 +45,56 @@ def grupo_por_proceso(procesos: int) -> tuple[int, int]:
     return tamano, max(parte - tamano, 0)
 
 
+# Parametros de la URL que son de libpq/psycopg y que asyncpg no entiende: Neon los incluye en las
+# cadenas de conexion que entrega.
+_PARAMETROS_LIBPQ = ("sslmode", "channel_binding")
+
+
+def es_agrupador(url: URL) -> bool:
+    """Si la URL apunta al punto de acceso con agrupador de Neon (``ep-...-pooler...``).
+
+    El agrupador es PgBouncer en modo transaccion: no admite sentencias preparadas por conexion
+    (E11 §3, AV-15).
+    """
+    return "-pooler" in (url.host or "")
+
+
+def url_directa(url: URL) -> URL:
+    """El punto de acceso directo de Neon (sin ``-pooler``): lo usan las migraciones, que necesitan
+    ``SET ROLE`` y bloqueos de sesion que el agrupador no conserva (E11 §3)."""
+    return url.set(host=(url.host or "").replace("-pooler", "", 1))
+
+
+def argumentos_de_motor(url: str | URL) -> tuple[URL, dict[str, Any]]:
+    """``(url, connect_args)`` listos para ``create_async_engine``.
+
+    - ``sslmode`` y ``channel_binding`` (estilo libpq) se quitan y, si piden TLS, se pasa un
+      contexto que **verifica** el certificado (Neon usa certificados publicos).
+    - Con agrupador, se desactiva la cache de sentencias preparadas en ``asyncpg`` y en SQLAlchemy y
+      cada sentencia preparada lleva un nombre unico, como pide la documentacion de SQLAlchemy para
+      PgBouncer.
+    """
+    url = make_url(url) if isinstance(url, str) else url
+    consulta = dict(url.query)
+    modo_ssl = str(consulta.get("sslmode", "disable"))
+    for nombre in _PARAMETROS_LIBPQ:
+        consulta.pop(nombre, None)
+    argumentos: dict[str, Any] = {}
+    if modo_ssl not in ("disable", "allow", "prefer"):
+        argumentos["ssl"] = ssl.create_default_context()
+    if es_agrupador(url):
+        consulta["prepared_statement_cache_size"] = "0"
+        argumentos["statement_cache_size"] = 0
+        argumentos["prepared_statement_name_func"] = lambda: f"__asyncpg_{uuid4()}__"
+    return url.set(query=consulta), argumentos
+
+
 class BaseDatos:
     def __init__(self, url: str, *, tamano: int = 10, desborde: int = 5) -> None:
+        url_motor, argumentos = argumentos_de_motor(url)
         self.motor: AsyncEngine = create_async_engine(
-            url,
+            url_motor,
+            connect_args=argumentos,
             pool_size=tamano,
             max_overflow=desborde,
             pool_pre_ping=True,

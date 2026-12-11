@@ -58,6 +58,9 @@ registros.permitir("span", ["operacion", "medio", "origen", "canal", "ambito", "
 _traza: ContextVar[str | None] = ContextVar("kc_traza_id", default=None)
 _registro = structlog.get_logger("kuntur.http")
 _configurado = False
+# False en `demo` (T-055): la cuota gratuita de Grafana Cloud no alcanza para el 100 % de las
+# compras; todo se muestrea al 10 % (desviacion de E11 §6.1, decision de la persona a cargo).
+_compras_siempre = True
 _instrumentado_global = False
 
 
@@ -101,7 +104,13 @@ class MuestreoKuntur(Sampler):
     tramos de ``_RAICES_DEL_WORKER`` y los que continuan una traza ajena llegan a muestrearse.
     """
 
-    def __init__(self, proporcion: float = PROPORCION_RESTO, otras_raices: float | None = None):
+    def __init__(
+        self,
+        proporcion: float = PROPORCION_RESTO,
+        otras_raices: float | None = None,
+        compras_siempre: bool = True,
+    ):
+        self._compras_siempre = compras_siempre
         self._ratio = TraceIdRatioBased(proporcion)
         self._otras = TraceIdRatioBased(proporcion if otras_raices is None else otras_raices)
 
@@ -117,7 +126,7 @@ class MuestreoKuntur(Sampler):
                 attributes,  # el SDK toma los atributos del span del resultado del muestreo
                 padre.trace_state,
             )
-        if es_ruta_de_compra(_ruta_del_span(attributes)):
+        if self._compras_siempre and es_ruta_de_compra(_ruta_del_span(attributes)):
             return SamplingResult(Decision.RECORD_AND_SAMPLE, attributes)
         delegado = self._ratio if name in _RAICES_DEL_WORKER else self._otras
         return delegado.should_sample(parent_context, trace_id, name, kind, attributes, links)
@@ -134,7 +143,7 @@ def traza_muestreada(trace_id: int, tipo_de_evento: str) -> bool:
     ``apartado.*`` incluidos (duda 394), con el mismo 10 % por ``trace_id`` que uso la API, de modo
     que coincide.
     """
-    if tipo_de_evento.split(".", 1)[0] in _EVENTOS_DE_COMPRA:
+    if _compras_siempre and tipo_de_evento.split(".", 1)[0] in _EVENTOS_DE_COMPRA:
         return True
     decision = TraceIdRatioBased(PROPORCION_RESTO).should_sample(None, trace_id, "x").decision
     return decision == Decision.RECORD_AND_SAMPLE
@@ -238,13 +247,18 @@ def _recurso(servicio: str) -> Resource:
     return Resource.create({"service.name": servicio, "service.instance.id": socket.gethostname()})
 
 
-def configurar(endpoint: str, servicio: str, proceso: str = "api") -> None:
+def configurar(
+    endpoint: str, servicio: str, proceso: str = "api", *, compras_siempre: bool = True
+) -> None:
     """Instala los proveedores una vez por proceso. Sin ``endpoint`` no se exporta nada."""
-    global _configurado
+    global _configurado, _compras_siempre
     if _configurado:
         return
+    _compras_siempre = compras_siempre
     recurso = _recurso(servicio)
-    muestreo = MuestreoKuntur(otras_raices=0.0 if proceso == "worker" else None)
+    muestreo = MuestreoKuntur(
+        otras_raices=0.0 if proceso == "worker" else None, compras_siempre=compras_siempre
+    )
     proveedor = TracerProvider(resource=recurso, sampler=muestreo)
     if endpoint:
         # Importacion diferida: sin destino no hace falta cargar los exportadores.
